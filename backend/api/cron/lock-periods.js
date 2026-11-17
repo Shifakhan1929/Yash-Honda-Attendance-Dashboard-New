@@ -1,0 +1,108 @@
+const {
+  getSupabaseConfig,
+  sendJson,
+  sbSelect,
+  sbUpsert,
+  sbUpdate,
+  sbInsert
+} = require('../_lib/supabase');
+const {
+  LOCK_AGE_DAYS,
+  getLockCutoffDate,
+  formatDateIso,
+  isMonthFullyLockedByAge
+} = require('../_lib/locks');
+
+module.exports = async function handler(req, res) {
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+  }
+
+  const cfg = getSupabaseConfig();
+  const now = new Date();
+  const cutoffDate = getLockCutoffDate(now);
+  const cutoffIso = formatDateIso(cutoffDate);
+
+  if (!cfg.configured) {
+    return sendJson(res, 200, {
+      ok: true,
+      dbConfigured: false,
+      lockPolicyDays: LOCK_AGE_DAYS,
+      lockCutoffDate: cutoffIso,
+      monthsLocked: 0,
+      rowsUpdated: 0
+    });
+  }
+
+  try {
+    const openRows = await sbSelect('attendance_monthly', 'is_locked=eq.false&select=org_key,emp_key,year,month_idx');
+    const periodsToLock = new Map();
+
+    for (const row of openRows || []) {
+      const year = Number(row.year);
+      const monthIdx = Number(row.month_idx);
+      if (!isMonthFullyLockedByAge(year, monthIdx, now)) continue;
+      const pKey = `${row.org_key}:${year}:${monthIdx}`;
+      if (!periodsToLock.has(pKey)) {
+        periodsToLock.set(pKey, { orgKey: row.org_key, year, monthIdx });
+      }
+    }
+
+    let rowsUpdated = 0;
+    const periodLocks = [];
+    const nowIso = now.toISOString();
+
+    for (const p of periodsToLock.values()) {
+      const updated = await sbUpdate(
+        'attendance_monthly',
+        `org_key=eq.${encodeURIComponent(p.orgKey)}&year=eq.${p.year}&month_idx=eq.${p.monthIdx}&is_locked=eq.false`,
+        { is_locked: true, locked_at: nowIso, updated_at: nowIso }
+      );
+      rowsUpdated += Array.isArray(updated) ? updated.length : 0;
+
+      const lastDay = new Date(Date.UTC(p.year, p.monthIdx + 1, 0));
+      periodLocks.push({
+        lock_key: `${p.orgKey}:${p.year}:${p.monthIdx}:month`,
+        org_key: p.orgKey,
+        year: p.year,
+        month_idx: p.monthIdx,
+        day_num: null,
+        lock_date: formatDateIso(lastDay),
+        locked_at: nowIso,
+        locked_by: 'auto-14d-cron',
+        reason: `Automatic 14-day retention lock (cutoff ${cutoffIso})`
+      });
+    }
+
+    if (periodLocks.length > 0) {
+      await sbUpsert('period_locks', periodLocks, 'lock_key');
+      await sbInsert('audit_logs', [{
+        org_key: 'yashhonda',
+        action: 'cron_lock_periods',
+        actor: 'Vercel-Cron',
+        target_key: cutoffIso,
+        details: {
+          monthsLocked: periodLocks.length,
+          rowsUpdated,
+          periods: Array.from(periodsToLock.keys())
+        }
+      }]);
+    }
+
+    return sendJson(res, 200, {
+      ok: true,
+      dbConfigured: true,
+      lockPolicyDays: LOCK_AGE_DAYS,
+      lockCutoffDate: cutoffIso,
+      monthsLocked: periodLocks.length,
+      rowsUpdated
+    });
+  } catch (err) {
+    return sendJson(res, 500, {
+      ok: false,
+      dbConfigured: true,
+      error: err.message
+    });
+  }
+};
+

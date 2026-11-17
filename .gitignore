@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+!.env.local.example
+
+# Sensitive attendance data
+*.xls
+*.xlsx
+*.csv
+*.zip
+
+# Build outputs
+dist/
+build/
+**/build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Vercel
+.vercel/
+
+# Testing
+coverage/
+
+# Temporary files
+scratch/

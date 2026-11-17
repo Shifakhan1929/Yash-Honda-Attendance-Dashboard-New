@@ -1,0 +1,207 @@
+// Attendance Calculation & Rules Engine matching dashboard-v1.html verbatim
+
+import { isEmployeeNewJoiner } from './dateHelpers.js';
+
+export function getEmployeeDayBiometric(emp, dayNum, rules = {}) {
+  const dStr = String(dayNum);
+  const code = (emp && emp.days && emp.days[dStr]) ? String(emp.days[dStr]).trim() : '';
+  const detail = (emp && emp.dayDetails && emp.dayDetails[dStr]) ? emp.dayDetails[dStr] : null;
+
+  if (detail && (detail.inTime || detail.outTime || detail.lateMin || detail.earlyMin || detail.status)) {
+    const inT = detail.inTime || '';
+    const outT = detail.outTime || '';
+    let lateM = detail.lateMin || 0;
+    let earlyM = detail.earlyMin || 0;
+    const otM = detail.otMin || 0;
+
+    let isLateWaived = false;
+    if (lateM > 0 && lateM <= (rules.lateGraceMinutes || 5) && rules.waiveGraceUnderThreshold) {
+      lateM = 0;
+      isLateWaived = true;
+    }
+
+    let isEarlyWaived = false;
+    if (earlyM > 0 && earlyM <= (rules.earlyGraceMinutes || 5) && rules.waiveGraceUnderThreshold) {
+      earlyM = 0;
+      isEarlyWaived = true;
+    }
+
+    let status = detail.status || code || 'P';
+    if (isLateWaived && isEarlyWaived && (/LT|EG/i.test(status))) status = 'P';
+    else if (isLateWaived && (/LT/i.test(status))) status = earlyM > 0 ? `EG-${earlyM}` : 'P';
+    else if (isEarlyWaived && (/EG/i.test(status))) status = lateM > 0 ? `LT-${lateM}` : 'P';
+
+    return {
+      inTime: inT,
+      outTime: outT,
+      duration: detail.duration || detail.totDuration || '',
+      totDuration: detail.totDuration || detail.duration || '',
+      status: status,
+      lateMin: lateM,
+      earlyMin: earlyM,
+      otMin: otM,
+      isLateWaived,
+      isEarlyWaived,
+      isSynthesized: false
+    };
+  }
+
+  // Synthesize from raw code (e.g. LT-15, EG-20, HD, P, A, WO)
+  let lateM = 0;
+  let earlyM = 0;
+  const m1 = code.match(/LT[^\d]*(\d+)/i) || (/\bLT\b|LATE/i.test(code) ? code.match(/(\d+)/) : null);
+  if (m1) lateM = parseInt(m1[1], 10) || 0;
+  const m2 = code.match(/EG[^\d]*(\d+)/i) || (/\bEG\b|EARLY/i.test(code) ? code.match(/(\d+)/) : null);
+  if (m2) earlyM = parseInt(m2[1], 10) || 0;
+
+  let isLateWaived = false;
+  if (lateM > 0 && lateM <= (rules.lateGraceMinutes || 5) && rules.waiveGraceUnderThreshold) {
+    lateM = 0;
+    isLateWaived = true;
+  }
+  let isEarlyWaived = false;
+  if (earlyM > 0 && earlyM <= (rules.earlyGraceMinutes || 5) && rules.waiveGraceUnderThreshold) {
+    earlyM = 0;
+    isEarlyWaived = true;
+  }
+
+  let status = code || 'P';
+  if (isLateWaived && isEarlyWaived && (/LT|EG/i.test(status))) status = 'P';
+  else if (isLateWaived && (/LT/i.test(status))) status = earlyM > 0 ? `EG-${earlyM}` : 'P';
+  else if (isEarlyWaived && (/EG/i.test(status))) status = lateM > 0 ? `LT-${lateM}` : 'P';
+
+  return {
+    inTime: '',
+    outTime: '',
+    duration: '',
+    totDuration: '',
+    status: status,
+    lateMin: lateM,
+    earlyMin: earlyM,
+    otMin: 0,
+    isLateWaived,
+    isEarlyWaived,
+    isSynthesized: true
+  };
+}
+
+export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, daysInMonth = 31) {
+  if (!emp) return emp;
+  if (!emp._rawDays) {
+    emp._rawDays = JSON.parse(JSON.stringify(emp.days || {}));
+  }
+
+  const enableAtoWo = (rules && rules.enableAbsentToWo === true);
+  const maxAtoWo = (rules && typeof rules.absentToWoCount === 'number') ? Math.max(0, rules.absentToWoCount) : 0;
+
+  let effectiveLateCount = 0;
+  let effectiveLateMin = 0;
+  let effectiveEarlyCount = 0;
+  let effectiveEarlyMin = 0;
+  let presentCount = 0;
+  let seCount = 0;
+  let abCount = 0;
+  let woCount = 0;
+  let missingCount = 0;
+  let convertedAbsentCount = 0;
+  emp.autoWoDays = {};
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dStr = String(d);
+    const rawCode = emp._rawDays[dStr] || '';
+    const detail = (emp.dayDetails && emp.dayDetails[dStr]) ? emp.dayDetails[dStr] : null;
+
+    let curCode = rawCode;
+    let lateM = 0;
+    let earlyM = 0;
+
+    if (detail && typeof detail.lateMin === 'number') {
+      lateM = detail.lateMin;
+    } else {
+      const m = rawCode.match(/LT[^\d]*(\d+)/i) || (/\bLT\b|LATE/i.test(rawCode) ? rawCode.match(/(\d+)/) : null);
+      if (m) lateM = parseInt(m[1], 10);
+    }
+
+    if (detail && typeof detail.earlyMin === 'number') {
+      earlyM = detail.earlyMin;
+    } else {
+      const m = rawCode.match(/EG[^\d]*(\d+)/i) || (/\bEG\b|EARLY/i.test(rawCode) ? rawCode.match(/(\d+)/) : null);
+      if (m) earlyM = parseInt(m[1], 10);
+    }
+
+    const waiveLate = (lateM > 0 && lateM <= (rules.lateGraceMinutes || 5) && rules.waiveGraceUnderThreshold);
+    const waiveEarly = (earlyM > 0 && earlyM <= (rules.earlyGraceMinutes || 5) && rules.waiveGraceUnderThreshold);
+
+    if (waiveLate && waiveEarly) {
+      curCode = (rawCode && /LT|EG/i.test(rawCode)) ? 'P' : rawCode;
+    } else if (waiveLate) {
+      if (earlyM > 0) curCode = `EG-${earlyM}`;
+      else if (/LT/i.test(rawCode)) curCode = 'P';
+    } else if (waiveEarly) {
+      if (lateM > 0) curCode = `LT-${lateM}`;
+      else if (/EG/i.test(rawCode)) curCode = 'P';
+    } else {
+      curCode = rawCode;
+    }
+
+    const isRawAbsent = /(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP|ABSENT)/i.test(curCode);
+    if (enableAtoWo && isRawAbsent && convertedAbsentCount < maxAtoWo) {
+      convertedAbsentCount++;
+      curCode = 'WO';
+      emp.autoWoDays[dStr] = true;
+    }
+
+    if (!waiveLate && lateM > 0) {
+      effectiveLateCount++;
+      effectiveLateMin += lateM;
+    }
+    if (!waiveEarly && earlyM > 0) {
+      effectiveEarlyCount++;
+      effectiveEarlyMin += earlyM;
+    }
+
+    if (emp.days) {
+      emp.days[dStr] = curCode;
+    }
+
+    if (/(?:^|[\/\s])(P\b|LT\b|EG\b|NJ\b|FILD|FLEX)/i.test(curCode)) presentCount++;
+    if (/(?:^|[\/\s])(SE\b|SHORT)/i.test(curCode)) seCount++;
+    if (/(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP)/i.test(curCode)) abCount++;
+    if (/(?:^|[\/\s])(WO\b|SWO\b|SUN\b|OFF\b)/i.test(curCode)) woCount++;
+    if (/MP|MISS/i.test(curCode)) missingCount++;
+  }
+
+  let latCut = 0;
+  if (rules.enableLateDeduction) {
+    if (effectiveLateCount >= (rules.tier2LateCount || 6)) {
+      latCut = rules.tier2DeductionDays || 1.0;
+    } else if (effectiveLateCount >= (rules.tier1LateCount || 3)) {
+      latCut = rules.tier1DeductionDays || 0.5;
+    }
+  }
+
+  emp.late = effectiveLateCount;
+  emp.lateMin = effectiveLateMin;
+  emp.early = effectiveEarlyCount;
+  emp.earlyMin = effectiveEarlyMin;
+  emp.latCut = latCut;
+  emp.tpd = presentCount;
+  emp.se = seCount;
+  emp.ab = abCount;
+  emp.wo = woCount;
+  emp.convertedWo = convertedAbsentCount;
+  emp.missing = missingCount;
+  emp.tot = Math.max(0, presentCount + 0.5 * seCount - latCut);
+  emp.newJoiner = isEmployeeNewJoiner(emp, selectedMonthIdx, rules);
+
+  return emp;
+}
+
+export function computeDepartmentStats(departments = [], rules = {}, selectedMonthIdx = 9, daysInMonth = 31) {
+  departments.forEach(dept => {
+    (dept.employees || []).forEach(emp => {
+      recalculateEmployeeWithRules(emp, rules, selectedMonthIdx, daysInMonth);
+    });
+  });
+  return departments;
+}

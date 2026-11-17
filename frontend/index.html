@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yash Honda - Attendance & Biometric Dashboard V1</title>
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23e11d48'/><stop offset='1' stop-color='%234f46e5'/></linearGradient></defs><rect width='64' height='64' rx='15' fill='url(%23g)'/><rect x='14' y='20' width='36' height='29' rx='5' fill='none' stroke='%23fff' stroke-width='3.2'/><rect x='14' y='20' width='36' height='9' rx='5' fill='%23fff'/><line x1='24' y1='15' x2='24' y2='23' stroke='%23fff' stroke-width='3.2' stroke-linecap='round'/><line x1='40' y1='15' x2='40' y2='23' stroke='%23fff' stroke-width='3.2' stroke-linecap='round'/><path d='M22 37 l5.5 5.5 L42 28' fill='none' stroke='%23fff' stroke-width='3.8' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+  <link rel="apple-touch-icon"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='15' fill='%23e11d48'/><rect x='14' y='20' width='36' height='29' rx='5' fill='none' stroke='%23fff' stroke-width='3.2'/><path d='M22 37 l5.5 5.5 L42 28' fill='none' stroke='%23fff' stroke-width='3.8' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <!-- Core Biometric Databases -->
+  <script src="/data/seed-roster.js"></script>
+  <script src="/data/hairport-seed.js"></script>
+  <script src="/data/ceo-multi-org-data.js"></script>
+  <script>
+    (function () {
+      try {
+        var m = localStorage.getItem('yash_readability_mode') || 'standard';
+        document.documentElement.classList.remove('readability-small', 'readability-standard', 'readability-comfort', 'readability-large');
+        document.documentElement.classList.add('readability-' + m);
+      } catch (e) {
+        document.documentElement.classList.add('readability-standard');
+      }
+    })();
+  </script>
+</head>
+
+<body class="h-full bg-[#FCFDFE] dark:bg-[#07090E] text-slate-900 dark:text-slate-100 font-sans antialiased overflow-hidden select-none">
+  <div id="root" class="h-full flex flex-col"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
+
+</html>

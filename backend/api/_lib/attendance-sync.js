@@ -1,0 +1,375 @@
+// Shared PostgreSQL <-> Frontend OrgStore reconstruction & 14-day locked persistence helpers
+
+const {
+  getOrgLabel,
+  computeStatsFromDays,
+  sbSelect,
+  sbUpsert,
+  sbInsert
+} = require('./supabase');
+const {
+  formatDateIso,
+  isDateOlderThanLockWindow,
+  isMonthFullyLockedByAge,
+  mergeMonthlyAttendanceWithLocks
+} = require('./locks');
+
+const DEFAULT_ORG_KEYS = ['yashhonda', 'hairport', 'investment'];
+const DEFAULT_YEAR = 2026;
+
+function computeEmpKeyServer(emp) {
+  if (!emp) return '';
+  if (emp.empKey) return String(emp.empKey).trim();
+  if (emp.punc != null && String(emp.punc).trim() !== '') {
+    return 'punc_' + String(emp.punc).trim();
+  }
+  if (emp.sl != null && String(emp.sl).trim() !== '') {
+    return 'sl_' + String(emp.sl).trim();
+  }
+  return 'name_' + String(emp.name || '').trim().toLowerCase();
+}
+
+function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], lockRows = [] }) {
+  const store = {};
+  DEFAULT_ORG_KEYS.forEach(k => {
+    store[k] = {
+      label: getOrgLabel(k),
+      departments: [],
+      locations: null,
+      companyProfile: {}
+    };
+  });
+
+  for (const row of orgRows || []) {
+    const key = row.org_key;
+    if (!store[key]) {
+      store[key] = {
+        label: row.label || getOrgLabel(key),
+        departments: [],
+        locations: null,
+        companyProfile: {}
+      };
+    }
+    store[key].label = row.label || store[key].label;
+    store[key].locations = row.locations || null;
+    store[key].companyProfile = row.company_profile || {};
+  }
+
+  // Group monthly attendance by orgKey + empKey
+  const attMap = new Map();
+  for (const att of attRows || []) {
+    const k = `${att.org_key}::${att.emp_key}`;
+    if (!attMap.has(k)) attMap.set(k, []);
+    attMap.get(k).push(att);
+  }
+
+  // Group departments per org
+  const deptBuckets = {};
+  for (const emp of empRows || []) {
+    const orgKey = emp.org_key;
+    if (!store[orgKey]) {
+      store[orgKey] = { label: getOrgLabel(orgKey), departments: [], locations: null, companyProfile: {} };
+    }
+    if (!deptBuckets[orgKey]) deptBuckets[orgKey] = new Map();
+    const deptId = emp.dept_id || 'dept-general';
+    if (!deptBuckets[orgKey].has(deptId)) {
+      deptBuckets[orgKey].set(deptId, {
+        id: deptId,
+        name: emp.dept_name || 'GENERAL',
+        badgeColor: emp.badge_color || 'bg-indigo-600',
+        isExpanded: true,
+        employees: []
+      });
+    }
+
+    const monthlyDays = {};
+    const monthlyDayDetails = {};
+    const lockedMonths = {};
+    const empAttList = attMap.get(`${orgKey}::${emp.emp_key}`) || [];
+    for (const a of empAttList) {
+      monthlyDays[a.month_idx] = a.days || {};
+      if (a.day_details && Object.keys(a.day_details).length > 0) {
+        monthlyDayDetails[a.month_idx] = a.day_details;
+      }
+      if (a.is_locked) {
+        lockedMonths[a.month_idx] = true;
+      }
+    }
+
+    const extra = emp.extra_meta || {};
+    const empObj = {
+      sl: emp.sl || 1,
+      punc: emp.punc || '',
+      name: emp.name || '',
+      desig: emp.desig || '',
+      loc: emp.loc || 'ALL',
+      phone: emp.phone || '',
+      email: emp.email || '',
+      doj: emp.doj || '',
+      dob: emp.dob || '',
+      dobMonth: emp.dob_month || '',
+      shift: emp.shift || '',
+      source: emp.source || '',
+      emePerson: emp.eme_person || '',
+      emeContact: emp.eme_contact || '',
+      salary: Number(emp.salary || 0),
+      newJoiner: Boolean(emp.new_joiner),
+      days: {},
+      dayDetails: {},
+      monthlyDays,
+      monthlyDayDetails,
+      lockedMonths,
+      stats: { P: 0, A: 0, HD: 0, WO: 0, H: 0, L: 0 },
+      ...extra
+    };
+
+    deptBuckets[orgKey].get(deptId).employees.push(empObj);
+  }
+
+  for (const [orgKey, dMap] of Object.entries(deptBuckets)) {
+    const depts = Array.from(dMap.values());
+    depts.forEach(d => d.employees.sort((a, b) => (a.sl || 0) - (b.sl || 0)));
+    store[orgKey].departments = depts;
+  }
+
+  // Summarize lock periods per org
+  const locksByOrg = {};
+  for (const lk of lockRows || []) {
+    if (!locksByOrg[lk.org_key]) locksByOrg[lk.org_key] = [];
+    locksByOrg[lk.org_key].push({
+      lockKey: lk.lock_key,
+      year: lk.year,
+      monthIdx: lk.month_idx,
+      dayNum: lk.day_num,
+      lockDate: lk.lock_date,
+      lockedAt: lk.locked_at,
+      lockedBy: lk.locked_by,
+      reason: lk.reason
+    });
+  }
+
+  return { orgStore: store, locksByOrg };
+}
+
+function buildExplicitLockMap(lockRows = []) {
+  const byPeriod = new Map();
+  for (const lk of lockRows || []) {
+    const pKey = `${lk.year}:${lk.month_idx}`;
+    if (!byPeriod.has(pKey)) byPeriod.set(pKey, new Set());
+    if (lk.day_num != null) {
+      byPeriod.get(pKey).add(Number(lk.day_num));
+    } else {
+      // Whole-month lock
+      for (let d = 1; d <= 31; d++) byPeriod.get(pKey).add(d);
+    }
+  }
+  return byPeriod;
+}
+
+async function persistOrgMonthBatch({
+  orgKey,
+  year = DEFAULT_YEAR,
+  monthIdx,
+  departments = [],
+  locations = null,
+  companyProfile = null,
+  fileName = '',
+  mode = 'sync',
+  actor = 'Admin',
+  now = new Date()
+}) {
+  // 1. Ensure organization row exists
+  const orgRow = {
+    org_key: orgKey,
+    label: getOrgLabel(orgKey),
+    updated_at: now.toISOString()
+  };
+  if (locations !== undefined && locations !== null) orgRow.locations = locations;
+  if (companyProfile && typeof companyProfile === 'object') orgRow.company_profile = companyProfile;
+  await sbUpsert('organizations', [orgRow], 'org_key');
+
+  // 2. Load existing attendance & explicit locks for this org
+  const [existingAttRows, lockRows] = await Promise.all([
+    sbSelect('attendance_monthly', `org_key=eq.${encodeURIComponent(orgKey)}&year=eq.${Number(year)}&select=*`),
+    sbSelect('period_locks', `org_key=eq.${encodeURIComponent(orgKey)}&year=eq.${Number(year)}&select=*`)
+  ]);
+
+  const existingAttByKey = new Map();
+  for (const r of existingAttRows || []) {
+    existingAttByKey.set(`${r.emp_key}::${r.month_idx}`, r);
+  }
+  const explicitLockByPeriod = buildExplicitLockMap(lockRows);
+
+  const empUpserts = [];
+  const attUpserts = [];
+  const periodLockUpserts = [];
+  let totalLockedDaysSkipped = 0;
+  let employeesProcessed = 0;
+
+  for (const dept of departments || []) {
+    const deptId = dept.id || ('dept-' + String(dept.name || 'general').toLowerCase().replace(/[^a-z0-9]+/g, '-'));
+    const deptName = dept.name || 'GENERAL';
+    const badgeColor = dept.badgeColor || 'bg-indigo-600';
+
+    for (const emp of dept.employees || []) {
+      const empKey = computeEmpKeyServer(emp);
+      if (!empKey) continue;
+      employeesProcessed++;
+
+      empUpserts.push({
+        org_key: orgKey,
+        emp_key: empKey,
+        sl: Number(emp.sl || 1),
+        punc: String(emp.punc || ''),
+        name: String(emp.name || 'Staff'),
+        dept_id: deptId,
+        dept_name: deptName,
+        badge_color: badgeColor,
+        desig: String(emp.desig || ''),
+        loc: String(emp.loc || 'ALL'),
+        phone: String(emp.phone || ''),
+        email: String(emp.email || ''),
+        doj: String(emp.doj || ''),
+        dob: String(emp.dob || ''),
+        dob_month: String(emp.dobMonth || ''),
+        shift: String(emp.shift || ''),
+        source: String(emp.source || fileName || ''),
+        eme_person: String(emp.emePerson || ''),
+        eme_contact: String(emp.emeContact || ''),
+        salary: Number(emp.salary || 0) || 0,
+        new_joiner: Boolean(emp.newJoiner),
+        updated_at: now.toISOString()
+      });
+
+      // Persist either a targeted monthIdx or all populated months in emp.monthlyDays
+      const monthEntries = [];
+      if (monthIdx !== undefined && monthIdx !== null && Number.isInteger(Number(monthIdx))) {
+        const m = Number(monthIdx);
+        const days = (emp.monthlyDays && emp.monthlyDays[m]) || emp.days || {};
+        const details = (emp.monthlyDayDetails && emp.monthlyDayDetails[m]) || emp.dayDetails || {};
+        if (Object.keys(days).length > 0) {
+          monthEntries.push({ mIdx: m, days, details });
+        }
+      } else {
+        const mDaysObj = emp.monthlyDays || {};
+        for (const [mKey, days] of Object.entries(mDaysObj)) {
+          const m = Number(mKey);
+          if (!Number.isInteger(m) || m < 0 || m > 11) continue;
+          if (!days || Object.keys(days).length === 0) continue;
+          const details = (emp.monthlyDayDetails && emp.monthlyDayDetails[m]) || {};
+          monthEntries.push({ mIdx: m, days, details });
+        }
+      }
+
+      for (const entry of monthEntries) {
+        const existingRow = existingAttByKey.get(`${empKey}::${entry.mIdx}`) || null;
+        const explicitLocks = explicitLockByPeriod.get(`${year}:${entry.mIdx}`) || new Set();
+
+        const merged = mergeMonthlyAttendanceWithLocks({
+          year,
+          monthIdx: entry.mIdx,
+          incomingDays: entry.days,
+          incomingDetails: entry.details,
+          existingRow,
+          explicitDayLocks: explicitLocks,
+          now
+        });
+
+        totalLockedDaysSkipped += merged.lockedDaysSkipped;
+
+        attUpserts.push({
+          org_key: orgKey,
+          emp_key: empKey,
+          year: Number(year),
+          month_idx: entry.mIdx,
+          days: merged.days,
+          day_details: merged.dayDetails,
+          stats: computeStatsFromDays(merged.days),
+          is_locked: merged.isLocked,
+          locked_at: merged.isLocked ? (existingRow && existingRow.locked_at ? existingRow.locked_at : now.toISOString()) : null,
+          source_file: fileName || (existingRow && existingRow.source_file) || '',
+          updated_at: now.toISOString()
+        });
+
+        // Auto-lock any newly ingested/existing days older than 14 days
+        for (const dk of Object.keys(merged.days)) {
+          const dayNum = parseInt(dk, 10);
+          if (isNaN(dayNum) || dayNum < 1 || dayNum > 31) continue;
+          if (isDateOlderThanLockWindow(year, entry.mIdx, dayNum, now) && !explicitLocks.has(dayNum)) {
+            explicitLocks.add(dayNum);
+            explicitLockByPeriod.set(`${year}:${entry.mIdx}`, explicitLocks);
+            const dt = new Date(Date.UTC(year, entry.mIdx, dayNum));
+            periodLockUpserts.push({
+              lock_key: `${orgKey}:${year}:${entry.mIdx}:${dayNum}`,
+              org_key: orgKey,
+              year: Number(year),
+              month_idx: entry.mIdx,
+              day_num: dayNum,
+              lock_date: formatDateIso(dt),
+              locked_at: now.toISOString(),
+              locked_by: 'auto-14d-ingest',
+              reason: 'Automatic 14-day retention lock on historical attendance upload'
+            });
+          }
+        }
+
+        if (isMonthFullyLockedByAge(year, entry.mIdx, now)) {
+          const lastDay = new Date(Date.UTC(year, entry.mIdx + 1, 0));
+          periodLockUpserts.push({
+            lock_key: `${orgKey}:${year}:${entry.mIdx}:month`,
+            org_key: orgKey,
+            year: Number(year),
+            month_idx: entry.mIdx,
+            day_num: null,
+            lock_date: formatDateIso(lastDay),
+            locked_at: now.toISOString(),
+            locked_by: 'auto-14d-ingest',
+            reason: 'Monthly archival lock (>= 14 days elapsed)'
+          });
+        }
+      }
+    }
+  }
+
+  // Deduplicate period_locks by lock_key before upserting
+  const dedupLocks = Array.from(new Map(periodLockUpserts.map(x => [x.lock_key, x])).values());
+
+  if (empUpserts.length > 0) {
+    await sbUpsert('org_employees', empUpserts, 'org_key,emp_key');
+  }
+  if (attUpserts.length > 0) {
+    await sbUpsert('attendance_monthly', attUpserts, 'org_key,emp_key,year,month_idx');
+  }
+  if (dedupLocks.length > 0) {
+    await sbUpsert('period_locks', dedupLocks, 'lock_key');
+  }
+
+  if (fileName || mode === 'append' || mode === 'replace') {
+    await sbInsert('ingest_batches', [{
+      org_key: orgKey,
+      year: Number(year),
+      month_idx: Number.isInteger(Number(monthIdx)) ? Number(monthIdx) : 0,
+      mode: String(mode || 'sync'),
+      file_name: String(fileName || ''),
+      record_count: employeesProcessed,
+      locked_days_skipped: totalLockedDaysSkipped,
+      actor: String(actor || 'Admin')
+    }]);
+  }
+
+  return {
+    employeesProcessed,
+    attendanceRowsSaved: attUpserts.length,
+    locksCreated: dedupLocks.length,
+    lockedDaysSkipped: totalLockedDaysSkipped
+  };
+}
+
+module.exports = {
+  DEFAULT_ORG_KEYS,
+  DEFAULT_YEAR,
+  computeEmpKeyServer,
+  buildOrgStoreFromDbRows,
+  persistOrgMonthBatch
+};
+

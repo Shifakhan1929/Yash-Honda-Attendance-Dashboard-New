@@ -1,0 +1,22 @@
+{
+  "name": "yash-honda-attendance-suite",
+  "version": "2.0.0",
+  "private": true,
+  "type": "commonjs",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=frontend",
+    "dev:backend": "npm run start --workspace=backend",
+    "dev:full": "node scripts/dev-full.js",
+    "build": "node scripts/build.js",
+    "preview": "npm run preview --workspace=frontend",
+    "test": "node tests/comprehensive_parity_test.mjs",
+    "verify": "node tests/comprehensive_parity_test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

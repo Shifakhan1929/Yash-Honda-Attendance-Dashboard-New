@@ -1,0 +1,77 @@
+const http = require('http');
+const { URL } = require('url');
+const fs = require('fs');
+const path = require('path');
+
+// Load environment variables if .env.local or .env exists
+try {
+  const envFiles = [
+    path.resolve(__dirname, '../.env.local'),
+    path.resolve(__dirname, '../.env')
+  ];
+  for (const envPath of envFiles) {
+    if (fs.existsSync(envPath)) {
+      const lines = fs.readFileSync(envPath, 'utf8').split('\n');
+      for (const line of lines) {
+        const match = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
+        if (match && !match[1].startsWith('#')) {
+          const key = match[1];
+          let val = (match[2] || '').trim();
+          if (val.startsWith('"') && val.endsWith('"')) val = val.slice(1, -1);
+          if (process.env[key] === undefined) process.env[key] = val;
+        }
+      }
+    }
+  }
+} catch (e) {
+  // ignore
+}
+
+const routes = {
+  '/api/health': require('./api/health'),
+  '/api/state': require('./api/state'),
+  '/api/ingest': require('./api/ingest'),
+  '/api/cron/lock-periods': require('./api/cron/lock-periods'),
+  '/api/users/reset-password': require('./api/users/reset-password')
+};
+
+const server = http.createServer(async (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-api-key');
+
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204;
+    return res.end();
+  }
+
+  const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost:3001'}`);
+  const pathname = parsedUrl.pathname.replace(/\/+$/, '') || '/';
+
+  req.query = Object.fromEntries(parsedUrl.searchParams.entries());
+
+  const handler = routes[pathname];
+  if (handler) {
+    try {
+      await handler(req, res);
+    } catch (err) {
+      console.error(`[backend-dev-server] Handler error on ${pathname}:`, err);
+      if (!res.headersSent) {
+        res.statusCode = 500;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ ok: false, error: err.message }));
+      }
+    }
+  } else {
+    res.statusCode = 404;
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ ok: false, error: `Route not found: ${pathname}` }));
+  }
+});
+
+const PORT = Number(process.env.PORT) || 3001;
+server.listen(PORT, () => {
+  console.log(`[backend-dev-server] Yash Honda Backend API listening on http://localhost:${PORT}`);
+});
+
+module.exports = server;

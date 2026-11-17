@@ -1,0 +1,342 @@
+// Core Enterprise OrgStore Context (Multi-Org, Multi-Facility & Roster Engine)
+
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  ORG_STORE_KEY,
+  ORG_SEL_KEY,
+  SELECTED_MONTH_KEY,
+  ACTIVE_MONTH_IDX,
+  ACTIVE_DAY_IN_MONTH,
+  CURRENT_YEAR,
+  MONTHS,
+  MASTER_OVERRIDES_KEY
+} from '../utils/constants';
+import { fetchState, postState } from '../api/apiClient';
+import { recalculateEmployeeWithRules } from '../utils/attendanceCalculations';
+import { useRules } from './RulesContext';
+import { getEmployeeKey } from '../utils/dateHelpers';
+
+const OrgStoreContext = createContext(null);
+
+function getDefaultOrgStore() {
+  const yashDepts = (typeof window !== 'undefined' && window.DEFAULT_YASH_DEPARTMENTS)
+    ? JSON.parse(JSON.stringify(window.DEFAULT_YASH_DEPARTMENTS))
+    : [];
+  const hairportDepts = (typeof window !== 'undefined' && window.DEFAULT_HAIRPORT_DEPARTMENTS)
+    ? JSON.parse(JSON.stringify(window.DEFAULT_HAIRPORT_DEPARTMENTS))
+    : [];
+  return {
+    yashhonda: { departments: yashDepts, locations: null, companyProfile: {} },
+    hairport: { departments: hairportDepts, locations: null, companyProfile: {} },
+    investment: { departments: [], locations: null, companyProfile: {} }
+  };
+}
+
+function loadInitialOrgStore() {
+  try {
+    let raw = localStorage.getItem(ORG_STORE_KEY);
+    if (!raw) {
+      raw = localStorage.getItem('yashAttSuite.v4.orgs') || localStorage.getItem('yashAttSuite.v3.orgs');
+    }
+    if (raw) {
+      const p = JSON.parse(raw);
+      const def = getDefaultOrgStore();
+      Object.keys(def).forEach(k => {
+        if (!p[k] || !p[k].departments || p[k].departments.length === 0) {
+          p[k] = def[k];
+        }
+      });
+      return p;
+    }
+  } catch (e) {
+    console.warn('Failed to load org store from localStorage:', e);
+  }
+  return getDefaultOrgStore();
+}
+
+function determineInitialMonthIdx() {
+  try {
+    const saved = localStorage.getItem(SELECTED_MONTH_KEY);
+    if (saved !== null && saved !== '') {
+      const idx = parseInt(saved, 10);
+      if (!isNaN(idx) && idx >= 0 && idx < 12) return idx;
+    }
+  } catch (e) {}
+
+  const testDepts = (typeof window !== 'undefined' && window.DEFAULT_YASH_DEPARTMENTS) ? window.DEFAULT_YASH_DEPARTMENTS : [];
+  const hasActiveData = testDepts.some(d => (d.employees || []).some(e => e.monthlyDays && (e.monthlyDays[ACTIVE_MONTH_IDX] || e.monthlyDays[String(ACTIVE_MONTH_IDX)])));
+  if (hasActiveData) return ACTIVE_MONTH_IDX;
+
+  for (let m = ACTIVE_MONTH_IDX; m >= 0; m--) {
+    if (testDepts.some(d => (d.employees || []).some(e => e.monthlyDays && (e.monthlyDays[m] || e.monthlyDays[String(m)])))) {
+      return m;
+    }
+  }
+  return ACTIVE_MONTH_IDX;
+}
+
+export function OrgStoreProvider({ children }) {
+  const { rules } = useRules();
+
+  const [orgStore, setOrgStore] = useState(loadInitialOrgStore);
+  const [currentOrgKey, setCurrentOrgKey] = useState(() => {
+    try {
+      const saved = localStorage.getItem(ORG_SEL_KEY);
+      if (saved && (saved === 'yashhonda' || saved === 'hairport' || saved === 'investment')) return saved;
+    } catch {}
+    return 'yashhonda';
+  });
+
+  const [selectedMonthIdx, setSelectedMonthIdx] = useState(determineInitialMonthIdx);
+  const [currentActiveDay, setCurrentActiveDay] = useState(ACTIVE_DAY_IN_MONTH);
+  const [currentSuiteView, setCurrentSuiteView] = useState('executive-muster'); // 'executive-muster' | 'muster-matrix' | 'ceo-bento' | 'admin-panel' | 'employee-portal'
+  const [currentAdminTab, setCurrentAdminTab] = useState('master');
+  const [cloudSyncState, setCloudSyncState] = useState({
+    dbConfigured: false,
+    lockPolicyDays: 14,
+    lockCutoffDate: '',
+    locksByOrg: {},
+    hydrated: false,
+    syncing: false
+  });
+
+  // Sync to window.orgStore for iframe backwards compatibility
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.orgStore = orgStore;
+    }
+  }, [orgStore]);
+
+  // Persist orgStore to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(ORG_STORE_KEY, JSON.stringify(orgStore));
+    } catch (e) {
+      console.warn('LocalStorage save warning:', e);
+    }
+  }, [orgStore]);
+
+  // Persist active org key
+  useEffect(() => {
+    try {
+      localStorage.setItem(ORG_SEL_KEY, currentOrgKey);
+    } catch {}
+  }, [currentOrgKey]);
+
+  // Persist selected month
+  useEffect(() => {
+    try {
+      localStorage.setItem(SELECTED_MONTH_KEY, String(selectedMonthIdx));
+    } catch {}
+  }, [selectedMonthIdx]);
+
+  // Initial cloud state hydration
+  useEffect(() => {
+    let isMounted = true;
+    fetchState().then(data => {
+      if (!isMounted || !data || !data.ok) return;
+      setCloudSyncState(prev => ({
+        ...prev,
+        dbConfigured: Boolean(data.dbConfigured),
+        lockPolicyDays: data.lockPolicyDays || 14,
+        lockCutoffDate: data.lockCutoffDate || '',
+        locksByOrg: data.locksByOrg || {},
+        hydrated: true
+      }));
+
+      if (data.dbConfigured && data.hasAnyRecords && data.orgStore) {
+        setOrgStore(prev => {
+          const merged = { ...prev };
+          Object.keys(data.orgStore).forEach(k => {
+            if (data.orgStore[k] && Array.isArray(data.orgStore[k].departments) && data.orgStore[k].departments.length > 0) {
+              merged[k] = data.orgStore[k];
+            }
+          });
+          return merged;
+        });
+      }
+    });
+    return () => { isMounted = false; };
+  }, []);
+
+  // Debounced cloud persistence
+  const scheduleCloudSync = useCallback((storeToSync) => {
+    if (!cloudSyncState.dbConfigured) return;
+    const timer = setTimeout(() => {
+      postState({
+        year: CURRENT_YEAR,
+        orgStore: storeToSync,
+        actor: 'Admin',
+        auditAction: 'UI State Change'
+      });
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [cloudSyncState.dbConfigured]);
+
+  const switchOrg = useCallback((orgKey) => {
+    if (orgStore[orgKey]) {
+      setCurrentOrgKey(orgKey);
+    }
+  }, [orgStore]);
+
+  const switchMonth = useCallback((monthIdx) => {
+    const idx = Number(monthIdx);
+    if (idx >= 0 && idx < 12) {
+      setSelectedMonthIdx(idx);
+    }
+  }, []);
+
+  const switchView = useCallback((view, subTab) => {
+    setCurrentSuiteView(view);
+    if (subTab) setCurrentAdminTab(subTab);
+  }, []);
+
+  const switchAdminTab = useCallback((tab) => {
+    setCurrentAdminTab(tab);
+  }, []);
+
+  // Active departments for current org with rules recalculated
+  const activeDepartments = useMemo(() => {
+    const org = orgStore[currentOrgKey] || { departments: [] };
+    const rawDepts = org.departments || [];
+    const daysInMonth = (MONTHS[selectedMonthIdx] && MONTHS[selectedMonthIdx].days) || 31;
+    const mStr = String(selectedMonthIdx);
+
+    // Deep clone and sync month-scoped days
+    return rawDepts.map(dept => {
+      const clonedDept = { ...dept, employees: [] };
+      clonedDept.employees = (dept.employees || []).map(rawEmp => {
+        const emp = { ...rawEmp };
+        if (emp.monthlyDays && (emp.monthlyDays[mStr] !== undefined || emp.monthlyDays[selectedMonthIdx] !== undefined)) {
+          emp.days = { ...(emp.monthlyDays[mStr] || emp.monthlyDays[selectedMonthIdx] || {}) };
+          emp.dayDetails = { ...(emp.monthlyDayDetails && (emp.monthlyDayDetails[mStr] || emp.monthlyDayDetails[selectedMonthIdx]) || {}) };
+          const s = emp.monthlyStats && (emp.monthlyStats[mStr] || emp.monthlyStats[selectedMonthIdx]);
+          if (s) {
+            emp.late = s.late || 0;
+            emp.early = s.early || 0;
+            emp.ab = s.ab || 0;
+            emp.missing = s.missing || 0;
+            emp.ot = s.ot || 0;
+            emp.lateMin = s.lateMin || 0;
+            emp.tot = s.tot || 0;
+          }
+        } else {
+          emp.days = { ...(emp.days || {}) };
+          emp.dayDetails = { ...(emp.dayDetails || {}) };
+        }
+        return recalculateEmployeeWithRules(emp, rules, selectedMonthIdx, daysInMonth);
+      });
+      return clonedDept;
+    });
+  }, [orgStore, currentOrgKey, selectedMonthIdx, rules]);
+
+  // Flat list of all employees in current org
+  const allRosterEmployees = useMemo(() => {
+    const list = [];
+    activeDepartments.forEach(d => {
+      (d.employees || []).forEach(e => {
+        list.push({ ...e, _deptName: d.name, _deptId: d.id, _deptBadge: d.badgeColor });
+      });
+    });
+    return list;
+  }, [activeDepartments]);
+
+  // Update a single employee day punch
+  const updateCellPunch = useCallback((empKey, dayNum, newCode) => {
+    setOrgStore(prev => {
+      const copy = JSON.parse(JSON.stringify(prev));
+      const org = copy[currentOrgKey];
+      if (!org || !org.departments) return prev;
+      const mStr = String(selectedMonthIdx);
+
+      let found = false;
+      org.departments.forEach(dept => {
+        (dept.employees || []).forEach(emp => {
+          const k = getEmployeeKey(emp);
+          if (k === empKey || String(emp.punc) === String(empKey)) {
+            if (!emp.days) emp.days = {};
+            emp.days[String(dayNum)] = newCode;
+            if (!emp.monthlyDays) emp.monthlyDays = {};
+            if (!emp.monthlyDays[mStr]) emp.monthlyDays[mStr] = {};
+            emp.monthlyDays[mStr][String(dayNum)] = newCode;
+            found = true;
+          }
+        });
+      });
+
+      if (found) {
+        scheduleCloudSync(copy);
+        return copy;
+      }
+      return prev;
+    });
+  }, [currentOrgKey, selectedMonthIdx, scheduleCloudSync]);
+
+  // Update employee master metadata
+  const updateEmployeeMaster = useCallback((empKey, updatedFields) => {
+    setOrgStore(prev => {
+      const copy = JSON.parse(JSON.stringify(prev));
+      const org = copy[currentOrgKey];
+      if (!org || !org.departments) return prev;
+
+      org.departments.forEach(dept => {
+        (dept.employees || []).forEach(emp => {
+          const k = getEmployeeKey(emp);
+          if (k === empKey || String(emp.punc) === String(empKey)) {
+            Object.assign(emp, updatedFields);
+          }
+        });
+      });
+
+      scheduleCloudSync(copy);
+      return copy;
+    });
+  }, [currentOrgKey, scheduleCloudSync]);
+
+  // Toggle department expanded/collapsed
+  const toggleDepartment = useCallback((deptId) => {
+    setOrgStore(prev => {
+      const copy = { ...prev };
+      const org = copy[currentOrgKey];
+      if (!org) return prev;
+      org.departments = (org.departments || []).map(d => {
+        if (d.id === deptId) {
+          return { ...d, isExpanded: !d.isExpanded };
+        }
+        return d;
+      });
+      return copy;
+    });
+  }, [currentOrgKey]);
+
+  return (
+    <OrgStoreContext.Provider
+      value={{
+        orgStore,
+        setOrgStore,
+        currentOrgKey,
+        selectedMonthIdx,
+        currentActiveDay,
+        setCurrentActiveDay,
+        currentSuiteView,
+        currentAdminTab,
+        cloudSyncState,
+        activeDepartments,
+        allRosterEmployees,
+        switchOrg,
+        switchMonth,
+        switchView,
+        switchAdminTab,
+        updateCellPunch,
+        updateEmployeeMaster,
+        toggleDepartment
+      }}
+    >
+      {children}
+    </OrgStoreContext.Provider>
+  );
+}
+
+export function useOrgStore() {
+  return useContext(OrgStoreContext);
+}
