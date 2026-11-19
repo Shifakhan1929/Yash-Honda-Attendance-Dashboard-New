@@ -1,11 +1,36 @@
 // Attendance Calculation & Rules Engine matching dashboard-v1.html verbatim
 
 import { isEmployeeNewJoiner } from './dateHelpers.js';
+import { CURRENT_YEAR } from './constants.js';
 
-export function getEmployeeDayBiometric(emp, dayNum, rules = {}) {
+export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext = null) {
   const dStr = String(dayNum);
+  const dNum = parseInt(dayNum, 10);
   const code = (emp && emp.days && emp.days[dStr]) ? String(emp.days[dStr]).trim() : '';
   const detail = (emp && emp.dayDetails && emp.dayDetails[dStr]) ? emp.dayDetails[dStr] : null;
+
+  // Resolve whether this day is a Sunday (calendar-aware)
+  let isSunday = false;
+  if (typeof calendarContext === 'boolean') {
+    isSunday = calendarContext;
+  } else if (calendarContext && typeof calendarContext === 'object') {
+    if (typeof calendarContext.isSunday === 'boolean') {
+      isSunday = calendarContext.isSunday;
+    } else if (Array.isArray(calendarContext.sundays)) {
+      isSunday = calendarContext.sundays.includes(dNum);
+    } else if (typeof calendarContext.monthIdx === 'number') {
+      const yr = calendarContext.year || CURRENT_YEAR;
+      isSunday = new Date(yr, calendarContext.monthIdx, dNum).getDay() === 0;
+    }
+  } else if (emp && typeof emp._monthIdx === 'number') {
+    const yr = emp._year || CURRENT_YEAR;
+    isSunday = new Date(yr, emp._monthIdx, dNum).getDay() === 0;
+  } else if (rules && typeof rules.monthIdx === 'number') {
+    const yr = rules.year || CURRENT_YEAR;
+    isSunday = new Date(yr, rules.monthIdx, dNum).getDay() === 0;
+  }
+
+  const defaultStatus = isSunday ? 'WO' : 'P';
 
   if (detail && (detail.inTime || detail.outTime || detail.lateMin || detail.earlyMin || detail.status)) {
     const inT = detail.inTime || '';
@@ -26,7 +51,7 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}) {
       isEarlyWaived = true;
     }
 
-    let status = detail.status || code || 'P';
+    let status = detail.status || code || defaultStatus;
     if (isLateWaived && isEarlyWaived && (/LT|EG/i.test(status))) status = 'P';
     else if (isLateWaived && (/LT/i.test(status))) status = earlyM > 0 ? `EG-${earlyM}` : 'P';
     else if (isEarlyWaived && (/EG/i.test(status))) status = lateM > 0 ? `LT-${lateM}` : 'P';
@@ -65,7 +90,7 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}) {
     isEarlyWaived = true;
   }
 
-  let status = code || 'P';
+  let status = code || defaultStatus;
   if (isLateWaived && isEarlyWaived && (/LT|EG/i.test(status))) status = 'P';
   else if (isLateWaived && (/LT/i.test(status))) status = earlyM > 0 ? `EG-${earlyM}` : 'P';
   else if (isEarlyWaived && (/EG/i.test(status))) status = lateM > 0 ? `LT-${lateM}` : 'P';

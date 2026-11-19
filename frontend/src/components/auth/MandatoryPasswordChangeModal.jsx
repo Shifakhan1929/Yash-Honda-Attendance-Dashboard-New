@@ -1,4 +1,5 @@
-// Mandatory First-Login Password Change Modal matching dashboard-v1.html lines 20025-20110
+// Mandatory First-Login Password Change Modal
+// Enforces mandatory credential rotation when must_change_password = true
 
 import React, { useState } from 'react';
 import { useModal } from '../../context/ModalContext';
@@ -6,83 +7,176 @@ import { useAuth } from '../../context/AuthContext';
 
 export default function MandatoryPasswordChangeModal() {
   const { activeModal, closeModal, toast } = useModal();
-  const { currentUser, setCurrentUser, setProvisionedUsers } = useAuth();
-  const isOpen = activeModal?.id === 'mandatoryPasswordChangeModal';
+  const { currentUser, mustChangePassword, changeUserPassword } = useAuth();
 
+  const isExplicitlyOpen = activeModal?.id === 'mandatoryPasswordChangeModal';
+  const isEnforced = Boolean(mustChangePassword);
+
+  const isOpen = isExplicitlyOpen || isEnforced;
+
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setErrorMessage('');
+
     if (!newPassword || newPassword.length < 6) {
-      toast('Password must be at least 6 characters long', 'error');
+      setErrorMessage('New password must be at least 6 characters long.');
+      toast('New password must be at least 6 characters long.', 'error');
       return;
     }
+
     if (newPassword !== confirmPassword) {
-      toast('Passwords do not match', 'error');
+      setErrorMessage('Passwords do not match.');
+      toast('Passwords do not match.', 'error');
       return;
     }
 
-    if (currentUser) {
-      const updated = { ...currentUser, password: newPassword, mustChangePassword: false };
-      setCurrentUser(updated);
-      if (setProvisionedUsers) {
-        setProvisionedUsers(prev => prev.map(u => u.phone === updated.phone ? updated : u));
-      }
+    if (newPassword === currentPassword) {
+      setErrorMessage('New password must be different from your current/temporary password.');
+      toast('New password must be different from current password.', 'error');
+      return;
     }
 
-    toast('Password successfully updated!', 'success');
-    closeModal();
+    setIsSubmitting(true);
+
+    try {
+      const result = await changeUserPassword(currentPassword, newPassword);
+
+      if (!result.success) {
+        setErrorMessage(result.message || 'Password update failed.');
+        toast(result.message || 'Password update failed.', 'error');
+      } else {
+        toast('Password updated successfully! Welcome to your dashboard.', 'success');
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+        if (isExplicitlyOpen) {
+          closeModal();
+        }
+      }
+    } catch (err) {
+      setErrorMessage(err.message || 'Network error occurred during password update.');
+      toast('Network error during password update.', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <div id="mandatoryPasswordChangeModal" className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md">
+    <div
+      id="mandatoryPasswordChangeModal"
+      className="fixed inset-0 z-[999999] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md select-none"
+    >
       <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden p-6 space-y-4 animate-popover">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center text-lg font-bold">
             <i className="fa-solid fa-key"></i>
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">Security Requirement: Set New Password</h3>
-            <p className="text-[11px] text-slate-400">Please choose a secure personal password for your account</p>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              {isEnforced ? 'Mandatory Security Requirement: Set Password' : 'Change Account Password'}
+            </h3>
+            <p className="text-[11px] text-slate-400">
+              {isEnforced
+                ? `Welcome, ${currentUser?.name || 'Staff Member'}! Please set a secure password to unlock your account.`
+                : 'Choose a strong password with at least 6 characters.'}
+            </p>
           </div>
         </div>
 
+        {errorMessage && (
+          <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
+            <i className="fa-solid fa-circle-exclamation text-xs"></i>
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           <div>
-            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">New Password (min 6 characters)</label>
+            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Current / Temporary Password
+            </label>
+            <input
+              type="password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Enter current or temporary password"
+              disabled={isSubmitting}
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+          </div>
+
+          <div>
+            <div className="flex justify-between items-center mb-1">
+              <label className="block font-bold text-slate-700 dark:text-slate-300">
+                New Password (min 6 characters)
+              </label>
+              <span className="text-[10px] text-slate-400 font-mono">Min 6 chars</span>
+            </div>
             <input
               type="password"
               required
               minLength={6}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none"
+              placeholder="Enter new secure password"
+              disabled={isSubmitting}
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
             />
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Confirm New Password</label>
+            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Confirm New Password
+            </label>
             <input
               type="password"
               required
               minLength={6}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none"
+              placeholder="Re-type new password"
+              disabled={isSubmitting}
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
             />
           </div>
 
-          <button
-            type="submit"
-            className="w-full py-2.5 rounded-xl bg-slate-950 dark:bg-white text-white dark:text-slate-900 font-bold text-xs shadow-md transition cursor-pointer mt-2"
-          >
-            Update Password &amp; Continue
-          </button>
+          <div className="pt-2 flex items-center gap-2">
+            {!isEnforced && (
+              <button
+                type="button"
+                onClick={closeModal}
+                disabled={isSubmitting}
+                className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-300 font-bold text-xs transition cursor-pointer"
+              >
+                Cancel
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className={`flex-1 py-2.5 rounded-xl bg-slate-950 dark:bg-white text-white dark:text-slate-900 font-bold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                isSubmitting ? 'opacity-50 cursor-not-allowed' : ''
+              }`}
+            >
+              {isSubmitting ? (
+                <>
+                  <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                  <span>Updating Password…</span>
+                </>
+              ) : (
+                <span>Update Password &amp; Unlock</span>
+              )}
+            </button>
+          </div>
         </form>
       </div>
     </div>

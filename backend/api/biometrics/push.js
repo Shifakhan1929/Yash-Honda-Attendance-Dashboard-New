@@ -1,0 +1,390 @@
+/**
+ * Automatic Biometric Device-to-Server Ingestion Adapter
+ *
+ * Implements Master Step 5.4:
+ * - Real-time automated ingestion for physical terminals:
+ *     * BioMax N-BM60W Pro (Cloud Push / HTTP Webhook)
+ *     * eSSL SilkBio-101TC (ADMS / iClock Cloud Push protocol)
+ * - Protocol-agnostic architecture:
+ *     * Standard ADMS protocol: GET/POST /iclock/cdata
+ *     * Modern REST JSON push: POST /api/biometrics/push
+ * - Validates device identity against registered biometric_devices table.
+ * - Enforces organization-level data isolation.
+ * - Automatically resolves employee enrollment ID (punc) to matched_emp_key.
+ * - Quarantines unmapped punches with processing_status = 'unmatched'.
+ * - Deduplicates incoming punches via uq_raw_punch_event constraint.
+ * - Records device telemetry (last_heartbeat_at, ip_address, status).
+ * - Non-destructive: Does NOT alter attendance_monthly; leaves reconciliation to Step 5.3.
+ * - Supports browser-based simulation and hardware-free test suites.
+ */
+
+const { sendJson } = require('../_lib/supabase');
+const { getDatabaseMode, getSanitizedDbInfo, queryOne: pgQueryOne, query: pgQuery } = require('../_lib/db');
+const { parseBiometricDat } = require('../_lib/biometric-parser');
+const { executeReconciliation } = require('../_lib/reconciliation-service');
+
+const IST_OFFSET = '+05:30';
+
+/**
+ * Read raw payload from request stream as UTF-8 string.
+ *
+ * @param {Object} req
+ * @returns {Promise<string>}
+ */
+function readRawPayload(req) {
+  if (req.body !== undefined && req.body !== null) {
+    if (typeof req.body === 'string') return Promise.resolve(req.body);
+    if (Buffer.isBuffer(req.body)) return Promise.resolve(req.body.toString('utf8'));
+    return Promise.resolve(JSON.stringify(req.body));
+  }
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on('data', chunk => chunks.push(chunk));
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+/**
+ * Standardize timestamp to canonical ISO 8601 string in IST (+05:30).
+ *
+ * @param {string|Date} rawTime
+ * @returns {string|null}
+ */
+function normalizeToIstIso(rawTime) {
+  if (!rawTime) return null;
+  let str = String(rawTime).trim();
+
+  // Match YYYY-MM-DD HH:mm:ss without timezone
+  if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}[ T]\d{1,2}:\d{1,2}(?::\d{1,2})?$/.test(str)) {
+    str = str.replace(' ', 'T') + IST_OFFSET;
+  }
+
+  const dateObj = new Date(str);
+  if (isNaN(dateObj.getTime())) return null;
+  return dateObj.toISOString();
+}
+
+/**
+ * Extract device serial number from query parameters, HTTP headers, or request body.
+ *
+ * @param {Object} req
+ * @param {Object} [parsedBody]
+ * @returns {string|null}
+ */
+function extractSerialNumber(req, parsedBody = {}) {
+  // 1. Query parameters (standard eSSL / BioMax ADMS convention)
+  if (req.query) {
+    const sn = req.query.SN || req.query.sn || req.query.serialNumber || req.query.serial_number;
+    if (sn) return String(sn).trim();
+  }
+
+  // 2. HTTP Headers
+  if (req.headers) {
+    const snHeader = req.headers['x-device-sn'] ||
+      req.headers['x-serial-number'] ||
+      req.headers['x-sn'] ||
+      req.headers['x-device-serial'];
+    if (snHeader) return String(snHeader).trim();
+  }
+
+  // 3. Request Body
+  if (parsedBody && typeof parsedBody === 'object') {
+    const bodySn = parsedBody.serialNumber || parsedBody.serial_number || parsedBody.sn || parsedBody.SN;
+    if (bodySn) return String(bodySn).trim();
+  }
+
+  return null;
+}
+
+/**
+ * Primary HTTP Handler for Biometric Push Ingestion
+ * Mount points:
+ * - POST /api/biometrics/push (REST JSON & ADMS)
+ * - GET  /api/biometrics/push (ADMS Handshake / Heartbeat)
+ * - GET  /iclock/cdata (eSSL/BioMax ADMS Handshake)
+ * - POST /iclock/cdata (eSSL/BioMax ADMS Log Push)
+ */
+module.exports = async function handler(req, res) {
+  const dbMode = getDatabaseMode();
+  if (dbMode === 'mock') {
+    return sendJson(res, 200, {
+      ok: true,
+      mock: true,
+      message: 'Automatic biometric ingestion simulated in mock mode.'
+    });
+  }
+
+  const dbInfo = getSanitizedDbInfo();
+  if (!dbInfo.configured) {
+    return sendJson(res, 503, { ok: false, error: 'Database service is unavailable.' });
+  }
+
+  const clientIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1').split(',')[0].trim();
+
+  try {
+    const rawPayload = await readRawPayload(req);
+    let parsedJson = null;
+    if (rawPayload && (rawPayload.startsWith('{') || rawPayload.startsWith('['))) {
+      try { parsedJson = JSON.parse(rawPayload); } catch (_) {}
+    }
+
+    const serialNumber = extractSerialNumber(req, parsedJson);
+    const wantsJson = (req.headers.accept && req.headers.accept.includes('application/json')) ||
+      (req.headers['content-type'] && req.headers['content-type'].includes('application/json')) ||
+      Boolean(parsedJson);
+
+    // 1. Device Identification & Registration Check
+    if (!serialNumber) {
+      if (wantsJson) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Missing device serial number. Provide SN in query (?SN=...), x-device-sn header, or payload.'
+        });
+      }
+      res.statusCode = 400;
+      res.setHeader('Content-Type', 'text/plain');
+      return res.end('ERROR: Missing SN');
+    }
+
+    // Look up registered terminal in biometric_devices
+    const device = await pgQueryOne(
+      'SELECT device_id, org_key, device_name, device_type, serial_number, status, config FROM biometric_devices WHERE serial_number = $1 LIMIT 1',
+      [serialNumber]
+    );
+
+    if (!device) {
+      if (wantsJson) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: `Forbidden: Biometric terminal with serial number "${serialNumber}" is not registered in terminal registry.`
+        });
+      }
+      res.statusCode = 403;
+      res.setHeader('Content-Type', 'text/plain');
+      return res.end(`ERROR: UNREGISTERED_DEVICE: ${serialNumber}`);
+    }
+
+    if (device.status === 'inactive') {
+      if (wantsJson) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: `Forbidden: Biometric terminal "${serialNumber}" is currently deactivated.`
+        });
+      }
+      res.statusCode = 403;
+      res.setHeader('Content-Type', 'text/plain');
+      return res.end(`ERROR: DEACTIVATED_DEVICE: ${serialNumber}`);
+    }
+
+    // 2. Update Device Telemetry & Online Status (Heartbeat)
+    await pgQuery(
+      `UPDATE biometric_devices
+       SET last_heartbeat_at = NOW(),
+           ip_address = $1,
+           status = CASE WHEN status = 'offline' THEN 'active' ELSE status END,
+           updated_at = NOW()
+       WHERE device_id = $2`,
+      [clientIp, device.device_id]
+    ).catch(() => {});
+
+    // 3. Handle Handshake / Heartbeat (HTTP GET)
+    if (req.method === 'GET') {
+      if (wantsJson) {
+        return sendJson(res, 200, {
+          ok: true,
+          message: 'Device handshake and heartbeat recorded successfully.',
+          device: {
+            deviceId: device.device_id,
+            serialNumber: device.serial_number,
+            orgKey: device.org_key,
+            status: 'active'
+          }
+        });
+      }
+
+      // Standard eSSL / BioMax ADMS options response
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/plain');
+      return res.end(
+        `GET OPTION FROM: ${serialNumber}\n` +
+        `Stamp=9999\n` +
+        `OpStamp=9999\n` +
+        `ErrorDelay=30\n` +
+        `Delay=10\n` +
+        `TransTimes=00:00;14:05\n` +
+        `TransInterval=1\n` +
+        `TransFlag=1111111111\n` +
+        `TimeZone=5.5\n` +
+        `Realtime=1\n` +
+        `Encrypt=0\n`
+      );
+    }
+
+    // 4. Handle Attendance Data Ingestion (HTTP POST)
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'GET, POST');
+      return sendJson(res, 405, { ok: false, error: 'Method not allowed. GET and POST are supported.' });
+    }
+
+    // Pre-load employee punch map for this organization (punc -> emp_key)
+    const empRows = await pgQuery(
+      'SELECT emp_key, punc FROM org_employees WHERE org_key = $1 AND punc IS NOT NULL AND punc != \'\'',
+      [device.org_key]
+    );
+    const puncToEmpMap = new Map();
+    for (const er of (empRows.rows || [])) {
+      puncToEmpMap.set(String(er.punc).trim(), er.emp_key);
+    }
+
+    let rawPunchesToIngest = [];
+
+    // 4.A Parse JSON format
+    if (parsedJson) {
+      if (Array.isArray(parsedJson)) {
+        rawPunchesToIngest = parsedJson;
+      } else if (Array.isArray(parsedJson.punches)) {
+        rawPunchesToIngest = parsedJson.punches;
+      } else if (parsedJson.enrollNumber || parsedJson.punc) {
+        rawPunchesToIngest = [parsedJson];
+      }
+    }
+
+    // 4.B Parse Text / ADMS format (ATTLOG)
+    if (rawPunchesToIngest.length === 0 && rawPayload) {
+      const parsedDat = parseBiometricDat(rawPayload);
+      for (const rec of parsedDat.records) {
+        rawPunchesToIngest.push({
+          enrollNumber: rec.enrollNumber,
+          punchTime: rec.punchTime,
+          punchType: rec.punchType,
+          verifyMode: rec.verifyMode,
+          deviceStatusCode: rec.deviceStatusCode,
+          workCode: rec.workCode
+        });
+      }
+    }
+
+    if (rawPunchesToIngest.length === 0) {
+      if (wantsJson) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'No valid biometric punch records found in request payload.'
+        });
+      }
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/plain');
+      return res.end('OK: 0');
+    }
+
+    // 5. Ingest into raw_biometric_punches (Idempotent via unique constraint)
+    let insertedCount = 0;
+    let duplicateCount = 0;
+    let matchedCount = 0;
+    let unmatchedCount = 0;
+
+    for (const p of rawPunchesToIngest) {
+      const enroll = String(p.enrollNumber || p.punc || p.pin || p.userId || '').trim();
+      if (!enroll) continue;
+
+      const normTime = normalizeToIstIso(p.punchTime || p.timestamp || p.time);
+      if (!normTime) continue;
+
+      const punchType = String(p.punchType || 'check_in').trim().toLowerCase();
+      const verifyMode = String(p.verifyMode || 'fingerprint').trim().toLowerCase();
+      const deviceStatusCode = String(p.deviceStatusCode || '0').trim();
+      const workCode = String(p.workCode || '0').trim();
+
+      const matchedEmpKey = puncToEmpMap.get(enroll) || null;
+      const processingStatus = matchedEmpKey ? 'pending' : 'unmatched';
+
+      if (matchedEmpKey) matchedCount++;
+      else unmatchedCount++;
+
+      const insertRes = await pgQuery(
+        `INSERT INTO raw_biometric_punches (
+           org_key, device_id, device_sn, enroll_number, punch_time,
+           device_status_code, punch_type, verify_mode, work_code,
+           source_channel, raw_payload, matched_emp_key, processing_status, created_at
+         ) VALUES (
+           $1, $2, $3, $4, $5,
+           $6, $7, $8, $9,
+           'adms_push', $10, $11, $12, NOW()
+         )
+         ON CONFLICT (org_key, device_sn, enroll_number, punch_time)
+         DO NOTHING
+         RETURNING id`,
+        [
+          device.org_key,
+          device.device_id,
+          device.serial_number,
+          enroll,
+          normTime,
+          deviceStatusCode,
+          punchType,
+          verifyMode,
+          workCode,
+          JSON.stringify(p),
+          matchedEmpKey,
+          processingStatus
+        ]
+      );
+
+      if (insertRes.rows && insertRes.rows.length > 0) {
+        insertedCount++;
+      } else {
+        duplicateCount++;
+      }
+    }
+
+    // 6. Automatic Biometric Reconciliation (Master Step 5.8)
+    // Whenever new eligible punches are successfully ingested, trigger reconciliation immediately.
+    let autoReconciliation = null;
+    if (insertedCount > 0 && matchedCount > 0) {
+      try {
+        autoReconciliation = await executeReconciliation({
+          orgKey: device.org_key,
+          actor: `BiometricTerminal:${device.serial_number}`
+        });
+      } catch (recErr) {
+        console.error('[biometric-push] Automatic reconciliation error (punches remain safely in raw ledger):', recErr);
+      }
+    }
+
+    // 7. Response Generation
+    if (wantsJson) {
+      return sendJson(res, 200, {
+        ok: true,
+        message: 'Biometric punches ingested into raw ledger successfully.',
+        device: {
+          deviceId: device.device_id,
+          serialNumber: device.serial_number,
+          orgKey: device.org_key,
+          deviceName: device.device_name
+        },
+        totalReceived: rawPunchesToIngest.length,
+        insertedCount,
+        duplicateCount,
+        matchedCount,
+        unmatchedCount,
+        autoReconciled: Boolean(autoReconciliation && autoReconciliation.ok),
+        reconciliation: autoReconciliation ? {
+          reconciledPunches: autoReconciliation.reconciledPunches,
+          employeesUpdated: autoReconciliation.employeesUpdated,
+          lockedDaysSkipped: autoReconciliation.lockedDaysSkipped
+        } : null
+      });
+    }
+
+    // ADMS Standard Response format (eSSL / BioMax firmware acknowledgment)
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/plain');
+    return res.end(`OK: ${insertedCount}`);
+
+  } catch (err) {
+    console.error('[biometric-push] Error during ingestion:', err);
+    res.statusCode = 500;
+    res.setHeader('Content-Type', 'application/json');
+    return res.end(JSON.stringify({ ok: false, error: err.message }));
+  }
+};

@@ -189,6 +189,7 @@ const apiFiles = [
   'backend/api/state.js',
   'backend/api/ingest.js',
   'backend/api/users/reset-password.js',
+  'backend/api/_lib/db.js',
   'backend/dev-server.js',
   'backend/supabase/schema.sql'
 ];

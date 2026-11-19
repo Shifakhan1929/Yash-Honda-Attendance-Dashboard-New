@@ -1,10 +1,11 @@
 // Core Enterprise OrgStore Context (Multi-Org, Multi-Facility & Roster Engine)
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   ORG_STORE_KEY,
   ORG_SEL_KEY,
   SELECTED_MONTH_KEY,
+  SELECTED_YEAR_KEY,
   ACTIVE_MONTH_IDX,
   ACTIVE_DAY_IN_MONTH,
   CURRENT_YEAR,
@@ -14,7 +15,9 @@ import {
 import { fetchState, postState } from '../api/apiClient';
 import { recalculateEmployeeWithRules } from '../utils/attendanceCalculations';
 import { useRules } from './RulesContext';
+import { useAuth } from './AuthContext';
 import { getEmployeeKey } from '../utils/dateHelpers';
+import { useAttendanceSocket } from '../hooks/useAttendanceSocket';
 
 const OrgStoreContext = createContext(null);
 
@@ -63,20 +66,26 @@ function determineInitialMonthIdx() {
     }
   } catch (e) {}
 
-  const testDepts = (typeof window !== 'undefined' && window.DEFAULT_YASH_DEPARTMENTS) ? window.DEFAULT_YASH_DEPARTMENTS : [];
-  const hasActiveData = testDepts.some(d => (d.employees || []).some(e => e.monthlyDays && (e.monthlyDays[ACTIVE_MONTH_IDX] || e.monthlyDays[String(ACTIVE_MONTH_IDX)])));
-  if (hasActiveData) return ACTIVE_MONTH_IDX;
-
-  for (let m = ACTIVE_MONTH_IDX; m >= 0; m--) {
-    if (testDepts.some(d => (d.employees || []).some(e => e.monthlyDays && (e.monthlyDays[m] || e.monthlyDays[String(m)])))) {
-      return m;
-    }
-  }
   return ACTIVE_MONTH_IDX;
+}
+
+function determineInitialYear() {
+  try {
+    const saved = localStorage.getItem(SELECTED_YEAR_KEY);
+    if (saved !== null && saved !== '') {
+      const y = parseInt(saved, 10);
+      if (!isNaN(y) && y >= 2020 && y <= 2035) return y;
+    }
+  } catch (e) {}
+
+  return CURRENT_YEAR;
 }
 
 export function OrgStoreProvider({ children }) {
   const { rules } = useRules();
+  const authContext = useAuth();
+  const isAuth = authContext ? authContext.isAuth : false;
+  const mustChangePassword = authContext ? authContext.mustChangePassword : false;
 
   const [orgStore, setOrgStore] = useState(loadInitialOrgStore);
   const [currentOrgKey, setCurrentOrgKey] = useState(() => {
@@ -88,6 +97,7 @@ export function OrgStoreProvider({ children }) {
   });
 
   const [selectedMonthIdx, setSelectedMonthIdx] = useState(determineInitialMonthIdx);
+  const [selectedYear, setSelectedYear] = useState(determineInitialYear);
   const [currentActiveDay, setCurrentActiveDay] = useState(ACTIVE_DAY_IN_MONTH);
   const [currentSuiteView, setCurrentSuiteView] = useState('executive-muster'); // 'executive-muster' | 'muster-matrix' | 'ceo-bento' | 'admin-panel' | 'employee-portal'
   const [currentAdminTab, setCurrentAdminTab] = useState('master');
@@ -123,18 +133,24 @@ export function OrgStoreProvider({ children }) {
     } catch {}
   }, [currentOrgKey]);
 
-  // Persist selected month
+  // Persist selected month and year
   useEffect(() => {
     try {
       localStorage.setItem(SELECTED_MONTH_KEY, String(selectedMonthIdx));
     } catch {}
   }, [selectedMonthIdx]);
 
-  // Initial cloud state hydration
   useEffect(() => {
-    let isMounted = true;
-    fetchState().then(data => {
-      if (!isMounted || !data || !data.ok) return;
+    try {
+      localStorage.setItem(SELECTED_YEAR_KEY, String(selectedYear));
+    } catch {}
+  }, [selectedYear]);
+
+  // Cloud state hydration triggered on authentication & when session is active
+  const reloadFromCloud = useCallback(async () => {
+    try {
+      const data = await fetchState();
+      if (!data || !data.ok) return null;
       setCloudSyncState(prev => ({
         ...prev,
         dbConfigured: Boolean(data.dbConfigured),
@@ -155,9 +171,52 @@ export function OrgStoreProvider({ children }) {
           return merged;
         });
       }
-    });
-    return () => { isMounted = false; };
+      return data;
+    } catch (e) {
+      console.warn('reloadFromCloud failed:', e);
+      return null;
+    }
   }, []);
+
+  useEffect(() => {
+    if (!isAuth || mustChangePassword) return;
+    reloadFromCloud();
+  }, [isAuth, mustChangePassword, reloadFromCloud]);
+
+  // Real-Time Attendance Synchronization via WebSocket (Master Step 5.9)
+  const isReloadingRef = useRef(false);
+  const pendingReloadRef = useRef(false);
+
+  const handleSocketAttendanceUpdated = useCallback(async (event) => {
+    // Filter out events for other organizations
+    if (event && event.orgKey && currentOrgKey && event.orgKey.toLowerCase() !== currentOrgKey.toLowerCase()) {
+      return;
+    }
+
+    // In-flight guard: prevent excessive overlapping fetches
+    if (isReloadingRef.current) {
+      pendingReloadRef.current = true;
+      return;
+    }
+
+    isReloadingRef.current = true;
+    try {
+      await reloadFromCloud();
+    } finally {
+      isReloadingRef.current = false;
+      // If another update event arrived while fetch was in-flight, trigger a single follow-up
+      if (pendingReloadRef.current) {
+        pendingReloadRef.current = false;
+        reloadFromCloud().catch(() => {});
+      }
+    }
+  }, [currentOrgKey, reloadFromCloud]);
+
+  const { isConnected: socketConnected } = useAttendanceSocket({
+    enabled: isAuth && !mustChangePassword,
+    orgKey: currentOrgKey,
+    onAttendanceUpdated: handleSocketAttendanceUpdated
+  });
 
   // Debounced cloud persistence
   const scheduleCloudSync = useCallback((storeToSync) => {
@@ -179,10 +238,16 @@ export function OrgStoreProvider({ children }) {
     }
   }, [orgStore]);
 
-  const switchMonth = useCallback((monthIdx) => {
+  const switchMonth = useCallback((monthIdx, year = null) => {
     const idx = Number(monthIdx);
-    if (idx >= 0 && idx < 12) {
+    if (!isNaN(idx) && idx >= 0 && idx < 12) {
       setSelectedMonthIdx(idx);
+    }
+    if (year !== null && year !== undefined) {
+      const y = Number(year);
+      if (!isNaN(y) && y >= 2020 && y <= 2035) {
+        setSelectedYear(y);
+      }
     }
   }, []);
 
@@ -199,17 +264,23 @@ export function OrgStoreProvider({ children }) {
   const activeDepartments = useMemo(() => {
     const org = orgStore[currentOrgKey] || { departments: [] };
     const rawDepts = org.departments || [];
-    const daysInMonth = (MONTHS[selectedMonthIdx] && MONTHS[selectedMonthIdx].days) || 31;
+    const yr = Number(selectedYear || CURRENT_YEAR);
+    const isLeap = (yr % 4 === 0 && (yr % 100 !== 0 || yr % 400 === 0));
+    const daysInMonth = (selectedMonthIdx === 1)
+      ? (isLeap ? 29 : 28)
+      : ((MONTHS[selectedMonthIdx] && MONTHS[selectedMonthIdx].days) || 31);
     const mStr = String(selectedMonthIdx);
+    const isTargetYear = (yr === Number(CURRENT_YEAR));
 
     // Deep clone and sync month-scoped days
     return rawDepts.map(dept => {
       const clonedDept = { ...dept, employees: [] };
       clonedDept.employees = (dept.employees || []).map(rawEmp => {
-        const emp = { ...rawEmp };
-        if (emp.monthlyDays && (emp.monthlyDays[mStr] !== undefined || emp.monthlyDays[selectedMonthIdx] !== undefined)) {
+        const emp = { ...rawEmp, _monthIdx: selectedMonthIdx, _year: yr };
+        if (isTargetYear && emp.monthlyDays && (emp.monthlyDays[mStr] !== undefined || emp.monthlyDays[selectedMonthIdx] !== undefined)) {
           emp.days = { ...(emp.monthlyDays[mStr] || emp.monthlyDays[selectedMonthIdx] || {}) };
           emp.dayDetails = { ...(emp.monthlyDayDetails && (emp.monthlyDayDetails[mStr] || emp.monthlyDayDetails[selectedMonthIdx]) || {}) };
+          emp._rawDays = JSON.parse(JSON.stringify(emp.days));
           const s = emp.monthlyStats && (emp.monthlyStats[mStr] || emp.monthlyStats[selectedMonthIdx]);
           if (s) {
             emp.late = s.late || 0;
@@ -221,14 +292,22 @@ export function OrgStoreProvider({ children }) {
             emp.tot = s.tot || 0;
           }
         } else {
-          emp.days = { ...(emp.days || {}) };
-          emp.dayDetails = { ...(emp.dayDetails || {}) };
+          emp.days = {};
+          emp.dayDetails = {};
+          emp._rawDays = {};
+          emp.late = 0;
+          emp.early = 0;
+          emp.ab = 0;
+          emp.missing = 0;
+          emp.ot = 0;
+          emp.lateMin = 0;
+          emp.tot = 0;
         }
         return recalculateEmployeeWithRules(emp, rules, selectedMonthIdx, daysInMonth);
       });
       return clonedDept;
     });
-  }, [orgStore, currentOrgKey, selectedMonthIdx, rules]);
+  }, [orgStore, currentOrgKey, selectedMonthIdx, selectedYear, rules]);
 
   // Flat list of all employees in current org
   const allRosterEmployees = useMemo(() => {
@@ -316,6 +395,8 @@ export function OrgStoreProvider({ children }) {
         setOrgStore,
         currentOrgKey,
         selectedMonthIdx,
+        selectedYear,
+        setSelectedYear,
         currentActiveDay,
         setCurrentActiveDay,
         currentSuiteView,
@@ -323,13 +404,15 @@ export function OrgStoreProvider({ children }) {
         cloudSyncState,
         activeDepartments,
         allRosterEmployees,
+        reloadFromCloud,
         switchOrg,
         switchMonth,
         switchView,
         switchAdminTab,
         updateCellPunch,
         updateEmployeeMaster,
-        toggleDepartment
+        toggleDepartment,
+        socketConnected
       }}
     >
       {children}

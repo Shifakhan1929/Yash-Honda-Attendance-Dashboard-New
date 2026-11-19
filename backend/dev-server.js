@@ -3,9 +3,13 @@ const { URL } = require('url');
 const fs = require('fs');
 const path = require('path');
 
-// Load environment variables if .env.local or .env exists
+// Load environment variables with priority:
+// 1. backend/.env.local (isolated backend-specific configuration)
+// 2. root .env.local (root secrets, e.g. Supabase / Vercel)
+// 3. root .env
 try {
   const envFiles = [
+    path.resolve(__dirname, '.env.local'),
     path.resolve(__dirname, '../.env.local'),
     path.resolve(__dirname, '../.env')
   ];
@@ -32,7 +36,19 @@ const routes = {
   '/api/state': require('./api/state'),
   '/api/ingest': require('./api/ingest'),
   '/api/cron/lock-periods': require('./api/cron/lock-periods'),
-  '/api/users/reset-password': require('./api/users/reset-password')
+  '/api/users/reset-password': require('./api/users/reset-password'),
+  '/api/auth/login': require('./api/auth/login'),
+  '/api/auth/change-password': require('./api/auth/change-password'),
+  '/api/biometrics/import-dat': require('./api/biometrics/import-dat'),
+  '/api/biometrics/devices': require('./api/biometrics/devices'),
+  '/api/biometrics/devices/heartbeat': require('./api/biometrics/devices').heartbeatHandler,
+  '/api/rules': require('./api/rules'),
+  '/api/biometrics/reconcile': require('./api/biometrics/reconcile'),
+  '/api/biometrics/simulate-punch': require('./api/biometrics/simulate-punch'),
+  '/api/biometrics/push': require('./api/biometrics/push'),
+  '/iclock/cdata': require('./api/biometrics/push'),
+  '/iclock/getrequest': (req, res) => { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); res.end('OK'); },
+  '/iclock/devicecmd': (req, res) => { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); res.end('OK'); }
 };
 
 const server = http.createServer(async (req, res) => {
@@ -73,5 +89,8 @@ const PORT = Number(process.env.PORT) || 3001;
 server.listen(PORT, () => {
   console.log(`[backend-dev-server] Yash Honda Backend API listening on http://localhost:${PORT}`);
 });
+
+const { initWebSocketServer } = require('./api/_lib/ws-server');
+initWebSocketServer(server);
 
 module.exports = server;

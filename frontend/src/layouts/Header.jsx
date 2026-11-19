@@ -8,6 +8,7 @@ import { useModal } from '../../src/context/ModalContext';
 import { ORG_OPTIONS, MONTHS } from '../../src/utils/constants';
 import { exportDepartmentMatrixToExcel } from '../../src/utils/excelService';
 import NavigationBar from './NavigationBar';
+import MonthPickerPopover from '../components/common/MonthPickerPopover';
 
 export default function Header() {
   const {
@@ -22,7 +23,8 @@ export default function Header() {
     allRosterEmployees
   } = useOrgStore();
 
-  const { currentUser } = useAuth();
+  const { currentUser, canSwitchOrganization } = useAuth();
+  const isOrgSwitchAllowed = canSwitchOrganization ? canSwitchOrganization(currentUser?.role) : true;
   const { readabilityMode, setReadabilityMode, isDarkMode, toggleTheme } = usePreferences();
   const { openModal, toast } = useModal();
 
@@ -89,8 +91,12 @@ export default function Header() {
             <select
               id="org-select"
               value={currentOrgKey}
+              disabled={!isOrgSwitchAllowed}
+              title={isOrgSwitchAllowed ? "Switch active organization" : "Organization switching is restricted to executive leadership (Admin / CEO)"}
               onChange={(e) => switchOrg(e.target.value)}
-              className="appearance-none bg-slate-100/90 hover:bg-slate-200/90 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-white/10 rounded-xl pl-3 pr-7 py-1 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer focus:outline-none transition"
+              className={`appearance-none bg-slate-100/90 hover:bg-slate-200/90 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-white/10 rounded-xl pl-3 pr-7 py-1 text-xs font-bold text-slate-800 dark:text-slate-200 transition ${
+                !isOrgSwitchAllowed ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+              }`}
             >
               {ORG_OPTIONS.map(opt => (
                 <option key={opt.key} value={opt.key}>
@@ -125,31 +131,8 @@ export default function Header() {
 
         {/* Right: Global Month Scrubber, Command Palette, Readability, Staff Master, Export */}
         <div className="flex items-center gap-2 md:gap-2.5">
-          {/* Global Month Scrubber */}
-          <div className="relative flex items-center">
-            <i className="fa-regular fa-calendar absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[10.5px] pointer-events-none"></i>
-            <select
-              id="month-picker"
-              value={selectedMonthIdx}
-              onChange={(e) => switchMonth(Number(e.target.value))}
-              className="appearance-none bg-slate-100/90 hover:bg-slate-200/90 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-white/10 rounded-xl pl-7 pr-6 py-1 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer focus:outline-none transition"
-            >
-              {MONTHS.map((m, idx) => (
-                <option key={idx} value={idx}>
-                  {m.name} {m.year}
-                </option>
-              ))}
-            </select>
-            <svg
-              className="w-2.5 h-2.5 text-slate-500 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7"></path>
-            </svg>
-          </div>
+          {/* Global Month Scrubber Popover */}
+          <MonthPickerPopover />
 
           {/* Quick Command Palette Trigger (Cmd+K) */}
           <button

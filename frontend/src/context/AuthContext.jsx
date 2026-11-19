@@ -1,6 +1,7 @@
 // Authentication & RBAC Governance Context
+// Implements RFC 7519 JWT Session Management & Native PostgreSQL RBAC
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {
   SESSION_AUTH_KEY,
   CURRENT_USER_KEY,
@@ -9,16 +10,53 @@ import {
   DEFAULT_PROVISIONED_USERS,
   DEFAULT_RBAC
 } from '../utils/constants';
+import {
+  getAuthToken,
+  setAuthToken,
+  clearAuthToken,
+  login as apiLogin,
+  changePassword as apiChangePassword
+} from '../api/apiClient';
 
 const AuthContext = createContext(null);
 
+const SOVEREIGN_ROLES = new Set(['admin', 'ceo', 'owner']);
+
 export function AuthProvider({ children }) {
+  const [authTokenState, setAuthTokenState] = useState(() => getAuthToken());
+
   const [isAuth, setIsAuth] = useState(() => {
     try {
-      return sessionStorage.getItem(SESSION_AUTH_KEY) === 'true';
+      const hasToken = Boolean(getAuthToken());
+      const hasSession = sessionStorage.getItem(SESSION_AUTH_KEY) === 'true';
+      return hasToken && hasSession;
     } catch {
       return false;
     }
+  });
+
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      const sessionStored = sessionStorage.getItem(CURRENT_USER_KEY);
+      if (sessionStored) return JSON.parse(sessionStored);
+      const localStored = localStorage.getItem(CURRENT_USER_KEY);
+      if (localStored) return JSON.parse(localStored);
+    } catch {}
+    return null;
+  });
+
+  const [mustChangePassword, setMustChangePassword] = useState(() => {
+    try {
+      if (sessionStorage.getItem('yashAttSuite.mustChangePassword') === 'true') {
+        return true;
+      }
+      const sessionStored = sessionStorage.getItem(CURRENT_USER_KEY);
+      if (sessionStored) {
+        const u = JSON.parse(sessionStored);
+        return Boolean(u.mustChangePassword);
+      }
+    } catch {}
+    return false;
   });
 
   const [provisionedUsers, setProvisionedUsers] = useState(() => {
@@ -34,14 +72,6 @@ export function AuthProvider({ children }) {
     return DEFAULT_PROVISIONED_USERS;
   });
 
-  const [currentUser, setCurrentUser] = useState(() => {
-    try {
-      const stored = localStorage.getItem(CURRENT_USER_KEY);
-      if (stored) return JSON.parse(stored);
-    } catch {}
-    return DEFAULT_PROVISIONED_USERS[0];
-  });
-
   const [rbacConfig, setRbacConfig] = useState(() => {
     try {
       const stored = localStorage.getItem(RBAC_CONFIG_KEY);
@@ -50,7 +80,38 @@ export function AuthProvider({ children }) {
     return DEFAULT_RBAC;
   });
 
-  // Save provisioned users
+  // Global 401 Session Interceptor Listener
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      console.info('[AuthContext] Session expired or invalid (HTTP 401). Resetting auth state.');
+      logout();
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('yash:auth_unauthorized', handleUnauthorized);
+      return () => window.removeEventListener('yash:auth_unauthorized', handleUnauthorized);
+    }
+  }, []);
+
+  // Sync active user to sessionStorage
+  useEffect(() => {
+    try {
+      if (currentUser && isAuth) {
+        sessionStorage.setItem(CURRENT_USER_KEY, JSON.stringify(currentUser));
+        sessionStorage.setItem(SESSION_AUTH_KEY, 'true');
+        sessionStorage.setItem('yashAttSuite.mustChangePassword', String(Boolean(mustChangePassword)));
+      }
+    } catch {}
+  }, [currentUser, isAuth, mustChangePassword]);
+
+  // Persist RBAC matrix config to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(RBAC_CONFIG_KEY, JSON.stringify(rbacConfig));
+    } catch {}
+  }, [rbacConfig]);
+
+  // Persist provisioned users to localStorage
   useEffect(() => {
     try {
       localStorage.setItem(PROVISIONED_USERS_KEY, JSON.stringify(provisionedUsers));
@@ -59,26 +120,156 @@ export function AuthProvider({ children }) {
     }
   }, [provisionedUsers]);
 
-  // Save active current user
-  useEffect(() => {
+  /**
+   * Real Backend Authentication
+   * Authenticates with POST /api/auth/login using phone number and password.
+   */
+  const login = async (phone, password) => {
+    const cleanPhone = String(phone || '').trim();
+    const cleanPassword = String(password || '');
+
+    if (!cleanPhone || !cleanPassword) {
+      return {
+        success: false,
+        message: 'Phone number and password are required.'
+      };
+    }
+
     try {
-      if (currentUser) {
-        localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(currentUser));
+      const res = await apiLogin(cleanPhone, cleanPassword);
+
+      if (!res.ok) {
+        return {
+          success: false,
+          message: res.error || 'Authentication failed. Please verify credentials.'
+        };
       }
+
+      const user = res.user;
+      const isMustChange = Boolean(res.mustChangePassword);
+
+      // Store token & session state
+      setAuthToken(res.token);
+      setAuthTokenState(res.token);
+      setCurrentUser(user);
+      setIsAuth(true);
+      setMustChangePassword(isMustChange);
+
+      try {
+        sessionStorage.setItem(SESSION_AUTH_KEY, 'true');
+        sessionStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
+        sessionStorage.setItem('yashAttSuite.mustChangePassword', String(isMustChange));
+      } catch {}
+
+      return {
+        success: true,
+        user,
+        mustChangePassword: isMustChange
+      };
+    } catch (err) {
+      console.error('[AuthContext] Login error:', err);
+      return {
+        success: false,
+        message: err.message || 'Unable to connect to authentication server.'
+      };
+    }
+  };
+
+  /**
+   * Mandatory / Voluntary Password Setup & Change Flow
+   * Calls POST /api/auth/change-password with current and new password.
+   */
+  const changeUserPassword = async (currentPassword, newPassword) => {
+    if (!newPassword || newPassword.length < 6) {
+      return {
+        success: false,
+        message: 'New password must be at least 6 characters long.'
+      };
+    }
+
+    try {
+      const res = await apiChangePassword(currentPassword, newPassword);
+
+      if (!res.ok) {
+        return {
+          success: false,
+          message: res.error || 'Failed to update password.'
+        };
+      }
+
+      // Password updated successfully: clear mustChangePassword state
+      setMustChangePassword(false);
+      try {
+        sessionStorage.setItem('yashAttSuite.mustChangePassword', 'false');
+      } catch {}
+
+      if (res.user) {
+        setCurrentUser(prev => ({
+          ...(prev || {}),
+          ...res.user,
+          mustChangePassword: false
+        }));
+      } else {
+        setCurrentUser(prev => prev ? { ...prev, mustChangePassword: false } : null);
+      }
+
+      return {
+        success: true,
+        message: res.message || 'Password updated successfully.'
+      };
+    } catch (err) {
+      console.error('[AuthContext] Password change error:', err);
+      return {
+        success: false,
+        message: err.message || 'Network error during password update.'
+      };
+    }
+  };
+
+  /**
+   * Logout and clear all session tokens & credentials.
+   */
+  const logout = useCallback(() => {
+    clearAuthToken();
+    setAuthTokenState(null);
+    setIsAuth(false);
+    setCurrentUser(null);
+    setMustChangePassword(false);
+
+    try {
+      sessionStorage.removeItem(SESSION_AUTH_KEY);
+      sessionStorage.removeItem(CURRENT_USER_KEY);
+      sessionStorage.removeItem('yashAttSuite.mustChangePassword');
     } catch {}
+  }, []);
+
+  /**
+   * RBAC Capability Checker
+   */
+  const hasRbacPermission = useCallback((role, capabilityKey) => {
+    if (!role) role = currentUser?.role || 'Employee';
+    const roleKey = String(role).trim();
+    const grp = rbacConfig[roleKey] || DEFAULT_RBAC[roleKey] || {};
+    if (grp.all === true) return true;
+    return Boolean(grp[capabilityKey]);
+  }, [currentUser, rbacConfig]);
+
+  /**
+   * Organization Scoping Policy:
+   * Only Sovereign roles (Admin, CEO, Owner) may switch organizations freely.
+   */
+  const canSwitchOrganization = useCallback((role) => {
+    const activeRole = String(role || currentUser?.role || '').trim().toLowerCase();
+    return SOVEREIGN_ROLES.has(activeRole);
   }, [currentUser]);
 
-  // Save RBAC matrix config
-  useEffect(() => {
-    try {
-      localStorage.setItem(RBAC_CONFIG_KEY, JSON.stringify(rbacConfig));
-    } catch {}
-  }, [rbacConfig]);
-
+  /**
+   * Offline / Legacy Phone-Only Login Fallback (Used when offline/mock mode)
+   */
   const loginWithPhone = (phoneRaw, rosterEmployees = []) => {
     const phone = String(phoneRaw || '').trim().replace(/[^0-9]/g, '');
     if (!phone) {
-      return { success: false, message: 'Please enter a 10-digit mobile number or click a demo account.' };
+      return { success: false, message: 'Please enter a 10-digit mobile number.' };
     }
 
     let matched = provisionedUsers.find(u => {
@@ -114,7 +305,7 @@ export function AuthProvider({ children }) {
     if (!matched) {
       return {
         success: false,
-        message: 'Mobile number ' + phone + ' is not registered. Try one of the 4 demo IDs below or register under Setup → Access.'
+        message: 'Mobile number ' + phone + ' is not registered.'
       };
     }
 
@@ -127,44 +318,24 @@ export function AuthProvider({ children }) {
     return { success: true, user: matched };
   };
 
-  const logout = () => {
-    try {
-      sessionStorage.removeItem(SESSION_AUTH_KEY);
-    } catch {}
-    setIsAuth(false);
-  };
-
-  const hasRbacPermission = (role, capabilityKey) => {
-    if (!role) role = currentUser?.role || 'Employee';
-    const grp = rbacConfig[role] || DEFAULT_RBAC[role] || {};
-    if (grp.all === true) return true;
-    return Boolean(grp[capabilityKey]);
-  };
-
-  const updatePassword = (phone, newPassword) => {
-    setProvisionedUsers(prev => prev.map(u => {
-      const uPhone = String(u.phone || '').trim().replace(/[^0-9]/g, '');
-      if (uPhone === phone || uPhone.endsWith(phone)) {
-        return { ...u, password: newPassword, mustChangePassword: false };
-      }
-      return u;
-    }));
-  };
-
   return (
     <AuthContext.Provider
       value={{
         isAuth,
+        authToken: authTokenState,
         currentUser,
+        mustChangePassword,
         provisionedUsers,
         setProvisionedUsers,
         setCurrentUser,
         rbacConfig,
         setRbacConfig,
-        loginWithPhone,
+        login,
+        changeUserPassword,
         logout,
         hasRbacPermission,
-        updatePassword
+        canSwitchOrganization,
+        loginWithPhone
       }}
     >
       {children}
@@ -173,5 +344,9 @@ export function AuthProvider({ children }) {
 }
 
 export function useAuth() {
-  return useContext(AuthContext);
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
 }

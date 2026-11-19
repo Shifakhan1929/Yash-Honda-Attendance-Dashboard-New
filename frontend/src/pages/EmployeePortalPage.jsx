@@ -11,7 +11,7 @@ import { getCalendarDaysInfo } from '../utils/dateHelpers';
 
 export default function EmployeePortalPage() {
   const { allRosterEmployees, selectedMonthIdx, switchMonth, switchView, currentActiveDay } = useOrgStore();
-  const { currentUser } = useAuth();
+  const { currentUser, logout } = useAuth();
   const { rules } = useRules();
   const { openModal } = useModal();
 
@@ -34,14 +34,16 @@ export default function EmployeePortalPage() {
 
   // Today biometric details
   const todayBio = useMemo(() => {
-    return getEmployeeDayBiometric(currentEmp, currentActiveDay, rules);
-  }, [currentEmp, currentActiveDay, rules]);
+    const isTodaySun = sundays.includes(currentActiveDay);
+    return getEmployeeDayBiometric(currentEmp, currentActiveDay, rules, isTodaySun);
+  }, [currentEmp, currentActiveDay, rules, sundays]);
 
   // Monthly breakdown counts
   const monthStats = useMemo(() => {
     let p = 0, a = 0, hd = 0, wo = 0, lt = 0, tot = 0;
     for (let d = 1; d <= totalDays; d++) {
-      const bio = getEmployeeDayBiometric(currentEmp, d, rules);
+      const isSun = sundays.includes(d);
+      const bio = getEmployeeDayBiometric(currentEmp, d, rules, isSun);
       const st = String(bio.status || '').toUpperCase();
       if (/\b(P|PRESENT|LT|EG|NJ|FLEX)\b/.test(st)) p++;
       if (/\b(A|ABSENT|LOP)\b/.test(st)) a++;
@@ -52,7 +54,7 @@ export default function EmployeePortalPage() {
     const latCut = lt >= 6 ? 1.0 : lt >= 3 ? 0.5 : 0;
     tot = Math.max(0, p + 0.5 * hd - latCut);
     return { p, a, hd, wo, lt, tot };
-  }, [currentEmp, totalDays, rules]);
+  }, [currentEmp, totalDays, rules, sundays]);
 
   if (!currentEmp) {
     return (
@@ -92,23 +94,26 @@ export default function EmployeePortalPage() {
             </div>
 
             <div className="flex items-center gap-2">
+              {currentUser?.role !== 'Employee' && (
+                <button
+                  type="button"
+                  onClick={() => switchView('executive-muster')}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 active:scale-95 border border-slate-200 dark:border-white/15 text-slate-700 dark:text-white/90 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  title="Return to Executive Overview"
+                >
+                  <i className="fa-solid fa-arrow-left text-[10px]"></i>
+                  <span className="hidden sm:inline">Overview</span>
+                </button>
+              )}
               <button
+                id="btn-ess-logout"
                 type="button"
-                onClick={() => openModal('employeeLoginModal')}
-                className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/15 hover:bg-slate-200 dark:hover:bg-white/25 active:scale-95 border border-slate-200 dark:border-white/20 text-slate-700 dark:text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-                title="Switch Employee Account"
+                onClick={logout}
+                className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 active:scale-95 border border-rose-200/90 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                title="Sign out of current account"
               >
-                <i className="fa-solid fa-users text-[10px]"></i>
-                <span className="hidden sm:inline">Switch</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => switchView('executive-muster')}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-200 dark:bg-black/20 hover:bg-slate-300 dark:hover:bg-black/30 active:scale-95 text-slate-700 dark:text-white/90 text-xs font-semibold transition flex items-center gap-1 cursor-pointer"
-                title="Return to Management View"
-              >
-                <i className="fa-solid fa-arrow-right-from-bracket text-[10px]"></i>
-                <span className="hidden sm:inline">Exit</span>
+                <i className="fa-solid fa-arrow-right-from-bracket text-[11px] text-rose-600 dark:text-rose-400"></i>
+                <span>Logout</span>
               </button>
             </div>
           </div>
@@ -135,10 +140,12 @@ export default function EmployeePortalPage() {
                     : 'bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950 dark:text-rose-200 dark:border-rose-700'
                 }`}
               >
-                {todayBio.status || 'PRESENT'}
+                {todayBio.status || (sundays.includes(currentActiveDay) ? 'WO' : '—')}
               </div>
               <p id="ess-today-status-subtitle" className="text-sm font-medium text-slate-600 dark:text-white/90">
-                {todayBio.isLateWaived ? 'Late waived under grace window' : 'Biometric Attendance Logged'}
+                {todayBio.inTime
+                  ? (todayBio.isLateWaived ? 'Late waived under grace window' : 'Biometric Attendance Logged')
+                  : (sundays.includes(currentActiveDay) ? 'Sunday Weekly Off' : 'No biometric punch recorded')}
               </p>
             </div>
 
@@ -149,7 +156,7 @@ export default function EmployeePortalPage() {
                   Punch In
                 </span>
                 <strong id="ess-today-in-time" className="text-xl md:text-2xl font-mono font-black block">
-                  {todayBio.inTime || '09:28 AM'}
+                  {todayBio.inTime || '—'}
                 </strong>
                 <span id="ess-today-in-sub" className="text-[10px] text-slate-500 dark:text-white/80 block mt-0.5">
                   Shift: {rules.shiftStartTime || '09:30'}
@@ -161,7 +168,7 @@ export default function EmployeePortalPage() {
                   Punch Out
                 </span>
                 <strong id="ess-today-out-time" className="text-xl md:text-2xl font-mono font-black block">
-                  {todayBio.outTime || '18:32 PM'}
+                  {todayBio.outTime || '—'}
                 </strong>
                 <span id="ess-today-out-sub" className="text-[10px] text-slate-500 dark:text-white/80 block mt-0.5">
                   Shift: {rules.shiftEndTime || '18:30'}
@@ -175,7 +182,7 @@ export default function EmployeePortalPage() {
                 <i className="fa-regular fa-clock text-[10px] mr-1"></i>
                 Shift: {rules.shiftStartTime || '09:30'} - {rules.shiftEndTime || '18:30'}
               </span>
-              <span id="ess-today-duration">Logged: {todayBio.duration || '9h 04m'}</span>
+              <span id="ess-today-duration">Logged: {todayBio.duration || '—'}</span>
             </div>
           </div>
 
@@ -320,8 +327,8 @@ export default function EmployeePortalPage() {
               </div>
               <div className="grid grid-cols-7 gap-1.5 md:gap-2">
                 {Array.from({ length: totalDays }, (_, i) => i + 1).map(day => {
-                  const bio = getEmployeeDayBiometric(currentEmp, day, rules);
                   const isSun = sundays.includes(day);
+                  const bio = getEmployeeDayBiometric(currentEmp, day, rules, isSun);
                   const isToday = day === currentActiveDay && selectedMonthIdx === (new Date().getMonth());
 
                   return (
@@ -383,7 +390,8 @@ export default function EmployeePortalPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
                     {Array.from({ length: totalDays }, (_, i) => i + 1).map(day => {
-                      const bio = getEmployeeDayBiometric(currentEmp, day, rules);
+                      const isSun = sundays.includes(day);
+                      const bio = getEmployeeDayBiometric(currentEmp, day, rules, isSun);
                       const dow = daysOfWeek[(day - 1) % 7];
 
                       return (

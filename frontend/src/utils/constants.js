@@ -24,6 +24,7 @@ export const CALENDAR_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat
 
 // Storage Keys
 export const SELECTED_MONTH_KEY = 'yashAttSuite.v3.selectedMonthIdx';
+export const SELECTED_YEAR_KEY = 'yashAttSuite.v3.selectedYear';
 export const ORG_STORE_KEY = 'yashAttSuite.v5.orgs';
 export const ORG_SEL_KEY = 'yashAttSuite.v3.selectedOrg';
 export const MASTER_OVERRIDES_KEY = 'yashAttSuite.v2.masterOverrides';

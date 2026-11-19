@@ -8,6 +8,11 @@ const {
   sbInsert
 } = require('./supabase');
 const {
+  getDatabaseMode,
+  select: pgSelect,
+  transaction: pgTransaction
+} = require('./db');
+const {
   formatDateIso,
   isDateOlderThanLockWindow,
   isMonthFullyLockedByAge,
@@ -84,12 +89,16 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
 
     const monthlyDays = {};
     const monthlyDayDetails = {};
+    const monthlyStats = {};
     const lockedMonths = {};
     const empAttList = attMap.get(`${orgKey}::${emp.emp_key}`) || [];
     for (const a of empAttList) {
       monthlyDays[a.month_idx] = a.days || {};
       if (a.day_details && Object.keys(a.day_details).length > 0) {
         monthlyDayDetails[a.month_idx] = a.day_details;
+      }
+      if (a.stats && Object.keys(a.stats).length > 0) {
+        monthlyStats[a.month_idx] = a.stats;
       }
       if (a.is_locked) {
         lockedMonths[a.month_idx] = true;
@@ -98,6 +107,8 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
 
     const extra = emp.extra_meta || {};
     const empObj = {
+      empKey: emp.emp_key || '',
+      id: emp.emp_key || '',
       sl: emp.sl || 1,
       punc: emp.punc || '',
       name: emp.name || '',
@@ -118,6 +129,7 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
       dayDetails: {},
       monthlyDays,
       monthlyDayDetails,
+      monthlyStats,
       lockedMonths,
       stats: { P: 0, A: 0, HD: 0, WO: 0, H: 0, L: 0 },
       ...extra
@@ -166,7 +178,303 @@ function buildExplicitLockMap(lockRows = []) {
   return byPeriod;
 }
 
-async function persistOrgMonthBatch({
+// Native PostgreSQL Persistence Engine with ACID Transactions
+async function persistOrgMonthBatchPostgres({
+  orgKey,
+  year = DEFAULT_YEAR,
+  monthIdx,
+  departments = [],
+  locations = null,
+  companyProfile = null,
+  fileName = '',
+  mode = 'sync',
+  actor = 'Admin',
+  now = new Date()
+}) {
+  // 1. Load existing attendance & explicit locks for this org and year
+  const [existingAttRows, lockRows] = await Promise.all([
+    pgSelect('SELECT * FROM attendance_monthly WHERE org_key = $1 AND year = $2', [orgKey, Number(year)]),
+    pgSelect('SELECT * FROM period_locks WHERE org_key = $1 AND year = $2', [orgKey, Number(year)])
+  ]);
+
+  const existingAttByKey = new Map();
+  for (const r of existingAttRows || []) {
+    existingAttByKey.set(`${r.emp_key}::${r.month_idx}`, r);
+  }
+  const explicitLockByPeriod = buildExplicitLockMap(lockRows);
+
+  const empUpserts = [];
+  const attUpserts = [];
+  const periodLockUpserts = [];
+  let totalLockedDaysSkipped = 0;
+  let employeesProcessed = 0;
+
+  for (const dept of departments || []) {
+    const deptId = dept.id || ('dept-' + String(dept.name || 'general').toLowerCase().replace(/[^a-z0-9]+/g, '-'));
+    const deptName = dept.name || 'GENERAL';
+    const badgeColor = dept.badgeColor || 'bg-indigo-600';
+
+    for (const emp of dept.employees || []) {
+      const empKey = computeEmpKeyServer(emp);
+      if (!empKey) continue;
+      employeesProcessed++;
+
+      empUpserts.push({
+        org_key: orgKey,
+        emp_key: empKey,
+        sl: Number(emp.sl || 1),
+        punc: String(emp.punc || ''),
+        name: String(emp.name || 'Staff'),
+        dept_id: deptId,
+        dept_name: deptName,
+        badge_color: badgeColor,
+        desig: String(emp.desig || ''),
+        loc: String(emp.loc || 'ALL'),
+        phone: String(emp.phone || ''),
+        email: String(emp.email || ''),
+        doj: String(emp.doj || ''),
+        dob: String(emp.dob || ''),
+        dob_month: String(emp.dobMonth || ''),
+        shift: String(emp.shift || ''),
+        source: String(emp.source || fileName || ''),
+        eme_person: String(emp.emePerson || ''),
+        eme_contact: String(emp.emeContact || ''),
+        salary: Number(emp.salary || 0) || 0,
+        new_joiner: Boolean(emp.newJoiner),
+        master_overrides: emp.masterOverrides || {},
+        extra_meta: emp.extraMeta || {},
+        updated_at: now.toISOString()
+      });
+
+      // Persist either a targeted monthIdx or all populated months in emp.monthlyDays
+      const monthEntries = [];
+      if (monthIdx !== undefined && monthIdx !== null && Number.isInteger(Number(monthIdx))) {
+        const m = Number(monthIdx);
+        const days = (emp.monthlyDays && emp.monthlyDays[m]) || emp.days || {};
+        const details = (emp.monthlyDayDetails && emp.monthlyDayDetails[m]) || emp.dayDetails || {};
+        if (Object.keys(days).length > 0) {
+          monthEntries.push({ mIdx: m, days, details });
+        }
+      } else {
+        const mDaysObj = emp.monthlyDays || {};
+        for (const [mKey, days] of Object.entries(mDaysObj)) {
+          const m = Number(mKey);
+          if (!Number.isInteger(m) || m < 0 || m > 11) continue;
+          if (!days || Object.keys(days).length === 0) continue;
+          const details = (emp.monthlyDayDetails && emp.monthlyDayDetails[m]) || {};
+          monthEntries.push({ mIdx: m, days, details });
+        }
+      }
+
+      for (const entry of monthEntries) {
+        const existingRow = existingAttByKey.get(`${empKey}::${entry.mIdx}`) || null;
+        const explicitLocks = explicitLockByPeriod.get(`${year}:${entry.mIdx}`) || new Set();
+
+        const merged = mergeMonthlyAttendanceWithLocks({
+          year,
+          monthIdx: entry.mIdx,
+          incomingDays: entry.days,
+          incomingDetails: entry.details,
+          existingRow,
+          explicitDayLocks: explicitLocks,
+          now
+        });
+
+        totalLockedDaysSkipped += merged.lockedDaysSkipped;
+
+        attUpserts.push({
+          org_key: orgKey,
+          emp_key: empKey,
+          year: Number(year),
+          month_idx: entry.mIdx,
+          days: merged.days,
+          day_details: merged.dayDetails,
+          stats: computeStatsFromDays(merged.days),
+          is_locked: merged.isLocked,
+          locked_at: merged.isLocked ? (existingRow && existingRow.locked_at ? existingRow.locked_at : now.toISOString()) : null,
+          source_file: fileName || (existingRow && existingRow.source_file) || '',
+          updated_at: now.toISOString()
+        });
+
+        // Auto-lock any newly ingested/existing days older than 14 days
+        for (const dk of Object.keys(merged.days)) {
+          const dayNum = parseInt(dk, 10);
+          if (isNaN(dayNum) || dayNum < 1 || dayNum > 31) continue;
+          if (isDateOlderThanLockWindow(year, entry.mIdx, dayNum, now) && !explicitLocks.has(dayNum)) {
+            explicitLocks.add(dayNum);
+            explicitLockByPeriod.set(`${year}:${entry.mIdx}`, explicitLocks);
+            const dt = new Date(Date.UTC(year, entry.mIdx, dayNum));
+            periodLockUpserts.push({
+              lock_key: `${orgKey}:${year}:${entry.mIdx}:${dayNum}`,
+              org_key: orgKey,
+              year: Number(year),
+              month_idx: entry.mIdx,
+              day_num: dayNum,
+              lock_date: formatDateIso(dt),
+              locked_at: now.toISOString(),
+              locked_by: 'auto-14d-ingest',
+              reason: 'Automatic 14-day retention lock on historical attendance upload'
+            });
+          }
+        }
+
+        if (isMonthFullyLockedByAge(year, entry.mIdx, now)) {
+          const lastDay = new Date(Date.UTC(year, entry.mIdx + 1, 0));
+          periodLockUpserts.push({
+            lock_key: `${orgKey}:${year}:${entry.mIdx}:month`,
+            org_key: orgKey,
+            year: Number(year),
+            month_idx: entry.mIdx,
+            day_num: null,
+            lock_date: formatDateIso(lastDay),
+            locked_at: now.toISOString(),
+            locked_by: 'auto-14d-ingest',
+            reason: 'Monthly archival lock (>= 14 days elapsed)'
+          });
+        }
+      }
+    }
+  }
+
+  // Deduplicate period_locks by lock_key before upserting
+  const dedupLocks = Array.from(new Map(periodLockUpserts.map(x => [x.lock_key, x])).values());
+
+  // Execute all writes inside a single atomic PostgreSQL transaction
+  await pgTransaction(async (tx) => {
+    // 1. Upsert organization
+    const orgLabel = getOrgLabel(orgKey);
+    await tx.query(
+      `INSERT INTO organizations (org_key, label, company_profile, locations, updated_at)
+       VALUES ($1, $2, $3::jsonb, $4::jsonb, $5)
+       ON CONFLICT (org_key) DO UPDATE SET
+         label = EXCLUDED.label,
+         company_profile = CASE WHEN EXCLUDED.company_profile = '{}'::jsonb THEN organizations.company_profile ELSE EXCLUDED.company_profile END,
+         locations = COALESCE(EXCLUDED.locations, organizations.locations),
+         updated_at = EXCLUDED.updated_at`,
+      [
+        orgKey,
+        orgLabel,
+        JSON.stringify(companyProfile || {}),
+        locations ? JSON.stringify(locations) : null,
+        now.toISOString()
+      ]
+    );
+
+    // 2. Batch upsert org_employees
+    for (const emp of empUpserts) {
+      await tx.query(
+        `INSERT INTO org_employees (
+           org_key, emp_key, sl, punc, name, dept_id, dept_name, badge_color,
+           desig, loc, phone, email, doj, dob, dob_month, shift, source,
+           eme_person, eme_contact, salary, new_joiner, master_overrides, extra_meta, updated_at
+         ) VALUES (
+           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22::jsonb, $23::jsonb, $24
+         ) ON CONFLICT (org_key, emp_key) DO UPDATE SET
+           sl = EXCLUDED.sl,
+           punc = EXCLUDED.punc,
+           name = EXCLUDED.name,
+           dept_id = EXCLUDED.dept_id,
+           dept_name = EXCLUDED.dept_name,
+           badge_color = EXCLUDED.badge_color,
+           desig = EXCLUDED.desig,
+           loc = EXCLUDED.loc,
+           phone = EXCLUDED.phone,
+           email = EXCLUDED.email,
+           doj = EXCLUDED.doj,
+           dob = EXCLUDED.dob,
+           dob_month = EXCLUDED.dob_month,
+           shift = EXCLUDED.shift,
+           source = EXCLUDED.source,
+           eme_person = EXCLUDED.eme_person,
+           eme_contact = EXCLUDED.eme_contact,
+           salary = EXCLUDED.salary,
+           new_joiner = EXCLUDED.new_joiner,
+           master_overrides = CASE WHEN EXCLUDED.master_overrides = '{}'::jsonb THEN org_employees.master_overrides ELSE EXCLUDED.master_overrides END,
+           extra_meta = CASE WHEN EXCLUDED.extra_meta = '{}'::jsonb THEN org_employees.extra_meta ELSE EXCLUDED.extra_meta END,
+           updated_at = EXCLUDED.updated_at`,
+        [
+          emp.org_key, emp.emp_key, emp.sl, emp.punc, emp.name, emp.dept_id, emp.dept_name, emp.badge_color,
+          emp.desig, emp.loc, emp.phone, emp.email, emp.doj, emp.dob, emp.dob_month, emp.shift, emp.source,
+          emp.eme_person, emp.eme_contact, emp.salary, emp.new_joiner,
+          JSON.stringify(emp.master_overrides || {}), JSON.stringify(emp.extra_meta || {}), emp.updated_at
+        ]
+      );
+    }
+
+    // 3. Batch upsert attendance_monthly
+    for (const att of attUpserts) {
+      await tx.query(
+        `INSERT INTO attendance_monthly (
+           org_key, emp_key, year, month_idx, days, day_details, stats,
+           is_locked, locked_at, source_file, updated_at
+         ) VALUES (
+           $1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8, $9, $10, $11
+         ) ON CONFLICT (org_key, emp_key, year, month_idx) DO UPDATE SET
+           days = EXCLUDED.days,
+           day_details = EXCLUDED.day_details,
+           stats = EXCLUDED.stats,
+           is_locked = EXCLUDED.is_locked,
+           locked_at = EXCLUDED.locked_at,
+           source_file = CASE WHEN EXCLUDED.source_file = '' THEN attendance_monthly.source_file ELSE EXCLUDED.source_file END,
+           updated_at = EXCLUDED.updated_at`,
+        [
+          att.org_key, att.emp_key, att.year, att.month_idx,
+          JSON.stringify(att.days || {}),
+          JSON.stringify(att.day_details || {}),
+          JSON.stringify(att.stats || {}),
+          att.is_locked, att.locked_at, att.source_file, att.updated_at
+        ]
+      );
+    }
+
+    // 4. Batch upsert period_locks
+    for (const lk of dedupLocks) {
+      await tx.query(
+        `INSERT INTO period_locks (
+           lock_key, org_key, year, month_idx, day_num, lock_date, locked_at, locked_by, reason
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT (lock_key) DO UPDATE SET
+           locked_at = EXCLUDED.locked_at`,
+        [
+          lk.lock_key, lk.org_key, lk.year, lk.month_idx, lk.day_num,
+          lk.lock_date, lk.locked_at, lk.locked_by, lk.reason
+        ]
+      );
+    }
+
+    // 5. Insert ingest_batches if appropriate
+    if (fileName || mode === 'append' || mode === 'replace') {
+      const sanitizedMonthIdx = Number.isInteger(Number(monthIdx)) && Number(monthIdx) >= 0 && Number(monthIdx) <= 11
+        ? Number(monthIdx)
+        : 0;
+      await tx.query(
+        `INSERT INTO ingest_batches (
+           org_key, year, month_idx, mode, file_name, record_count, locked_days_skipped, actor, created_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
+        [
+          orgKey,
+          Number(year),
+          sanitizedMonthIdx,
+          String(mode || 'sync'),
+          String(fileName || ''),
+          employeesProcessed,
+          totalLockedDaysSkipped,
+          String(actor || 'Admin')
+        ]
+      );
+    }
+  });
+
+  return {
+    employeesProcessed,
+    attendanceRowsSaved: attUpserts.length,
+    locksCreated: dedupLocks.length,
+    lockedDaysSkipped: totalLockedDaysSkipped
+  };
+}
+
+// Legacy Supabase PostgREST Persistence Engine (Preserved Verbatim)
+async function persistOrgMonthBatchSupabase({
   orgKey,
   year = DEFAULT_YEAR,
   monthIdx,
@@ -363,6 +671,15 @@ async function persistOrgMonthBatch({
     locksCreated: dedupLocks.length,
     lockedDaysSkipped: totalLockedDaysSkipped
   };
+}
+
+// Unified Database Dispatcher: Automatically routes to native PostgreSQL or Supabase
+async function persistOrgMonthBatch(params) {
+  const dbMode = getDatabaseMode();
+  if (dbMode === 'postgres') {
+    return await persistOrgMonthBatchPostgres(params);
+  }
+  return await persistOrgMonthBatchSupabase(params);
 }
 
 module.exports = {

@@ -2,6 +2,7 @@
 
 import { MONTHS, CURRENT_YEAR } from './constants.js';
 import { getEmployeeDayBiometric } from './attendanceCalculations.js';
+import { getCalendarDaysInfo } from './dateHelpers.js';
 
 export function calculateEmployeePayslip(emp, targetMonthIdx = 9, rules = {}) {
   if (!emp) return null;
@@ -10,6 +11,7 @@ export function calculateEmployeePayslip(emp, targetMonthIdx = 9, rules = {}) {
   const totalDays = curMonth.days || 31;
   const monthYear = `${(curMonth.name || 'October').toUpperCase()} ${curMonth.year || CURRENT_YEAR}`;
   const docRef = `YH/PAY/${curMonth.year || CURRENT_YEAR}${String(targetMonthIdx + 1).padStart(2, '0')}/${String(emp.punc || '101').padStart(4, '0')}`;
+  const { sundays } = getCalendarDaysInfo(targetMonthIdx, curMonth.year || CURRENT_YEAR);
 
   let pCount = 0;
   let woCount = 0;
@@ -18,8 +20,9 @@ export function calculateEmployeePayslip(emp, targetMonthIdx = 9, rules = {}) {
   let otHours = 0;
 
   for (let d = 1; d <= totalDays; d++) {
-    const bio = getEmployeeDayBiometric(emp, d, rules);
-    const uSt = String(bio.status || (emp.days && emp.days[String(d)]) || '').toUpperCase();
+    const isSun = sundays.includes(d);
+    const bio = getEmployeeDayBiometric(emp, d, rules, isSun);
+    const uSt = String(bio.status || (emp.days && emp.days[String(d)]) || (isSun ? 'WO' : 'P')).toUpperCase();
     if (/\b(P|PRESENT|LT|EG|NJ|FLEX)\b/i.test(uSt)) pCount++;
     if (/\b(WO|SWO|SUN)\b/i.test(uSt)) woCount++;
     if (/\b(A|ABSENT|LOP)\b/i.test(uSt)) aCount++;

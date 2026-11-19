@@ -13,8 +13,8 @@
     "dev:full": "node scripts/dev-full.js",
     "build": "node scripts/build.js",
     "preview": "npm run preview --workspace=frontend",
-    "test": "node tests/comprehensive_parity_test.mjs",
-    "verify": "node tests/comprehensive_parity_test.mjs"
+    "test": "node tests/comprehensive_parity_test.mjs && node tests/postgres_connectivity_test.mjs",
+    "verify": "node tests/comprehensive_parity_test.mjs && node tests/postgres_connectivity_test.mjs"
   },
   "engines": {
     "node": ">=20.0.0"

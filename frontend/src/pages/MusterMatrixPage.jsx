@@ -3,7 +3,8 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { useOrgStore } from '../context/OrgStoreContext';
 import { useModal } from '../context/ModalContext';
-import { MONTHS, CURRENT_YEAR } from '../utils/constants';
+import { useAuth } from '../context/AuthContext';
+import { MONTHS, CURRENT_YEAR, ACTIVE_MONTH_IDX } from '../utils/constants';
 import { getCalendarDaysInfo, isCellLockedForEdit, getEmployeeKey } from '../utils/dateHelpers';
 import { exportDepartmentMatrixToExcel } from '../utils/excelService';
 
@@ -11,14 +12,21 @@ export default function MusterMatrixPage() {
   const {
     activeDepartments,
     selectedMonthIdx,
+    selectedYear,
     currentActiveDay,
     currentOrgKey,
     currentOrgConfig,
     updateCellPunch,
-    toggleDepartment
+    toggleDepartment,
+    switchMonth
   } = useOrgStore();
 
   const { openModal, toast } = useModal();
+  const { currentUser, hasRbacPermission } = useAuth();
+
+  const userRole = currentUser?.role || 'Employee';
+  const isSovereign = ['Admin', 'Owner', 'CEO'].includes(userRole);
+  const canInlineEdit = isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, 'monthMatrix_inlineEdit') : false);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDeptFilter, setSelectedDeptFilter] = useState('ALL');
@@ -29,11 +37,15 @@ export default function MusterMatrixPage() {
 
   const tableContainerRef = useRef(null);
 
-  const curMonth = MONTHS[selectedMonthIdx] || { name: 'October', year: CURRENT_YEAR, days: 31 };
-  const totalDays = curMonth.days || 31;
+  const yearToUse = Number(selectedYear || CURRENT_YEAR);
+  const isLeap = (yearToUse % 4 === 0 && (yearToUse % 100 !== 0 || yearToUse % 400 === 0));
+  const monthObj = MONTHS[selectedMonthIdx] || { name: 'November', short: 'Nov', days: 30 };
+  const totalDays = (selectedMonthIdx === 1) ? (isLeap ? 29 : 28) : (monthObj.days || 31);
+  const curMonth = { ...monthObj, year: yearToUse, days: totalDays };
+
   const { daysOfWeek, sundays } = useMemo(
-    () => getCalendarDaysInfo(selectedMonthIdx, curMonth.year),
-    [selectedMonthIdx, curMonth.year]
+    () => getCalendarDaysInfo(selectedMonthIdx, yearToUse),
+    [selectedMonthIdx, yearToUse]
   );
 
   // Compute live telemetry stats across roster
@@ -98,6 +110,11 @@ export default function MusterMatrixPage() {
   }, [activeDepartments, searchTerm, selectedDeptFilter, exceptionsOnly]);
 
   const handleCellClick = (emp, dayNum) => {
+    if (!canInlineEdit) {
+      toast('Read-Only: Your role does not have permission for direct muster editing.', 'info');
+      return;
+    }
+
     const isLocked = isCellLockedForEdit(emp, curMonth.year, selectedMonthIdx, dayNum);
     if (isLocked) {
       toast('14-Day Lock: Historical attendance cells older than 14 days are protected.', 'info');
@@ -106,7 +123,8 @@ export default function MusterMatrixPage() {
 
     const empKey = getEmployeeKey(emp);
     const currentVal = (emp.days && emp.days[String(dayNum)]) || '';
-    setEditingCell({ empKey, day: dayNum, empName: emp.name });
+    const dayDetail = (emp.dayDetails && (emp.dayDetails[String(dayNum)] || emp.dayDetails[dayNum])) || null;
+    setEditingCell({ empKey, day: dayNum, empName: emp.name, dayDetail });
     setEditValue(currentVal);
   };
 
@@ -119,11 +137,14 @@ export default function MusterMatrixPage() {
   };
 
   const jumpToToday = () => {
+    if (selectedMonthIdx !== ACTIVE_MONTH_IDX || (selectedYear && Number(selectedYear) !== Number(CURRENT_YEAR))) {
+      switchMonth(ACTIVE_MONTH_IDX, CURRENT_YEAR);
+    }
     if (tableContainerRef.current) {
       const colWidth = 36;
       const scrollPos = Math.max(0, (currentActiveDay - 3) * colWidth);
       tableContainerRef.current.scrollTo({ left: scrollPos, behavior: 'smooth' });
-      toast(`Jumped to Day ${currentActiveDay} (${curMonth.short})`, 'info');
+      toast(`Jumped to Day ${currentActiveDay} (${(MONTHS[ACTIVE_MONTH_IDX] && MONTHS[ACTIVE_MONTH_IDX].short) || 'Nov'})`, 'info');
     }
   };
 
@@ -415,7 +436,9 @@ export default function MusterMatrixPage() {
             title="Jump to today's cell (Shortcut: T)"
           >
             <i className="fa-regular fa-calendar-check text-[10px]"></i>
-            <span id="label-jump-today">Today ({currentActiveDay} {curMonth.short})</span>
+            <span id="label-jump-today">
+              Today ({currentActiveDay} {(MONTHS[ACTIVE_MONTH_IDX] && MONTHS[ACTIVE_MONTH_IDX].short) || 'Nov'})
+            </span>
             <kbd className="px-1 py-0.2 bg-white dark:bg-black/30 rounded border border-purple-200 text-[8.5px] font-mono text-purple-600">
               T
             </kbd>
@@ -493,7 +516,7 @@ export default function MusterMatrixPage() {
               {Array.from({ length: totalDays }, (_, i) => i + 1).map(day => {
                 const dow = daysOfWeek[(day - 1) % 7];
                 const isSun = sundays.includes(day);
-                const isToday = day === currentActiveDay && selectedMonthIdx === (new Date().getMonth());
+                const isToday = day === currentActiveDay && selectedMonthIdx === ACTIVE_MONTH_IDX && Number(curMonth.year) === Number(CURRENT_YEAR);
 
                 return (
                   <th
@@ -595,24 +618,44 @@ export default function MusterMatrixPage() {
                         {/* Days 1 to 31 */}
                         {Array.from({ length: totalDays }, (_, i) => i + 1).map(day => {
                           const isSun = sundays.includes(day);
-                          const isToday = day === currentActiveDay && selectedMonthIdx === (new Date().getMonth());
+                          const isToday = day === currentActiveDay && selectedMonthIdx === ACTIVE_MONTH_IDX && Number(curMonth.year) === Number(CURRENT_YEAR);
                           const punchCode = (emp.days && emp.days[String(day)]) || '';
                           const isLocked = isCellLockedForEdit(emp, curMonth.year, selectedMonthIdx, day);
+                          const dayDetail = (emp.dayDetails && (emp.dayDetails[String(day)] || emp.dayDetails[day])) || null;
+                          const effectiveStatus = punchCode || (isSun ? 'WO' : 'P');
+
+                          let cellTitle = `${emp.name} • Day ${day} (${curMonth.short}): ${effectiveStatus}`;
+                          if (dayDetail && (dayDetail.inTime || dayDetail.outTime)) {
+                            const parts = [];
+                            if (dayDetail.inTime) parts.push(`IN: ${dayDetail.inTime}`);
+                            if (dayDetail.outTime) parts.push(`OUT: ${dayDetail.outTime}`);
+                            if (dayDetail.duration) parts.push(`Dur: ${dayDetail.duration}`);
+                            cellTitle += ` [${parts.join(' | ')}]`;
+                          }
+                          if (isLocked) cellTitle += ' (Protected by 14-day lock)';
+                          else if (!canInlineEdit) cellTitle += ' (Read-only)';
+                          else cellTitle += ' (Click to edit)';
 
                           return (
                             <td
                               key={day}
                               onClick={() => handleCellClick(emp, day)}
-                              className={`p-0.5 text-center border-r border-slate-100 dark:border-white/5 transition-all relative ${isLocked ? 'opacity-85' : 'cursor-pointer hover:ring-2 hover:ring-indigo-400/50 hover:z-10'
+                              title={cellTitle}
+                              className={`p-0.5 text-center border-r border-slate-100 dark:border-white/5 transition-all relative ${isLocked || !canInlineEdit ? 'opacity-85' : 'cursor-pointer hover:ring-2 hover:ring-indigo-400/50 hover:z-10'
                                 } ${isToday ? 'bg-rose-50/40 dark:bg-rose-950/20' : ''}`}
                             >
                               <div
-                                className={`w-full py-1 rounded text-[10.5px] font-mono uppercase flex items-center justify-center min-h-[24px] ${getStatusBg(
+                                className={`w-full py-0.5 px-0.5 rounded text-[10.5px] font-mono uppercase flex flex-col items-center justify-center min-h-[26px] ${getStatusBg(
                                   punchCode,
                                   isSun
                                 )}`}
                               >
-                                {punchCode || (isSun ? 'WO' : 'P')}
+                                <span className="leading-tight">{effectiveStatus}</span>
+                                {dayDetail && dayDetail.inTime && (
+                                  <span className="text-[7.5px] opacity-75 font-normal tracking-tight -mt-0.5 leading-none">
+                                    {dayDetail.inTime}
+                                  </span>
+                                )}
                               </div>
                             </td>
                           );
@@ -668,6 +711,30 @@ export default function MusterMatrixPage() {
                 <i className="fa-solid fa-xmark text-xs"></i>
               </button>
             </div>
+
+            {/* Recorded Biometric Punch Details */}
+            {editingCell.dayDetail && (editingCell.dayDetail.inTime || editingCell.dayDetail.outTime || editingCell.dayDetail.duration) && (
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200/70 dark:border-white/10 space-y-1.5 text-xs font-mono">
+                <div className="text-[10px] uppercase font-bold text-slate-400 flex items-center justify-between">
+                  <span>Biometric Punch Record:</span>
+                  <span className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 font-bold">PostgreSQL</span>
+                </div>
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-slate-500">First Punch (IN):</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{editingCell.dayDetail.inTime || '—'}</span>
+                </div>
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-slate-500">Last Punch (OUT):</span>
+                  <span className="font-bold text-sky-600 dark:text-sky-400">{editingCell.dayDetail.outTime || '— (Missing)'}</span>
+                </div>
+                {editingCell.dayDetail.duration && (
+                  <div className="flex justify-between items-center text-[11px] border-t border-slate-200/50 dark:border-white/5 pt-1">
+                    <span className="text-slate-500">Worked Duration:</span>
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">{editingCell.dayDetail.duration}</span>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div>
               <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">

@@ -109,6 +109,7 @@ export default function ExecutiveMusterPage() {
   const {
     allRosterEmployees,
     selectedMonthIdx,
+    selectedYear,
     currentActiveDay,
     currentOrgKey
   } = useOrgStore();
@@ -126,12 +127,20 @@ export default function ExecutiveMusterPage() {
   const [codeLegendOpen, setCodeLegendOpen] = useState(false);
   const [showMomMatrix, setShowMomMatrix] = useState(false);
 
-  const curMonth = MONTHS[selectedMonthIdx] || { name: 'October', short: 'Oct', year: CURRENT_YEAR, days: 31 };
-  const prevMonth = MONTHS[(selectedMonthIdx - 1 + 12) % 12] || { name: 'September', short: 'Sep', year: CURRENT_YEAR };
-  const totalDays = curMonth.days || 31;
+  const yearToUse = Number(selectedYear || CURRENT_YEAR);
+  const curMonth = {
+    ...(MONTHS[selectedMonthIdx] || { name: 'November', short: 'Nov', days: 30 }),
+    year: yearToUse
+  };
+  const prevMonth = {
+    ...(MONTHS[(selectedMonthIdx - 1 + 12) % 12] || { name: 'October', short: 'Oct' }),
+    year: selectedMonthIdx === 0 ? yearToUse - 1 : yearToUse
+  };
+  const isLeap = (yearToUse % 4 === 0 && (yearToUse % 100 !== 0 || yearToUse % 400 === 0));
+  const totalDays = (selectedMonthIdx === 1) ? (isLeap ? 29 : 28) : (curMonth.days || 31);
   const { daysOfWeek, sundays } = useMemo(
-    () => getCalendarDaysInfo(selectedMonthIdx, curMonth.year),
-    [selectedMonthIdx, curMonth.year]
+    () => getCalendarDaysInfo(selectedMonthIdx, yearToUse),
+    [selectedMonthIdx, yearToUse]
   );
 
   // Group real roster employees by facility location

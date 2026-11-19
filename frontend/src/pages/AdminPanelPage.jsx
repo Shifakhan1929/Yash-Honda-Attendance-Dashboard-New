@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useModal } from '../context/ModalContext';
 import { RBAC_ROLES, RBAC_SECTIONS, DEFAULT_RBAC, MONTHS } from '../utils/constants';
 import { ensureXlsx, downloadSampleTemplate } from '../utils/excelService';
+import { reconcileBiometrics, importBiometricDat } from '../api/apiClient';
 
 export default function AdminPanelPage() {
   const {
@@ -14,11 +15,13 @@ export default function AdminPanelPage() {
     switchAdminTab,
     allRosterEmployees,
     selectedMonthIdx,
+    currentOrgKey,
+    reloadFromCloud,
     activeDepartments
   } = useOrgStore();
 
   const { rules, saveRules } = useRules();
-  const { rbacConfig, setRbacConfig, provisionedUsers } = useAuth();
+  const { rbacConfig, setRbacConfig, provisionedUsers, currentUser, hasRbacPermission } = useAuth();
   const { openModal, toast } = useModal();
 
   // Local state for Master Biometric search
@@ -26,7 +29,11 @@ export default function AdminPanelPage() {
 
   // Local state for File Ingestion
   const fileInputRef = useRef(null);
+  const datFileInputRef = useRef(null);
   const [parsedIngestData, setParsedIngestData] = useState(null);
+  const [reconciling, setReconciling] = useState(false);
+  const [datUploading, setDatUploading] = useState(false);
+  const [reconcileResult, setReconcileResult] = useState(null);
 
   // Local state for Rules Form
   const [localRules, setLocalRules] = useState(rules);
@@ -42,11 +49,73 @@ export default function AdminPanelPage() {
   };
 
   const handleSaveRules = () => {
+    if (!canEditRules) {
+      toast('Permission denied: You do not have permission to modify business rules.', 'error');
+      return;
+    }
     saveRules(localRules);
     toast('Attendance rules and policies saved successfully.', 'success');
   };
 
+  const handleRunReconciliation = async () => {
+    try {
+      setReconciling(true);
+      toast('Running biometric punch pairing & attendance reconciliation...', 'info');
+      const res = await reconcileBiometrics({
+        orgKey: currentOrgKey,
+        year: 2026,
+        monthIdx: selectedMonthIdx
+      });
+      if (res && res.ok) {
+        setReconcileResult(res);
+        toast(`Reconciliation successful! Paired ${res.reconciledPunches || 0} punches across ${res.employeesUpdated || 0} employees.`, 'success');
+        if (reloadFromCloud) {
+          await reloadFromCloud();
+        }
+      } else {
+        toast('Reconciliation failed: ' + (res?.error || 'Unknown error'), 'error');
+      }
+    } catch (err) {
+      toast('Reconciliation error: ' + err.message, 'error');
+    } finally {
+      setReconciling(false);
+    }
+  };
+
+  const handleUploadDatFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setDatUploading(true);
+      toast(`Uploading biometric punch file: ${file.name}...`, 'info');
+      const content = await file.text();
+      const res = await importBiometricDat({
+        fileName: file.name,
+        fileContent: content,
+        orgKey: currentOrgKey,
+        autoReconcile: true
+      });
+      if (res && res.ok) {
+        toast(`Imported ${res.summary?.insertedRecords || 0} raw biometric punches! Automatically reconciled.`, 'success');
+        if (reloadFromCloud) {
+          await reloadFromCloud();
+        }
+      } else {
+        toast('DAT import error: ' + (res?.error || 'Unknown error'), 'error');
+      }
+    } catch (err) {
+      toast('File read error: ' + err.message, 'error');
+    } finally {
+      setDatUploading(false);
+      if (e.target) e.target.value = '';
+    }
+  };
+
   const handleRbacToggle = (roleKey, capabilityKey) => {
+    if (!canEditRbac) {
+      toast('Permission denied: Only Sovereign Admin/CEO accounts may modify RBAC permissions.', 'error');
+      return;
+    }
     if (roleKey === 'Admin' || roleKey === 'CEO') return; // Immutable roles
     setRbacConfig(prev => {
       const copy = { ...prev };
@@ -57,6 +126,10 @@ export default function AdminPanelPage() {
   };
 
   const handleResetRbac = () => {
+    if (!canEditRbac) {
+      toast('Permission denied: Only Sovereign Admin/CEO accounts may reset RBAC permissions.', 'error');
+      return;
+    }
     setRbacConfig(DEFAULT_RBAC);
     toast('RBAC Matrix restored to system defaults.', 'info');
   };
@@ -74,26 +147,41 @@ export default function AdminPanelPage() {
     );
   });
 
+  const userRole = currentUser?.role || 'Employee';
+  const isSovereign = ['Admin', 'Owner', 'CEO'].includes(userRole);
+
+  const canEditRbac = isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, 'accessMgt_editRbac') : false);
+  const canEditStaff = isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, 'masterBio_editStaff') : false);
+  const canAddEmployee = isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, 'masterBio_addEmployee') : false);
+  const canEditRules = isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, 'rules_edit') : false);
+  const canEditProfile = isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, 'profile_edit') : false);
+
+  const availableAdminTabs = [
+    { id: 'master', label: 'Employee Master', icon: 'fa-users', perm: 'masterBiometric' },
+    { id: 'ingest', label: 'Data Ingestion', icon: 'fa-file-import', perm: 'dataIngestion' },
+    { id: 'rules', label: 'Policy Rules', icon: 'fa-sliders', perm: 'rulesConfig' },
+    { id: 'access', label: 'Governance & RBAC', icon: 'fa-shield-halved', perm: 'accessMgt' },
+    { id: 'profile', label: 'Company Profile', icon: 'fa-building', perm: 'companyProfile' },
+    { id: 'portal', label: 'ESS Settings', icon: 'fa-mobile-screen-button', perm: 'essPortal' },
+    { id: 'whatsapp', label: 'WhatsApp Meta', icon: 'fa-brands fa-whatsapp', perm: 'whatsappMeta' }
+  ].filter(tab => isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, tab.perm) : true));
+
+  const effectiveAdminTab = availableAdminTabs.some(t => t.id === currentAdminTab)
+    ? currentAdminTab
+    : (availableAdminTabs[0]?.id || 'master');
+
   return (
     <div id="module-admin-panel" className="flex-1 flex flex-col p-3 md:p-6 space-y-4 max-w-[100vw] overflow-y-auto custom-scrollbar pb-20">
-      {/* 7-Tab Navigation Header */}
+      {/* 7-Tab Navigation Header (Filtered by RBAC) */}
       <div className="bg-white dark:bg-slate-900 p-2.5 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-sm flex items-center justify-between flex-wrap gap-2 shrink-0">
         <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar">
-          {[
-            { id: 'master', label: 'Employee Master', icon: 'fa-users' },
-            { id: 'ingest', label: 'Data Ingestion', icon: 'fa-file-import' },
-            { id: 'rules', label: 'Policy Rules', icon: 'fa-sliders' },
-            { id: 'access', label: 'Governance & RBAC', icon: 'fa-shield-halved' },
-            { id: 'profile', label: 'Company Profile', icon: 'fa-building' },
-            { id: 'portal', label: 'ESS Settings', icon: 'fa-mobile-screen-button' },
-            { id: 'whatsapp', label: 'WhatsApp Meta', icon: 'fa-brands fa-whatsapp' }
-          ].map(tab => (
+          {availableAdminTabs.map(tab => (
             <button
               key={tab.id}
               type="button"
               onClick={() => switchAdminTab(tab.id)}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                currentAdminTab === tab.id
+                effectiveAdminTab === tab.id
                   ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950 shadow-xs font-extrabold'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
               }`}
@@ -106,7 +194,7 @@ export default function AdminPanelPage() {
       </div>
 
       {/* SUBTAB 1: MASTER BIOMETRIC DATABASE */}
-      {currentAdminTab === 'master' && (
+      {effectiveAdminTab === 'master' && (
         <div id="admin-pane-master" className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-sm p-4 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-white/5 pb-3">
             <div>
@@ -125,14 +213,16 @@ export default function AdminPanelPage() {
                 onChange={(e) => setMasterSearch(e.target.value)}
                 className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-white w-64 focus:outline-none"
               />
-              <button
-                type="button"
-                onClick={() => openModal('addEmployeeModal')}
-                className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-              >
-                <i className="fa-solid fa-user-plus text-[10px]"></i>
-                <span>Add Employee</span>
-              </button>
+              {canAddEmployee && (
+                <button
+                  type="button"
+                  onClick={() => openModal('addEmployeeModal')}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <i className="fa-solid fa-user-plus text-[10px]"></i>
+                  <span>Add Employee</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -183,14 +273,20 @@ export default function AdminPanelPage() {
                       ₹{(Number(emp.salary) || 24000).toLocaleString('en-IN')}
                     </td>
                     <td className="px-3 py-2 text-center">
-                      <button
-                        type="button"
-                        onClick={() => openModal('staffOverrideEditModal', { employee: emp })}
-                        className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-indigo-600 hover:text-indigo-800 transition"
-                        title="Edit Staff Metadata"
-                      >
-                        <i className="fa-solid fa-pen-to-square"></i>
-                      </button>
+                      {canEditStaff ? (
+                        <button
+                          type="button"
+                          onClick={() => openModal('staffOverrideEditModal', { employee: emp })}
+                          className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-indigo-600 hover:text-indigo-800 transition cursor-pointer"
+                          title="Edit Staff Metadata"
+                        >
+                          <i className="fa-solid fa-pen-to-square"></i>
+                        </button>
+                      ) : (
+                        <span className="text-slate-300 dark:text-slate-600" title="Read-only view">
+                          <i className="fa-solid fa-lock text-[10px]"></i>
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -201,15 +297,79 @@ export default function AdminPanelPage() {
       )}
 
       {/* SUBTAB 2: DATA INGESTION PANE */}
-      {currentAdminTab === 'ingest' && (
+      {effectiveAdminTab === 'ingest' && (
         <div id="admin-pane-ingest" className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-sm p-6 space-y-6 max-w-4xl">
           <div>
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
               Biometric Attendance Data Ingestion
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Upload raw biometrics (.xlsx, .xls, .csv, .pdf). Historical cells older than 14 days are automatically protected against overwrites.
+              Upload raw biometrics (.xlsx, .xls, .csv, .dat). Historical cells older than 14 days are automatically protected against overwrites.
             </p>
+          </div>
+
+          {/* Biometric Reconciliation & Terminal Hardware Ingestion (Master Steps 5.1 - 5.5) */}
+          <div className="p-5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/40 space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-sm shadow-xs">
+                  <i className="fa-solid fa-fingerprint"></i>
+                </div>
+                <div>
+                  <strong className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white block">
+                    PostgreSQL Biometric Punch Engine
+                  </strong>
+                  <span className="text-[11px] text-slate-500">
+                    Pairs raw punches (First=IN, Last=OUT, Single=MP, Sun=WO) directly from PostgreSQL ledger
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="file"
+                  ref={datFileInputRef}
+                  accept=".dat,.txt"
+                  className="hidden"
+                  onChange={handleUploadDatFile}
+                />
+                <button
+                  type="button"
+                  onClick={() => datFileInputRef.current?.click()}
+                  disabled={datUploading}
+                  className="px-3 py-1.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 hover:bg-indigo-50 text-indigo-700 dark:text-indigo-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                  title="Upload eSSL / BioMax raw .dat attendance ledger"
+                >
+                  <i className={`fa-solid ${datUploading ? 'fa-spinner fa-spin' : 'fa-upload'} text-xs`}></i>
+                  <span>{datUploading ? 'Uploading...' : 'Upload .DAT File'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRunReconciliation}
+                  disabled={reconciling}
+                  className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  title="Reconcile unmapped & pending punches into monthly muster"
+                >
+                  <i className={`fa-solid ${reconciling ? 'fa-spinner fa-spin' : 'fa-arrows-rotate'} text-xs`}></i>
+                  <span>{reconciling ? 'Reconciling...' : 'Run Reconciliation'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Reconciliation Feedback Details */}
+            {reconcileResult && (
+              <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-100 dark:border-white/10 text-xs font-mono space-y-1">
+                <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 font-bold">
+                  <span>Reconciliation Status: SUCCESS</span>
+                  <span className="text-[10px] text-slate-400 font-normal">Org: {reconcileResult.orgKey || currentOrgKey}</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-1 text-slate-600 dark:text-slate-300">
+                  <div>Punches: <strong>{reconcileResult.reconciledPunches || 0}</strong></div>
+                  <div>Employees: <strong>{reconcileResult.employeesUpdated || 0}</strong></div>
+                  <div>Days Locked: <strong>{reconcileResult.lockedDaysSkipped || 0}</strong></div>
+                  <div>Overrides: <strong>{reconcileResult.manualOverridesPreserved || 0}</strong></div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Ingestion Dropzone */}
@@ -369,7 +529,7 @@ export default function AdminPanelPage() {
       )}
 
       {/* SUBTAB 3: POLICY & ATTENDANCE RULES */}
-      {currentAdminTab === 'rules' && (
+      {effectiveAdminTab === 'rules' && (
         <div id="admin-pane-rules" className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-sm p-6 space-y-6 max-w-4xl">
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/5 pb-3">
             <div>
@@ -380,13 +540,19 @@ export default function AdminPanelPage() {
                 Configure live shift parameters, grace thresholds, and salary deduction penalty tiers
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleSaveRules}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition"
-            >
-              Save Policy Changes
-            </button>
+            {canEditRules ? (
+              <button
+                type="button"
+                onClick={handleSaveRules}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition"
+              >
+                Save Policy Changes
+              </button>
+            ) : (
+              <span className="text-xs font-bold font-mono px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-500">
+                <i className="fa-solid fa-lock text-[10px] mr-1"></i> Read-Only View
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -512,7 +678,7 @@ export default function AdminPanelPage() {
       )}
 
       {/* SUBTAB 4: GOVERNANCE & RBAC MATRIX */}
-      {currentAdminTab === 'access' && (
+      {effectiveAdminTab === 'access' && (
         <div id="admin-pane-access" className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-sm p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/5 pb-3">
             <div>
@@ -523,22 +689,28 @@ export default function AdminPanelPage() {
                 Assign granular permissions across the 7 dealership enterprise roles
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleResetRbac}
-                className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 transition"
-              >
-                Reset to Default
-              </button>
-              <button
-                type="button"
-                onClick={() => toast('Saved RBAC configuration successfully.', 'success')}
-                className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs"
-              >
-                Save RBAC Matrix
-              </button>
-            </div>
+            {canEditRbac ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleResetRbac}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 transition"
+                >
+                  Reset to Default
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toast('Saved RBAC configuration successfully.', 'success')}
+                  className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs"
+                >
+                  Save RBAC Matrix
+                </button>
+              </div>
+            ) : (
+              <span className="text-xs font-bold font-mono px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-500">
+                <i className="fa-solid fa-lock text-[10px] mr-1"></i> Read-Only Governance Mode
+              </span>
+            )}
           </div>
 
           {/* RBAC Matrix Table */}
@@ -579,9 +751,9 @@ export default function AdminPanelPage() {
                               <input
                                 type="checkbox"
                                 checked={isChecked}
-                                disabled={r.immutable}
+                                disabled={r.immutable || !canEditRbac}
                                 onChange={() => handleRbacToggle(r.key, sec.key)}
-                                className="rounded accent-indigo-600"
+                                className="rounded accent-indigo-600 cursor-pointer disabled:cursor-not-allowed"
                               />
                             </td>
                           );
@@ -603,9 +775,9 @@ export default function AdminPanelPage() {
                                 <input
                                   type="checkbox"
                                   checked={isChecked}
-                                  disabled={r.immutable}
+                                  disabled={r.immutable || !canEditRbac}
                                   onChange={() => handleRbacToggle(r.key, sub.key)}
-                                  className="rounded accent-indigo-600"
+                                  className="rounded accent-indigo-600 cursor-pointer disabled:cursor-not-allowed"
                                 />
                               </td>
                             );
@@ -622,7 +794,7 @@ export default function AdminPanelPage() {
       )}
 
       {/* SUBTAB 5: COMPANY PROFILE & FACILITIES */}
-      {currentAdminTab === 'profile' && (
+      {effectiveAdminTab === 'profile' && (
         <div id="admin-pane-profile" className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-sm p-6 space-y-6 max-w-4xl">
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/5 pb-3">
             <div>
@@ -633,14 +805,20 @@ export default function AdminPanelPage() {
                 Manage corporate details, tax identifiers, registered branches, and payslip letterheads
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => openModal('editCompanyProfileModal')}
-              className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <i className="fa-solid fa-pen-to-square text-xs"></i>
-              <span>Edit Company Profile</span>
-            </button>
+            {canEditProfile ? (
+              <button
+                type="button"
+                onClick={() => openModal('editCompanyProfileModal')}
+                className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <i className="fa-solid fa-pen-to-square text-xs"></i>
+                <span>Edit Company Profile</span>
+              </button>
+            ) : (
+              <span className="text-xs font-bold font-mono px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-500">
+                <i className="fa-solid fa-lock text-[10px] mr-1"></i> Read-Only Profile View
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -747,7 +925,7 @@ export default function AdminPanelPage() {
       )}
 
       {/* SUBTAB 6: ESS PORTAL SETTINGS */}
-      {currentAdminTab === 'portal' && (
+      {effectiveAdminTab === 'portal' && (
         <div id="admin-pane-portal" className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-sm p-6 space-y-4 max-w-3xl">
           <div>
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
@@ -777,7 +955,7 @@ export default function AdminPanelPage() {
       )}
 
       {/* SUBTAB 7: WHATSAPP META AUTOMATION & LIVE SIMULATOR */}
-      {currentAdminTab === 'whatsapp' && (
+      {effectiveAdminTab === 'whatsapp' && (
         <div id="admin-pane-whatsapp" className="grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-5xl">
           {/* Left: Configuration & Triggers */}
           <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-sm p-6 space-y-5">

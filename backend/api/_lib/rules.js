@@ -1,0 +1,120 @@
+/**
+ * Server-Side Authoritative Attendance Rules Module
+ *
+ * Implements authoritative business rules for attendance calculation and payroll:
+ * - Shift timings (start/end, scheduled hours, lunch break)
+ * - Punctuality grace windows and automatic grace waiving
+ * - Half-day, full-day, and absenteeism working hour thresholds
+ * - Overtime buffer and 30-minute rounding policies
+ * - Multi-tier progressive monthly late penalty salary deductions
+ * - Per-organization persistence via PostgreSQL organizations.company_profile.attendance_rules
+ * - Parity verified against frontend constants.js and RulesContext.jsx
+ */
+
+const { queryOne: pgQueryOne, query: pgQuery } = require('./db');
+
+const DEFAULT_ATTENDANCE_RULES = {
+  shiftStartTime: "09:30",
+  shiftEndTime: "18:30",
+  scheduledHours: 8.0,
+  lunchBreakMinutes: 60,
+  lateGraceMinutes: 5,
+  earlyGraceMinutes: 5,
+  waiveGraceUnderThreshold: true,
+  fullDayMinHours: 7.5,
+  halfDayMinHours: 4.0,
+  absentCeilingHours: 4.0,
+  overtimeBufferMinutes: 60,
+  otRoundingMinutes: 30,
+  enableLateDeduction: true,
+  tier1LateCount: 3,
+  tier1DeductionDays: 0.5,
+  tier2LateCount: 6,
+  tier2DeductionDays: 1.0,
+  enableAbsentToWo: false,
+  absentToWoCount: 4,
+  newJoinerDays: 60,
+  departmentShifts: {}
+};
+
+/**
+ * Fetch the authoritative attendance rules for an organization.
+ * Reads from organizations.company_profile.attendance_rules in PostgreSQL.
+ * If not customized, safely returns DEFAULT_ATTENDANCE_RULES.
+ *
+ * @param {string} orgKey
+ * @returns {Promise<Object>}
+ */
+async function getOrgAttendanceRules(orgKey) {
+  const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+
+  try {
+    const row = await pgQueryOne(
+      'SELECT company_profile FROM organizations WHERE org_key = $1 LIMIT 1',
+      [normalizedOrg]
+    );
+
+    if (row && row.company_profile && typeof row.company_profile.attendance_rules === 'object') {
+      return {
+        ...DEFAULT_ATTENDANCE_RULES,
+        ...row.company_profile.attendance_rules
+      };
+    }
+  } catch (err) {
+    console.error(`[rules] Failed to fetch organization rules for "${normalizedOrg}":`, err.message);
+  }
+
+  return { ...DEFAULT_ATTENDANCE_RULES };
+}
+
+/**
+ * Save customized attendance rules to PostgreSQL organizations.company_profile.
+ *
+ * @param {string} orgKey
+ * @param {Object} updatedRules
+ * @param {string} [actor='Admin']
+ * @returns {Promise<Object>}
+ */
+async function saveOrgAttendanceRules(orgKey, updatedRules, actor = 'Admin') {
+  const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+  const currentRules = await getOrgAttendanceRules(normalizedOrg);
+  const mergedRules = { ...currentRules, ...updatedRules };
+
+  // Fetch current profile to preserve non-rules metadata
+  const row = await pgQueryOne(
+    'SELECT company_profile FROM organizations WHERE org_key = $1 LIMIT 1',
+    [normalizedOrg]
+  );
+
+  const existingProfile = (row && row.company_profile && typeof row.company_profile === 'object')
+    ? row.company_profile
+    : {};
+
+  const updatedProfile = {
+    ...existingProfile,
+    attendance_rules: mergedRules
+  };
+
+  await pgQuery(
+    `UPDATE organizations
+     SET company_profile = $1::jsonb,
+         updated_at = NOW()
+     WHERE org_key = $2`,
+    [JSON.stringify(updatedProfile), normalizedOrg]
+  );
+
+  // Insert audit trail
+  await pgQuery(
+    `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+     VALUES ($1, 'ATTENDANCE_RULES_UPDATED', $2, 'attendance_rules', $3::jsonb, NOW())`,
+    [normalizedOrg, String(actor).slice(0, 100), JSON.stringify(updatedRules)]
+  ).catch(() => {});
+
+  return mergedRules;
+}
+
+module.exports = {
+  DEFAULT_ATTENDANCE_RULES,
+  getOrgAttendanceRules,
+  saveOrgAttendanceRules
+};
