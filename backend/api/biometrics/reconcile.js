@@ -16,6 +16,26 @@ const { getDatabaseMode, getSanitizedDbInfo } = require('../_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES } = require('../_lib/auth');
 const { executeReconciliation } = require('../_lib/reconciliation-service');
 
+/**
+ * Determine the current year and 0-based month in Asia/Kolkata timezone.
+ */
+function getCurrentAsiaKolkataDate() {
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric'
+  });
+  const parts = formatter.formatToParts(new Date());
+  let year = new Date().getFullYear();
+  let month = new Date().getMonth() + 1;
+  for (const part of parts) {
+    if (part.type === 'year') year = parseInt(part.value, 10);
+    if (part.type === 'month') month = parseInt(part.value, 10);
+  }
+  return { year, monthIdx: month - 1 };
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -29,22 +49,6 @@ module.exports = async function handler(req, res) {
   // 2. Authorize Capability (dataIngestion / masterBiometric)
   if (!checkPermission(req, res, 'dataIngestion') && !checkPermission(req, res, 'masterBiometric')) {
     return;
-  }
-
-  const dbMode = getDatabaseMode();
-  if (dbMode === 'mock') {
-    return sendJson(res, 200, {
-      ok: true,
-      mock: true,
-      message: 'Biometric reconciliation simulated in mock mode.',
-      reconciledPunches: 0,
-      employeesUpdated: 0
-    });
-  }
-
-  const dbInfo = getSanitizedDbInfo();
-  if (!dbInfo.configured) {
-    return sendJson(res, 200, { ok: true, dbConfigured: false, message: 'Database not configured.' });
   }
 
   try {
@@ -62,8 +66,46 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    const year = Number(body.year) || 2026;
-    const monthIdx = (body.monthIdx !== undefined && body.monthIdx !== null) ? Number(body.monthIdx) : 9;
+    // 3.1 Dynamically resolve Year and Month (Asia/Kolkata timezone default)
+    const kolkataNow = getCurrentAsiaKolkataDate();
+    let year = (body.year !== undefined && body.year !== null && body.year !== '')
+      ? Number(body.year)
+      : kolkataNow.year;
+    if (isNaN(year) || year < 2000 || year > 2100) {
+      year = kolkataNow.year;
+    }
+
+    let monthIdx;
+    if (body.monthIdx !== undefined && body.monthIdx !== null && body.monthIdx !== '') {
+      const parsedMonth = Number(body.monthIdx);
+      if (isNaN(parsedMonth) || parsedMonth < 0 || parsedMonth > 11) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: `Invalid "monthIdx": ${body.monthIdx}. Value must be an integer between 0 and 11.`
+        });
+      }
+      monthIdx = parsedMonth;
+    } else {
+      monthIdx = kolkataNow.monthIdx;
+    }
+
+    const dbMode = getDatabaseMode();
+    if (dbMode === 'mock') {
+      return sendJson(res, 200, {
+        ok: true,
+        mock: true,
+        message: 'Biometric reconciliation simulated in mock mode.',
+        year,
+        monthIdx,
+        reconciledPunches: 0,
+        employeesUpdated: 0
+      });
+    }
+
+    const dbInfo = getSanitizedDbInfo();
+    if (!dbInfo.configured) {
+      return sendJson(res, 200, { ok: true, dbConfigured: false, message: 'Database not configured.' });
+    }
     const targetEmpKey = body.empKey ? String(body.empKey).trim() : null;
     const targetBatchId = body.batchId ? Number(body.batchId) : null;
     const startDate = body.startDate ? String(body.startDate).trim() : null;

@@ -222,13 +222,13 @@ module.exports = async function handler(req, res) {
         const hasAttendance = Boolean((body.orgStore && typeof body.orgStore === 'object') || (body.orgKey && Array.isArray(body.departments)));
 
         // Enforce RBAC permissions for state mutation:
-        // Updating users requires accessMgt_editRbac (Admin, CEO)
-        if (hasUsers && !checkPermission(req, res, 'accessMgt_editRbac')) {
+        // Updating users requires accessMgt_editRbac (Admin, CEO) or masterBio_addEmployee (HR)
+        if (hasUsers && !checkPermission(req, res, 'accessMgt_editRbac') && !checkPermission(req, res, 'masterBio_addEmployee')) {
           return;
         }
 
-        // Updating attendance requires monthMatrix_inlineEdit or masterBio_editStaff (Admin, CEO, HR)
-        if (hasAttendance && !checkPermission(req, res, 'monthMatrix_inlineEdit') && !checkPermission(req, res, 'masterBio_editStaff')) {
+        // Updating attendance/roster requires monthMatrix_inlineEdit, masterBio_editStaff, or masterBio_addEmployee (Admin, CEO, HR)
+        if (hasAttendance && !checkPermission(req, res, 'monthMatrix_inlineEdit') && !checkPermission(req, res, 'masterBio_editStaff') && !checkPermission(req, res, 'masterBio_addEmployee')) {
           return;
         }
 

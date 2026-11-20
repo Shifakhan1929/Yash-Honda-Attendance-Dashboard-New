@@ -558,7 +558,20 @@ export default function MusterMatrixPage() {
 
           {/* Table Body Groups */}
           <tbody>
-            {filteredDepartments.map(dept => {
+            {filteredDepartments.length === 0 ? (
+              <tr>
+                <td colSpan={totalDays + 11} className="px-4 py-16 text-center text-slate-400">
+                  <div className="flex flex-col items-center justify-center gap-2">
+                    <i className="fa-solid fa-calendar-xmark text-2xl text-slate-300 dark:text-slate-600"></i>
+                    <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No attendance records found</p>
+                    <p className="text-xs text-slate-400 max-w-sm">
+                      No staff members are registered for this period. Add an employee in Employee Master to generate the attendance grid.
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              filteredDepartments.map(dept => {
               const isCollapsed = Boolean(dept.collapsed);
               return (
                 <React.Fragment key={dept.id}>
@@ -685,7 +698,7 @@ export default function MusterMatrixPage() {
                   })}
                 </React.Fragment>
               );
-            })}
+            }))}
           </tbody>
         </table>
       </div>

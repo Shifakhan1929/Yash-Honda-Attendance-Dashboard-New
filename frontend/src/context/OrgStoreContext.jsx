@@ -43,13 +43,15 @@ function loadInitialOrgStore() {
     }
     if (raw) {
       const p = JSON.parse(raw);
-      const def = getDefaultOrgStore();
-      Object.keys(def).forEach(k => {
-        if (!p[k] || !p[k].departments || p[k].departments.length === 0) {
-          p[k] = def[k];
-        }
-      });
-      return p;
+      if (p && typeof p === 'object') {
+        const def = getDefaultOrgStore();
+        Object.keys(def).forEach(k => {
+          if (!p[k] || !Array.isArray(p[k].departments)) {
+            p[k] = def[k];
+          }
+        });
+        return p;
+      }
     }
   } catch (e) {
     console.warn('Failed to load org store from localStorage:', e);
@@ -160,15 +162,20 @@ export function OrgStoreProvider({ children }) {
         hydrated: true
       }));
 
-      if (data.dbConfigured && data.hasAnyRecords && data.orgStore) {
+      if (data.dbConfigured && data.orgStore) {
+        // PostgreSQL is the authoritative source for production employee records
         setOrgStore(prev => {
-          const merged = { ...prev };
+          const updated = { ...prev };
           Object.keys(data.orgStore).forEach(k => {
-            if (data.orgStore[k] && Array.isArray(data.orgStore[k].departments) && data.orgStore[k].departments.length > 0) {
-              merged[k] = data.orgStore[k];
+            if (data.orgStore[k] && Array.isArray(data.orgStore[k].departments)) {
+              updated[k] = {
+                ...updated[k],
+                ...data.orgStore[k],
+                departments: data.orgStore[k].departments
+              };
             }
           });
-          return merged;
+          return updated;
         });
       }
       return data;
@@ -388,6 +395,85 @@ export function OrgStoreProvider({ children }) {
     });
   }, [currentOrgKey]);
 
+  // Add new employee and persist to PostgreSQL
+  const addEmployee = useCallback(async (newEmp, newUser) => {
+    const orgKey = currentOrgKey || 'yashhonda';
+    let updatedStoreForSync = null;
+
+    setOrgStore(prev => {
+      const copy = JSON.parse(JSON.stringify(prev || {}));
+      if (!copy[orgKey]) {
+        copy[orgKey] = { label: 'Yash Honda', departments: [], locations: null, companyProfile: {} };
+      }
+      if (!Array.isArray(copy[orgKey].departments)) {
+        copy[orgKey].departments = [];
+      }
+
+      const depts = copy[orgKey].departments;
+      const deptNameUpper = (newEmp.deptName || newEmp.dept || 'WORKSHOP').trim().toUpperCase();
+      let dept = depts.find(d => (d.name || '').toUpperCase() === deptNameUpper);
+      if (!dept) {
+        const deptId = `dept-${deptNameUpper.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+        dept = {
+          id: deptId,
+          name: deptNameUpper,
+          badgeColor: 'bg-indigo-600',
+          count: '0 Members',
+          isExpanded: true,
+          employees: []
+        };
+        depts.push(dept);
+      }
+
+      const empToAdd = {
+        sl: (dept.employees || []).length + 1,
+        punc: String(newEmp.punc || ''),
+        empKey: newEmp.empKey || `punc_${newEmp.punc}`,
+        name: newEmp.name,
+        deptId: dept.id,
+        deptName: dept.name,
+        desig: newEmp.desig || 'Staff',
+        loc: newEmp.loc || 'ALL',
+        phone: newEmp.phone || '',
+        doj: newEmp.doj || '',
+        shift: newEmp.shift || '09:30 - 19:30',
+        salary: Number(newEmp.salary || 24000),
+        newJoiner: Boolean(newEmp.newJoiner),
+        days: newEmp.days || {},
+        dayDetails: newEmp.dayDetails || {},
+        monthlyDays: newEmp.monthlyDays || {},
+        monthlyDayDetails: newEmp.monthlyDayDetails || {}
+      };
+
+      dept.employees = [...(dept.employees || []), empToAdd];
+      dept.count = `${dept.employees.length} Members`;
+
+      updatedStoreForSync = copy;
+      return copy;
+    });
+
+    if (cloudSyncState.dbConfigured && updatedStoreForSync) {
+      try {
+        const res = await postState({
+          year: selectedYear,
+          monthIdx: selectedMonthIdx,
+          orgStore: updatedStoreForSync,
+          provisionedUsers: newUser ? [newUser] : [],
+          actor: authContext?.currentUser?.name || 'Admin',
+          auditAction: `Add Employee: ${newEmp.name}`
+        });
+        if (res && res.ok) {
+          await reloadFromCloud();
+        }
+        return res;
+      } catch (err) {
+        console.error('Failed to persist employee to PostgreSQL:', err);
+        return { ok: false, error: err.message };
+      }
+    }
+    return { ok: true };
+  }, [currentOrgKey, selectedYear, selectedMonthIdx, cloudSyncState.dbConfigured, authContext?.currentUser, reloadFromCloud]);
+
   return (
     <OrgStoreContext.Provider
       value={{
@@ -411,6 +497,7 @@ export function OrgStoreProvider({ children }) {
         switchAdminTab,
         updateCellPunch,
         updateEmployeeMaster,
+        addEmployee,
         toggleDepartment,
         socketConnected
       }}

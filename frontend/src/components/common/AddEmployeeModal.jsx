@@ -7,10 +7,11 @@ import { useAuth } from '../../context/AuthContext';
 
 export default function AddEmployeeModal() {
   const { activeModal, closeModal, toast } = useModal();
-  const { activeDepartments, currentOrgKey } = useOrgStore();
+  const { activeDepartments, currentOrgKey, addEmployee } = useOrgStore();
   const { setProvisionedUsers } = useAuth();
 
   const isOpen = activeModal?.id === 'addEmployeeModal';
+  const [submitting, setSubmitting] = useState(false);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -28,7 +29,7 @@ export default function AddEmployeeModal() {
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim()) {
       toast('Please enter staff name', 'error');
@@ -39,30 +40,62 @@ export default function AddEmployeeModal() {
       return;
     }
 
-    const newPunch = String(Math.floor(1000 + Math.random() * 9000));
-    const newUser = {
-      id: `USR-${Date.now()}`,
-      empKey: `punc_${newPunch}`,
-      orgKey: currentOrgKey || 'yashhonda',
-      name: formData.name.trim(),
-      phone: formData.phone.trim(),
-      password: formData.password || 'Password@1',
-      role: formData.role,
-      location: formData.loc,
-      dept: formData.dept,
-      desig: formData.desig || 'Staff',
-      punch: newPunch,
-      doj: formData.doj,
-      salary: Number(formData.salary) || 24000,
-      mustChangePassword: formData.mustChangePassword
-    };
+    setSubmitting(true);
+    try {
+      const newPunch = String(Math.floor(1000 + Math.random() * 9000));
+      const newEmp = {
+        punc: newPunch,
+        empKey: `punc_${newPunch}`,
+        name: formData.name.trim(),
+        desig: formData.desig || 'Staff',
+        loc: formData.loc || 'ALL',
+        deptName: formData.dept || 'WORKSHOP',
+        phone: formData.phone.trim(),
+        doj: formData.doj,
+        shift: formData.shift || '09:30 - 19:30',
+        salary: Number(formData.salary) || 24000,
+        newJoiner: true,
+        days: {},
+        dayDetails: {}
+      };
 
-    if (setProvisionedUsers) {
-      setProvisionedUsers(prev => [newUser, ...prev]);
+      const newUser = {
+        id: `USR-${Date.now()}`,
+        empKey: `punc_${newPunch}`,
+        orgKey: currentOrgKey || 'yashhonda',
+        name: formData.name.trim(),
+        phone: formData.phone.trim(),
+        password: formData.password || 'Password@1',
+        role: formData.role,
+        location: formData.loc,
+        dept: formData.dept,
+        desig: formData.desig || 'Staff',
+        punch: newPunch,
+        doj: formData.doj,
+        salary: Number(formData.salary) || 24000,
+        mustChangePassword: formData.mustChangePassword
+      };
+
+      if (addEmployee) {
+        const res = await addEmployee(newEmp, newUser);
+        if (res && res.ok === false) {
+          toast('Failed to save employee to database: ' + (res.error || 'Unknown error'), 'error');
+          setSubmitting(false);
+          return;
+        }
+      }
+
+      if (setProvisionedUsers) {
+        setProvisionedUsers(prev => [newUser, ...(prev || [])]);
+      }
+
+      toast(`Successfully created ${formData.name} (Punch #${newPunch})`, 'success');
+      closeModal();
+    } catch (err) {
+      toast('Error saving employee: ' + err.message, 'error');
+    } finally {
+      setSubmitting(false);
     }
-
-    toast(`Successfully provisioned ${formData.name} (Punch #${newPunch})`, 'success');
-    closeModal();
   };
 
   return (
@@ -199,16 +232,18 @@ export default function AddEmployeeModal() {
             <button
               type="button"
               onClick={closeModal}
+              disabled={submitting}
               className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-md cursor-pointer flex items-center gap-1.5"
+              disabled={submitting}
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition shadow-md cursor-pointer flex items-center gap-1.5"
             >
-              <i className="fa-solid fa-user-check text-xs"></i>
-              <span>Add Staff &amp; Provision Login</span>
+              <i className={`fa-solid ${submitting ? 'fa-spinner fa-spin' : 'fa-user-check'} text-xs`}></i>
+              <span>{submitting ? 'Saving to Database…' : 'Add Staff & Provision Login'}</span>
             </button>
           </div>
         </form>

@@ -15,6 +15,7 @@ export default function AdminPanelPage() {
     switchAdminTab,
     allRosterEmployees,
     selectedMonthIdx,
+    selectedYear,
     currentOrgKey,
     reloadFromCloud,
     activeDepartments
@@ -63,7 +64,7 @@ export default function AdminPanelPage() {
       toast('Running biometric punch pairing & attendance reconciliation...', 'info');
       const res = await reconcileBiometrics({
         orgKey: currentOrgKey,
-        year: 2026,
+        year: selectedYear,
         monthIdx: selectedMonthIdx
       });
       if (res && res.ok) {
@@ -243,7 +244,20 @@ export default function AdminPanelPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
-                {filteredMasterStaff.map((emp, idx) => (
+                {filteredMasterStaff.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-16 text-center text-slate-400">
+                      <div className="flex flex-col items-center justify-center gap-2">
+                        <i className="fa-solid fa-users-slash text-2xl text-slate-300 dark:text-slate-600"></i>
+                        <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No employees registered</p>
+                        <p className="text-xs text-slate-400 max-w-sm">
+                          The organization roster is currently empty in PostgreSQL. Click &quot;Add Employee&quot; above to register staff into the database.
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredMasterStaff.map((emp, idx) => (
                   <tr key={idx} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition">
                     <td className="px-3 py-2 text-center text-slate-400 font-mono">{idx + 1}</td>
                     <td className="px-3 py-2 text-center font-bold font-mono text-slate-700 dark:text-slate-300">
@@ -289,7 +303,7 @@ export default function AdminPanelPage() {
                       )}
                     </td>
                   </tr>
-                ))}
+                )))}
               </tbody>
             </table>
           </div>
