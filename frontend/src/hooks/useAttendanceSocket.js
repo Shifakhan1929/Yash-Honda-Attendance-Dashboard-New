@@ -18,12 +18,17 @@ const MAX_RECONNECT_DELAY_MS = 10000;
 const PING_INTERVAL_MS = 25000;
 
 /**
- * Determine the WebSocket endpoint URL based on current browser origin.
+ * Determine the WebSocket endpoint URL based on environment or current browser origin.
  *
  * @returns {string} ws:// or wss:// URL
  */
 function resolveWsUrl() {
   if (typeof window === 'undefined') return '';
+  const envWsUrl = import.meta.env.VITE_WS_URL;
+  if (envWsUrl && typeof envWsUrl === 'string' && envWsUrl.trim()) {
+    const trimmed = envWsUrl.trim();
+    return trimmed.endsWith('/ws') ? trimmed : `${trimmed.replace(/\/+$/, '')}/ws`;
+  }
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${protocol}//${window.location.host}/ws`;
 }
