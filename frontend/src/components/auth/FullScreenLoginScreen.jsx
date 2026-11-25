@@ -130,22 +130,20 @@ export default function FullScreenLoginScreen() {
         <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
           <div
             style={{
-              width: '3.5rem',
-              height: '3.5rem',
+              width: '4.5rem',
+              height: '4.5rem',
               borderRadius: '1rem',
-              background: 'linear-gradient(135deg, #10b981 0%, #14b8a6 100%)',
-              color: '#020617',
-              fontWeight: 900,
-              fontSize: '1.5rem',
+              background: '#ffffff',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               margin: '0 auto 0.75rem auto',
               border: '1px solid rgba(255,255,255,0.3)',
-              boxShadow: '0 10px 25px -5px rgba(16,185,129,0.3)'
+              boxShadow: '0 10px 25px -5px rgba(225,29,72,0.3)',
+              padding: '0.4rem'
             }}
           >
-            YH
+            <img src="/honda-logo.png" alt="Honda Logo" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
           </div>
           <h1 style={{ fontSize: '1.35rem', fontWeight: 900, letterSpacing: '-0.02em', color: '#ffffff', margin: 0 }}>
             Yash Honda Attendance Suite

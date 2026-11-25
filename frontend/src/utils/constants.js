@@ -81,11 +81,26 @@ export const DEFAULT_ATTENDANCE_RULES = {
   departmentShifts: {}
 };
 
+export const DEALERSHIP_LOCATIONS = [
+  'Bigwing',
+  'Phursungi',
+  'Redwing',
+  'Wadki',
+  'Saswad',
+  'Urlikanchan',
+  'BT Gowde',
+  'Sasangenagar'
+];
+
 export const DEFAULT_PROVISIONED_USERS = [
-  { id: 'DEMO-ADMIN', empKey: 'SYS-ADMIN', orgKey: 'yashhonda', name: 'Admin Director', phone: '9822000001', password: 'Password@1', role: 'Owner', location: 'HQ', dept: 'Executive', desig: 'Director & Admin', punch: '1001', doj: '2020-01-01', salary: 0, mustChangePassword: false },
-  { id: 'DEMO-CEO', empKey: 'SYS-CEO', orgKey: 'yashhonda', name: 'Dealership CEO', phone: '9822000002', password: 'Password@1', role: 'CEO', location: 'HQ', dept: 'Management', desig: 'Chief Executive Officer', punch: '1002', doj: '2020-01-01', salary: 0, mustChangePassword: false },
-  { id: 'DEMO-HR', empKey: 'SYS-HR', orgKey: 'yashhonda', name: 'HR Manager', phone: '9822000003', password: 'Password@1', role: 'HR', location: 'HQ', dept: 'Human Resources', desig: 'HR Lead', punch: '1003', doj: '2021-03-15', salary: 0, mustChangePassword: false },
-  { id: 'DEMO-EMP', empKey: 'punc_1042', orgKey: 'yashhonda', name: 'Aman Sharma', phone: '9822000004', password: 'Password@1', role: 'Employee', location: 'Main Branch', dept: 'Workshop', desig: 'Master Technician', punch: '1042', doj: '2022-06-01', salary: 28000, mustChangePassword: false }
+  { id: 'DEMO-ADMIN', empKey: 'SYS-ADMIN', orgKey: 'yashhonda', name: 'Admin Director', phone: '9822000001', password: 'Password@1', role: 'Owner', location: 'Bigwing', dept: 'Executive', desig: 'Director & Admin', punch: '1001', doj: '2020-01-01', salary: 0, mustChangePassword: false },
+  { id: 'DEMO-CEO', empKey: 'SYS-CEO', orgKey: 'yashhonda', name: 'Dealership CEO', phone: '9822000002', password: 'Password@1', role: 'CEO', location: 'Bigwing', dept: 'Management', desig: 'Chief Executive Officer', punch: '1002', doj: '2020-01-01', salary: 0, mustChangePassword: false },
+  { id: 'DEMO-HR', empKey: 'SYS-HR', orgKey: 'yashhonda', name: 'HR Manager', phone: '9822000003', password: 'Password@1', role: 'HR', location: 'Bigwing', dept: 'Human Resources', desig: 'HR Lead', punch: '1003', doj: '2021-03-15', salary: 0, mustChangePassword: false },
+  { id: 'DEMO-EMP', empKey: 'punc_1042', orgKey: 'yashhonda', name: 'Aman Sharma', phone: '9822000004', password: 'Password@1', role: 'Employee', location: 'Wadki', dept: 'Workshop', desig: 'Master Technician', punch: '1042', doj: '2022-06-01', salary: 28000, mustChangePassword: false },
+  { id: 'DEMO-RESET', empKey: 'SYS-RESET', orgKey: 'yashhonda', name: 'Priya Verma', phone: '9822000005', password: 'TempPassword@1', role: 'Employee', location: 'Redwing', dept: 'Sales', desig: 'Sales Executive', punch: '1005', doj: '2023-01-15', salary: 22000, mustChangePassword: false },
+  { id: 'DEMO-FINANCE', empKey: 'SYS-FINANCE', orgKey: 'yashhonda', name: 'Finance Controller', phone: '9822000006', password: 'Password@1', role: 'Finance', location: 'Bigwing', dept: 'Finance', desig: 'Chief Financial Controller', punch: '1006', doj: '2021-01-01', salary: 0, mustChangePassword: false },
+  { id: 'DEMO-AUDITOR', empKey: 'SYS-AUDITOR', orgKey: 'yashhonda', name: 'Statutory Auditor', phone: '9822000007', password: 'Password@1', role: 'Auditor', location: 'Bigwing', dept: 'Audit', desig: 'External Auditor', punch: '1007', doj: '2021-01-01', salary: 0, mustChangePassword: false },
+  { id: 'DEMO-MANAGER', empKey: 'SYS-MANAGER', orgKey: 'yashhonda', name: 'Workshop Manager', phone: '9822000008', password: 'Password@1', role: 'Manager', location: 'Wadki', dept: 'Workshop', desig: 'Service Manager', punch: '1008', doj: '2021-01-01', salary: 0, mustChangePassword: false }
 ];
 
 export const RBAC_ROLES = [
@@ -105,8 +120,8 @@ export const RBAC_SECTIONS = [
     desc: 'Daily roll-call roster, shift punches & status exceptions',
     icon: 'fa-solid fa-calendar-day text-indigo-500',
     subsections: [
-      { key: 'dayWise_master', label: 'Dealership Consolidated Register', desc: 'Aggregate roll call across all 6 dealership units' },
-      { key: 'dayWise_facilities', label: 'Individual Facility Registers', desc: 'Pune Main, Workshop, Red Wing, Big Wing, Phursungi, Sangvi' },
+      { key: 'dayWise_master', label: 'Dealership Consolidated Register', desc: 'Aggregate roll call across all 8 dealership units' },
+      { key: 'dayWise_facilities', label: 'Individual Facility Registers', desc: 'Bigwing, Phursungi, Redwing, Wadki, Saswad, Urlikanchan, BT Gowde, Sasangenagar' },
       { key: 'dayWise_mom', label: 'Month Comparison Velocity', desc: 'MoM attendance trend cards and comparative delta metrics' },
       { key: 'dayWise_topMovers', label: 'Top Movers Leaderboard', desc: 'Highest late arrivals vs most punctual staff rankings' },
       { key: 'dayWise_drilldown', label: 'KPI Staff Roster Drilldown', desc: 'Detailed employee inspection modal for any summary number' }

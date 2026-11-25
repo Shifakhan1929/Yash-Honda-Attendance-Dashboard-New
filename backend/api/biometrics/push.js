@@ -120,7 +120,7 @@ module.exports = async function handler(req, res) {
     return sendJson(res, 503, { ok: false, error: 'Database service is unavailable.' });
   }
 
-  const clientIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1').split(',')[0].trim();
+  const clientIp = (req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '127.0.0.1').split(',')[0].trim();
 
   try {
     const rawPayload = await readRawPayload(req);

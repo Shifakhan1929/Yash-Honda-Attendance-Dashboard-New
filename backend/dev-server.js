@@ -42,6 +42,7 @@ const routes = {
   '/api/biometrics/import-dat': require('./api/biometrics/import-dat'),
   '/api/biometrics/devices': require('./api/biometrics/devices'),
   '/api/biometrics/devices/heartbeat': require('./api/biometrics/devices').heartbeatHandler,
+  '/api/employees': require('./api/employees'),
   '/api/rules': require('./api/rules'),
   '/api/biometrics/reconcile': require('./api/biometrics/reconcile'),
   '/api/biometrics/simulate-punch': require('./api/biometrics/simulate-punch'),

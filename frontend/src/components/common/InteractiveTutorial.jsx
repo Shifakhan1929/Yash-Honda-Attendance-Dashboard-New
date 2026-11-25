@@ -12,7 +12,7 @@ export default function InteractiveTutorial() {
   const steps = [
     {
       title: 'Multi-Facility Roll Call Register',
-      desc: 'The "Day wise" register tracks daily presence across Pune Main HQ, Workshop, Red Wing, Big Wing, Phursungi and Sangvi facilities with 100% biometric synchronization.',
+      desc: 'The "Day wise" register tracks daily presence across Bigwing, Phursungi, Redwing, Wadki, Saswad, Urlikanchan, BT Gowde, and Sasangenagar facilities with 100% biometric synchronization.',
       badge: 'Step 1 of 4 • Facility Roster'
     },
     {

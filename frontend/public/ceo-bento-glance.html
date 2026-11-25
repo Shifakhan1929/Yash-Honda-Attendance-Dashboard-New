@@ -9,6 +9,16 @@
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <script src="data/ceo-multi-org-data.js"></script>
+  <script>
+    (function() {
+      try {
+        if (localStorage.getItem('yash_dark_mode') === 'dark') {
+          document.documentElement.classList.remove('light');
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <style>
     :root {
       --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -772,11 +782,6 @@
             <span>Desktop</span>
           </button>
         </div>
-
-        <span class="dow-badge" id="headerModeTag">DAY VIEW</span>
-        <button class="theme-btn" onclick="toggleTheme()" title="Toggle Dark/Light Mode">
-          <i id="themeIcon" class="fa-regular fa-moon"></i>
-        </button>
       </div>
     </div>
 
@@ -1010,7 +1015,8 @@
       viewMode = mode;
       document.getElementById('btnModeDay').classList.toggle('active', mode === 'day');
       document.getElementById('btnModeMtd').classList.toggle('active', mode === 'mtd');
-      document.getElementById('headerModeTag').innerText = (mode === 'day') ? 'DAY VIEW' : 'MTD VIEW';
+      const modeTag = document.getElementById('headerModeTag');
+      if (modeTag) modeTag.innerText = (mode === 'day') ? 'DAY VIEW' : 'MTD VIEW';
 
       const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       const d = currentDate.getDate();
@@ -1808,8 +1814,39 @@
 
     function toggleTheme() {
       const isDark = document.documentElement.classList.toggle('dark');
-      document.getElementById('themeIcon').className = isDark ? 'fa-regular fa-sun' : 'fa-regular fa-moon';
+      document.documentElement.classList.toggle('light', !isDark);
+      const icon = document.getElementById('themeIcon');
+      if (icon) icon.className = isDark ? 'fa-regular fa-sun' : 'fa-regular fa-moon';
+      try {
+        localStorage.setItem('yash_dark_mode', isDark ? 'dark' : 'light');
+        window.parent?.postMessage({ type: 'THEME_CHANGE', isDarkMode: isDark }, '*');
+      } catch (e) {}
     }
+
+    // Sync theme from parent window or storage
+    window.addEventListener('message', function (e) {
+      if (e.data && typeof e.data.isDarkMode === 'boolean') {
+        if (e.data.isDarkMode) {
+          document.documentElement.classList.remove('light');
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+          document.documentElement.classList.add('light');
+        }
+        const icon = document.getElementById('themeIcon');
+        if (icon) icon.className = e.data.isDarkMode ? 'fa-regular fa-sun' : 'fa-regular fa-moon';
+      }
+    });
+
+    window.addEventListener('storage', function (e) {
+      if (e.key === 'yash_dark_mode') {
+        const isDark = e.newValue === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        document.documentElement.classList.toggle('light', !isDark);
+        const icon = document.getElementById('themeIcon');
+        if (icon) icon.className = isDark ? 'fa-regular fa-sun' : 'fa-regular fa-moon';
+      }
+    });
 
     init();
   </script>

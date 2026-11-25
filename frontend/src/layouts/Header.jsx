@@ -28,16 +28,6 @@ export default function Header() {
   const { readabilityMode, setReadabilityMode, isDarkMode, toggleTheme } = usePreferences();
   const { openModal, toast } = useModal();
 
-  const getModuleLabel = () => {
-    switch (currentSuiteView) {
-      case 'muster-matrix': return 'Muster Matrix';
-      case 'ceo-bento': return 'CEO View';
-      case 'admin-panel': return 'Setup';
-      case 'employee-portal': return 'ESS Portal';
-      default: return 'Day wise';
-    }
-  };
-
   const overridesCount = allRosterEmployees.filter(
     e => e.overridden || (e.masterOverrides && Object.keys(e.masterOverrides).length > 0)
   ).length;
@@ -68,18 +58,12 @@ export default function Header() {
         {/* Left: Brand, Couture Typography & Breadcrumb Navigation */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-rose-500 to-rose-600 flex items-center justify-center text-white shadow-xs">
-              <i className="fa-solid fa-calendar-days text-sm"></i>
+            <div className="h-8 px-2 py-0.5 rounded-xl bg-white dark:bg-white/10 flex items-center justify-center shadow-xs border border-slate-200/80 dark:border-white/10 shrink-0">
+              <img src="/honda-logo.png" alt="Honda Logo" className="h-6 w-auto object-contain" />
             </div>
             <div className="flex items-center gap-2">
               <span className="font-display text-sm font-extrabold tracking-tight text-slate-950 dark:text-white leading-none">
-                Attendance Intelligence
-              </span>
-              <span
-                id="hdr-active-module"
-                className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200/60 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-900/40"
-              >
-                {getModuleLabel()}
+                Attendance Dashboard
               </span>
             </div>
           </div>
@@ -147,68 +131,64 @@ export default function Header() {
             </kbd>
           </button>
 
-          {/* Readability / Font-Size Toggle (Small, Standard, Comfort, Large) */}
+          {/* Readability / Font-Size Toggle (A, Aa, AA, AAA) */}
           <div
-            className="inline-flex items-center bg-slate-100/90 dark:bg-white/10 p-0.5 rounded-xl border border-slate-200/90 dark:border-white/10 shadow-2xs"
+            className="inline-flex items-center bg-slate-100/90 dark:bg-white/10 p-0.5 rounded-xl border border-slate-200/90 dark:border-white/10 shadow-2xs font-sans"
             role="group"
             aria-label="Text readability scale"
-            title="Adjust text legibility and font size (persisted)"
+            title="Adjust text size (persisted)"
           >
-            <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 uppercase tracking-wider font-bold pl-2 pr-1.5 flex items-center gap-1">
-              <i className="fa-solid fa-text-height text-[10px] text-indigo-500"></i>
-              <span className="hidden xl:inline">Text</span>
-            </span>
             <button
               type="button"
               id="btn-scale-small"
               onClick={() => setReadabilityMode('small')}
-              className={`px-2 py-0.5 rounded-lg text-[10.5px] font-semibold transition cursor-pointer ${
+              className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer flex items-center justify-center leading-none ${
                 readabilityMode === 'small'
-                  ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-2xs font-bold'
+                  ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-2xs font-black border border-slate-200/70 dark:border-white/10'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
-              title="Small Scale (Compact 12.5px)"
+              title="Small Scale (A - 12.5px)"
             >
-              Small
+              A
             </button>
             <button
               type="button"
               id="btn-scale-standard"
               onClick={() => setReadabilityMode('standard')}
-              className={`px-2 py-0.5 rounded-lg text-[10.5px] font-semibold transition cursor-pointer ${
+              className={`h-7 px-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center leading-none ${
                 readabilityMode === 'standard'
-                  ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-2xs font-bold'
+                  ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-2xs font-black border border-slate-200/70 dark:border-white/10'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
-              title="Standard Scale (Default 14px)"
+              title="Standard Scale (Aa - 14px)"
             >
-              Std
+              Aa
             </button>
             <button
               type="button"
               id="btn-scale-comfort"
               onClick={() => setReadabilityMode('comfort')}
-              className={`px-2 py-0.5 rounded-lg text-[10.5px] font-semibold transition cursor-pointer ${
+              className={`h-7 px-2.5 rounded-lg text-[13px] font-bold transition-all cursor-pointer flex items-center justify-center leading-none ${
                 readabilityMode === 'comfort'
-                  ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-2xs font-bold'
+                  ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-2xs font-black border border-slate-200/70 dark:border-white/10'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
-              title="Comfort Scale (+15% scale for relaxed reading)"
+              title="Comfort Scale (AA - +15% scale)"
             >
-              Comfort
+              AA
             </button>
             <button
               type="button"
               id="btn-scale-large"
               onClick={() => setReadabilityMode('large')}
-              className={`px-2 py-0.5 rounded-lg text-[10.5px] font-semibold transition cursor-pointer ${
+              className={`h-7 px-2.5 rounded-lg text-sm font-extrabold transition-all cursor-pointer flex items-center justify-center leading-none ${
                 readabilityMode === 'large'
-                  ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-2xs font-bold'
+                  ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-2xs font-black border border-slate-200/70 dark:border-white/10'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
-              title="Large Scale (+30% scale for high legibility)"
+              title="Large Scale (AAA - +30% scale)"
             >
-              Large
+              AAA
             </button>
           </div>
 
@@ -232,15 +212,16 @@ export default function Header() {
             )}
           </button>
 
-          {/* Export Payroll Button */}
+          {/* Export Report Button */}
           <button
+            id="btn-header-export-report"
             type="button"
-            onClick={handleExportPayroll}
-            title="Export Formatted Department Muster & Payroll to Excel"
-            className="bg-slate-950 hover:bg-black text-white text-xs font-bold px-3.5 py-1.5 rounded-xl transition-all duration-300 ease-spring flex items-center gap-1.5 cursor-pointer shadow-lg shadow-slate-950/20"
+            onClick={() => openModal('exportReportModal')}
+            title="Export Attendance & Payroll Reports (Monthly & Date-Range)"
+            className="bg-slate-950 hover:bg-black text-white text-xs font-bold px-3.5 py-1.5 rounded-xl transition-all duration-300 ease-spring flex items-center gap-1.5 cursor-pointer shadow-lg shadow-slate-950/20 active:scale-95"
           >
             <i className="fa-solid fa-file-excel text-emerald-400 text-[10.5px]"></i>
-            <span>Export Payroll</span>
+            <span>Export Report</span>
           </button>
         </div>
       </div>

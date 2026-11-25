@@ -39,3 +39,10 @@ coverage/
 
 # Temporary files
 scratch/
+reference_dashboard_v1.html
+frontend/reference_dashboard_v1.html
+dashboard-v1-ref.html
+ref-rules-pane.html
+rules-styles.css
+find_portal.js
+backend/scripts/check_roster_locs.js

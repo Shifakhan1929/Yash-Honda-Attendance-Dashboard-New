@@ -494,6 +494,90 @@ async function handleUpdateDevice(req, res, authUser) {
 }
 
 /**
+ * Handle DELETE /api/biometrics/devices
+ * Deletes a registered biometric terminal.
+ */
+async function handleDeleteDevice(req, res, authUser) {
+  if (!checkPermission(req, res, 'masterBiometric')) return;
+
+  const userRoleLower = authUser.role.toLowerCase();
+
+  // Deletion requires administrative or HR authority
+  if (!POWER_ROLES.has(userRoleLower) && !hasPermission(authUser.role, 'masterBio_editStaff')) {
+    return sendJson(res, 403, {
+      ok: false,
+      error: 'Forbidden: Insufficient permissions to delete biometric devices.'
+    });
+  }
+
+  const body = (req.method === 'DELETE' && req.headers['content-type']?.includes('json'))
+    ? await parseRequestBody(req).catch(() => ({}))
+    : {};
+  const parsedUrl = new URL(req.url, 'http://localhost');
+  const rawDeviceId = parsedUrl.searchParams.get('deviceId') || (req.query && req.query.deviceId) || body.deviceId || body.id;
+
+  if (!rawDeviceId || typeof rawDeviceId !== 'string') {
+    return sendJson(res, 400, {
+      ok: false,
+      error: 'Missing required parameter "deviceId".'
+    });
+  }
+  const deviceId = rawDeviceId.trim();
+
+  // Fetch device
+  const existingDevice = await pgQueryOne(
+    'SELECT * FROM biometric_devices WHERE device_id = $1 LIMIT 1',
+    [deviceId]
+  );
+
+  if (!existingDevice) {
+    return sendJson(res, 404, {
+      ok: false,
+      error: `Device not found: "${deviceId}".`
+    });
+  }
+
+  // Tenant isolation
+  if (!SOVEREIGN_ROLES.has(userRoleLower)) {
+    if (existingDevice.org_key !== authUser.orgKey) {
+      return sendJson(res, 403, {
+        ok: false,
+        error: `Forbidden: Cross-organization access denied. You are only authorized for organization: ${authUser.orgKey}.`
+      });
+    }
+  }
+
+  // Delete device from database
+  await pgQuery(
+    'DELETE FROM biometric_devices WHERE device_id = $1',
+    [deviceId]
+  );
+
+  // Enterprise audit trail
+  const actor = String(authUser.name || authUser.phone || 'Admin').slice(0, 100);
+  await pgQuery(
+    `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+     VALUES ($1, 'BIOMETRIC_DEVICE_DELETED', $2, $3, $4::jsonb, NOW())`,
+    [
+      existingDevice.org_key,
+      actor,
+      deviceId,
+      JSON.stringify({
+        deviceName: existingDevice.device_name,
+        serialNumber: existingDevice.serial_number,
+        locationName: existingDevice.location_name
+      })
+    ]
+  ).catch(() => {});
+
+  return sendJson(res, 200, {
+    ok: true,
+    message: `Biometric terminal "${existingDevice.device_name}" (${deviceId}) deleted successfully.`,
+    deviceId
+  });
+}
+
+/**
  * Handle POST /api/biometrics/devices/heartbeat
  * Records live terminal telemetry, online status, and IP address.
  *
@@ -628,10 +712,16 @@ async function handler(req, res) {
     return handleUpdateDevice(req, res, authUser);
   }
 
-  res.setHeader('Allow', 'GET, POST, PUT');
+  if (req.method === 'DELETE') {
+    const authUser = await authenticateToken(req, res);
+    if (!authUser) return;
+    return handleDeleteDevice(req, res, authUser);
+  }
+
+  res.setHeader('Allow', 'GET, POST, PUT, DELETE');
   return sendJson(res, 405, {
     ok: false,
-    error: `Method ${req.method} not allowed. GET, POST, PUT are supported.`
+    error: `Method ${req.method} not allowed. GET, POST, PUT, DELETE are supported.`
   });
 }
 
@@ -639,6 +729,7 @@ handler.heartbeatHandler = handleHeartbeat;
 handler.handleListDevices = handleListDevices;
 handler.handleRegisterDevice = handleRegisterDevice;
 handler.handleUpdateDevice = handleUpdateDevice;
+handler.handleDeleteDevice = handleDeleteDevice;
 handler.sanitizeDevice = sanitizeDevice;
 
 module.exports = handler;

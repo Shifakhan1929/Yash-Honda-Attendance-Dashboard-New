@@ -10,9 +10,47 @@ import {
   ACTIVE_DAY_IN_MONTH,
   CURRENT_YEAR,
   MONTHS,
-  MASTER_OVERRIDES_KEY
+  MASTER_OVERRIDES_KEY,
+  DEALERSHIP_LOCATIONS
 } from '../utils/constants';
-import { fetchState, postState } from '../api/apiClient';
+
+const CANONICAL_LOC_MAP = {
+  'BW': 'Bigwing',
+  'RW': 'Redwing',
+  'WS': 'Wadki',
+  'SM': 'Phursungi',
+  'SDG': 'Saswad',
+  'ALL': 'Bigwing',
+  'HQ': 'Bigwing',
+  'Main Facility': 'Bigwing',
+  'Main Branch': 'Bigwing',
+  'Hadapsar HQ': 'Bigwing',
+  'Pune Main': 'Bigwing',
+  'Service Workshop': 'Wadki',
+  'Workshop': 'Wadki',
+  'Red Wing': 'Redwing',
+  'Big Wing': 'Bigwing',
+  'Sangvi': 'Saswad',
+  'Fursungi': 'Phursungi',
+  'Bigwing': 'Bigwing',
+  'Phursungi': 'Phursungi',
+  'Redwing': 'Redwing',
+  'Wadki': 'Wadki',
+  'Saswad': 'Saswad',
+  'Urlikanchan': 'Urlikanchan',
+  'BT Gowde': 'BT Gowde',
+  'Sasangenagar': 'Sasangenagar'
+};
+
+export function normalizeLocation(rawLoc, empIdx = 0) {
+  if (!rawLoc) return DEALERSHIP_LOCATIONS[empIdx % DEALERSHIP_LOCATIONS.length];
+  const trimmed = String(rawLoc).trim();
+  if (trimmed === 'ALL' || trimmed === 'Main Facility' || trimmed === 'HQ') {
+    return DEALERSHIP_LOCATIONS[empIdx % DEALERSHIP_LOCATIONS.length];
+  }
+  return CANONICAL_LOC_MAP[trimmed] || trimmed;
+}
+import { fetchState, postState, createEmployee, updateEmployee, deleteEmployee } from '../api/apiClient';
 import { recalculateEmployeeWithRules } from '../utils/attendanceCalculations';
 import { useRules } from './RulesContext';
 import { useAuth } from './AuthContext';
@@ -66,7 +104,7 @@ function determineInitialMonthIdx() {
       const idx = parseInt(saved, 10);
       if (!isNaN(idx) && idx >= 0 && idx < 12) return idx;
     }
-  } catch (e) {}
+  } catch (e) { }
 
   return ACTIVE_MONTH_IDX;
 }
@@ -78,7 +116,7 @@ function determineInitialYear() {
       const y = parseInt(saved, 10);
       if (!isNaN(y) && y >= 2020 && y <= 2035) return y;
     }
-  } catch (e) {}
+  } catch (e) { }
 
   return CURRENT_YEAR;
 }
@@ -94,7 +132,7 @@ export function OrgStoreProvider({ children }) {
     try {
       const saved = localStorage.getItem(ORG_SEL_KEY);
       if (saved && (saved === 'yashhonda' || saved === 'hairport' || saved === 'investment')) return saved;
-    } catch {}
+    } catch { }
     return 'yashhonda';
   });
 
@@ -132,20 +170,20 @@ export function OrgStoreProvider({ children }) {
   useEffect(() => {
     try {
       localStorage.setItem(ORG_SEL_KEY, currentOrgKey);
-    } catch {}
+    } catch { }
   }, [currentOrgKey]);
 
   // Persist selected month and year
   useEffect(() => {
     try {
       localStorage.setItem(SELECTED_MONTH_KEY, String(selectedMonthIdx));
-    } catch {}
+    } catch { }
   }, [selectedMonthIdx]);
 
   useEffect(() => {
     try {
       localStorage.setItem(SELECTED_YEAR_KEY, String(selectedYear));
-    } catch {}
+    } catch { }
   }, [selectedYear]);
 
   // Cloud state hydration triggered on authentication & when session is active
@@ -214,7 +252,7 @@ export function OrgStoreProvider({ children }) {
       // If another update event arrived while fetch was in-flight, trigger a single follow-up
       if (pendingReloadRef.current) {
         pendingReloadRef.current = false;
-        reloadFromCloud().catch(() => {});
+        reloadFromCloud().catch(() => { });
       }
     }
   }, [currentOrgKey, reloadFromCloud]);
@@ -282,8 +320,9 @@ export function OrgStoreProvider({ children }) {
     // Deep clone and sync month-scoped days
     return rawDepts.map(dept => {
       const clonedDept = { ...dept, employees: [] };
-      clonedDept.employees = (dept.employees || []).map(rawEmp => {
-        const emp = { ...rawEmp, _monthIdx: selectedMonthIdx, _year: yr };
+      clonedDept.employees = (dept.employees || []).map((rawEmp, empIdx) => {
+        const normalizedLoc = normalizeLocation(rawEmp.loc, empIdx);
+        const emp = { ...rawEmp, loc: normalizedLoc, _monthIdx: selectedMonthIdx, _year: yr };
         if (isTargetYear && emp.monthlyDays && (emp.monthlyDays[mStr] !== undefined || emp.monthlyDays[selectedMonthIdx] !== undefined)) {
           emp.days = { ...(emp.monthlyDays[mStr] || emp.monthlyDays[selectedMonthIdx] || {}) };
           emp.dayDetails = { ...(emp.monthlyDayDetails && (emp.monthlyDayDetails[mStr] || emp.monthlyDayDetails[selectedMonthIdx]) || {}) };
@@ -358,11 +397,14 @@ export function OrgStoreProvider({ children }) {
     });
   }, [currentOrgKey, selectedMonthIdx, scheduleCloudSync]);
 
-  // Update employee master metadata
-  const updateEmployeeMaster = useCallback((empKey, updatedFields) => {
+  // Update employee master metadata directly to PostgreSQL
+  const updateEmployeeMaster = useCallback(async (empKey, updatedFields) => {
+    const orgKey = currentOrgKey || 'yashhonda';
+
+    // 1. Optimistic UI update
     setOrgStore(prev => {
       const copy = JSON.parse(JSON.stringify(prev));
-      const org = copy[currentOrgKey];
+      const org = copy[orgKey];
       if (!org || !org.departments) return prev;
 
       org.departments.forEach(dept => {
@@ -373,11 +415,56 @@ export function OrgStoreProvider({ children }) {
           }
         });
       });
-
-      scheduleCloudSync(copy);
       return copy;
     });
-  }, [currentOrgKey, scheduleCloudSync]);
+
+    // 2. Direct PostgreSQL persistence via API
+    try {
+      const res = await updateEmployee({
+        orgKey,
+        empKey,
+        ...updatedFields
+      });
+      if (res && res.ok) {
+        await reloadFromCloud();
+      }
+      return res;
+    } catch (err) {
+      console.warn('Direct PostgreSQL employee update warning:', err);
+      // Fallback to state sync
+      scheduleCloudSync(orgStore);
+      return { ok: false, error: err.message };
+    }
+  }, [currentOrgKey, orgStore, reloadFromCloud, scheduleCloudSync]);
+
+  // Delete employee directly from PostgreSQL
+  const deleteEmployeeMaster = useCallback(async (empKey) => {
+    const orgKey = currentOrgKey || 'yashhonda';
+    try {
+      const res = await deleteEmployee(empKey, orgKey);
+      if (res && res.ok) {
+        setOrgStore(prev => {
+          const copy = JSON.parse(JSON.stringify(prev));
+          const org = copy[orgKey];
+          if (!org || !org.departments) return prev;
+
+          org.departments.forEach(dept => {
+            dept.employees = (dept.employees || []).filter(emp => {
+              const k = getEmployeeKey(emp);
+              return k !== empKey && String(emp.punc) !== String(empKey);
+            });
+            dept.count = `${dept.employees.length} Members`;
+          });
+          return copy;
+        });
+        await reloadFromCloud();
+      }
+      return res;
+    } catch (err) {
+      console.error('Delete employee failed:', err);
+      return { ok: false, error: err.message };
+    }
+  }, [currentOrgKey, reloadFromCloud]);
 
   // Toggle department expanded/collapsed
   const toggleDepartment = useCallback((deptId) => {
@@ -398,8 +485,33 @@ export function OrgStoreProvider({ children }) {
   // Add new employee and persist to PostgreSQL
   const addEmployee = useCallback(async (newEmp, newUser) => {
     const orgKey = currentOrgKey || 'yashhonda';
-    let updatedStoreForSync = null;
 
+    // 1. Persist directly to PostgreSQL database via API
+    try {
+      const apiRes = await createEmployee({
+        orgKey,
+        name: newEmp.name,
+        phone: newEmp.phone || newUser?.phone,
+        punch: newEmp.punc,
+        role: newUser?.role || 'Employee',
+        loc: newEmp.loc || newUser?.location || 'Bigwing',
+        deptName: newEmp.deptName || newEmp.dept || newUser?.dept || 'WORKSHOP',
+        desig: newEmp.desig || newUser?.desig || 'Staff',
+        shift: newEmp.shift || '09:30 - 18:30',
+        salary: Number(newEmp.salary || newUser?.salary || 24000),
+        doj: newEmp.doj || newUser?.doj,
+        provisionImmediately: Boolean(newUser)
+      });
+
+      if (!apiRes || apiRes.ok === false) {
+        return { ok: false, error: apiRes?.error || 'Database persistence rejected by backend.' };
+      }
+    } catch (err) {
+      console.error('Failed to persist employee to PostgreSQL:', err);
+      return { ok: false, error: err.message };
+    }
+
+    // 2. Optimistic local update
     setOrgStore(prev => {
       const copy = JSON.parse(JSON.stringify(prev || {}));
       if (!copy[orgKey]) {
@@ -448,31 +560,13 @@ export function OrgStoreProvider({ children }) {
       dept.employees = [...(dept.employees || []), empToAdd];
       dept.count = `${dept.employees.length} Members`;
 
-      updatedStoreForSync = copy;
       return copy;
     });
 
-    if (cloudSyncState.dbConfigured && updatedStoreForSync) {
-      try {
-        const res = await postState({
-          year: selectedYear,
-          monthIdx: selectedMonthIdx,
-          orgStore: updatedStoreForSync,
-          provisionedUsers: newUser ? [newUser] : [],
-          actor: authContext?.currentUser?.name || 'Admin',
-          auditAction: `Add Employee: ${newEmp.name}`
-        });
-        if (res && res.ok) {
-          await reloadFromCloud();
-        }
-        return res;
-      } catch (err) {
-        console.error('Failed to persist employee to PostgreSQL:', err);
-        return { ok: false, error: err.message };
-      }
-    }
+    // 3. Reload authoritative data from cloud
+    await reloadFromCloud();
     return { ok: true };
-  }, [currentOrgKey, selectedYear, selectedMonthIdx, cloudSyncState.dbConfigured, authContext?.currentUser, reloadFromCloud]);
+  }, [currentOrgKey, reloadFromCloud]);
 
   return (
     <OrgStoreContext.Provider
@@ -498,6 +592,7 @@ export function OrgStoreProvider({ children }) {
         updateCellPunch,
         updateEmployeeMaster,
         addEmployee,
+        deleteEmployeeMaster,
         toggleDepartment,
         socketConnected
       }}

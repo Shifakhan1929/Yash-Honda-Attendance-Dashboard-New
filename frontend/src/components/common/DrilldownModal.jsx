@@ -1,17 +1,61 @@
 // Drilldown Inspection Modal matching dashboard-v1.html lines 4194-4264
+// Intelligently supports passed employees or dynamic status derivation from OrgStore
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useModal } from '../../context/ModalContext';
+import { useOrgStore } from '../../context/OrgStoreContext';
 
 export default function DrilldownModal() {
   const { activeModal, closeModal, openModal } = useModal();
+  const { allRosterEmployees, currentActiveDay } = useOrgStore();
   const [filterText, setFilterText] = useState('');
 
   if (activeModal?.id !== 'drilldownModal') return null;
 
-  const { title, subtitle, employees } = activeModal.payload || { title: 'Staff Drilldown', subtitle: '', employees: [] };
+  const payload = activeModal.payload || {};
+  const { title = 'Staff Drilldown', subtitle, status, label } = payload;
 
-  const filtered = (employees || []).filter(e => {
+  // Derive employees if passed explicitly or compute from currentActiveDay status
+  const employees = useMemo(() => {
+    if (Array.isArray(payload.employees) && payload.employees.length > 0) {
+      return payload.employees;
+    }
+
+    if (!status || status === 'ALL') {
+      return allRosterEmployees;
+    }
+
+    const d = String(currentActiveDay);
+    return allRosterEmployees.filter(emp => {
+      const code = (emp.days && emp.days[d]) ? String(emp.days[d]).toUpperCase().trim() : '';
+
+      switch (status) {
+        case 'PRESENT':
+          return code === 'P' || code.startsWith('LT') || code.startsWith('EG') || code === 'NJ' || code === 'FLEX';
+        case 'LATE':
+          return code.startsWith('LT') || (emp.late && emp.late > 0);
+        case 'ABSENT':
+          return code === 'A' || code === 'LOP' || (emp.ab && emp.ab > 0);
+        case 'MISSING':
+          return code === 'MP' || (emp.missing && emp.missing > 0);
+        case 'EARLY':
+          return code.startsWith('EG') || (emp.se && emp.se > 0);
+        case 'NEWLY':
+          return Boolean(emp.newJoiner);
+        case 'OT':
+          return (emp.ot && emp.ot > 0) || (emp.otMin && emp.otMin > 0);
+        case 'TERMINATED':
+          return Boolean(emp.terminated);
+        default:
+          return true;
+      }
+    });
+  }, [payload.employees, status, allRosterEmployees, currentActiveDay]);
+
+  const displayTitle = title || (label ? `${label} (${employees.length})` : 'Staff Drilldown');
+  const displaySubtitle = subtitle || (status ? `Day ${currentActiveDay} • ${employees.length} staff records` : `${employees.length} staff records`);
+
+  const filtered = employees.filter(e => {
     if (!filterText) return true;
     const t = filterText.toLowerCase();
     return (
@@ -32,9 +76,9 @@ export default function DrilldownModal() {
         <div className="p-5 border-b border-slate-100 dark:border-white/10 flex items-center justify-between shrink-0">
           <div>
             <h3 className="text-sm font-extrabold text-slate-900 dark:text-white leading-tight">
-              {title}
+              {displayTitle}
             </h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">{subtitle || `${employees?.length || 0} staff records`}</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">{displaySubtitle}</p>
           </div>
           <button
             type="button"
@@ -76,7 +120,12 @@ export default function DrilldownModal() {
                   <span className="text-[10.5px] text-slate-500">{emp.desig || 'Staff'} &bull; {emp.loc || 'HQ'}</span>
                 </div>
               </div>
-              <div className="text-right">
+              <div className="text-right flex items-center gap-1.5">
+                {emp._incidentCount !== undefined && (
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/50">
+                    {emp._incidentCount} MTD
+                  </span>
+                )}
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300">
                   {emp._deptName || emp.dept || 'Staff'}
                 </span>

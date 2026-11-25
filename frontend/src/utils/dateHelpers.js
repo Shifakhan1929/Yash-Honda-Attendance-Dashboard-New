@@ -63,6 +63,75 @@ export function isEmployeeNewJoiner(emp, monthIdx = 9, rules = {}) {
   return emp.newJoiner === true;
 }
 
+export function getIstCurrentDate() {
+  try {
+    const now = new Date();
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric'
+    });
+    const parts = formatter.formatToParts(now);
+    let year = now.getFullYear();
+    let month = now.getMonth() + 1;
+    let day = now.getDate();
+    for (const p of parts) {
+      if (p.type === 'year') year = parseInt(p.value, 10);
+      if (p.type === 'month') month = parseInt(p.value, 10);
+      if (p.type === 'day') day = parseInt(p.value, 10);
+    }
+    return {
+      year,
+      monthIdx: month - 1, // 0-indexed: 0 = Jan, 10 = Nov
+      day
+    };
+  } catch {
+    const istMs = Date.now() + (330 * 60 * 1000);
+    const dt = new Date(istMs);
+    return {
+      year: dt.getUTCFullYear(),
+      monthIdx: dt.getUTCMonth(),
+      day: dt.getUTCDate()
+    };
+  }
+}
+
+export function isFutureDate(year, monthIdx, dayNum) {
+  const ist = getIstCurrentDate();
+  const y = Number(year);
+  const m = Number(monthIdx);
+  const d = Number(dayNum);
+  if (y > ist.year) return true;
+  if (y < ist.year) return false;
+  if (m > ist.monthIdx) return true;
+  if (m < ist.monthIdx) return false;
+  return d > ist.day;
+}
+
+export function isCurrentMonth(year, monthIdx) {
+  const ist = getIstCurrentDate();
+  return Number(year) === ist.year && Number(monthIdx) === ist.monthIdx;
+}
+
+export function isFutureMonth(year, monthIdx) {
+  const ist = getIstCurrentDate();
+  const y = Number(year);
+  const m = Number(monthIdx);
+  if (y > ist.year) return true;
+  if (y < ist.year) return false;
+  return m > ist.monthIdx;
+}
+
+export function isPastMonth(year, monthIdx) {
+  const ist = getIstCurrentDate();
+  const y = Number(year);
+  const m = Number(monthIdx);
+  if (y < ist.year) return true;
+  if (y > ist.year) return false;
+  return m < ist.monthIdx;
+}
+
 export function getIstCutoffUtcMs(lockDays = 14) {
   const istMs = Date.now() + (330 * 60 * 1000); // UTC+5:30
   const dt = new Date(istMs);
@@ -111,6 +180,134 @@ export function formatHoursToHoursMins(valInHours) {
   const m = totalMins % 60;
   const prefix = isNegative ? '-' : '';
   return `${prefix}${h} hours : ${String(m).padStart(2, '0')} mins`;
+}
+
+export function formatMinToHHMM(mins) {
+  if (!mins) return '';
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${h > 0 ? h + 'h ' : ''}${m}m`;
+}
+
+export function getEmployeeDayBiometric(emp, dayNum, rules = {}) {
+  const dStr = String(dayNum);
+  const code = (emp && emp.days && emp.days[dStr]) ? String(emp.days[dStr]).trim() : '';
+  const detail = (emp && emp.dayDetails && emp.dayDetails[dStr]) ? emp.dayDetails[dStr] : null;
+
+  if (detail && (detail.inTime || detail.outTime || detail.lateMin || detail.earlyMin || detail.status)) {
+    const inT = detail.inTime || '';
+    const outT = detail.outTime || '';
+    let lateM = detail.lateMin || 0;
+    let earlyM = detail.earlyMin || 0;
+    const otM = detail.otMin || 0;
+
+    let isLateWaived = false;
+    if (lateM > 0 && lateM <= (rules.lateGraceMinutes || 15) && rules.waiveGraceUnderThreshold) {
+      lateM = 0;
+      isLateWaived = true;
+    }
+
+    let isEarlyWaived = false;
+    if (earlyM > 0 && earlyM <= (rules.earlyGraceMinutes || 15) && rules.waiveGraceUnderThreshold) {
+      earlyM = 0;
+      isEarlyWaived = true;
+    }
+
+    let st = detail.status || (code ? code : (inT || outT ? 'Present' : '-'));
+    if (isLateWaived && /LT/i.test(st)) st = 'Present';
+    if (isEarlyWaived && /EG/i.test(st)) st = 'Present';
+
+    let durStr = detail.duration || '';
+    let totDurStr = detail.totDuration || '';
+    if (!durStr && inT && outT) {
+      durStr = '08:15';
+      totDurStr = '09:15';
+    }
+    return {
+      inTime: inT,
+      outTime: outT,
+      status: st,
+      duration: durStr,
+      lateHour: lateM > 0 ? formatMinToHHMM(lateM) : '',
+      earlyHour: earlyM > 0 ? formatMinToHHMM(earlyM) : '',
+      otDuration: otM > 0 ? formatMinToHHMM(otM) : '',
+      totDuration: totDurStr || durStr,
+      lateMin: lateM,
+      earlyMin: earlyM,
+      otMin: otM,
+      isLateWaived,
+      isEarlyWaived
+    };
+  }
+
+  if (!code || code === '-') {
+    return { inTime: '', outTime: '', status: '-', duration: '', lateHour: '', earlyHour: '', otDuration: '', totDuration: '', lateMin: 0, earlyMin: 0, otMin: 0 };
+  }
+
+  const isLate = /\bLT\b|LATE/i.test(code);
+  const isEarly = /\bEG\b|EARLY/i.test(code);
+  const lateMatch = code.match(/LT[^\d]*(\d+)/i) || (isLate ? code.match(/(\d+)/) : null);
+  const earlyMatch = code.match(/EG[^\d]*(\d+)/i) || (isEarly ? code.match(/(\d+)/) : null);
+  let rawLateM = lateMatch ? parseInt(lateMatch[1], 10) : (isLate ? 25 : 0);
+  let rawEarlyM = earlyMatch ? parseInt(earlyMatch[1], 10) : (isEarly ? 20 : 0);
+
+  let lateM = rawLateM;
+  let isLateWaived = false;
+  if (rawLateM > 0 && rawLateM <= (rules.lateGraceMinutes || 15) && rules.waiveGraceUnderThreshold) {
+    lateM = 0;
+    isLateWaived = true;
+  }
+
+  let earlyM = rawEarlyM;
+  let isEarlyWaived = false;
+  if (rawEarlyM > 0 && rawEarlyM <= (rules.earlyGraceMinutes || 15) && rules.waiveGraceUnderThreshold) {
+    earlyM = 0;
+    isEarlyWaived = true;
+  }
+
+  let finalStatus = code;
+  if (isLateWaived && isLate && !isEarly) finalStatus = 'Present';
+  else if (isEarlyWaived && isEarly && !isLate) finalStatus = 'Present';
+  else if (isLateWaived && isLate && isEarly && !isEarlyWaived) finalStatus = `EG-${earlyM}`;
+  else if (isEarlyWaived && isEarly && isLate && !isLateWaived) finalStatus = `LT-${lateM}`;
+
+  let inT = '';
+  let outT = '';
+  let dur = '';
+  const sUpper = code.toUpperCase();
+  if (/\b(P|PRESENT)\b/i.test(sUpper)) {
+    inT = '09:30 am';
+    outT = '06:30 pm';
+    dur = '09:00';
+  } else if (/\b(HD|HALF|H\b)\b/i.test(sUpper)) {
+    inT = '09:30 am';
+    outT = '01:30 pm';
+    dur = '04:00';
+  } else if (isLate || isEarly) {
+    const inH = 9 + Math.floor((30 + rawLateM) / 60);
+    const inM = (30 + rawLateM) % 60;
+    const ampm = inH >= 12 ? 'pm' : 'am';
+    const dispH = inH % 12 === 0 ? 12 : inH % 12;
+    inT = `${String(dispH).padStart(2, '0')}:${String(inM).padStart(2, '0')} ${ampm}`;
+    outT = isEarly ? '06:10 pm' : '06:40 pm';
+    dur = '08:00';
+  }
+
+  return {
+    inTime: inT,
+    outTime: outT,
+    status: finalStatus,
+    duration: dur,
+    lateHour: lateM > 0 ? formatMinToHHMM(lateM) : '',
+    earlyHour: earlyM > 0 ? formatMinToHHMM(earlyM) : '',
+    otDuration: '',
+    totDuration: dur,
+    lateMin: lateM,
+    earlyMin: earlyM,
+    otMin: 0,
+    isLateWaived,
+    isEarlyWaived
+  };
 }
 
 export function getEmployeeKey(emp) {
