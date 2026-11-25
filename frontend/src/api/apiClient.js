@@ -287,6 +287,16 @@ export async function updateBiometricDevice(deviceData) {
 }
 
 /**
+ * Delete a biometric terminal from the organization registry.
+ * DELETE /api/biometrics/devices
+ */
+export async function deleteBiometricDevice(deviceId, orgKey = 'yashhonda') {
+  return await apiFetch(`/api/biometrics/devices?deviceId=${encodeURIComponent(deviceId)}&orgKey=${encodeURIComponent(orgKey)}`, {
+    method: 'DELETE'
+  });
+}
+
+/**
  * Push automated biometric punch records directly to backend server (Step 5.4).
  * POST /api/biometrics/push
  */
@@ -305,5 +315,46 @@ export async function simulatePunch(payload) {
   return await apiFetch('/api/biometrics/simulate-punch', {
     method: 'POST',
     body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Fetch employee records directly from PostgreSQL org_employees registry.
+ * GET /api/employees
+ */
+export async function fetchEmployees(orgKey = 'yashhonda') {
+  const url = orgKey ? `/api/employees?orgKey=${encodeURIComponent(orgKey)}` : '/api/employees';
+  return await apiFetch(url);
+}
+
+/**
+ * Create a new employee record and persist directly to PostgreSQL org_employees & provisioned_users.
+ * POST /api/employees
+ */
+export async function createEmployee(payload) {
+  return await apiFetch('/api/employees', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Update an employee's master details, branch, designation, shift, salary, or status in PostgreSQL.
+ * PUT /api/employees
+ */
+export async function updateEmployee(payload) {
+  return await apiFetch('/api/employees', {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Delete an employee from PostgreSQL org_employees & provisioned_users registry.
+ * DELETE /api/employees
+ */
+export async function deleteEmployee(empKey, orgKey = 'yashhonda') {
+  return await apiFetch(`/api/employees?empKey=${encodeURIComponent(empKey)}&orgKey=${encodeURIComponent(orgKey)}`, {
+    method: 'DELETE'
   });
 }

@@ -47,20 +47,48 @@ export function PreferencesProvider({ children }) {
     } catch {}
   }, [readabilityMode]);
 
-  // Apply dark mode class to document root
+  // Apply dark mode class to document root and body
   useEffect(() => {
     try {
       if (isDarkMode) {
         document.documentElement.classList.add('dark');
         document.documentElement.classList.remove('light');
+        if (document.body) {
+          document.body.classList.add('dark');
+          document.body.classList.remove('light');
+        }
         localStorage.setItem(DARK_MODE_KEY, 'dark');
       } else {
         document.documentElement.classList.remove('dark');
         document.documentElement.classList.add('light');
+        if (document.body) {
+          document.body.classList.remove('dark');
+          document.body.classList.add('light');
+        }
         localStorage.setItem(DARK_MODE_KEY, 'light');
       }
     } catch {}
   }, [isDarkMode]);
+
+  // Synchronize theme changes across windows / iframes
+  useEffect(() => {
+    const handleStorage = (e) => {
+      if (e.key === DARK_MODE_KEY && e.newValue) {
+        setIsDarkMode(e.newValue === 'dark');
+      }
+    };
+    const handleMessage = (e) => {
+      if (e.data?.type === 'THEME_CHANGE' && typeof e.data.isDarkMode === 'boolean') {
+        setIsDarkMode(e.data.isDarkMode);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('message', handleMessage);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('message', handleMessage);
+    };
+  }, []);
 
   const toggleTheme = () => setIsDarkMode(prev => !prev);
 

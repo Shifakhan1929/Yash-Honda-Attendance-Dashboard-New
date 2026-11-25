@@ -1,21 +1,16 @@
 // NavigationBar (Row 2 of Header) matching dashboard-v1.html lines 1887-1982
 // Enforces Role-Based Navigation & Production Persona Security
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useOrgStore } from '../context/OrgStoreContext';
 import { useAuth } from '../context/AuthContext';
-import { useModal } from '../context/ModalContext';
 import { usePreferences } from '../context/PreferencesContext';
 
 export default function NavigationBar() {
-  const { currentSuiteView, switchView, cloudSyncState } = useOrgStore();
-  const { currentUser, logout, hasRbacPermission, setCurrentUser } = useAuth();
-  const { openModal } = useModal();
+  const { currentSuiteView, switchView } = useOrgStore();
+  const { currentUser, logout, hasRbacPermission } = useAuth();
   const { isDarkMode, toggleTheme } = usePreferences();
 
-  const [liveTime, setLiveTime] = useState('');
-
-  const isDevMode = Boolean(import.meta.env.DEV);
   const userRole = currentUser?.role || 'Employee';
 
   // Role-based visibility flags
@@ -30,30 +25,6 @@ export default function NavigationBar() {
     hasRbacPermission(userRole, 'masterBiometric') ||
     hasRbacPermission(userRole, 'whatsappMeta');
   const isEmployee = userRole === 'Employee';
-
-  useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      const istHours = String(now.getHours()).padStart(2, '0');
-      const istMins = String(now.getMinutes()).padStart(2, '0');
-      const istSecs = String(now.getSeconds()).padStart(2, '0');
-      setLiveTime(`IST ${istHours}:${istMins}:${istSecs}`);
-    };
-    updateTime();
-    const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const handlePersonaChange = (role) => {
-    if (currentUser && isDevMode) {
-      setCurrentUser(prev => ({ ...prev, role }));
-      if (role === 'Employee') {
-        switchView('employee-portal');
-      } else {
-        switchView('executive-muster');
-      }
-    }
-  };
 
   const activePill = "px-3.5 py-1 rounded-xl text-xs font-bold bg-slate-950 text-white shadow-md shadow-slate-950/25 transition-all duration-300 ease-spring flex items-center gap-1.5 cursor-pointer";
   const inactivePill = "px-3.5 py-1 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-white/70 dark:hover:bg-white/10 transition-all duration-300 ease-spring flex items-center gap-1.5 cursor-pointer";
@@ -152,14 +123,32 @@ export default function NavigationBar() {
           </span>
         </div>
 
-        {/* Theme Switch Pill */}
+        {/* Modern Interactive Theme Switcher Button */}
         <button
+          id="btn-nav-theme-toggle"
           type="button"
           onClick={toggleTheme}
-          className="w-9 h-5 rounded-full bg-slate-200 dark:bg-slate-700 relative p-0.5 transition-colors cursor-pointer border border-slate-300 dark:border-white/10"
-          title="Toggle Light / Dark mode"
+          className="h-7 px-2 rounded-xl bg-slate-100/90 hover:bg-slate-200/90 dark:bg-white/10 dark:hover:bg-white/15 border border-slate-200/90 dark:border-white/10 text-xs font-bold transition-all duration-200 flex items-center gap-2 cursor-pointer shadow-2xs active:scale-95 group"
+          title={isDarkMode ? 'Currently Dark Mode — Click to switch to Light Mode' : 'Currently Light Mode — Click to switch to Dark Mode'}
+          aria-label="Toggle light and dark theme"
         >
-          <div className={`w-3.5 h-3.5 rounded-full bg-white shadow-xs transition-transform ${isDarkMode ? 'translate-x-4' : ''}`}></div>
+          {/* Animated Dual-State Capsule Track */}
+          <div className="theme-toggle-track bg-slate-200/90 dark:bg-slate-800/90 border border-slate-300/80 dark:border-white/10">
+            <i className="fa-solid fa-sun text-[9px] text-amber-500 opacity-80 group-hover:rotate-45 transition-transform duration-300"></i>
+            <i className="fa-solid fa-moon text-[9px] text-indigo-400 opacity-80 group-hover:-rotate-12 transition-transform duration-300"></i>
+            <div
+              className={`theme-toggle-thumb shadow-sm ${
+                isDarkMode
+                  ? 'dark-active bg-indigo-600 text-white shadow-indigo-500/40'
+                  : 'bg-white text-amber-500 shadow-slate-900/15'
+              }`}
+            >
+              <i className={`fa-solid ${isDarkMode ? 'fa-moon text-[8.5px]' : 'fa-sun text-[9px]'} transition-transform duration-300`}></i>
+            </div>
+          </div>
+          <span className="text-[10px] font-bold text-slate-700 dark:text-slate-200 select-none hidden lg:inline">
+            {isDarkMode ? 'Dark' : 'Light'}
+          </span>
         </button>
 
         {/* Visible Sign Out Button */}
@@ -173,62 +162,6 @@ export default function NavigationBar() {
           <i className="fa-solid fa-arrow-right-from-bracket text-[11px] text-rose-600 dark:text-rose-400"></i>
           <span>Logout</span>
         </button>
-
-        {/* Approvals Indicator Pill (Hidden for Employee) */}
-        {!isEmployee && (
-          <button
-            type="button"
-            id="header-pending-requests-pill"
-            onClick={() => openModal('approvalModal')}
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-100/90 dark:bg-amber-950/60 hover:bg-amber-200 border border-amber-300/80 text-[10.5px] font-bold text-amber-900 dark:text-amber-200 transition cursor-pointer shadow-2xs"
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-            <span id="header-pending-requests-text">1 Approval</span>
-          </button>
-        )}
-
-        {/* Dev Mode Persona Switcher (DISABLED/REMOVED in Production) */}
-        {isDevMode && (
-          <div className="hidden xl:flex items-center gap-1 bg-white/90 dark:bg-white/5 p-0.5 rounded-xl border border-slate-200/70 dark:border-white/10 shadow-2xs">
-            <span className="text-[9px] font-mono text-amber-500 uppercase tracking-widest font-bold pl-2 pr-1">DEV ROLE:</span>
-            {[
-              { id: 'persona-admin', role: 'Admin', label: 'Admin' },
-              { id: 'persona-ceo', role: 'CEO', label: 'CEO' },
-              { id: 'persona-hr', role: 'HR', label: 'HR' },
-              { id: 'persona-employee', role: 'Employee', label: 'Emp', isEmp: true }
-            ].map(p => {
-              const isActive = currentUser?.role === p.role;
-              return (
-                <button
-                  key={p.id}
-                  id={p.id}
-                  type="button"
-                  onClick={() => handlePersonaChange(p.role)}
-                  className={`px-2 py-0.5 rounded-lg text-[9.5px] font-bold transition ${
-                    isActive
-                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                  title={`Simulate ${p.role} in local UI (Backend JWT still authoritative)`}
-                >
-                  {p.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Telemetry Status Beacon */}
-        <div className="flex items-center gap-2 text-slate-500 font-medium">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 live-dot"></span>
-          <span className="font-bold text-slate-800 dark:text-slate-200 font-mono text-[10px]">
-            {cloudSyncState.dbConfigured ? 'SYNC ACTIVE' : 'LOCAL STORAGE'}
-          </span>
-          <span className="text-slate-300 dark:text-slate-600">&bull;</span>
-          <span className="font-mono text-slate-400 text-[10px]" id="live-time-ticker">
-            {liveTime}
-          </span>
-        </div>
       </div>
     </div>
   );

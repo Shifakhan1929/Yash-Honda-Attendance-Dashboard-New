@@ -497,11 +497,17 @@
     #module-operational,
     #module-executive,
     #module-admin-panel,
-    #module-ceo-bento,
-    #module-employee-portal {
+    #module-ceo-bento {
       flex: 1 1 0% !important;
       min-height: 0px !important;
       max-height: calc(100vh - 120px) !important;
+    }
+
+    #module-employee-portal {
+      flex: 1 1 0% !important;
+      min-height: 0px !important;
+      height: 100% !important;
+      max-height: 100vh !important;
     }
 
     /* Custom Scrollbars */
@@ -1217,15 +1223,17 @@
         display: none !important;
       }
     }
-  
+
     /* WhatsApp custom toggle knob & preview active states */
-    .wa-toggle-input:checked + .wa-toggle-track {
+    .wa-toggle-input:checked+.wa-toggle-track {
       background-color: #10b981 !important;
     }
-    .wa-toggle-input:checked + .wa-toggle-track .wa-toggle-knob {
+
+    .wa-toggle-input:checked+.wa-toggle-track .wa-toggle-knob {
       transform: translateX(16px) !important;
       background-color: #ffffff !important;
     }
+
     .wa-preview-btn.wa-preview-active {
       background-color: #10b981 !important;
       color: #ffffff !important;
@@ -1233,7 +1241,7 @@
       box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
     }
 
-  
+
     /* ================= FULL-SCREEN INITIAL LOGIN SCREEN STYLES ================= */
     #app-login-screen {
       position: fixed !important;
@@ -1254,6 +1262,512 @@
       overflow-y: auto !important;
       box-sizing: border-box !important;
     }
+
     #app-login-screen.hidden {
       display: none !important;
     }
+
+/* ==========================================================================
+   GLOBAL DARK MODE SYSTEM & MISSING UTILITY ENGINE
+   Guarantees 100% full-site Dark Mode transition with semantic consistency.
+   ========================================================================== */
+
+/* 1. Root & Base Tokens for Dark Mode */
+html.dark,
+body.dark {
+  --bg-base: #07090E;
+  --bg-canvas: #0B0F19;
+  --bg-card: #151D2A;
+  --bg-card-subtle: #0F172A;
+  --bg-panel: #1E293B;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-default: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.20);
+  --text-main: #F8FAFC;
+  --text-muted: #94A3B8;
+  --text-subtle: #64748B;
+  color-scheme: dark;
+}
+
+html.dark,
+body.dark,
+html.dark body {
+  background-color: #07090E !important;
+  color: #F8FAFC !important;
+}
+
+html.dark #root {
+  background-color: #07090E;
+  color: #F8FAFC;
+}
+
+/* 2. Ambient Atmosphere Adjustments */
+html.dark .architectural-grid {
+  opacity: 0.12 !important;
+}
+html.dark .aurora-sphere {
+  opacity: 0.28 !important;
+}
+html.dark .app-grain {
+  opacity: 0.035 !important;
+}
+
+/* 3. Universal Missing Dark Mode Background Utilities */
+:is(.dark *) .dark\:bg-\[\#07090E\],
+html.dark .dark\:bg-\[\#07090E\],
+body.dark .dark\:bg-\[\#07090E\],
+.dark .dark\:bg-\[\#07090E\] {
+  background-color: #07090E !important;
+}
+
+:is(.dark *) .dark\:bg-\[\#0B0F19\],
+html.dark .dark\:bg-\[\#0B0F19\],
+.dark .dark\:bg-\[\#0B0F19\] {
+  background-color: #0B0F19 !important;
+}
+
+:is(.dark *) .dark\:bg-\[\#0F172A\]\/85,
+html.dark .dark\:bg-\[\#0F172A\]\/85,
+.dark .dark\:bg-\[\#0F172A\]\/85 {
+  background-color: rgba(15, 23, 42, 0.85) !important;
+}
+
+:is(.dark *) .dark\:bg-\[\#111827\]\/95,
+html.dark .dark\:bg-\[\#111827\]\/95,
+.dark .dark\:bg-\[\#111827\]\/95 {
+  background-color: rgba(17, 24, 39, 0.95) !important;
+}
+
+:is(.dark *) .dark\:bg-\[\#0B141A\],
+html.dark .dark\:bg-\[\#0B141A\],
+.dark .dark\:bg-\[\#0B141A\] {
+  background-color: #0B141A !important;
+}
+
+:is(.dark *) .dark\:bg-\[\#1F2C34\],
+html.dark .dark\:bg-\[\#1F2C34\],
+.dark .dark\:bg-\[\#1F2C34\] {
+  background-color: #1F2C34 !important;
+}
+
+:is(.dark *) .dark\:bg-slate-950,
+html.dark .dark\:bg-slate-950,
+.dark .dark\:bg-slate-950 {
+  background-color: #020617 !important;
+}
+
+:is(.dark *) .dark\:bg-black\/60,
+html.dark .dark\:bg-black\/60,
+.dark .dark\:bg-black\/60 {
+  background-color: rgba(0, 0, 0, 0.6) !important;
+}
+
+:is(.dark *) .dark\:bg-white\/\[0\.05\],
+html.dark .dark\:bg-white\/\[0\.05\],
+.dark .dark\:bg-white\/\[0\.05\] {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+:is(.dark *) .dark\:bg-cyan-900\/60,
+html.dark .dark\:bg-cyan-900\/60,
+.dark .dark\:bg-cyan-900\/60 {
+  background-color: rgba(22, 78, 99, 0.6) !important;
+}
+
+:is(.dark *) .dark\:bg-indigo-900\/50,
+html.dark .dark\:bg-indigo-900\/50,
+.dark .dark\:bg-indigo-900\/50 {
+  background-color: rgba(49, 46, 129, 0.5) !important;
+}
+
+:is(.dark *) .dark\:bg-emerald-950\/50,
+html.dark .dark\:bg-emerald-950\/50,
+.dark .dark\:bg-emerald-950\/50 {
+  background-color: rgba(6, 78, 59, 0.5) !important;
+}
+
+:is(.dark *) .dark\:bg-amber-900\/80,
+html.dark .dark\:bg-amber-900\/80,
+.dark .dark\:bg-amber-900\/80 {
+  background-color: rgba(120, 53, 15, 0.8) !important;
+}
+
+:is(.dark *) .dark\:bg-purple-950\/20,
+html.dark .dark\:bg-purple-950\/20,
+.dark .dark\:bg-purple-950\/20 {
+  background-color: rgba(59, 7, 100, 0.2) !important;
+}
+
+:is(.dark *) .dark\:bg-red-950\/30,
+html.dark .dark\:bg-red-950\/30,
+.dark .dark\:bg-red-950\/30 {
+  background-color: rgba(69, 10, 10, 0.3) !important;
+}
+
+/* 4. Universal Missing Dark Mode Border Utilities */
+:is(.dark *) .dark\:border-white\/\[0\.02\],
+html.dark .dark\:border-white\/\[0\.02\],
+.dark .dark\:border-white\/\[0\.02\] {
+  border-color: rgba(255, 255, 255, 0.02) !important;
+}
+
+:is(.dark *) .dark\:border-white\/\[0\.05\],
+html.dark .dark\:border-white\/\[0\.05\],
+.dark .dark\:border-white\/\[0\.05\] {
+  border-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+:is(.dark *) .dark\:border-rose-900\/50,
+html.dark .dark\:border-rose-900\/50,
+.dark .dark\:border-rose-900\/50 {
+  border-color: rgba(76, 5, 25, 0.5) !important;
+}
+
+:is(.dark *) .dark\:border-rose-700\/60,
+html.dark .dark\:border-rose-700\/60,
+.dark .dark\:border-rose-700\/60 {
+  border-color: rgba(190, 18, 60, 0.6) !important;
+}
+
+:is(.dark *) .dark\:border-rose-800\/50,
+html.dark .dark\:border-rose-800\/50,
+.dark .dark\:border-rose-800\/50 {
+  border-color: rgba(159, 18, 57, 0.5) !important;
+}
+
+:is(.dark *) .dark\:border-rose-800\/30,
+html.dark .dark\:border-rose-800\/30,
+.dark .dark\:border-rose-800\/30 {
+  border-color: rgba(159, 18, 57, 0.3) !important;
+}
+
+:is(.dark *) .dark\:border-rose-500,
+html.dark .dark\:border-rose-500,
+.dark .dark\:border-rose-500 {
+  border-color: #f43f5e !important;
+}
+
+:is(.dark *) .dark\:border-indigo-800\/50,
+html.dark .dark\:border-indigo-800\/50,
+.dark .dark\:border-indigo-800\/50 {
+  border-color: rgba(55, 48, 163, 0.5) !important;
+}
+
+:is(.dark *) .dark\:border-indigo-800\/30,
+html.dark .dark\:border-indigo-800\/30,
+.dark .dark\:border-indigo-800\/30 {
+  border-color: rgba(55, 48, 163, 0.3) !important;
+}
+
+:is(.dark *) .dark\:border-indigo-700\/60,
+html.dark .dark\:border-indigo-700\/60,
+.dark .dark\:border-indigo-700\/60 {
+  border-color: rgba(67, 56, 202, 0.6) !important;
+}
+
+:is(.dark *) .dark\:border-amber-800\/50,
+html.dark .dark\:border-amber-800\/50,
+.dark .dark\:border-amber-800\/50 {
+  border-color: rgba(146, 64, 14, 0.5) !important;
+}
+
+:is(.dark *) .dark\:border-amber-800\/30,
+html.dark .dark\:border-amber-800\/30,
+.dark .dark\:border-amber-800\/30 {
+  border-color: rgba(146, 64, 14, 0.3) !important;
+}
+
+:is(.dark *) .dark\:border-orange-800\/50,
+html.dark .dark\:border-orange-800\/50,
+.dark .dark\:border-orange-800\/50 {
+  border-color: rgba(154, 52, 18, 0.5) !important;
+}
+
+:is(.dark *) .dark\:border-orange-800\/30,
+html.dark .dark\:border-orange-800\/30,
+.dark .dark\:border-orange-800\/30 {
+  border-color: rgba(154, 52, 18, 0.3) !important;
+}
+
+:is(.dark *) .dark\:border-emerald-800\/30,
+html.dark .dark\:border-emerald-800\/30,
+.dark .dark\:border-emerald-800\/30 {
+  border-color: rgba(6, 95, 70, 0.3) !important;
+}
+
+:is(.dark *) .dark\:border-purple-800\/30,
+html.dark .dark\:border-purple-800\/30,
+.dark .dark\:border-purple-800\/30 {
+  border-color: rgba(107, 33, 168, 0.3) !important;
+}
+
+:is(.dark *) .dark\:border-red-800\/40,
+html.dark .dark\:border-red-800\/40,
+.dark .dark\:border-red-800\/40 {
+  border-color: rgba(153, 27, 27, 0.4) !important;
+}
+
+:is(.dark *) .dark\:divide-white\/5 > :not([hidden]) ~ :not([hidden]),
+html.dark .dark\:divide-white\/5 > :not([hidden]) ~ :not([hidden]),
+.dark .dark\:divide-white\/5 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+/* 5. Universal Missing Dark Mode Text Utilities */
+:is(.dark *) .dark\:text-slate-950,
+html.dark .dark\:text-slate-950,
+.dark .dark\:text-slate-950 {
+  color: #020617 !important;
+}
+
+:is(.dark *) .dark\:text-purple-600,
+html.dark .dark\:text-purple-600,
+.dark .dark\:text-purple-600 {
+  color: #9333ea !important;
+}
+
+:is(.dark *) .dark\:text-purple-100,
+html.dark .dark\:text-purple-100,
+.dark .dark\:text-purple-100 {
+  color: #f3e8ff !important;
+}
+
+:is(.dark *) .dark\:text-cyan-100,
+html.dark .dark\:text-cyan-100,
+.dark .dark\:text-cyan-100 {
+  color: #cffafe !important;
+}
+
+:is(.dark *) .dark\:text-indigo-600,
+html.dark .dark\:text-indigo-600,
+.dark .dark\:text-indigo-600 {
+  color: #4f46e5 !important;
+}
+
+:is(.dark *) .dark\:text-indigo-300\/80,
+html.dark .dark\:text-indigo-300\/80,
+.dark .dark\:text-indigo-300\/80 {
+  color: rgba(165, 180, 252, 0.8) !important;
+}
+
+:is(.dark *) .dark\:text-orange-300\/80,
+html.dark .dark\:text-orange-300\/80,
+.dark .dark\:text-orange-300\/80 {
+  color: rgba(253, 186, 116, 0.8) !important;
+}
+
+/* 6. Missing Ring & Gradient Utilities */
+:is(.dark *) .dark\:ring-indigo-700\/60,
+html.dark .dark\:ring-indigo-700\/60,
+.dark .dark\:ring-indigo-700\/60 {
+  --tw-ring-color: rgba(67, 56, 202, 0.6) !important;
+}
+
+:is(.dark *) .dark\:ring-rose-900,
+html.dark .dark\:ring-rose-900,
+.dark .dark\:ring-rose-900 {
+  --tw-ring-color: #4c0519 !important;
+}
+
+:is(.dark *) .dark\:from-white\/20,
+html.dark .dark\:from-white\/20,
+.dark .dark\:from-white\/20 {
+  --tw-gradient-from: rgba(255, 255, 255, 0.2) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(255, 255, 255, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+
+:is(.dark *) .dark\:to-white\/5,
+html.dark .dark\:to-white\/5,
+.dark .dark\:to-white\/5 {
+  --tw-gradient-to: rgba(255, 255, 255, 0.05) var(--tw-gradient-to-position) !important;
+}
+
+:is(.dark *) .dark\:from-white\/\[0\.02\],
+html.dark .dark\:from-white\/\[0\.02\],
+.dark .dark\:from-white\/\[0\.02\] {
+  --tw-gradient-from: rgba(255, 255, 255, 0.02) var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(255, 255, 255, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+
+:is(.dark *) .dark\:to-indigo-950\/20,
+html.dark .dark\:to-indigo-950\/20,
+.dark .dark\:to-indigo-950\/20 {
+  --tw-gradient-to: rgba(30, 27, 75, 0.2) var(--tw-gradient-to-position) !important;
+}
+
+:is(.dark *) .dark\:from-slate-900,
+html.dark .dark\:from-slate-900,
+.dark .dark\:from-slate-900 {
+  --tw-gradient-from: #0f172a var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(15, 23, 42, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+
+:is(.dark *) .dark\:from-slate-800,
+html.dark .dark\:from-slate-800,
+.dark .dark\:from-slate-800 {
+  --tw-gradient-from: #1e293b var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgba(30, 41, 59, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+
+:is(.dark *) .dark\:via-slate-800,
+html.dark .dark\:via-slate-800,
+.dark .dark\:via-slate-800 {
+  --tw-gradient-to: rgba(30, 41, 59, 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), #1e293b var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+
+:is(.dark *) .dark\:to-slate-900\/95,
+html.dark .dark\:to-slate-900\/95,
+.dark .dark\:to-slate-900\/95 {
+  --tw-gradient-to: rgba(15, 23, 42, 0.95) var(--tw-gradient-to-position) !important;
+}
+
+/* 7. Forms, Inputs, Selects & Placeholders in Dark Mode */
+.dark input[type="text"],
+.dark input[type="search"],
+.dark input[type="password"],
+.dark input[type="number"],
+.dark input[type="email"],
+.dark input[type="tel"],
+.dark input[type="date"],
+.dark input[type="time"],
+.dark select,
+.dark textarea {
+  color: #F8FAFC !important;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #64748B !important;
+  opacity: 1 !important;
+}
+
+.dark select option {
+  background-color: #0F172A !important;
+  color: #F8FAFC !important;
+}
+
+/* 8. Modals, Drawers & Dialog Surfaces */
+.dark .modal-content,
+.dark [role="dialog"] {
+  color: #F8FAFC;
+}
+
+/* 9. Semantic Attendance Colors Consistency */
+.dark .att-badge-p,
+.dark [data-status="PRESENT"] {
+  color: #34D399;
+}
+.dark .att-badge-a,
+.dark [data-status="ABSENT"] {
+  color: #FB7185;
+}
+.dark .att-badge-l,
+.dark [data-status="LATE"] {
+  color: #FBBF24;
+}
+.dark .att-badge-hd,
+.dark [data-status="HALF_DAY"] {
+  color: #FDBA74;
+}
+.dark .att-badge-wo,
+.dark [data-status="WEEKLY_OFF"] {
+  color: #A5B4FC;
+}
+.dark .att-badge-ph,
+.dark [data-status="HOLIDAY"] {
+  color: #C084FC;
+}
+
+/* 10. Refined Dark Scrollbars */
+.dark ::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.dark ::-webkit-scrollbar-track {
+  background: #07090E;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+/* 11. Interactive Theme Switcher UI */
+.theme-toggle-track {
+  width: 44px;
+  height: 22px;
+  border-radius: 9999px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4.5px;
+  box-sizing: border-box;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+  user-select: none;
+}
+
+.theme-toggle-thumb {
+  position: absolute;
+  top: 1.5px;
+  left: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.25s ease, box-shadow 0.25s ease;
+  will-change: transform;
+}
+
+.theme-toggle-thumb.dark-active {
+  transform: translateX(21px);
+}
+
+/* ================= 12. HIGH-CONTRAST & ACCESSIBLE BUTTON HARMONY ================= */
+/* Ensure all interactive buttons have crisp tactile borders and distinct hover feedback */
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
+}
+
+/* Light Theme: prevent washed-out buttons */
+html.light button[class*="bg-white"],
+html.light button[class*="bg-slate-50"],
+html.light button[class*="bg-slate-100"] {
+  border-color: rgba(148, 163, 184, 0.45) !important;
+}
+
+html.light button[class*="bg-white"]:hover,
+html.light button[class*="bg-slate-50"]:hover,
+html.light button[class*="bg-slate-100"]:hover {
+  border-color: rgba(99, 102, 241, 0.5) !important;
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.12) !important;
+}
+
+/* Dark Theme: ensure crisp delineation against deep dark background */
+html.dark button[class*="dark:bg-slate-800"],
+html.dark button[class*="dark:bg-white/5"],
+html.dark button[class*="dark:bg-white/10"] {
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+html.dark button[class*="dark:bg-slate-800"]:hover,
+html.dark button[class*="dark:bg-white/5"]:hover,
+html.dark button[class*="dark:bg-white/10"]:hover {
+  border-color: rgba(255, 255, 255, 0.32) !important;
+  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.4) !important;
+}
+

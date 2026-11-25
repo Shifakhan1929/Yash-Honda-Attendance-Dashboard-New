@@ -1,0 +1,906 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useOrgStore } from '../../context/OrgStoreContext';
+import { useAuth } from '../../context/AuthContext';
+import { useModal } from '../../context/ModalContext';
+import { fetchBiometricDevices, registerBiometricDevice, updateBiometricDevice, deleteBiometricDevice } from '../../api/apiClient';
+
+export default function DeviceStatusTab() {
+  const { currentOrgKey } = useOrgStore();
+  const { currentUser, isSovereign, hasRbacPermission } = useAuth();
+  const { toast } = useModal();
+
+  const [devices, setDevices] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'ONLINE' | 'OFFLINE'
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+
+  // Form state for Add Machine
+  const [form, setForm] = useState({
+    deviceName: '',
+    serialNumber: '',
+    locationName: 'Bigwing',
+    deviceType: 'biomax',
+    ipAddress: ''
+  });
+
+  // Edit Machine state
+  const [editingDevice, setEditingDevice] = useState(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isEditSubmitting, setIsEditSubmitting] = useState(false);
+  const [editError, setEditError] = useState('');
+  const [editForm, setEditForm] = useState({
+    deviceName: '',
+    locationName: 'Bigwing',
+    ipAddress: '',
+    status: 'active',
+    deviceType: 'biomax'
+  });
+
+  const canManageDevices = isSovereign || (hasRbacPermission ? hasRbacPermission(currentUser?.role, 'masterBio_addEmployee') : true);
+
+  // Load devices from backend API
+  const loadDevices = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await fetchBiometricDevices(currentOrgKey);
+      if (res && res.ok && Array.isArray(res.devices)) {
+        setDevices(res.devices);
+      } else if (res && Array.isArray(res.devices)) {
+        setDevices(res.devices);
+      } else {
+        setDevices([]);
+      }
+    } catch (err) {
+      console.warn('Could not load biometric devices:', err);
+      setError(err.message || 'Failed to fetch biometric device registry');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [currentOrgKey]);
+
+  useEffect(() => {
+    loadDevices();
+  }, [loadDevices]);
+
+  // Online / Offline detection
+  // A device is considered ONLINE if:
+  // 1. status is 'active'
+  // 2. lastHeartbeatAt exists
+  const isDeviceOnline = (device) => {
+    if (!device) return false;
+    if (device.status !== 'active') return false;
+    if (!device.lastHeartbeatAt) return false;
+    return true;
+  };
+
+  // KPI Metrics
+  const metrics = useMemo(() => {
+    const total = devices.length;
+    let onlineCount = 0;
+    let offlineCount = 0;
+    const locations = new Set();
+
+    devices.forEach(d => {
+      if (d.locationName) locations.add(d.locationName);
+      if (isDeviceOnline(d)) {
+        onlineCount++;
+      } else {
+        offlineCount++;
+      }
+    });
+
+    return {
+      total,
+      onlineCount,
+      offlineCount,
+      locationCount: locations.size || 1
+    };
+  }, [devices]);
+
+  // Filtered devices list
+  const filteredDevices = useMemo(() => {
+    return devices.filter(d => {
+      const matchesSearch =
+        !searchQuery.trim() ||
+        (d.deviceName && d.deviceName.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (d.serialNumber && d.serialNumber.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (d.locationName && d.locationName.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (d.deviceId && d.deviceId.toLowerCase().includes(searchQuery.toLowerCase()));
+
+      const online = isDeviceOnline(d);
+      const matchesStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'ONLINE' && online) ||
+        (statusFilter === 'OFFLINE' && !online);
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [devices, searchQuery, statusFilter]);
+
+  // Handle Add Machine Submit
+  const handleAddSubmit = async (e) => {
+    e.preventDefault();
+    setFormError('');
+
+    const name = form.deviceName.trim();
+    const sn = form.serialNumber.trim();
+    const loc = form.locationName.trim() || 'Bigwing';
+    const type = form.deviceType.trim().toLowerCase();
+
+    if (!name) {
+      setFormError('Machine Name is required.');
+      return;
+    }
+    if (!sn) {
+      setFormError('Hardware Serial Number is required.');
+      return;
+    }
+
+    // Check client-side duplicate serial number first
+    const duplicate = devices.some(d => (d.serialNumber || '').toLowerCase() === sn.toLowerCase());
+    if (duplicate) {
+      setFormError(`A biometric terminal with Serial Number "${sn}" is already registered.`);
+      return;
+    }
+
+    const cleanDeviceId = 'DEV-' + sn.toUpperCase().replace(/[^A-Z0-9_-]/g, '-').slice(0, 80);
+
+    setIsSubmitting(true);
+    try {
+      const payload = {
+        deviceId: cleanDeviceId,
+        deviceName: name,
+        serialNumber: sn,
+        locationName: loc,
+        deviceType: type,
+        status: 'active',
+        ipAddress: form.ipAddress.trim() || null,
+        orgKey: currentOrgKey || 'yashhonda'
+      };
+
+      const result = await registerBiometricDevice(payload);
+      if (result && (result.ok || result.device)) {
+        toast(`Biometric machine "${name}" registered successfully.`, 'success');
+        setIsAddModalOpen(false);
+        setForm({
+          deviceName: '',
+          serialNumber: '',
+          locationName: 'Bigwing',
+          deviceType: 'biomax',
+          ipAddress: ''
+        });
+        await loadDevices();
+      } else {
+        setFormError(result?.error || 'Registration failed. Check server response.');
+      }
+    } catch (err) {
+      setFormError(err.message || 'Error occurred while registering biometric device.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Open Edit Machine modal
+  const handleOpenEdit = (device) => {
+    setEditingDevice(device);
+    setEditForm({
+      deviceName: device.deviceName || '',
+      locationName: device.locationName || 'Bigwing',
+      ipAddress: device.ipAddress || '',
+      status: device.status || 'active',
+      deviceType: device.deviceType || 'biomax'
+    });
+    setEditError('');
+    setIsEditModalOpen(true);
+  };
+
+  // Submit Machine Edit
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    if (!editingDevice) return;
+    setEditError('');
+
+    const name = editForm.deviceName.trim();
+    const loc = editForm.locationName.trim() || 'Bigwing';
+
+    if (!name) {
+      setEditError('Device name cannot be blank.');
+      return;
+    }
+
+    setIsEditSubmitting(true);
+    try {
+      const res = await updateBiometricDevice({
+        deviceId: editingDevice.deviceId,
+        orgKey: currentOrgKey,
+        deviceName: name,
+        locationName: loc,
+        ipAddress: editForm.ipAddress.trim() || null,
+        status: editForm.status,
+        deviceType: editForm.deviceType
+      });
+
+      if (res && res.ok) {
+        toast(`Biometric machine "${name}" updated successfully`, 'success');
+        setIsEditModalOpen(false);
+        setEditingDevice(null);
+        await loadDevices();
+      } else {
+        setEditError(res?.error || 'Failed to update machine. Check server logs.');
+      }
+    } catch (err) {
+      setEditError(err.message || 'Error occurred while saving machine updates.');
+    } finally {
+      setIsEditSubmitting(false);
+    }
+  };
+
+  // Toggle active / inactive machine status
+  const handleToggleStatus = async (device) => {
+    const newStatus = device.status === 'inactive' ? 'active' : 'inactive';
+    try {
+      const res = await updateBiometricDevice({
+        deviceId: device.deviceId,
+        orgKey: currentOrgKey,
+        status: newStatus
+      });
+      if (res && res.ok) {
+        toast(`Machine "${device.deviceName}" marked as ${newStatus.toUpperCase()}`, 'success');
+        await loadDevices();
+      } else {
+        toast(res?.error || `Failed to update status to ${newStatus}`, 'error');
+      }
+    } catch (err) {
+      toast(`Error updating machine status: ${err.message}`, 'error');
+    }
+  };
+
+  // Delete biometric machine from PostgreSQL registry
+  const handleDeleteDevice = async (device) => {
+    const msg = `Are you sure you want to delete biometric machine "${device.deviceName}" (${device.serialNumber || device.deviceId})?\n\nThis will permanently remove it from the PostgreSQL database.`;
+    if (!window.confirm(msg)) return;
+
+    try {
+      const res = await deleteBiometricDevice(device.deviceId, currentOrgKey);
+      if (res && res.ok) {
+        toast(`Machine "${device.deviceName}" deleted from PostgreSQL database`, 'success');
+        await loadDevices();
+      } else {
+        toast(res?.error || 'Failed to delete machine from database', 'error');
+      }
+    } catch (err) {
+      toast(`Error deleting machine: ${err.message}`, 'error');
+    }
+  };
+
+  // Format heartbeat timestamp
+  const formatHeartbeat = (ts) => {
+    if (!ts) return 'Never connected';
+    try {
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return 'Never';
+      return d.toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      });
+    } catch (e) {
+      return 'Invalid date';
+    }
+  };
+
+  return (
+    <div id="admin-pane-devices" className="space-y-6">
+      {/* Header Banner & Real-Time Status Capsule */}
+      <div className="p-5 md:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 text-white flex items-center justify-center text-2xl shadow-lg shadow-cyan-500/25 shrink-0">
+            <i className="fa-solid fa-server"></i>
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                Biometric Hardware &amp; Device Status
+              </h2>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800">
+                Hardware ADMS
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                Real-Time Telemetry
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Live operational monitoring, heartbeat telemetry, and device registration for all physical BioMax and eSSL biometric terminals across dealerships.
+            </p>
+          </div>
+        </div>
+
+        {/* Quick Badges */}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="px-3.5 py-1.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/90 dark:border-white/10 flex items-center gap-2 shadow-2xs">
+            <span className={`w-2 h-2 rounded-full ${metrics.onlineCount > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`}></span>
+            <div className="flex flex-col">
+              <span className="text-[9px] uppercase font-bold tracking-wider text-slate-400">Terminal Pulse</span>
+              <strong className="text-xs font-mono font-extrabold text-slate-900 dark:text-white leading-none">
+                {metrics.onlineCount} / {metrics.total} Online
+              </strong>
+            </div>
+          </div>
+
+          {canManageDevices && (
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
+            >
+              <i className="fa-solid fa-plus text-[10px]"></i>
+              <span>Add Machine</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* KPI Bento Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm">
+          <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+            <span className="text-[10px] font-mono uppercase font-bold">Total Machines</span>
+            <i className="fa-solid fa-server text-cyan-500 text-xs"></i>
+          </div>
+          <div className="text-2xl font-mono font-black text-slate-900 dark:text-white">
+            {metrics.total}
+          </div>
+          <span className="text-[10px] text-slate-400 mt-0.5 block">Registered terminals</span>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/40 shadow-sm">
+          <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 text-xs mb-1">
+            <span className="text-[10px] font-mono uppercase font-bold">Online &amp; Connected</span>
+            <i className="fa-solid fa-wifi text-xs"></i>
+          </div>
+          <div className="text-2xl font-mono font-black text-emerald-600 dark:text-emerald-400">
+            {metrics.onlineCount}
+          </div>
+          <span className="text-[10px] text-emerald-700/80 dark:text-emerald-300/80 mt-0.5 block">Live heartbeat recorded</span>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 shadow-sm">
+          <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+            <span className="text-[10px] font-mono uppercase font-bold">Offline / Standby</span>
+            <i className="fa-solid fa-plug-circle-xmark text-slate-400 text-xs"></i>
+          </div>
+          <div className="text-2xl font-mono font-black text-slate-600 dark:text-slate-300">
+            {metrics.offlineCount}
+          </div>
+          <span className="text-[10px] text-slate-400 mt-0.5 block">Needs inspection</span>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/40 shadow-sm">
+          <div className="flex items-center justify-between text-indigo-600 dark:text-indigo-400 text-xs mb-1">
+            <span className="text-[10px] font-mono uppercase font-bold">Operating Branches</span>
+            <i className="fa-solid fa-building text-xs"></i>
+          </div>
+          <div className="text-2xl font-mono font-black text-indigo-600 dark:text-indigo-400">
+            {metrics.locationCount}
+          </div>
+          <span className="text-[10px] text-indigo-700/80 dark:text-indigo-300/80 mt-0.5 block">Facility locations</span>
+        </div>
+      </div>
+
+      {/* Machine Directory Card */}
+      <div className="p-5 md:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm space-y-4">
+        {/* Filters and Search Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-white/10">
+          <div className="relative flex-1 max-w-md">
+            <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by machine name, serial #, or branch..."
+              className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Status Filter */}
+            <div className="inline-flex items-center bg-slate-100 dark:bg-white/10 p-1 rounded-xl text-xs">
+              <button
+                type="button"
+                onClick={() => setStatusFilter('ALL')}
+                className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+                  statusFilter === 'ALL'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
+                }`}
+              >
+                All ({devices.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('ONLINE')}
+                className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+                  statusFilter === 'ONLINE'
+                    ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
+                }`}
+              >
+                Online ({metrics.onlineCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('OFFLINE')}
+                className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+                  statusFilter === 'OFFLINE'
+                    ? 'bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
+                }`}
+              >
+                Offline ({metrics.offlineCount})
+              </button>
+            </div>
+
+            {/* Refresh Button */}
+            <button
+              type="button"
+              onClick={loadDevices}
+              className="p-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-600 dark:text-slate-300 transition cursor-pointer"
+              title="Refresh Telemetry"
+            >
+              <i className={`fa-solid fa-arrows-rotate text-xs ${isLoading ? 'fa-spin' : ''}`}></i>
+            </button>
+          </div>
+        </div>
+
+        {/* Devices Table */}
+        <div className="overflow-x-auto custom-scrollbar">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-slate-100 dark:border-white/10 text-[10px] font-mono text-slate-400 uppercase">
+                <th className="py-2.5 pr-4">Machine Name &amp; ID</th>
+                <th className="py-2.5 pr-4">Serial Number</th>
+                <th className="py-2.5 pr-4">Location / Branch</th>
+                <th className="py-2.5 pr-4 text-center">Status</th>
+                <th className="py-2.5 pr-4">Last Heartbeat</th>
+                <th className="py-2.5 text-right">Type</th>
+                {canManageDevices && <th className="py-2.5 text-right pl-3">Actions</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] font-mono text-[11px]">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={canManageDevices ? 7 : 6} className="py-10 text-center text-slate-400">
+                    <i className="fa-solid fa-spinner fa-spin mr-2"></i>
+                    Loading registered biometric machines...
+                  </td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan={canManageDevices ? 7 : 6} className="py-8 text-center text-rose-500 font-sans">
+                    <i className="fa-solid fa-circle-exclamation mr-1.5"></i>
+                    {error}
+                  </td>
+                </tr>
+              ) : filteredDevices.length === 0 ? (
+                <tr>
+                  <td colSpan={canManageDevices ? 7 : 6} className="py-10 text-center text-slate-400 font-sans">
+                    No biometric terminals match the specified criteria.
+                  </td>
+                </tr>
+              ) : (
+                filteredDevices.map(d => {
+                  const online = isDeviceOnline(d);
+                  return (
+                    <tr key={d.deviceId || d.serialNumber} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition">
+                      {/* Name & Device ID */}
+                      <td className="py-3 pr-4">
+                        <div className="font-sans font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                          <i className="fa-solid fa-fingerprint text-cyan-500 text-xs"></i>
+                          <span>{d.deviceName || 'Biometric Terminal'}</span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                          ID: {d.deviceId}
+                        </div>
+                      </td>
+
+                      {/* Serial Number */}
+                      <td className="py-3 pr-4">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 font-mono font-bold text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10">
+                          {d.serialNumber || '—'}
+                        </span>
+                      </td>
+
+                      {/* Location / Branch */}
+                      <td className="py-3 pr-4 font-sans">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                          <i className="fa-solid fa-location-dot text-indigo-500 text-[10px]"></i>
+                          <span>{d.locationName || 'HQ'}</span>
+                        </span>
+                      </td>
+
+                      {/* Working / Offline / Inactive Status */}
+                      <td className="py-3 pr-4 text-center">
+                        {d.status === 'inactive' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            <span>INACTIVE</span>
+                          </span>
+                        ) : online ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span>ONLINE</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-400 border border-slate-200 dark:border-white/10">
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                            <span>OFFLINE</span>
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Last Heartbeat */}
+                      <td className="py-3 pr-4 text-slate-500 dark:text-slate-400 font-sans text-xs">
+                        <div className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                          {formatHeartbeat(d.lastHeartbeatAt)}
+                        </div>
+                        {d.ipAddress && (
+                          <div className="text-[10px] font-mono text-slate-400">
+                            IP: {d.ipAddress}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Device Type */}
+                      <td className="py-3 text-right">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/40">
+                          {d.deviceType || 'BioMax'}
+                        </span>
+                      </td>
+
+                      {/* Management Actions */}
+                      {canManageDevices && (
+                        <td className="py-3 text-right pl-3">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(d)}
+                              className={`px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer border ${
+                                d.status === 'inactive'
+                                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                                  : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+                              }`}
+                              title={d.status === 'inactive' ? 'Activate Biometric Machine' : 'Deactivate Biometric Machine'}
+                            >
+                              {d.status === 'inactive' ? (
+                                <span className="flex items-center gap-1"><i className="fa-solid fa-play text-[8px]"></i> Activate</span>
+                              ) : (
+                                <span className="flex items-center gap-1"><i className="fa-solid fa-pause text-[8px]"></i> Deactivate</span>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEdit(d)}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer border border-transparent hover:border-slate-200 dark:hover:border-white/10"
+                              title="Edit Machine Details"
+                            >
+                              <i className="fa-solid fa-pen-to-square text-xs"></i>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDevice(d)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer border border-transparent hover:border-rose-200 dark:hover:border-rose-900/50"
+                              title="Delete Biometric Machine"
+                            >
+                              <i className="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ADD MACHINE MODAL */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
+          <div className="bg-white dark:bg-[#151D2A] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all animate-scale-up">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-white/[0.02]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-cyan-500/10 text-cyan-600 flex items-center justify-center font-bold">
+                  <i className="fa-solid fa-server text-sm"></i>
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Register Biometric Machine</h3>
+                  <p className="text-[11px] text-slate-400">Add physical terminal to organizational registry</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-center transition cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark text-xs"></i>
+              </button>
+            </div>
+
+            <form onSubmit={handleAddSubmit} className="p-6 space-y-4">
+              {formError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2">
+                  <i className="fa-solid fa-circle-exclamation mt-0.5 text-xs shrink-0"></i>
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              {/* Machine Name */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Machine Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.deviceName}
+                  onChange={(e) => setForm({ ...form, deviceName: e.target.value })}
+                  placeholder="e.g. Hadapsar Showroom Entrance BioMax"
+                  className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                />
+              </div>
+
+              {/* Serial Number */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Hardware Serial Number <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.serialNumber}
+                  onChange={(e) => setForm({ ...form, serialNumber: e.target.value })}
+                  placeholder="e.g. BM60W-YASH-002"
+                  className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                />
+                <span className="text-[10px] text-slate-400 block">Must be unique per terminal.</span>
+              </div>
+
+              {/* Location / Branch */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Location / Branch
+                </label>
+                <select
+                  value={form.locationName}
+                  onChange={(e) => setForm({ ...form, locationName: e.target.value })}
+                  className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40 cursor-pointer"
+                >
+                  <option value="Bigwing">Bigwing</option>
+                  <option value="Phursungi">Phursungi</option>
+                  <option value="Redwing">Redwing</option>
+                  <option value="Wadki">Wadki</option>
+                  <option value="Saswad">Saswad</option>
+                  <option value="Urlikanchan">Urlikanchan</option>
+                  <option value="BT Gowde">BT Gowde</option>
+                  <option value="Sasangenagar">Sasangenagar</option>
+                </select>
+              </div>
+
+              {/* Device Type */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Terminal Protocol
+                </label>
+                <select
+                  value={form.deviceType}
+                  onChange={(e) => setForm({ ...form, deviceType: e.target.value })}
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40 cursor-pointer"
+                >
+                  <option value="biomax">BioMax (ADMS Push)</option>
+                  <option value="essl">eSSL (SilkBio / eTimeTrack)</option>
+                  <option value="generic_adms">Generic ADMS Terminal</option>
+                  <option value="simulator">Software Simulator</option>
+                </select>
+              </div>
+
+              {/* IP Address (Optional) */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Static IP Address <span className="text-slate-400 font-normal">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={form.ipAddress}
+                  onChange={(e) => setForm({ ...form, ipAddress: e.target.value })}
+                  placeholder="e.g. 192.168.1.201"
+                  className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-white text-xs font-semibold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                      <span>Registering...</span>
+                    </>
+                  ) : (
+                    <>
+                      <i className="fa-solid fa-check text-xs"></i>
+                      <span>Save Machine</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT MACHINE MODAL */}
+      {isEditModalOpen && editingDevice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
+          <div className="bg-white dark:bg-[#151D2A] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all animate-scale-up">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-white/[0.02]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center font-bold">
+                  <i className="fa-solid fa-pen-to-square text-sm"></i>
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Edit Biometric Machine</h3>
+                  <p className="text-[11px] text-slate-400 font-mono">SN: {editingDevice.serialNumber || editingDevice.deviceId}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setIsEditModalOpen(false); setEditingDevice(null); }}
+                className="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white flex items-center justify-center hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
+              {editError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+                  <i className="fa-solid fa-circle-exclamation shrink-0"></i>
+                  <span>{editError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                  Machine / Terminal Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.deviceName}
+                  onChange={(e) => setEditForm({ ...editForm, deviceName: e.target.value })}
+                  placeholder="e.g. Workshop Gate A Terminal"
+                  className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                    Location / Branch
+                  </label>
+                  <select
+                    value={editForm.locationName}
+                    onChange={(e) => setEditForm({ ...editForm, locationName: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-[#1A2333] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  >
+                    <option value="Bigwing">Bigwing</option>
+                    <option value="Phursungi">Phursungi</option>
+                    <option value="Redwing">Redwing</option>
+                    <option value="Wadki">Wadki</option>
+                    <option value="Saswad">Saswad</option>
+                    <option value="Urlikanchan">Urlikanchan</option>
+                    <option value="BT Gowde">BT Gowde</option>
+                    <option value="Sasangenagar">Sasangenagar</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                    Operational Status
+                  </label>
+                  <select
+                    value={editForm.status}
+                    onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-[#1A2333] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  >
+                    <option value="active">Active (Operational)</option>
+                    <option value="inactive">Inactive (Deactivated)</option>
+                    <option value="maintenance">Maintenance</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                    Hardware Type
+                  </label>
+                  <select
+                    value={editForm.deviceType}
+                    onChange={(e) => setEditForm({ ...editForm, deviceType: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-[#1A2333] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  >
+                    <option value="biomax">BioMax Terminal</option>
+                    <option value="essl">eSSL SilkBio</option>
+                    <option value="generic_adms">Generic ADMS</option>
+                    <option value="simulator">Virtual Simulator</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                    Static IP Address
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.ipAddress}
+                    onChange={(e) => setEditForm({ ...editForm, ipAddress: e.target.value })}
+                    placeholder="e.g. 192.168.1.201"
+                    className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => { setIsEditModalOpen(false); setEditingDevice(null); }}
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-white text-xs font-semibold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isEditSubmitting}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
+                >
+                  {isEditSubmitting ? (
+                    <>
+                      <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                      <span>Saving Changes...</span>
+                    </>
+                  ) : (
+                    <>
+                      <i className="fa-solid fa-check text-xs"></i>
+                      <span>Save Changes</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

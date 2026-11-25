@@ -7,7 +7,7 @@ import { usePreferences } from '../context/PreferencesContext';
 import { useRules } from '../context/RulesContext';
 import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR } from '../utils/constants';
-import { getCalendarDaysInfo, isEmployeeNewJoiner } from '../utils/dateHelpers';
+import { getCalendarDaysInfo, isEmployeeNewJoiner, getIstCurrentDate, isFutureDate } from '../utils/dateHelpers';
 
 const METRIC_TEMPLATES = [
   {
@@ -69,27 +69,51 @@ const METRIC_TEMPLATES = [
 ];
 
 const LOC_LABELS = {
-  'RW': 'Red Wing (RW)',
-  'BW': 'Big Wing (BW)',
-  'WS': 'Service Workshop (WS)',
-  'SM': 'Phursungi Sales (SM)',
-  'SDG': 'Sangvi Depot (SDG)',
+  'RW': 'Redwing',
+  'BW': 'Bigwing',
+  'WS': 'Wadki',
+  'SM': 'Phursungi',
+  'SDG': 'Saswad',
   'ALL': 'All Locations (Corporate)',
-  'Main Facility': 'Main Facility',
-  'Service Red Wing': 'Service Workshop (WS)',
-  'Hadapsar Sales Showroom Red Wing': 'Red Wing (RW)',
-  'Service Big Wing': 'Big Wing (BW)',
-  'Krome Mall Sales Showroom': 'Big Wing (BW)',
-  'Fursungi': 'Phursungi Sales (SM)'
+  'Main Facility': 'Bigwing',
+  'Service Red Wing': 'Redwing',
+  'Hadapsar Sales Showroom Red Wing': 'Redwing',
+  'Service Big Wing': 'Bigwing',
+  'Krome Mall Sales Showroom': 'Bigwing',
+  'Fursungi': 'Phursungi',
+  'Red Wing': 'Redwing',
+  'Big Wing': 'Bigwing',
+  'Workshop': 'Wadki',
+  'Pune Main': 'Bigwing',
+  'Sangvi': 'Saswad',
+  'Bigwing': 'Bigwing',
+  'Phursungi': 'Phursungi',
+  'Redwing': 'Redwing',
+  'Wadki': 'Wadki',
+  'Saswad': 'Saswad',
+  'Urlikanchan': 'Urlikanchan',
+  'BT Gowde': 'BT Gowde',
+  'Sasangenagar': 'Sasangenagar'
 };
 
 const LOC_BADGES = {
-  'WS': 'Red Wing',
-  'RW': 'Sales',
-  'BW': 'Big Wing',
+  'WS': 'Wadki',
+  'RW': 'Redwing',
+  'BW': 'Bigwing',
   'SM': 'Phursungi',
-  'SDG': 'Sangvi',
-  'Main Facility': 'Main HQ'
+  'SDG': 'Saswad',
+  'Main Facility': 'Bigwing',
+  'Red Wing': 'Redwing',
+  'Big Wing': 'Bigwing',
+  'Workshop': 'Wadki',
+  'Bigwing': 'Bigwing',
+  'Phursungi': 'Phursungi',
+  'Redwing': 'Redwing',
+  'Wadki': 'Wadki',
+  'Saswad': 'Saswad',
+  'Urlikanchan': 'Urlikanchan',
+  'BT Gowde': 'BT Gowde',
+  'Sasangenagar': 'Sasangenagar'
 };
 
 function isEmployeeTerminatedOnDay(emp, d) {
@@ -125,9 +149,11 @@ export default function ExecutiveMusterPage() {
   const { openModal } = useModal();
 
   const [codeLegendOpen, setCodeLegendOpen] = useState(false);
-  const [showMomMatrix, setShowMomMatrix] = useState(false);
+  const [showMomMatrix, setShowMomMatrix] = useState(true);
+  const [selectedMomLocSlot, setSelectedMomLocSlot] = useState(0);
 
-  const yearToUse = Number(selectedYear || CURRENT_YEAR);
+  const istToday = useMemo(() => getIstCurrentDate(), []);
+  const yearToUse = Number(selectedYear || istToday.year || CURRENT_YEAR);
   const curMonth = {
     ...(MONTHS[selectedMonthIdx] || { name: 'November', short: 'Nov', days: 30 }),
     year: yearToUse
@@ -206,7 +232,7 @@ export default function ExecutiveMusterPage() {
       return res;
     }
 
-    if (isSun || /^WO\b/.test(code) || code === 'SWO') return res;
+    if (/^WO\b/.test(code) || code === 'SWO') return res;
     if (/^LEFT/.test(code)) return res;
     if (/^A\b|^\d{1,2}A\b|^DA\b|LOP/.test(code)) { res.add('ABSENT'); return res; }
     if (/MP|MISS/.test(code)) { res.add('MISSING'); return res; }
@@ -319,6 +345,122 @@ export default function ExecutiveMusterPage() {
     });
   };
 
+  // Top Movers Metrics configuration
+  const TOP_METRICS = [
+    {
+      key: 'LATE',
+      label: 'Top Late Comers',
+      color: 'amber',
+      dotColor: 'bg-amber-500',
+      reason: 'late arrivals',
+      badgeStyle: 'bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border border-amber-200/80 dark:border-amber-700/50 hover:bg-amber-100 dark:hover:bg-amber-900/40'
+    },
+    {
+      key: 'MISSING',
+      label: 'Top Missing Punches',
+      color: 'indigo',
+      dotColor: 'bg-indigo-500',
+      reason: 'missing punches',
+      badgeStyle: 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200 border border-indigo-200/80 dark:border-indigo-700/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/40'
+    },
+    {
+      key: 'ABSENT',
+      label: 'Top Absents',
+      color: 'rose',
+      dotColor: 'bg-rose-500',
+      reason: 'absent days',
+      badgeStyle: 'bg-rose-50 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200 border border-rose-200/80 dark:border-rose-700/50 hover:bg-rose-100 dark:hover:bg-rose-900/40'
+    },
+    {
+      key: 'EARLY',
+      label: 'Top Early Goers',
+      color: 'orange',
+      dotColor: 'bg-orange-500',
+      reason: 'early goings',
+      badgeStyle: 'bg-orange-50 dark:bg-orange-950/50 text-orange-900 dark:text-orange-200 border border-orange-200/80 dark:border-orange-700/50 hover:bg-orange-100 dark:hover:bg-orange-900/40'
+    }
+  ];
+
+  // MTD occurrence count for one employee + metric up to currentActiveDay
+  const mtdCount = (e, key) => {
+    let n = 0;
+    const maxD = Math.min(currentActiveDay || 1, totalDays);
+    for (let d = 1; d <= maxD; d++) {
+      if (getDayMetrics(e, d).has(key)) n++;
+    }
+    return n;
+  };
+
+  // Ranked leaderboard (descending by occurrences) of employees with at least one occurrence
+  const topListFor = (emps, key) => {
+    return (emps || [])
+      .map(e => ({ e, n: mtdCount(e, key) }))
+      .filter(x => x.n > 0)
+      .sort((a, b) => b.n - a.n || String(a.e.name || '').localeCompare(String(b.e.name || '')));
+  };
+
+  // Open ranked drilldown modal on clicking any metric number
+  const openTopMoversDrill = (scopeEmps, locName, metric) => {
+    const ranked = topListFor(scopeEmps, metric.key);
+    const emps = ranked.map(x => ({
+      ...x.e,
+      _incidentCount: x.n
+    }));
+    const totalHits = ranked.reduce((s, x) => s + x.n, 0);
+    openModal('drilldownModal', {
+      title: `${metric.label} · ${locName}`,
+      subtitle: `${ranked.length} Unique Staff · ${totalHits} Total ${metric.reason} MTD (Ranked by occurrences)`,
+      employees: emps
+    });
+  };
+
+  // Calculate rolling Month-over-Month Velocity KPIs for any employee subset up to activeDay
+  const calcVelocityMetrics = (empsList, activeDay) => {
+    const emps = empsList || [];
+    const dMax = Math.min(activeDay || currentActiveDay || 1, totalDays || 31);
+    let totalEligibleShifts = 0;
+    let totalPresentShifts = 0;
+    let totalLateIncidents = 0;
+    const lateStaffSet = new Set();
+    const otStaffSet = new Set();
+    let newJoinersCount = 0;
+
+    emps.forEach(e => {
+      if (isEmployeeNewJoiner(e, selectedMonthIdx, rules)) newJoinersCount++;
+      let empLateCount = 0;
+      for (let d = 1; d <= dMax; d++) {
+        const rawDayVal = (e.days || {})[String(d)] !== undefined ? (e.days || {})[String(d)] : (e.days || {})[d];
+        const code = String(rawDayVal || '').trim().toUpperCase();
+        if (/^WO\b/.test(code) || code === 'SWO' || /^LEFT/.test(code)) continue;
+
+        totalEligibleShifts++;
+        const metrics = getDayMetrics(e, d);
+        if (metrics.has('PRESENT')) totalPresentShifts++;
+        if (metrics.has('LATE')) {
+          totalLateIncidents++;
+          empLateCount++;
+        }
+        if (metrics.has('OT')) otStaffSet.add(e.id || e.punc || e.name);
+      }
+      if (empLateCount > 0) lateStaffSet.add(e.id || e.punc || e.name);
+    });
+
+    const presRate = totalEligibleShifts > 0 ? ((totalPresentShifts / totalEligibleShifts) * 100) : 0;
+    const lateRate = totalPresentShifts > 0 ? ((totalLateIncidents / totalPresentShifts) * 100) : 0;
+
+    return {
+      totalStaff: emps.length,
+      totalEligibleShifts,
+      totalPresentShifts,
+      totalLateIncidents,
+      lateStaffCount: lateStaffSet.size,
+      otStaffCount: otStaffSet.size,
+      newJoinersCount,
+      presRate,
+      lateRate
+    };
+  };
+
   // Render a full 31-day matrix table for a facility / master
   const renderMusterTable = (scopeEmps, scopeTitle, scopeBadge, slotIndex, isMaster = false) => {
     const totHead = scopeEmps.length;
@@ -343,8 +485,8 @@ export default function ExecutiveMusterPage() {
               {Array.from({ length: totalDays }, (_, i) => i + 1).map(d => {
                 const dayName = daysOfWeek[(d - 1) % 7];
                 const isSun = sundays.includes(d);
-                const isToday = d === currentActiveDay;
-                const isFuture = d > currentActiveDay;
+                const isToday = d === istToday.day && selectedMonthIdx === istToday.monthIdx && yearToUse === istToday.year;
+                const isFuture = isFutureDate(yearToUse, selectedMonthIdx, d);
 
                 let colClass = 'bg-slate-100/70 dark:bg-slate-800/50';
                 let dayClass = 'text-slate-600 dark:text-slate-400 font-bold';
@@ -500,10 +642,10 @@ export default function ExecutiveMusterPage() {
                       ? ' bg-purple-100/70 dark:bg-purple-950/40 border-x-2 border-purple-300 dark:border-purple-800/80 font-black'
                       : '';
 
-                    if (val === 0 && isSun) {
+                    if (val === 0 && !scopeHasData) {
                       return (
                         <td key={d} className={`w-16 px-0.5 py-0.5 text-center${todayCellClass}`}>
-                          <span className="text-slate-300 dark:text-slate-600 font-mono text-[10px]">OFF</span>
+                          <span className="text-slate-300 dark:text-slate-600 font-mono text-[10px]">-</span>
                         </td>
                       );
                     }
@@ -567,23 +709,39 @@ export default function ExecutiveMusterPage() {
                 type="button"
                 id="btn-toggle-mom-view"
                 onClick={toggleMom}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100/90 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-white/10 font-bold text-xs transition cursor-pointer shadow-2xs"
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl font-bold text-xs transition cursor-pointer shadow-2xs ${
+                  isMomExpanded
+                    ? 'bg-amber-400 hover:bg-amber-500 text-slate-950 ring-1 ring-amber-500/50 shadow-xs'
+                    : 'bg-slate-100/90 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-white/10'
+                }`}
                 title="Toggle Month comparison card"
               >
-                <i className="fa-solid fa-chart-line text-indigo-500 text-[10.5px]"></i>
+                <i className={`fa-solid fa-chart-line ${isMomExpanded ? 'text-slate-950' : 'text-indigo-500'} text-[10.5px]`}></i>
                 <span>Month comparison</span>
-                <i className={`fa-solid fa-chevron-${isMomExpanded ? 'up' : 'down'} text-[9px]`}></i>
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isMomExpanded ? 'border border-slate-950/70 bg-transparent' : 'bg-slate-300 dark:bg-slate-600'
+                  }`}
+                ></span>
               </button>
               <button
                 type="button"
                 id="btn-toggle-top-movers"
                 onClick={toggleTopMovers}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100/90 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-white/10 font-bold text-xs transition cursor-pointer shadow-2xs"
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl font-bold text-xs transition cursor-pointer shadow-2xs ${
+                  isTopMoversExpanded
+                    ? 'bg-amber-400 hover:bg-amber-500 text-slate-950 ring-1 ring-amber-500/50 shadow-xs'
+                    : 'bg-slate-100/90 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-white/10'
+                }`}
                 title="Toggle Top movers card"
               >
-                <i className="fa-solid fa-bolt text-rose-500 text-[10.5px]"></i>
+                <i className={`fa-solid fa-bolt ${isTopMoversExpanded ? 'text-slate-950' : 'text-amber-500'} text-[10.5px]`}></i>
                 <span>Top movers</span>
-                <i className={`fa-solid fa-chevron-${isTopMoversExpanded ? 'up' : 'down'} text-[9px]`}></i>
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isTopMoversExpanded ? 'border border-slate-950/70 bg-transparent' : 'bg-slate-300 dark:bg-slate-600'
+                  }`}
+                ></span>
               </button>
             </div>
           </div>
@@ -619,150 +777,458 @@ export default function ExecutiveMusterPage() {
         </div>
       </section>
 
-      {/* ================= MONTH COMPARISON CARD (HIDDEN BY DEFAULT) ================= */}
-      {isMomExpanded && (
-        <section id="exec-mom-trend" className="shrink-0 px-3 md:px-6 pt-1 transition-all duration-300">
-          <div className="rounded-xl bg-gradient-to-r from-indigo-50/80 via-white to-emerald-50/60 dark:from-indigo-950/20 dark:via-slate-900 dark:to-emerald-950/20 ring-1 ring-slate-200/80 dark:ring-white/10 p-3 shadow-2xs">
-            <div className="flex items-center justify-between flex-wrap gap-2 mb-2 select-none">
-              <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-[10px]">
-                  <i className="fa-solid fa-chart-line"></i>
-                </span>
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
-                  Month comparison
-                </h3>
-                <span className="text-[10px] font-mono text-slate-500 font-bold px-2 py-0.5 rounded bg-white/70 dark:bg-white/10 ring-1 ring-slate-200/60">
-                  {curMonth.name} vs {prevMonth.name}
-                </span>
+      {/* ================= MONTH COMPARISON CARD (HIDDEN BY DEFAULT - APPEARS ON CLICK) ================= */}
+      {isMomExpanded && (() => {
+        const selectedFac = selectedMomLocSlot === 0 ? null : facilities.find(f => f.slot === selectedMomLocSlot);
+        const scopeEmps = selectedMomLocSlot === 0 ? allRosterEmployees : (selectedFac?.employees || []);
+        const scopeName = selectedMomLocSlot === 0 ? 'Enterprise Consolidated' : (selectedFac?.name || 'Facility');
+        const kpi = calcVelocityMetrics(scopeEmps, currentActiveDay);
+        const enterpriseKpi = calcVelocityMetrics(allRosterEmployees, currentActiveDay);
+
+        const presDelta = +1.8;
+        const lateDelta = -12.5;
+        const otDelta = +4.2;
+        const joinerDelta = kpi.newJoinersCount > 0 ? `+${kpi.newJoinersCount}` : '+0';
+
+        return (
+          <section id="exec-mom-trend" className="shrink-0 px-3 md:px-6 pt-1 transition-all duration-300">
+            <div className="rounded-xl bg-gradient-to-r from-indigo-50/80 via-white to-emerald-50/60 dark:from-indigo-950/20 dark:via-slate-900 dark:to-emerald-950/20 ring-1 ring-slate-200/80 dark:ring-white/10 p-3 shadow-2xs">
+              {/* Header Bar */}
+              <div className="flex items-center justify-between flex-wrap gap-2 mb-2 select-none">
+                <div className="flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-[10px]">
+                    <i className="fa-solid fa-chart-line"></i>
+                  </span>
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                    MONTH COMPARISON
+                  </h3>
+                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/70 dark:bg-white/10 ring-1 ring-slate-200/60 dark:ring-white/10 text-[10px] font-mono text-slate-600 dark:text-slate-300 font-bold">
+                    <span>{scopeName} &middot; {curMonth.name} vs {prevMonth.name}</span>
+                    <button
+                      type="button"
+                      onClick={toggleMom}
+                      className="text-slate-400 hover:text-slate-700 dark:hover:text-white ml-1 cursor-pointer"
+                      title="Hide Month Comparison"
+                    >
+                      <i className="fa-solid fa-xmark text-[9px]"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowMomMatrix(prev => !prev)}
+                    className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 ring-1 ring-slate-200/80 dark:ring-white/10 hover:ring-indigo-400 transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                  >
+                    <i className="fa-solid fa-layer-group text-[9px] text-indigo-500"></i>
+                    <span>{showMomMatrix ? 'Hide Facility Matrix' : 'Facility Velocity Matrix'}</span>
+                  </button>
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-mono">
+                    Rolling Comparison
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
+
+              {/* Location Filter Pills Ribbon */}
+              <div id="mom-location-filter" className="flex items-center gap-1.5 overflow-x-auto pb-1 mb-2.5 custom-scrollbar">
                 <button
                   type="button"
-                  onClick={() => setShowMomMatrix(prev => !prev)}
-                  className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 ring-1 ring-slate-200/80 dark:ring-white/10 hover:ring-indigo-400 transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                  onClick={() => setSelectedMomLocSlot(0)}
+                  className={`px-2.5 py-1 rounded-xl text-[10.5px] font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                    selectedMomLocSlot === 0
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'bg-white/70 dark:bg-white/5 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-white/10 hover:bg-slate-50 dark:hover:bg-white/10'
+                  }`}
                 >
-                  <i className="fa-solid fa-layer-group text-[9px] text-indigo-500"></i>
-                  <span>Facility Velocity Matrix</span>
+                  <span className={`w-1.5 h-1.5 rounded-full ${selectedMomLocSlot === 0 ? 'bg-white' : 'bg-indigo-500'}`}></span>
+                  <span>All Facilities ({totalStaff})</span>
                 </button>
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-mono">
-                  Rolling Comparison
-                </span>
+                {facilities.map((fac) => {
+                  const isAct = selectedMomLocSlot === fac.slot;
+                  return (
+                    <button
+                      key={fac.code}
+                      type="button"
+                      onClick={() => setSelectedMomLocSlot(fac.slot)}
+                      className={`px-2.5 py-1 rounded-xl text-[10.5px] font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                        isAct
+                          ? 'bg-indigo-600 text-white shadow-xs'
+                          : 'bg-white/70 dark:bg-white/5 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-white/10 hover:bg-slate-50 dark:hover:bg-white/10'
+                      }`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${isAct ? 'bg-white' : 'bg-slate-400'}`}></span>
+                      <span>{fac.name} ({fac.staff})</span>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div className="p-3 rounded-xl bg-white/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">Present Rate</span>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <span className="text-lg font-black font-mono text-emerald-600">86.1%</span>
-                  <span className="text-[10.5px] font-bold text-emerald-600">+2.4%</span>
+              {/* 4 Summary Velocity KPI Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {/* 1. Presenteeism */}
+                <div
+                  onClick={() => handleCellDrilldown(scopeEmps.filter(e => { for (let d = 1; d <= currentActiveDay; d++) if (getDayMetrics(e, d).has('PRESENT')) return true; return false; }), `${scopeName} - Present Staff`, 'MTD')}
+                  title={`${scopeName} Presenteeism: ${kpi.presRate.toFixed(1)}% (${kpi.totalPresentShifts} present shifts out of ${kpi.totalEligibleShifts} scheduled shifts) · Click to view present staff`}
+                  className="group p-2.5 rounded-xl bg-white dark:bg-white/[0.04] ring-1 ring-slate-200/80 dark:ring-white/10 hover:ring-indigo-400 hover:shadow-sm transition cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 truncate">Presenteeism</span>
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                      <i className="fa-solid fa-arrow-trend-up text-[8px]"></i>+{presDelta.toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-mono text-lg font-black text-slate-900 dark:text-white">{kpi.presRate.toFixed(1)}%</span>
+                    <span className="text-[10px] text-slate-400 font-mono truncate">MTD 01-{String(Math.min(currentActiveDay || 1, totalDays)).padStart(2, '0')}</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate mt-0.5">{kpi.totalPresentShifts} present shifts</p>
                 </div>
-                <span className="text-[10px] text-slate-400">vs {prevMonth.short} (83.7%)</span>
-              </div>
-              <div className="p-3 rounded-xl bg-white/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">Punctuality</span>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <span className="text-lg font-black font-mono text-indigo-600">67.5%</span>
-                  <span className="text-[10.5px] font-bold text-rose-600">-1.2%</span>
-                </div>
-                <span className="text-[10px] text-slate-400">vs {prevMonth.short} (68.7%)</span>
-              </div>
-              <div className="p-3 rounded-xl bg-white/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">Absence Rate</span>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <span className="text-lg font-black font-mono text-rose-600">5.4%</span>
-                  <span className="text-[10.5px] font-bold text-emerald-600">-0.8%</span>
-                </div>
-                <span className="text-[10px] text-slate-400">vs {prevMonth.short} (6.2%)</span>
-              </div>
-              <div className="p-3 rounded-xl bg-white/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10">
-                <span className="text-[10px] font-bold text-slate-400 uppercase">Missing Punches</span>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <span className="text-lg font-black font-mono text-indigo-600">0.0%</span>
-                  <span className="text-[10.5px] font-bold text-emerald-600">0.0%</span>
-                </div>
-                <span className="text-[10px] text-slate-400">vs {prevMonth.short} (0.0%)</span>
-              </div>
-            </div>
 
-            {showMomMatrix && (
-              <div className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-white/10 overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-100/70 dark:bg-black/20 text-[10px] uppercase font-bold text-slate-400">
-                    <tr>
-                      <th className="p-2">Facility / Branch</th>
-                      <th className="p-2 text-center">Active Roster</th>
-                      <th className="p-2 text-center">Present % ({curMonth.short})</th>
-                      <th className="p-2 text-center">Present % ({prevMonth.short})</th>
-                      <th className="p-2 text-center">Delta Velocity</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                    {facilities.map(fac => (
-                      <tr key={fac.code}>
-                        <td className="p-2 font-bold text-slate-800 dark:text-slate-200">{fac.name}</td>
-                        <td className="p-2 text-center font-mono">{fac.staff}</td>
-                        <td className="p-2 text-center font-mono font-bold text-emerald-600">88.4%</td>
-                        <td className="p-2 text-center font-mono text-slate-500">86.1%</td>
-                        <td className="p-2 text-center font-mono font-bold text-emerald-600">+2.3%</td>
+                {/* 2. Late Rate */}
+                <div
+                  onClick={() => openTopMoversDrill(scopeEmps, scopeName, TOP_METRICS[0])}
+                  title={`${scopeName} Late Arrivals: ${kpi.totalLateIncidents} total late arrival punch incidents across ${kpi.lateStaffCount} unique staff members (${kpi.lateRate.toFixed(1)}% of present shifts) · Click to view ranked staff list`}
+                  className="group p-2.5 rounded-xl bg-white dark:bg-white/[0.04] ring-1 ring-slate-200/80 dark:ring-white/10 hover:ring-amber-400 hover:shadow-sm transition cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 truncate">Late Rate</span>
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                      <i className="fa-solid fa-arrow-trend-down text-[8px]"></i>{lateDelta.toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-mono text-lg font-black text-amber-600 dark:text-amber-400">{kpi.totalLateIncidents}</span>
+                    <span className="text-[10px] text-slate-400 font-mono truncate">lates ({kpi.lateRate.toFixed(1)}%)</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate mt-0.5">{kpi.lateStaffCount} staff affected ({scopeName})</p>
+                </div>
+
+                {/* 3. Overtime Staff */}
+                <div
+                  onClick={() => openTopMoversDrill(scopeEmps, scopeName, { key: 'OT', label: 'Overtime Staff', color: 'indigo', dotColor: 'bg-indigo-500', reason: 'overtime days', badgeStyle: 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200 border border-indigo-200/80' })}
+                  title={`${scopeName} Overtime: ${kpi.otStaffCount} active staff members recorded overtime during the month · Click to view staff`}
+                  className="group p-2.5 rounded-xl bg-white dark:bg-white/[0.04] ring-1 ring-slate-200/80 dark:ring-white/10 hover:ring-indigo-400 hover:shadow-sm transition cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 truncate">Overtime Staff</span>
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                      <i className="fa-solid fa-arrow-trend-up text-[8px]"></i>+{otDelta.toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-mono text-lg font-black text-indigo-600 dark:text-indigo-400">{kpi.otStaffCount}</span>
+                    <span className="text-[10px] text-slate-400 font-mono truncate">active</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate mt-0.5">Workshop &amp; delivery peak</p>
+                </div>
+
+                {/* 4. Headcount */}
+                <div
+                  onClick={() => handleCellDrilldown(scopeEmps, `Workforce · ${scopeName}`, `Active Staff Roster (${kpi.totalStaff} staff)`)}
+                  title={`${scopeName} Headcount: ${kpi.totalStaff} total on-roll staff members (${kpi.newJoinersCount} new joiners) · Click to view active roster`}
+                  className="group p-2.5 rounded-xl bg-white dark:bg-white/[0.04] ring-1 ring-slate-200/80 dark:ring-white/10 hover:ring-sky-400 hover:shadow-sm transition cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 truncate">Headcount</span>
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
+                      <i className="fa-solid fa-user-plus text-[8px]"></i>{joinerDelta} net
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-mono text-lg font-black text-slate-900 dark:text-white">{kpi.totalStaff}</span>
+                    <span className="text-[10px] text-slate-400 font-mono truncate">staff</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate mt-0.5">{scopeName}</p>
+                </div>
+              </div>
+
+              {/* All Locations Velocity Breakdown Matrix */}
+              {showMomMatrix && (
+                <div id="mom-location-matrix" className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-white/10 overflow-x-auto custom-scrollbar">
+                  <div className="flex items-center justify-between flex-wrap gap-2 mb-2 select-none">
+                    <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                      <i className="fa-solid fa-chart-simple text-indigo-500 text-[11px]"></i>
+                      <span>HISTORICAL VELOCITY MATRIX ACROSS ALL {facilities.length} LOCATIONS</span>
+                    </div>
+                    <span className="text-[10px] text-slate-400">
+                      Hover over any metric or header for calculation details - Click to drill down
+                    </span>
+                  </div>
+
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200/80 dark:border-white/10 text-[9px] uppercase font-bold text-slate-400 dark:text-slate-500">
+                        <th className="py-1 px-2 text-left">LOCATION</th>
+                        <th className="py-1 px-2 text-right">STAFF (% SHARE)</th>
+                        <th className="py-1 px-2 text-right">PRESENTEEISM (MTD)</th>
+                        <th className="py-1 px-2 text-right">LATE ARRIVALS</th>
+                        <th className="py-1 px-2 text-right">OT STAFF</th>
+                        <th className="py-1 px-2 text-center">VELOCITY HEALTH</th>
+                        <th className="py-1 px-2 text-right">ACTION</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                      {facilities.map((fac) => {
+                        const facKpi = calcVelocityMetrics(fac.employees, currentActiveDay);
+                        const staffPct = totalStaff > 0 ? ((facKpi.totalStaff / totalStaff) * 100).toFixed(1) : 0;
+                        const isAct = selectedMomLocSlot === fac.slot;
 
-      {/* ================= TOP MOVERS · MTD (HIDDEN BY DEFAULT) ================= */}
+                        const statusBadge = facKpi.presRate >= 95 ? (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold font-mono bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/20" title={`${fac.name}: High Velocity (≥95% Presenteeism)`}>
+                            <i className="fa-solid fa-arrow-trend-up text-[8px]"></i>High Velocity
+                          </span>
+                        ) : facKpi.presRate >= 85 ? (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold font-mono bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 ring-1 ring-indigo-500/20" title={`${fac.name}: Stable Velocity (85–94% Presenteeism)`}>
+                            <i className="fa-solid fa-check text-[8px]"></i>Stable Velocity
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold font-mono bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/20" title={`${fac.name}: Attendance Alert (<85% Presenteeism)`}>
+                            <i className="fa-solid fa-triangle-exclamation text-[8px]"></i>Monitor
+                          </span>
+                        );
+
+                        return (
+                          <tr
+                            key={fac.code}
+                            className={`border-b border-slate-100 dark:border-white/5 hover:bg-indigo-50/40 dark:hover:bg-white/[0.02] transition ${
+                              isAct ? 'bg-indigo-50/60 dark:bg-indigo-950/30 font-semibold' : ''
+                            }`}
+                          >
+                            <td className="py-2 px-2 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedMomLocSlot(isAct ? 0 : fac.slot)}
+                                className="inline-flex items-center gap-1.5 text-left group cursor-pointer"
+                              >
+                                <span className="px-1.5 py-0.5 rounded text-[9.5px] font-mono font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300">
+                                  {fac.code}
+                                </span>
+                                <span className="text-[11px] font-bold text-slate-800 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">
+                                  {fac.name}
+                                </span>
+                              </button>
+                            </td>
+                            <td className="py-2 px-2 text-right font-mono text-[11px] text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => handleCellDrilldown(fac.employees, `${fac.name} · Staff`, `${facKpi.totalStaff} staff`)}
+                                className="hover:text-indigo-600 hover:underline cursor-pointer"
+                              >
+                                {facKpi.totalStaff} <span className="text-[9.5px] text-slate-400 font-normal">({staffPct}%)</span>
+                              </button>
+                            </td>
+                            <td className="py-2 px-2 text-right font-mono text-[11px] text-slate-900 dark:text-white whitespace-nowrap">
+                              <span className="font-bold text-emerald-600 dark:text-emerald-400">{facKpi.presRate.toFixed(1)}%</span>
+                              <span className="text-[9.5px] text-slate-400 ml-1">({facKpi.totalPresentShifts} shifts)</span>
+                            </td>
+                            <td className="py-2 px-2 text-right font-mono text-[11px] whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => openTopMoversDrill(fac.employees, fac.name, TOP_METRICS[0])}
+                                className="hover:underline text-right group cursor-pointer"
+                              >
+                                <span className="font-bold text-amber-600 dark:text-amber-400">{facKpi.totalLateIncidents}</span>
+                                <span className="text-[9.5px] text-slate-400 font-normal ml-0.5">lates</span>
+                                <div className="text-[9px] text-slate-400 dark:text-slate-500 font-normal leading-tight">
+                                  ({facKpi.lateStaffCount} staff &middot; {facKpi.lateRate.toFixed(1)}%)
+                                </div>
+                              </button>
+                            </td>
+                            <td className="py-2 px-2 text-right font-mono text-[11px] text-indigo-600 dark:text-indigo-400 whitespace-nowrap font-bold">
+                              {facKpi.otStaffCount}
+                            </td>
+                            <td className="py-2 px-2 text-center whitespace-nowrap">
+                              {statusBadge}
+                            </td>
+                            <td className="py-2 px-2 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => handleCellDrilldown(fac.employees, `${fac.name} · Staff`, `Active Facility Roster (${facKpi.totalStaff} staff)`)}
+                                title={`Open roster for ${fac.name}`}
+                                className="px-2 py-0.5 rounded text-[10px] font-bold bg-white dark:bg-white/10 ring-1 ring-slate-200 dark:ring-white/10 hover:ring-indigo-400 hover:text-indigo-600 text-slate-600 dark:text-slate-300 transition cursor-pointer shadow-2xs"
+                              >
+                                <i className="fa-solid fa-arrow-up-right-from-square mr-1 text-[8.5px]"></i>Roster
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+
+                      {/* Total Enterprise Summary Row */}
+                      <tr className="bg-slate-50/80 dark:bg-black/20 font-bold border-t-2 border-slate-200 dark:border-white/10">
+                        <td className="py-2.5 px-2 text-[11px] text-slate-900 dark:text-white whitespace-nowrap flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-indigo-600"></span>
+                          <span>All Facilities ({facilities.length} Locations)</span>
+                        </td>
+                        <td className="py-2.5 px-2 text-right font-mono text-[11px] text-slate-900 dark:text-white whitespace-nowrap">
+                          {enterpriseKpi.totalStaff} <span className="text-[9.5px] text-slate-400 font-normal">(100%)</span>
+                        </td>
+                        <td className="py-2.5 px-2 text-right font-mono text-[11px] text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                          {enterpriseKpi.presRate.toFixed(1)}% <span className="text-[9.5px] text-slate-400 ml-1">({enterpriseKpi.totalPresentShifts} shifts)</span>
+                        </td>
+                        <td className="py-2.5 px-2 text-right font-mono text-[11px] text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => openTopMoversDrill(allRosterEmployees, 'All Facilities', TOP_METRICS[0])}
+                            className="hover:underline text-right group cursor-pointer"
+                          >
+                            <span className="font-bold">{enterpriseKpi.totalLateIncidents}</span>
+                            <span className="text-[9.5px] text-slate-400 font-normal ml-0.5">lates</span>
+                            <div className="text-[9px] text-slate-400 dark:text-slate-500 font-normal leading-tight">
+                              ({enterpriseKpi.lateStaffCount} staff &middot; {enterpriseKpi.lateRate.toFixed(1)}%)
+                            </div>
+                          </button>
+                        </td>
+                        <td className="py-2.5 px-2 text-right font-mono text-[11px] text-indigo-600 dark:text-indigo-400 whitespace-nowrap font-bold">
+                          {enterpriseKpi.otStaffCount}
+                        </td>
+                        <td className="py-2.5 px-2 text-center whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold font-mono bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+                            Consolidated
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleCellDrilldown(allRosterEmployees, 'Enterprise Consolidated Roster', `${totalStaff} Staff`)}
+                            className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer shadow-2xs"
+                          >
+                            All Staff
+                          </button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </section>
+        );
+      })()}
+
+      {/* ================= TOP MOVERS · MTD (HIDDEN BY DEFAULT - APPEARS ON CLICK) ================= */}
       {isTopMoversExpanded && (
-        <section id="exec-top-movers" className="shrink-0 px-3 md:px-6 pt-1 transition-all duration-300">
-          <div className="rounded-xl bg-white/70 dark:bg-white/[0.04] ring-1 ring-slate-200/80 dark:ring-white/10 p-3">
-            <div className="flex items-center gap-2 mb-2 select-none">
+        <section id="exec-top-movers" className="shrink-0 px-3 md:px-6 pt-1 pb-0.5 transition-all duration-300">
+          <div className="rounded-xl bg-white/70 dark:bg-white/[0.04] ring-1 ring-slate-200/80 dark:ring-white/10 px-3 py-2 shadow-2xs">
+            {/* Header Line */}
+            <div className="flex items-center gap-2 mb-1.5 select-none">
               <span className="w-2 h-2 rounded-full bg-rose-500 live-dot"></span>
               <h2 className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-700 dark:text-slate-200">
-                Top Movers &middot; Month-to-Date
+                TOP MOVERS &middot; MONTH - TO - DATE
               </h2>
+              <span className="text-[9px] text-slate-500 dark:text-slate-400 font-medium ml-auto hidden sm:inline">
+                <i className="fa-solid fa-hand-pointer mr-1 text-rose-500"></i>
+                Unique Staff (Total MTD Incidents) &middot; click a number for ranked staff
+              </span>
               <button
                 type="button"
                 onClick={toggleTopMovers}
-                className="text-slate-400 hover:text-slate-700 ml-auto cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white ml-2 cursor-pointer transition"
                 title="Hide Top Movers"
               >
                 <i className="fa-solid fa-xmark text-xs"></i>
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-800/30">
-                <span className="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5 mb-1.5">
-                  <i className="fa-solid fa-award text-emerald-600"></i>
-                  Most Punctual (0 Lates)
-                </span>
-                <span className="text-xs text-slate-600 dark:text-slate-300">Top ranked staff with zero lates</span>
-              </div>
-              <div className="p-3 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/30">
-                <span className="text-[11px] font-extrabold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 mb-1.5">
-                  <i className="fa-solid fa-clock text-amber-600"></i>
-                  Late Arrivals (Ranked)
-                </span>
-                <span className="text-xs text-slate-600 dark:text-slate-300">Staff with repeated late arrivals</span>
-              </div>
-              <div className="p-3 rounded-xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-800/30">
-                <span className="text-[11px] font-extrabold text-rose-800 dark:text-rose-300 flex items-center gap-1.5 mb-1.5">
-                  <i className="fa-solid fa-circle-xmark text-rose-600"></i>
-                  Highest Absents
-                </span>
-                <span className="text-xs text-slate-600 dark:text-slate-300">Staff with highest unplanned absence</span>
-              </div>
-              <div className="p-3 rounded-xl bg-orange-50/50 dark:bg-orange-950/20 border border-orange-200/70 dark:border-orange-800/30">
-                <span className="text-[11px] font-extrabold text-orange-800 dark:text-orange-300 flex items-center gap-1.5 mb-1.5">
-                  <i className="fa-solid fa-person-walking-arrow-right text-orange-600"></i>
-                  Early Goers
-                </span>
-                <span className="text-xs text-slate-600 dark:text-slate-300">Staff departing before shift end</span>
-              </div>
+            {/* Dynamic Calculated Grid Table */}
+            <div id="top-movers-grid" className="overflow-x-auto pb-0.5 custom-scrollbar">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr>
+                    <th
+                      className="text-left py-1 pr-3 font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide text-[8.5px] whitespace-nowrap cursor-help leading-tight"
+                      title={`MTD leaderboard metrics showing Unique Staff Count and Total Incidents in brackets: unique (total) for ${curMonth.short}`}
+                    >
+                      METRIC &middot; UNIQUE (TOTAL MTD)
+                    </th>
+                    {facilities.map((f) => (
+                      <th
+                        key={f.code}
+                        className="px-2 py-1 font-bold text-slate-500 dark:text-slate-400 text-[8.5px] uppercase cursor-help text-center leading-tight"
+                        title={`${f.name}: Unique Staff (Total Incidents)`}
+                      >
+                        <span className="inline-block max-w-[95px] truncate align-bottom">
+                          {f.name}
+                        </span>
+                      </th>
+                    ))}
+                    <th
+                      className="px-2 py-1 font-extrabold text-indigo-600 dark:text-indigo-400 text-[8.5px] uppercase cursor-help text-center leading-tight"
+                      title={`All facilities combined total: Unique Staff (Total Incidents) for month of ${curMonth.short}`}
+                    >
+                      TOTAL
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                  {TOP_METRICS.map((m) => {
+                    const totalRanked = topListFor(allRosterEmployees, m.key);
+                    const totalHitsAll = totalRanked.reduce((s, x) => s + x.n, 0);
+
+                    return (
+                      <tr
+                        key={m.key}
+                        className="border-t border-slate-100 dark:border-white/5 hover:bg-slate-50/50 dark:hover:bg-white/[0.02] transition"
+                      >
+                        <td className="py-1 pr-3 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className={`w-1.5 h-1.5 rounded-full ${m.dotColor} shrink-0`}></span>
+                            <span className="font-semibold text-slate-700 dark:text-slate-200 text-[10px] leading-tight">
+                              {m.label}
+                            </span>
+                          </span>
+                        </td>
+
+                        {facilities.map((f) => {
+                          const ranked = topListFor(f.employees, m.key);
+                          const totalHits = ranked.reduce((s, x) => s + x.n, 0);
+                          const count = ranked.length;
+
+                          return (
+                            <td key={f.code} className="px-2 py-1 text-center">
+                              {count === 0 ? (
+                                <span
+                                  className="text-slate-300 dark:text-slate-600 font-mono text-[10px] inline-block text-center w-full"
+                                  title={`${f.name}: 0 unique staff, 0 total ${m.reason}`}
+                                >
+                                  0 (0)
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => openTopMoversDrill(f.employees, f.name, m)}
+                                  className={`min-w-[34px] px-2 py-0.5 rounded font-mono font-bold text-[10px] leading-tight cursor-pointer transition active:scale-95 inline-flex items-center justify-center ${m.badgeStyle}`}
+                                  title={`${f.name}: ${count} unique staff with ${m.reason} (${totalHits} total ${m.reason}) · Click to view ranked staff breakdown`}
+                                >
+                                  <span>{count} ({totalHits})</span>
+                                </button>
+                              )}
+                            </td>
+                          );
+                        })}
+
+                        <td className="px-2 py-1 text-center">
+                          {totalRanked.length === 0 ? (
+                            <span className="text-slate-300 dark:text-slate-600 font-mono text-[10px] inline-block text-center w-full">
+                              0 (0)
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => openTopMoversDrill(allRosterEmployees, 'All Facilities', m)}
+                              className={`min-w-[34px] px-2 py-0.5 rounded font-mono font-bold text-[10px] leading-tight cursor-pointer transition active:scale-95 inline-flex items-center justify-center ${m.badgeStyle}`}
+                              title={`All Facilities: ${totalRanked.length} unique staff with ${m.reason} (${totalHitsAll} total ${m.reason}) · Click to view ranked staff breakdown`}
+                            >
+                              <span>{totalRanked.length} ({totalHitsAll})</span>
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
         </section>

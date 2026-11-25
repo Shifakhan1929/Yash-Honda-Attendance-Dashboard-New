@@ -140,7 +140,7 @@ function reconcileDayPunches({
     if (isHoliday || cleanExistingCode === 'H' || cleanExistingCode === 'HMS') {
       return { code: 'H', detail: { status: 'H' } };
     }
-    if (isSunday || cleanExistingCode === 'WO' || cleanExistingCode === 'SWO') {
+    if (cleanExistingCode === 'WO' || cleanExistingCode === 'SWO') {
       return { code: 'WO', detail: { status: 'WO' } };
     }
     // Return existing code if set, else 'A'
@@ -162,8 +162,6 @@ function reconcileDayPunches({
     let dayCode = 'MP'; // Missing Punch
     if (isProtectedCode) {
       dayCode = cleanExistingCode;
-    } else if (isSunday) {
-      dayCode = 'WO';
     } else if (isHoliday) {
       dayCode = 'H';
     }
@@ -230,8 +228,6 @@ function reconcileDayPunches({
 
   if (isProtectedCode) {
     dayCode = cleanExistingCode;
-  } else if (isSunday) {
-    dayCode = 'WO';
   } else if (isHoliday) {
     dayCode = 'H';
   } else if (elapsedMinutes < absentCeilingMin) {

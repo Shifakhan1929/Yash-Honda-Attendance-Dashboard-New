@@ -12,15 +12,19 @@ const backend = spawn('node', ['backend/dev-server.js'], {
   stdio: 'inherit'
 });
 
-const frontend = spawn(npmCmd, ['run', 'dev', '--workspace=frontend'], {
-  cwd: rootDir,
-  stdio: 'inherit'
-});
+const frontend = spawn(
+  'cmd.exe',
+  ['/d', '/s', '/c', 'npm run dev --workspace=frontend'],
+  {
+    cwd: rootDir,
+    stdio: 'inherit'
+  }
+);
 
 function cleanup() {
   console.log('\n[DEV-FULL] Shutting down development servers...');
-  try { backend.kill(); } catch (e) {}
-  try { frontend.kill(); } catch (e) {}
+  try { backend.kill(); } catch (e) { }
+  try { frontend.kill(); } catch (e) { }
   process.exit(0);
 }
 

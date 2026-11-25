@@ -1,7 +1,7 @@
 // Excel Import & Export Service matching dashboard-v1.html lines 8435-8700 and 11874-12290
 
 import { MONTHS, CURRENT_YEAR } from './constants.js';
-import { getCalendarDaysInfo } from './dateHelpers.js';
+import { getCalendarDaysInfo, formatMasterDate, isEmployeeNewJoiner, getEmployeeDayBiometric, isFutureDate } from './dateHelpers.js';
 
 export function ensureExcelJs() {
   if (typeof window !== 'undefined' && window.ExcelJS) {
@@ -25,6 +25,26 @@ export function ensureXlsx() {
     s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
     s.onload = () => resolve(window.XLSX);
     s.onerror = () => reject(new Error('Failed to load XLSX library'));
+    document.head.appendChild(s);
+  });
+}
+
+export function ensurePdf() {
+  if (typeof window !== 'undefined' && window.pdfjsLib) {
+    return Promise.resolve(window.pdfjsLib);
+  }
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload = () => {
+      if (window.pdfjsLib) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        resolve(window.pdfjsLib);
+      } else {
+        reject(new Error('PDF.js library failed to initialize'));
+      }
+    };
+    s.onerror = () => reject(new Error('Failed to load PDF.js library'));
     document.head.appendChild(s);
   });
 }
@@ -81,7 +101,8 @@ export async function exportDepartmentMatrixToExcel({
       (dept.employees || []).forEach(emp => {
         const row = [dept.name, emp.sl || '', emp.punc || '', emp.name || '', emp.desig || '', emp.loc || 'HQ', emp.doj || ''];
         for (let d = 1; d <= daysInMonth; d++) {
-          row.push((emp.days && emp.days[String(d)]) ? String(emp.days[String(d)]).trim() : 'P');
+          const isFut = isFutureDate(curMonth.year, selectedMonthIdx, d);
+          row.push(isFut ? '' : ((emp.days && emp.days[String(d)]) ? String(emp.days[String(d)]).trim() : 'P'));
         }
         row.push(emp.late || 0, emp.latCut || 0, emp.se || 0, emp.ab || 0, emp.ot || 0, emp.tot || (emp.tpd || 0));
         rows.push(row);
@@ -224,7 +245,8 @@ export async function exportDepartmentMatrixToExcel({
 
       for (let d = 1; d <= daysInMonth; d++) {
         const colIdx = 7 + d;
-        const code = (emp.days && emp.days[String(d)]) ? String(emp.days[String(d)]).trim() : 'P';
+        const isFut = isFutureDate(curMonth.year, selectedMonthIdx, d);
+        const code = isFut ? '' : ((emp.days && emp.days[String(d)]) ? String(emp.days[String(d)]).trim() : 'P');
         const cell = r.getCell(colIdx);
         cell.value = code;
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
@@ -262,4 +284,214 @@ export async function exportDepartmentMatrixToExcel({
   URL.revokeObjectURL(url);
 
   return { success: true, count: totalStaff, filename, mode: 'exceljs' };
+}
+
+// Master Biometric Database Export to Excel matching dashboard-v1.html lines 63470-63620
+export async function exportMasterBiometricToExcel({
+  allEmps = [],
+  selectedMonthIdx = 9,
+  selectedYear = CURRENT_YEAR,
+  currentOrgKey = 'yashhonda',
+  orgLabel = 'Yash Honda',
+  rules = {}
+}) {
+  const XLSX = await ensureXlsx();
+  const curMonth = MONTHS[selectedMonthIdx] || { name: 'November', days: 30, year: selectedYear };
+  const daysInMonth = (selectedMonthIdx === 1)
+    ? ((selectedYear % 4 === 0 && (selectedYear % 100 !== 0 || selectedYear % 400 === 0)) ? 29 : 28)
+    : (curMonth.days || 31);
+  const mName = curMonth.name || 'Month';
+  const mYear = selectedYear || curMonth.year || 2026;
+  const filename = `${currentOrgKey}_Master_Biometric_Report_${mName}_${mYear}.xlsx`;
+
+  const aoa = [];
+  aoa.push([`${orgLabel} - Master Employee Biometric Attendance Log - ${mName} ${mYear}`]);
+  const maxNjDays = (rules && rules.newJoinerDays) ? Number(rules.newJoinerDays) : 60;
+  aoa.push([`Generated: ${new Date().toLocaleString()} | Staff: ${allEmps.length} | New Joiners (≤ ${maxNjDays}d): ${allEmps.filter(e => isEmployeeNewJoiner(e, selectedMonthIdx, rules)).length}`]);
+  aoa.push([]);
+
+  const colHeaders = [
+    'Sr No', 'Particulars / Name', 'Code', 'Branch', 'Department', 'Designation',
+    'DOJ', 'DOB', 'Shift Timing', 'Mobile No', 'Emergency Contact', 'Source', 'Metric'
+  ];
+  for (let d = 1; d <= daysInMonth; d++) {
+    colHeaders.push(`Day ${d}`);
+  }
+  colHeaders.push('P', 'WO', 'A', 'HD', 'Late Days', 'Late Mins', 'Early Days', 'Early Mins', 'OT', 'Total Duration');
+  aoa.push(colHeaders);
+
+  const metrics = [
+    { key: 'inTime', label: 'In Time' },
+    { key: 'outTime', label: 'Out Time' },
+    { key: 'status', label: 'Status' },
+    { key: 'duration', label: 'Duration' },
+    { key: 'lateHour', label: 'Late Hour' },
+    { key: 'earlyHour', label: 'Early Hour' },
+    { key: 'otDuration', label: 'OT Duration' },
+    { key: 'totDuration', label: 'Tot Duration' }
+  ];
+
+  allEmps.forEach((emp, empIdx) => {
+    let pDays = 0, woDays = 0, aDays = 0, hdDays = 0;
+    let lateDays = 0, lateMins = 0, earlyDays = 0, earlyMins = 0;
+    let otMins = 0, totWorkMins = 0;
+
+    const punches = {};
+    for (let d = 1; d <= daysInMonth; d++) {
+      const p = getEmployeeDayBiometric(emp, d, rules);
+      punches[d] = p;
+      const st = String(p.status || '').toUpperCase();
+      if (/\b(P|PRESENT|LT|EG|NJ|FLEX|FILD)\b/i.test(st)) pDays++;
+      if (/\b(WO|SWO|SUN|OFF)\b/i.test(st)) woDays++;
+      if (/\b(A|ABSENT|LOP|DA)\b/i.test(st)) aDays++;
+      if (/\b(HD|HALF|H\b|SE)\b/i.test(st)) hdDays++;
+      if (p.lateMin > 0) { lateDays++; lateMins += p.lateMin; }
+      if (p.earlyMin > 0) { earlyDays++; earlyMins += p.earlyMin; }
+      if (p.otMin > 0) { otMins += p.otMin; }
+      if (p.duration && p.duration.includes(':')) {
+        const parts = p.duration.split(':');
+        totWorkMins += (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+      } else if (pDays > 0 && /\b(P|PRESENT|LT|EG|NJ|FLEX)\b/i.test(st)) {
+        totWorkMins += 480;
+      }
+    }
+
+    metrics.forEach((m, rIdx) => {
+      const row = [
+        rIdx === 0 ? (emp.sl || empIdx + 1) : '',
+        rIdx === 0 ? (emp.name || '') : '',
+        rIdx === 0 ? (emp.punc || '') : '',
+        rIdx === 0 ? (emp.loc || 'HQ') : '',
+        rIdx === 0 ? (emp._deptName || emp.dept || '') : '',
+        rIdx === 0 ? (emp.desig || '') : '',
+        rIdx === 0 ? formatMasterDate(emp.doj) : '',
+        rIdx === 0 ? formatMasterDate(emp.dob) : '',
+        rIdx === 0 ? (emp.shift || '10 TO 8') : '',
+        rIdx === 0 ? (emp.phone || '') : '',
+        rIdx === 0 ? (emp.emeContact || '') : '',
+        rIdx === 0 ? (emp.source || '') : '',
+        m.label
+      ];
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        row.push(punches[d]?.[m.key] || '-');
+      }
+
+      if (rIdx === 0) {
+        row.push(pDays, woDays, aDays, hdDays, lateDays, lateMins, earlyDays, earlyMins, `${Math.round(otMins / 60)}h`, `${Math.floor(totWorkMins / 60)}h`);
+      } else {
+        row.push('', '', '', '', '', '', '', '', '', '');
+      }
+
+      aoa.push(row);
+    });
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Master Biometrics');
+  XLSX.writeFile(wb, filename);
+  return { success: true, count: allEmps.length, filename };
+}
+
+// Particular Date Range Attendance Export to Excel (.xlsx)
+export async function exportDateRangeReportToExcel({
+  activeDepartments = [],
+  startDate, // 'YYYY-MM-DD'
+  endDate,   // 'YYYY-MM-DD'
+  selectedDept = 'ALL',
+  currentOrgKey = 'yashhonda',
+  orgLabel = 'Yash Honda',
+  rules = {}
+}) {
+  const XLSX = await ensureXlsx();
+
+  const startDt = new Date(startDate);
+  const endDt = new Date(endDate);
+
+  // Normalize date sequence
+  const dateList = [];
+  const current = new Date(startDt);
+  while (current <= endDt && dateList.length <= 62) {
+    dateList.push(new Date(current));
+    current.setDate(current.getDate() + 1);
+  }
+
+  if (dateList.length === 0) {
+    throw new Error('Invalid date range. Start date must be before or equal to end date.');
+  }
+
+  const startStr = startDate;
+  const endStr = endDate;
+  const filename = `${orgLabel.replace(/\s+/g, '_')}_Attendance_Report_${startStr}_to_${endStr}.xlsx`;
+
+  const DOW_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  const aoa = [];
+  aoa.push([`${orgLabel.toUpperCase()} — CUSTOM DATE RANGE ATTENDANCE REPORT`]);
+  aoa.push([`Period: ${startStr} to ${endStr} (${dateList.length} Days) | Department: ${selectedDept} | Generated: ${new Date().toLocaleString()}`]);
+  aoa.push([]);
+
+  // Table Header Row: Base columns + each date + summary columns
+  const headerRow = ['Department', 'Sr No', 'Punch No', 'Employee Name', 'Designation', 'Branch', 'DOJ'];
+  dateList.forEach(dt => {
+    const dNum = dt.getDate();
+    const dow = DOW_NAMES[dt.getDay()];
+    headerRow.push(`${dt.getMonth() + 1}/${dNum} (${dow})`);
+  });
+  headerRow.push('PRESENT', 'WO', 'ABSENT', 'HALF DAY', 'LATE DAYS', 'LATE MINS', 'OT (hrs)', 'TOTAL PAID DAYS');
+  aoa.push(headerRow);
+
+  let totalStaffCount = 0;
+
+  (activeDepartments || []).forEach(dept => {
+    if (selectedDept !== 'ALL' && dept.name !== selectedDept) return;
+
+    (dept.employees || []).forEach((emp, empIdx) => {
+      totalStaffCount++;
+      const row = [
+        dept.name,
+        emp.sl || (empIdx + 1),
+        emp.punc || '',
+        emp.name || '',
+        emp.desig || '',
+        emp.loc || 'HQ',
+        formatMasterDate(emp.doj)
+      ];
+
+      let pCount = 0;
+      let woCount = 0;
+      let aCount = 0;
+      let hdCount = 0;
+      let lateDays = 0;
+      let lateMins = 0;
+      let otMins = 0;
+
+      dateList.forEach(dt => {
+        const dayNum = dt.getDate();
+        const p = getEmployeeDayBiometric(emp, dayNum, rules);
+        const status = (emp.days && emp.days[String(dayNum)]) ? String(emp.days[String(dayNum)]).trim() : (p.status || 'P');
+        row.push(status);
+
+        const st = status.toUpperCase();
+        if (/\b(P|PRESENT|LT|EG|NJ|FLEX|FILD)\b/i.test(st)) pCount++;
+        else if (/\b(WO|SWO|SUN|OFF)\b/i.test(st)) woCount++;
+        else if (/\b(A|ABSENT|LOP|DA)\b/i.test(st)) aCount++;
+        else if (/\b(HD|HALF|H\b|SE)\b/i.test(st)) hdCount++;
+
+        if (p.lateMin > 0) { lateDays++; lateMins += p.lateMin; }
+        if (p.otMin > 0) { otMins += p.otMin; }
+      });
+
+      const totalPaid = pCount + woCount + (hdCount * 0.5);
+      row.push(pCount, woCount, aCount, hdCount, lateDays, lateMins, `${Math.round(otMins / 60)}h`, totalPaid);
+      aoa.push(row);
+    });
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Date Range Attendance');
+  XLSX.writeFile(wb, filename);
+  return { success: true, count: totalStaffCount, filename };
 }

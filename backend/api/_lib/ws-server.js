@@ -71,7 +71,28 @@ function initWebSocketServer(httpServer) {
       const parsedUrl = new URL(request.url, `http://${request.headers.host || 'localhost:3001'}`);
       const pathname = parsedUrl.pathname.replace(/\/+$/, '') || '/';
 
+      const allowedOrigins = [
+        'https://yash-honda-attendance-dashboard-new-lemon.vercel.app',
+        'http://localhost:3000',
+        'http://localhost:5173'
+      ];
+      if (process.env.FRONTEND_URL && !allowedOrigins.includes(process.env.FRONTEND_URL)) {
+        allowedOrigins.push(process.env.FRONTEND_URL);
+      }
+
+      const origin = request.headers.origin;
+      const isAllowedOrigin = !origin || (
+        allowedOrigins.includes(origin) ||
+        origin.endsWith('.vercel.app')
+      );
+
       if (pathname === '/ws' || pathname === '/api/ws') {
+        if (!isAllowedOrigin) {
+          socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+          socket.destroy();
+          return;
+        }
+
         wssInstance.handleUpgrade(request, socket, head, (ws) => {
           wssInstance.emit('connection', ws, request);
         });

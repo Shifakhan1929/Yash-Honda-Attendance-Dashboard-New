@@ -27,6 +27,7 @@ import InteractiveTutorial from '../components/common/InteractiveTutorial';
 import StaffMasterModal from '../components/common/StaffMasterModal';
 import ClockPickerModal from '../components/common/ClockPickerModal';
 import AddEmployeeModal from '../components/common/AddEmployeeModal';
+import ExportReportModal from '../components/common/ExportReportModal';
 import { EditCompanyProfileModal, FacilityModal, ExecutiveModal } from '../components/common/CompanyProfileModals';
 import MandatoryPasswordChangeModal from '../components/auth/MandatoryPasswordChangeModal';
 
@@ -35,11 +36,15 @@ import { useModal } from '../context/ModalContext';
 
 export default function MainLayout() {
   const { currentSuiteView, switchView } = useOrgStore();
-  const { openModal } = useModal();
+  const { openModal, closeModal } = useModal();
 
-  // Wire Global Keyboard Shortcuts (Ctrl+K, ?, 1, 2, 3, 4, /)
+  // Wire Global Keyboard Shortcuts (Ctrl+K, ?, 1, 2, 3, 4, /, Esc)
   useEffect(() => {
     const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        closeModal();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         openModal('cmdPalette');
@@ -60,7 +65,7 @@ export default function MainLayout() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [openModal, switchView]);
+  }, [openModal, closeModal, switchView]);
 
   return (
     <div className="h-screen w-screen flex flex-col bg-[#FCFDFE] dark:bg-[#07090E] text-slate-900 dark:text-slate-100 font-sans antialiased overflow-hidden select-none relative">
@@ -74,9 +79,13 @@ export default function MainLayout() {
       {/* 1. Full-Screen Initial Login Guard */}
       <FullScreenLoginScreen />
 
-      {/* 2. Responsive Application Headers */}
-      <MobileTopBar />
-      <Header />
+      {/* 2. Responsive Application Headers (Omitted in Full-Screen Employee ESS PWA View) */}
+      {currentSuiteView !== 'employee-portal' && (
+        <>
+          <MobileTopBar />
+          <Header />
+        </>
+      )}
 
       {/* 3. Primary Suite View Container */}
       <div className="flex-1 flex flex-col min-h-0 w-full overflow-hidden relative">
@@ -96,6 +105,7 @@ export default function MainLayout() {
       <StaffMasterModal />
       <ClockPickerModal />
       <AddEmployeeModal />
+      <ExportReportModal />
       <EditCompanyProfileModal />
       <FacilityModal />
       <ExecutiveModal />

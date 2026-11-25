@@ -288,7 +288,7 @@ export function FacilityModal() {
               required
               value={facData.name}
               onChange={(e) => setFacData(prev => ({ ...prev, name: e.target.value }))}
-              placeholder="e.g. Pune Main Showroom &amp; HQ"
+              placeholder="e.g. Bigwing, Phursungi, Redwing, Wadki..."
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 font-bold text-slate-900 dark:text-white focus:outline-none"
             />
           </div>

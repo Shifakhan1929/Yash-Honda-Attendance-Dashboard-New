@@ -30,7 +30,9 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
     isSunday = new Date(yr, rules.monthIdx, dNum).getDay() === 0;
   }
 
-  const defaultStatus = isSunday ? 'WO' : 'P';
+  // Sunday is a normal working day at Yash Honda showrooms.
+  // Weekly off is honored only when explicitly recorded as 'WO' or 'SWO'.
+  const defaultStatus = 'P';
 
   if (detail && (detail.inTime || detail.outTime || detail.lateMin || detail.earlyMin || detail.status)) {
     const inT = detail.inTime || '';
