@@ -5,7 +5,14 @@ import { useOrgStore } from '../context/OrgStoreContext';
 import { useModal } from '../context/ModalContext';
 import { useAuth } from '../context/AuthContext';
 import { MONTHS, CURRENT_YEAR, ACTIVE_MONTH_IDX, YASH_DEPT_MATRIX_REQUESTS_KEY } from '../utils/constants';
-import { getCalendarDaysInfo, isCellLockedForEdit, getEmployeeKey, getIstCurrentDate, isFutureDate } from '../utils/dateHelpers';
+import {
+  getCalendarDaysInfo,
+  isCellLockedForEdit,
+  getEmployeeKey,
+  getIstCurrentDate,
+  isFutureDate,
+  resolveCellAttendanceStatus
+} from '../utils/dateHelpers';
 import { exportDepartmentMatrixToExcel } from '../utils/excelService';
 
 export default function MusterMatrixPage() {

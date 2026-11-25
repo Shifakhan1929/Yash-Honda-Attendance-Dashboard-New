@@ -97,6 +97,164 @@ export function getIstCurrentDate() {
   }
 }
 
+export function getIstCurrentTime() {
+  try {
+    const now = new Date();
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Kolkata',
+      hour: 'numeric',
+      minute: 'numeric',
+      hour12: false
+    });
+    const parts = formatter.formatToParts(now);
+    let hours = now.getHours();
+    let minutes = now.getMinutes();
+    for (const p of parts) {
+      if (p.type === 'hour') hours = parseInt(p.value, 10);
+      if (p.type === 'minute') minutes = parseInt(p.value, 10);
+    }
+    return {
+      hours,
+      minutes,
+      totalMinutes: hours * 60 + minutes
+    };
+  } catch {
+    const istMs = Date.now() + (330 * 60 * 1000);
+    const dt = new Date(istMs);
+    const hours = dt.getUTCHours();
+    const minutes = dt.getUTCMinutes();
+    return {
+      hours,
+      minutes,
+      totalMinutes: hours * 60 + minutes
+    };
+  }
+}
+
+export function resolveShiftEndMinutes(emp, rules = {}) {
+  const deptName = (emp && (emp.dept || emp.deptName || emp.department || '')) || '';
+  const deptOverride = (rules && rules.departmentShifts && deptName && rules.departmentShifts[deptName])
+    ? rules.departmentShifts[deptName]
+    : null;
+  const shiftEndStr = (deptOverride && deptOverride.shiftEndTime) || (rules && rules.shiftEndTime) || '18:30';
+  const parts = String(shiftEndStr).split(':').map(Number);
+  const h = isNaN(parts[0]) ? 18 : parts[0];
+  const m = isNaN(parts[1]) ? 30 : parts[1];
+  return h * 60 + m;
+}
+
+/**
+ * Resolves the accurate attendance status for an employee on a given day.
+ * Implements strict business rules:
+ * - Rule 1 (No punch yet, shift ongoing today): Cell is BLANK ('').
+ * - Rule 2 (No punch, shift ended today or past working day): Marked 'A' (Absent).
+ * - Rule 3 (Sunday / Weekly Off / Holiday): Marked 'WO' or existing non-working day code, NEVER 'A'.
+ * - Rule 4 (Punch exists): Uses genuine punch status (P, LT-X, EG-X, MP, HD, etc.) and punch timings.
+ * - Future dates: Strictly blank ('').
+ */
+export function resolveCellAttendanceStatus({
+  rawPunch = '',
+  dayDetail = null,
+  dayNum,
+  monthIdx,
+  year,
+  isSunday = false,
+  emp = null,
+  rules = {},
+  istDate = null,
+  istTime = null
+}) {
+  const ist = istDate || getIstCurrentDate();
+  const y = Number(year);
+  const m = Number(monthIdx);
+  const d = Number(dayNum);
+
+  // 1. Future Dates: Strictly Blank
+  if (y > ist.year || (y === ist.year && m > ist.monthIdx) || (y === ist.year && m === ist.monthIdx && d > ist.day)) {
+    return { status: '', isBlank: true, isFuture: true, reason: 'future' };
+  }
+
+  const cleanRaw = String(rawPunch || '').trim();
+  const detailStatus = String(dayDetail?.status || '').trim();
+  const cleanStatus = cleanRaw || detailStatus;
+
+  // 2. Explicit Recorded Punch / Status Evidence Exists
+  if (cleanStatus) {
+    return {
+      status: cleanStatus,
+      isBlank: false,
+      isFuture: false,
+      hasPunchEvidence: true,
+      inTime: dayDetail?.inTime || '',
+      outTime: dayDetail?.outTime || '',
+      duration: dayDetail?.duration || ''
+    };
+  }
+
+  // Also check if dayDetail has inTime or outTime even without cleanStatus
+  if (dayDetail && (dayDetail.inTime || dayDetail.outTime)) {
+    const singlePunchStatus = (dayDetail.inTime && dayDetail.outTime) ? 'P' : 'MP';
+    return {
+      status: singlePunchStatus,
+      isBlank: false,
+      isFuture: false,
+      hasPunchEvidence: true,
+      inTime: dayDetail.inTime || '',
+      outTime: dayDetail.outTime || '',
+      duration: dayDetail.duration || ''
+    };
+  }
+
+  // 3. NO Punch Evidence Exists:
+  // 3a. Sunday / Weekly Off / Holiday Protection
+  if (isSunday) {
+    return {
+      status: 'WO',
+      isBlank: false,
+      isFuture: false,
+      isWeeklyOff: true,
+      reason: 'sunday_wo'
+    };
+  }
+
+  const isToday = (y === ist.year && m === ist.monthIdx && d === ist.day);
+
+  // 3b. TODAY with NO punch yet:
+  if (isToday) {
+    const time = istTime || getIstCurrentTime();
+    const shiftEndMin = resolveShiftEndMinutes(emp, rules);
+
+    // Rule 1: Shift is ongoing or has not ended yet -> Cell must remain BLANK!
+    if (time.totalMinutes < shiftEndMin) {
+      return {
+        status: '',
+        isBlank: true,
+        isFuture: false,
+        isShiftOngoing: true,
+        reason: 'shift_ongoing_no_punch'
+      };
+    }
+
+    // Rule 2: Shift has completed today, but genuinely no valid punch exists -> Display 'A'!
+    return {
+      status: 'A',
+      isBlank: false,
+      isFuture: false,
+      isAbsent: true,
+      reason: 'shift_completed_no_punch'
+    };
+  }
+
+  // 3c. PAST working day with NO punch -> Display 'A' (Absent)
+  return {
+    status: 'A',
+    isBlank: false,
+    isFuture: false,
+    isAbsent: true,
+    reason: 'past_day_no_punch'
+  };
+}
+
 export function isFutureDate(year, monthIdx, dayNum) {
   const ist = getIstCurrentDate();
   const y = Number(year);

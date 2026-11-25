@@ -32,7 +32,7 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
 
   // Sunday is a normal working day at Yash Honda showrooms.
   // Weekly off is honored only when explicitly recorded as 'WO' or 'SWO'.
-  const defaultStatus = 'P';
+  const defaultStatus = isSunday ? 'WO' : '';
 
   if (detail && (detail.inTime || detail.outTime || detail.lateMin || detail.earlyMin || detail.status)) {
     const inT = detail.inTime || '';
@@ -53,7 +53,7 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
       isEarlyWaived = true;
     }
 
-    let status = detail.status || code || defaultStatus;
+    let status = detail.status || code || (inT && outT ? 'P' : (inT || outT ? 'MP' : defaultStatus));
     if (isLateWaived && isEarlyWaived && (/LT|EG/i.test(status))) status = 'P';
     else if (isLateWaived && (/LT/i.test(status))) status = earlyM > 0 ? `EG-${earlyM}` : 'P';
     else if (isEarlyWaived && (/EG/i.test(status))) status = lateM > 0 ? `LT-${lateM}` : 'P';
@@ -70,6 +70,22 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
       isLateWaived,
       isEarlyWaived,
       isSynthesized: false
+    };
+  }
+
+  if (!code) {
+    return {
+      inTime: '',
+      outTime: '',
+      duration: '',
+      totDuration: '',
+      status: defaultStatus,
+      lateMin: 0,
+      earlyMin: 0,
+      otMin: 0,
+      isLateWaived: false,
+      isEarlyWaived: false,
+      isSynthesized: true
     };
   }
 
