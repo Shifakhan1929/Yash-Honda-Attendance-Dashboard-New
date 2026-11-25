@@ -48,12 +48,38 @@ const routes = {
   '/api/biometrics/simulate-punch': require('./api/biometrics/simulate-punch'),
   '/api/biometrics/push': require('./api/biometrics/push'),
   '/iclock/cdata': require('./api/biometrics/push'),
+  '/iclock/cdata.aspx': require('./api/biometrics/push'),
   '/iclock/getrequest': (req, res) => { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); res.end('OK'); },
-  '/iclock/devicecmd': (req, res) => { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); res.end('OK'); }
+  '/iclock/getrequest.aspx': (req, res) => { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); res.end('OK'); },
+  '/iclock/devicecmd': (req, res) => { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); res.end('OK'); },
+  '/iclock/devicecmd.aspx': (req, res) => { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); res.end('OK'); }
 };
 
 const server = http.createServer(async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const allowedOrigins = [
+    'https://yash-honda-attendance-dashboard-new-lemon.vercel.app',
+    'http://localhost:3000',
+    'http://localhost:5173'
+  ];
+  if (process.env.FRONTEND_URL && !allowedOrigins.includes(process.env.FRONTEND_URL)) {
+    allowedOrigins.push(process.env.FRONTEND_URL);
+  }
+
+  const origin = req.headers.origin;
+  const isAllowed = origin && (
+    allowedOrigins.includes(origin) ||
+    origin.endsWith('.vercel.app')
+  );
+
+  if (isAllowed) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  } else if (!origin) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+  } else {
+    res.setHeader('Access-Control-Allow-Origin', allowedOrigins[0]);
+    res.setHeader('Vary', 'Origin');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-api-key');
 
