@@ -157,6 +157,7 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
     const assignedShifts = empShiftsMap.get(`${orgKey}::${emp.emp_key}`) || [];
     const shiftSchedules = empSchedMap.get(`${orgKey}::${emp.emp_key}`) || {};
     const empObj = {
+      ...extra,
       empKey: emp.emp_key || '',
       id: emp.emp_key || '',
       sl: emp.sl || 1,
@@ -192,8 +193,7 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
       monthlyDayDetails,
       monthlyStats,
       lockedMonths,
-      stats: { P: 0, A: 0, HD: 0, WO: 0, H: 0, L: 0 },
-      ...extra
+      stats: { P: 0, A: 0, HD: 0, WO: 0, H: 0, L: 0 }
     };
 
     deptBuckets[orgKey].get(deptId).employees.push(empObj);

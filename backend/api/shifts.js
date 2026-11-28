@@ -445,7 +445,8 @@ async function handleDeleteShift(req, res, authUser) {
  * Assign up to 3 shifts to one employee (assignedShifts) OR bulk-assign a single shiftId to empKeys
  */
 async function handleAssignShift(req, res, authUser) {
-  if (!SOVEREIGN_ROLES.has(authUser.role) && !checkPermission(req, res, 'masterBio_editStaff')) {
+  const roleLower = String(authUser.role || '').trim().toLowerCase();
+  if (!SOVEREIGN_ROLES.has(roleLower) && !checkPermission(req, res, 'masterBio_editStaff')) {
     return;
   }
 

@@ -15,6 +15,7 @@ export default function EmployeePortalPage() {
     switchMonth,
     currentActiveDay,
     currentOrgKey,
+    shifts,
     leaves,
     leavesLoading,
     reloadLeaves,
@@ -178,17 +179,45 @@ export default function EmployeePortalPage() {
     };
   }, [todayStatus, todayBio]);
 
-  // Scheduled Shift Times (Start / End) - declared before displayInTime
+  // Scheduled Shift Times (Start / End) - resolve live assigned/scheduled/weekday shift before legacy fallback
   const [scheduledIn, scheduledOut] = useMemo(() => {
-    if (todayBio?.shiftInfo?.start && todayBio?.shiftInfo?.end) {
-      return [todayBio.shiftInfo.start, todayBio.shiftInfo.end];
+    const shiftLookup = new Map((shifts || []).map(s => [s.shift_id, s]));
+    const todayDate = new Date(targetYear, selectedMonthIdx, todayDayNum);
+    const todayIso = `${targetYear}-${String(selectedMonthIdx + 1).padStart(2, '0')}-${String(todayDayNum).padStart(2, '0')}`;
+    const dow = todayDate.getDay();
+
+    // 1. Date-specific schedule override
+    const schedId = currentEmp?.shiftSchedules?.[todayIso];
+    if (schedId && shiftLookup.has(schedId)) {
+      const s = shiftLookup.get(schedId);
+      if (s?.start_time && s?.end_time) return [s.start_time, s.end_time];
     }
+
+    // 2. Weekday-specific or primary assigned shift from employee_shifts
+    if (Array.isArray(currentEmp?.assignedShifts) && currentEmp.assignedShifts.length > 0) {
+      const sorted = [...currentEmp.assignedShifts].sort((a, b) => (a.slotOrder || 1) - (b.slotOrder || 1));
+      const matched = sorted.find(a => Array.isArray(a.applicableDays) && a.applicableDays.includes(dow))
+        || sorted.find(a => a.isPrimary)
+        || sorted[0];
+      if (matched && shiftLookup.has(matched.shiftId)) {
+        const s = shiftLookup.get(matched.shiftId);
+        if (s?.start_time && s?.end_time) return [s.start_time, s.end_time];
+      }
+    }
+
+    // 3. Explicit shift string on employee record
     if (currentEmp?.shift && currentEmp.shift.includes('-')) {
       const parts = currentEmp.shift.split('-').map(s => s.trim());
       if (parts.length === 2 && parts[0] && parts[1]) return [parts[0], parts[1]];
     }
+
+    // 4. Historical day_details shiftInfo fallback
+    if (todayBio?.shiftInfo?.start && todayBio?.shiftInfo?.end) {
+      return [todayBio.shiftInfo.start, todayBio.shiftInfo.end];
+    }
+
     return [rules?.shiftStartTime || '09:30', rules?.shiftEndTime || '18:30'];
-  }, [currentEmp, rules, todayBio]);
+  }, [currentEmp, shifts, targetYear, selectedMonthIdx, todayDayNum, rules, todayBio]);
 
   // Punch and Duration Display Values (never fabricate fake punch times)
   const displayInTime = todayBio.inTime || '--:--';
@@ -465,6 +494,21 @@ export default function EmployeePortalPage() {
               <span id="ess-hdr-shift" className="flex items-center gap-1.5">
                 <i className="fa-regular fa-clock text-xs"></i>
                 <span>Shift: {scheduledIn} - {scheduledOut}</span>
+                {Array.isArray(currentEmp?.assignedShifts) && currentEmp.assignedShifts.length > 1 && (
+                  <span
+                    className="px-1.5 py-0.2 rounded text-[8.5px] bg-white/25 font-bold"
+                    title={currentEmp.assignedShifts.map(a => {
+                      const s = (shifts || []).find(x => x.shift_id === a.shiftId);
+                      const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                      const daysStr = Array.isArray(a.applicableDays) && a.applicableDays.length < 7
+                        ? ` (${a.applicableDays.map(d => dayNames[d]).join(',')})`
+                        : '';
+                      return `${s ? `${s.name} ${s.start_time}-${s.end_time}` : a.shiftId}${daysStr}`;
+                    }).join(' | ')}
+                  >
+                    +{currentEmp.assignedShifts.length - 1} shift{currentEmp.assignedShifts.length > 2 ? 's' : ''}
+                  </span>
+                )}
                 {currentEmp?.isDynamicShift && (
                   <span className="px-1.5 py-0.2 rounded text-[8.5px] bg-white/20 font-bold">DYNAMIC</span>
                 )}

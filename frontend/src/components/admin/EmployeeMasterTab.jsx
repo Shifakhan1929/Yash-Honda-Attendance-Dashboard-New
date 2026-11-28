@@ -23,7 +23,8 @@ export default function EmployeeMasterTab() {
     selectedYear,
     currentActiveDay,
     currentOrgKey,
-    currentOrgConfig
+    currentOrgConfig,
+    shifts
   } = useOrgStore();
 
   const { rules } = useRules();
@@ -665,6 +666,21 @@ export default function EmployeeMasterTab() {
                                   <span className="ml-0.5 font-medium uppercase tracking-tight">
                                     {emp.shift || '09:30 - 18:30'}
                                   </span>
+                                  {Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 1 && (
+                                    <span
+                                      className="ml-1 px-1 py-0.2 rounded bg-amber-200/70 dark:bg-amber-800/60 text-amber-900 dark:text-amber-100 text-[8.5px] font-bold"
+                                      title={emp.assignedShifts.map(a => {
+                                        const s = (shifts || []).find(x => x.shift_id === a.shiftId);
+                                        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                                        const daysStr = Array.isArray(a.applicableDays) && a.applicableDays.length < 7
+                                          ? ` (${a.applicableDays.map(d => dayNames[d]).join(',')})`
+                                          : '';
+                                        return `${s ? `${s.name} ${s.start_time}-${s.end_time}` : a.shiftId}${daysStr}`;
+                                      }).join(' | ')}
+                                    >
+                                      +{emp.assignedShifts.length - 1}
+                                    </span>
+                                  )}
                                   <span className="ml-1 text-[8.5px] text-amber-600 dark:text-amber-400 font-bold">&bull; 9h</span>
                                 </span>
 
@@ -921,6 +937,21 @@ export default function EmployeeMasterTab() {
                             >
                               <i className="fa-solid fa-clock text-[7.5px] mr-0.5"></i>
                               {emp.shift || '09:30 - 18:30'}
+                              {Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 1 && (
+                                <span
+                                  className="ml-1 px-1 rounded bg-amber-200/70 dark:bg-amber-800/60 text-[7px] font-bold"
+                                  title={emp.assignedShifts.map(a => {
+                                    const s = (shifts || []).find(x => x.shift_id === a.shiftId);
+                                    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                                    const daysStr = Array.isArray(a.applicableDays) && a.applicableDays.length < 7
+                                      ? ` (${a.applicableDays.map(d => dayNames[d]).join(',')})`
+                                      : '';
+                                    return `${s ? `${s.name} ${s.start_time}-${s.end_time}` : a.shiftId}${daysStr}`;
+                                  }).join(' | ')}
+                                >
+                                  +{emp.assignedShifts.length - 1}
+                                </span>
+                              )}
                               {emp.isDynamicShift && (
                                 <span className="ml-1 text-[7px] font-bold text-purple-600 dark:text-purple-400 uppercase">Dyn</span>
                               )}
