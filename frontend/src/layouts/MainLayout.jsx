@@ -1,35 +1,10 @@
-// Primary Application Frame & View Dispatcher
+// Primary Application Frame & View Dispatcher (with Route-Level Code Splitting)
 
-import React, { useEffect } from 'react';
+import React, { useEffect, Suspense, lazy } from 'react';
 import Header from './Header';
 import MobileTopBar from './MobileTopBar';
 import FullScreenLoginScreen from '../components/auth/FullScreenLoginScreen';
 import ToastContainer from '../components/common/ToastContainer';
-
-// Primary Views
-import ExecutiveMusterPage from '../pages/ExecutiveMusterPage';
-import MusterMatrixPage from '../pages/MusterMatrixPage';
-import CeoBentoPage from '../pages/CeoBentoPage';
-import AdminPanelPage from '../pages/AdminPanelPage';
-import EmployeePortalPage from '../pages/EmployeePortalPage';
-
-// Global Overlays & Modals
-import BankGradePayslipModal from '../components/ess/BankGradePayslipModal';
-import ShortcutsModal from '../components/common/ShortcutsModal';
-import CommandPalette from '../components/common/CommandPalette';
-import DrilldownModal from '../components/common/DrilldownModal';
-import FacilityRosterModal from '../components/common/FacilityRosterModal';
-import StaffOverrideEditModal from '../components/common/StaffOverrideEditModal';
-import ChangeRequestModal from '../components/governance/ChangeRequestModal';
-import ApprovalQueueModal from '../components/governance/ApprovalQueueModal';
-import RegularizationModal from '../components/ess/RegularizationModal';
-import MobileLoginModal from '../components/auth/MobileLoginModal';
-import InteractiveTutorial from '../components/common/InteractiveTutorial';
-import StaffMasterModal from '../components/common/StaffMasterModal';
-import ClockPickerModal from '../components/common/ClockPickerModal';
-import AddEmployeeModal from '../components/common/AddEmployeeModal';
-import ExportReportModal from '../components/common/ExportReportModal';
-import { EditCompanyProfileModal, FacilityModal, ExecutiveModal } from '../components/common/CompanyProfileModals';
 import MandatoryPasswordChangeModal from '../components/auth/MandatoryPasswordChangeModal';
 
 import { useOrgStore } from '../context/OrgStoreContext';
@@ -37,10 +12,74 @@ import { useModal } from '../context/ModalContext';
 import { useAuth } from '../context/AuthContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 
+// Lazy-loaded Primary Views (keeps initial login bundle fast on mobile networks)
+const ExecutiveMusterPage = lazy(() => import('../pages/ExecutiveMusterPage'));
+const MusterMatrixPage = lazy(() => import('../pages/MusterMatrixPage'));
+const CeoBentoPage = lazy(() => import('../pages/CeoBentoPage'));
+const AdminPanelPage = lazy(() => import('../pages/AdminPanelPage'));
+const EmployeePortalPage = lazy(() => import('../pages/EmployeePortalPage'));
+
+// Lazy-loaded Global Overlays & Modals
+const BankGradePayslipModal = lazy(() => import('../components/ess/BankGradePayslipModal'));
+const ShortcutsModal = lazy(() => import('../components/common/ShortcutsModal'));
+const CommandPalette = lazy(() => import('../components/common/CommandPalette'));
+const DrilldownModal = lazy(() => import('../components/common/DrilldownModal'));
+const FacilityRosterModal = lazy(() => import('../components/common/FacilityRosterModal'));
+const StaffOverrideEditModal = lazy(() => import('../components/common/StaffOverrideEditModal'));
+const ChangeRequestModal = lazy(() => import('../components/governance/ChangeRequestModal'));
+const ApprovalQueueModal = lazy(() => import('../components/governance/ApprovalQueueModal'));
+const RegularizationModal = lazy(() => import('../components/ess/RegularizationModal'));
+const MobileLoginModal = lazy(() => import('../components/auth/MobileLoginModal'));
+const InteractiveTutorial = lazy(() => import('../components/common/InteractiveTutorial'));
+const StaffMasterModal = lazy(() => import('../components/common/StaffMasterModal'));
+const ClockPickerModal = lazy(() => import('../components/common/ClockPickerModal'));
+const AddEmployeeModal = lazy(() => import('../components/common/AddEmployeeModal'));
+const ExportReportModal = lazy(() => import('../components/common/ExportReportModal'));
+const EditCompanyProfileModal = lazy(() =>
+  import('../components/common/CompanyProfileModals').then(m => ({ default: m.EditCompanyProfileModal }))
+);
+const FacilityModal = lazy(() =>
+  import('../components/common/CompanyProfileModals').then(m => ({ default: m.FacilityModal }))
+);
+const ExecutiveModal = lazy(() =>
+  import('../components/common/CompanyProfileModals').then(m => ({ default: m.ExecutiveModal }))
+);
+
+function ViewLoadingFallback() {
+  return (
+    <div
+      style={{
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '10px',
+        backgroundColor: '#FFFBFB',
+        color: '#64748B',
+        fontSize: '12px',
+        fontWeight: 600
+      }}
+    >
+      <div
+        style={{
+          width: '28px',
+          height: '28px',
+          borderRadius: '9999px',
+          border: '3px solid #FEE2E2',
+          borderTopColor: '#DC2626',
+          animation: 'spin 0.8s linear infinite'
+        }}
+      />
+      <span>Loading module…</span>
+    </div>
+  );
+}
+
 export default function MainLayout() {
   const { currentSuiteView, switchView, portalNavOrigin, returnToEmployeePortal } = useOrgStore();
   const { openModal, closeModal } = useModal();
-  const { currentUser } = useAuth();
+  const { currentUser, isAuth } = useAuth();
   const { isOnline } = usePwaInstall();
   const isEmployee = String(currentUser?.role || '').toLowerCase() === 'employee';
 
@@ -58,6 +97,7 @@ export default function MainLayout() {
         closeModal();
         return;
       }
+      if (!isAuth) return;
       if (!isEmployee && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         openModal('cmdPalette');
@@ -83,7 +123,7 @@ export default function MainLayout() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [openModal, closeModal, switchView, isEmployee, currentSuiteView]);
+  }, [openModal, closeModal, switchView, isEmployee, isAuth, currentSuiteView]);
 
   return (
     <div
@@ -112,79 +152,89 @@ export default function MainLayout() {
         </div>
       )}
 
-      {/* 2. Responsive Application Headers (Strictly hidden for Employee ESS view) */}
-      {!isEmployee && currentSuiteView !== 'employee-portal' && (
+      {/* Authenticated Workspace (deferred until signed in so login renders immediately) */}
+      {isAuth && (
         <>
-          <MobileTopBar />
-          <Header />
-        </>
-      )}
-
-      {/* Admin Preview Return Pill (Scenario A: Back to Employee Portal; Scenario B: Back to Admin Dashboard) */}
-      {!isEmployee && currentSuiteView === 'employee-portal' && (
-        <div className="fixed top-4 right-4 z-[999999]">
-          {portalNavOrigin?.source === 'employee-portal' ? (
-            <button
-              type="button"
-              id="btn-back-to-employee-portal"
-              onClick={() => returnToEmployeePortal()}
-              className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-2xl border border-white/25 flex items-center gap-2 cursor-pointer transition active:scale-95"
-            >
-              <i className="fa-solid fa-arrow-left"></i>
-              <span>Back to Employee Portal</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              id="btn-back-to-admin-dashboard"
-              onClick={() => switchView('executive-muster')}
-              className="px-4 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-900 text-white text-xs font-bold backdrop-blur-md border border-white/20 shadow-2xl flex items-center gap-2 cursor-pointer transition active:scale-95"
-            >
-              <i className="fa-solid fa-arrow-left"></i>
-              <span>Back to Admin Dashboard</span>
-            </button>
+          {/* 2. Responsive Application Headers (Strictly hidden for Employee ESS view) */}
+          {!isEmployee && currentSuiteView !== 'employee-portal' && (
+            <>
+              <MobileTopBar />
+              <Header />
+            </>
           )}
-        </div>
-      )}
 
-      {/* 3. Primary Suite View Container - Hardened so Employee can NEVER access any other view */}
-      <div className="flex-1 flex flex-col min-h-0 w-full overflow-hidden relative">
-        {isEmployee ? (
-          <EmployeePortalPage />
-        ) : (
-          <>
-            {currentSuiteView === 'executive-muster' && <ExecutiveMusterPage />}
-            {currentSuiteView === 'muster-matrix' && <MusterMatrixPage />}
-            {currentSuiteView === 'ceo-bento' && <CeoBentoPage />}
-            {currentSuiteView === 'admin-panel' && <AdminPanelPage />}
-            {currentSuiteView === 'employee-portal' && <EmployeePortalPage />}
-          </>
-        )}
-      </div>
+          {/* Admin Preview Return Pill */}
+          {!isEmployee && currentSuiteView === 'employee-portal' && (
+            <div className="fixed top-4 right-4 z-[999999]">
+              {portalNavOrigin?.source === 'employee-portal' ? (
+                <button
+                  type="button"
+                  id="btn-back-to-employee-portal"
+                  onClick={() => returnToEmployeePortal()}
+                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-2xl border border-white/25 flex items-center gap-2 cursor-pointer transition active:scale-95"
+                >
+                  <i className="fa-solid fa-arrow-left"></i>
+                  <span>Back to Employee Portal</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  id="btn-back-to-admin-dashboard"
+                  onClick={() => switchView('executive-muster')}
+                  className="px-4 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-900 text-white text-xs font-bold backdrop-blur-md border border-white/20 shadow-2xl flex items-center gap-2 cursor-pointer transition active:scale-95"
+                >
+                  <i className="fa-solid fa-arrow-left"></i>
+                  <span>Back to Admin Dashboard</span>
+                </button>
+              )}
+            </div>
+          )}
 
-      {/* 4. Global Modals & Overlays - Admin & Management modals strictly withheld from employee role */}
-      {!isEmployee && (
-        <>
-          <BankGradePayslipModal />
-          <ShortcutsModal />
-          <CommandPalette />
-          <DrilldownModal />
-          <FacilityRosterModal />
-          <StaffOverrideEditModal />
-          <StaffMasterModal />
-          <ClockPickerModal />
-          <AddEmployeeModal />
-          <ExportReportModal />
-          <EditCompanyProfileModal />
-          <FacilityModal />
-          <ExecutiveModal />
-          <ChangeRequestModal />
-          <ApprovalQueueModal />
-          <MobileLoginModal />
-          <InteractiveTutorial />
+          {/* 3. Primary Suite View Container - Hardened so Employee can NEVER access any other view */}
+          <div className="flex-1 flex flex-col min-h-0 w-full overflow-hidden relative">
+            <Suspense fallback={<ViewLoadingFallback />}>
+              {isEmployee ? (
+                <EmployeePortalPage />
+              ) : (
+                <>
+                  {currentSuiteView === 'executive-muster' && <ExecutiveMusterPage />}
+                  {currentSuiteView === 'muster-matrix' && <MusterMatrixPage />}
+                  {currentSuiteView === 'ceo-bento' && <CeoBentoPage />}
+                  {currentSuiteView === 'admin-panel' && <AdminPanelPage />}
+                  {currentSuiteView === 'employee-portal' && <EmployeePortalPage />}
+                </>
+              )}
+            </Suspense>
+          </div>
+
+          {/* 4. Global Modals & Overlays - Admin & Management modals strictly withheld from employee role */}
+          <Suspense fallback={null}>
+            {!isEmployee && (
+              <>
+                <BankGradePayslipModal />
+                <ShortcutsModal />
+                <CommandPalette />
+                <DrilldownModal />
+                <FacilityRosterModal />
+                <StaffOverrideEditModal />
+                <StaffMasterModal />
+                <ClockPickerModal />
+                <AddEmployeeModal />
+                <ExportReportModal />
+                <EditCompanyProfileModal />
+                <FacilityModal />
+                <ExecutiveModal />
+                <ChangeRequestModal />
+                <ApprovalQueueModal />
+                <MobileLoginModal />
+                <InteractiveTutorial />
+              </>
+            )}
+            <RegularizationModal />
+          </Suspense>
         </>
       )}
-      <RegularizationModal />
+
       <MandatoryPasswordChangeModal />
 
       {/* 5. Floating Toast Notification Host */}
