@@ -17,6 +17,8 @@ const { sendJson, parseRequestBody } = require('./_lib/supabase');
 const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode, getSanitizedDbInfo } = require('./_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES } = require('./_lib/auth');
 const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-resolver');
+const { executeReconciliation } = require('./_lib/reconciliation-service');
+const { getIstToday, formatDateIso } = require('./_lib/locks');
 
 function validateTimeFormat(t) {
   return typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t.trim());
@@ -487,11 +489,29 @@ async function handleAssignShift(req, res, authUser) {
            VALUES ($1, 'EMPLOYEE_SHIFTS_UPDATED', $2, $3, $4::jsonb, NOW())`,
           [orgKey, actor, empKey, JSON.stringify({ assignedShifts: check.items, primaryShiftId: syncRes.primaryShiftId })]
         );
+        return { empName: empRes.rows[0].name, syncRes };
+      }).then(async (txRes) => {
+        if (!txRes || !txRes.syncRes) return;
+        let reconciliation = null;
+        try {
+          const todayIso = formatDateIso(getIstToday());
+          reconciliation = await executeReconciliation({
+            orgKey,
+            empKeys: [empKey],
+            startDate: todayIso,
+            endDate: todayIso,
+            includeProcessed: true,
+            actor: authUser.name || authUser.phone || 'ShiftUpdate'
+          });
+        } catch (recErr) {
+          console.warn('[shifts] Non-fatal post-assign re-reconciliation warning:', recErr.message);
+        }
         return sendJson(res, 200, {
           ok: true,
-          message: `Updated ${syncRes.count} shift assignment(s) for ${empRes.rows[0].name}.`,
-          assignedCount: syncRes.count,
-          primaryShiftId: syncRes.primaryShiftId
+          message: `Updated ${txRes.syncRes.count} shift assignment(s) for ${txRes.empName}.`,
+          assignedCount: txRes.syncRes.count,
+          primaryShiftId: txRes.syncRes.primaryShiftId,
+          reconciledPunches: reconciliation?.reconciledPunches || 0
         });
       });
     } catch (err) {
@@ -545,12 +565,28 @@ async function handleAssignShift(req, res, authUser) {
         empKeys
       ]);
 
-      // Keep employee_shifts primary slot in sync for each updated employee
+      // Keep employee_shifts primary slot in sync while preserving existing secondary shift slots (up to 3 total)
+      const updatedEmpKeys = [];
       for (const row of updateRes.rows || []) {
+        updatedEmpKeys.push(row.emp_key);
+        const existingSlotsRes = await tx.query(
+          `SELECT shift_id, applicable_days FROM employee_shifts
+           WHERE org_key = $1 AND emp_key = $2 AND shift_id <> $3
+           ORDER BY slot_order ASC`,
+          [orgKey, row.emp_key, shiftId]
+        );
+        const secondaryItems = (existingSlotsRes.rows || []).slice(0, 2).map(s => ({
+          shiftId: s.shift_id,
+          isPrimary: false,
+          applicableDays: Array.isArray(s.applicable_days) ? s.applicable_days : [0, 1, 2, 3, 4, 5, 6]
+        }));
         await syncEmployeeShifts(tx, {
           orgKey,
           empKey: row.emp_key,
-          items: [{ shiftId, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }]
+          items: [
+            { shiftId, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] },
+            ...secondaryItems
+          ]
         });
       }
 
@@ -572,11 +608,31 @@ async function handleAssignShift(req, res, authUser) {
         ]
       );
 
+      return { updatedCount, shift, updatedEmpKeys };
+    }).then(async (txRes) => {
+      if (!txRes) return;
+      let reconciliation = null;
+      if (txRes.updatedEmpKeys.length > 0) {
+        try {
+          const todayIso = formatDateIso(getIstToday());
+          reconciliation = await executeReconciliation({
+            orgKey,
+            empKeys: txRes.updatedEmpKeys,
+            startDate: todayIso,
+            endDate: todayIso,
+            includeProcessed: true,
+            actor: authUser.name || authUser.phone || 'ShiftAssign'
+          });
+        } catch (recErr) {
+          console.warn('[shifts] Non-fatal bulk-assign re-reconciliation warning:', recErr.message);
+        }
+      }
       return sendJson(res, 200, {
         ok: true,
-        message: `Successfully assigned shift "${shift.name}" to ${updatedCount} employee(s).`,
-        assignedCount: updatedCount,
-        shift
+        message: `Successfully assigned shift "${txRes.shift.name}" to ${txRes.updatedCount} employee(s).`,
+        assignedCount: txRes.updatedCount,
+        shift: txRes.shift,
+        reconciledPunches: reconciliation?.reconciledPunches || 0
       });
     });
   } catch (err) {
@@ -641,6 +697,18 @@ async function handleShiftSchedule(req, res, authUser) {
       'DELETE FROM employee_shift_schedules WHERE org_key = $1 AND emp_key = $2 AND schedule_date = $3::date',
       [orgKey, empKey, scheduleDate]
     );
+    try {
+      await executeReconciliation({
+        orgKey,
+        empKeys: [empKey],
+        startDate: scheduleDate,
+        endDate: scheduleDate,
+        includeProcessed: true,
+        actor: authUser.name || authUser.phone || 'ShiftScheduleClear'
+      });
+    } catch (recErr) {
+      console.warn('[shifts] Non-fatal schedule-clear re-reconciliation warning:', recErr.message);
+    }
     return sendJson(res, 200, { ok: true, message: `Cleared shift schedule override for ${scheduleDate}.` });
   }
 
@@ -671,7 +739,25 @@ async function handleShiftSchedule(req, res, authUser) {
       [orgKey, empKey, scheduleDate, shiftId, notes, actor]
     );
 
-    return sendJson(res, 200, { ok: true, message: `Scheduled "${shiftRow.name}" on ${scheduleDate}.` });
+    let reconciliation = null;
+    try {
+      reconciliation = await executeReconciliation({
+        orgKey,
+        empKeys: [empKey],
+        startDate: scheduleDate,
+        endDate: scheduleDate,
+        includeProcessed: true,
+        actor
+      });
+    } catch (recErr) {
+      console.warn('[shifts] Non-fatal schedule re-reconciliation warning:', recErr.message);
+    }
+
+    return sendJson(res, 200, {
+      ok: true,
+      message: `Scheduled "${shiftRow.name}" on ${scheduleDate}.`,
+      reconciledPunches: reconciliation?.reconciledPunches || 0
+    });
   }
 
   res.setHeader('Allow', 'GET, POST, DELETE');

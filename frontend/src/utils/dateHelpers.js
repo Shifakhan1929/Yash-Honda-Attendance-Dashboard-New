@@ -48,6 +48,31 @@ export function parseDateRobust(val) {
   return null;
 }
 
+export function normalizeDojIso(dojRaw) {
+  if (!dojRaw || dojRaw === '-' || dojRaw === '—') return null;
+  const s = String(dojRaw).trim().replace(/[\sT].*$/, '');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  }
+  const d = parseDateRobust(dojRaw);
+  if (d && !isNaN(d.getTime())) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  return null;
+}
+
+export function isPreJoiningDate(dojRaw, year, monthIdx, dayNum) {
+  const dojIso = normalizeDojIso(dojRaw);
+  if (!dojIso || !year || monthIdx === undefined || !dayNum) return false;
+  const cellIso = `${year}-${String(Number(monthIdx) + 1).padStart(2, '0')}-${String(Number(dayNum)).padStart(2, '0')}`;
+  return cellIso < dojIso;
+}
+
 export function isEmployeeNewJoiner(emp, monthIdx = 9, rules = {}) {
   if (!emp) return false;
   const maxDays = (rules && rules.newJoinerDays) ? Number(rules.newJoinerDays) : 60;

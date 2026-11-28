@@ -158,6 +158,7 @@ async function run() {
         punch: emp2Punch,
         loc: 'Redwing',
         deptName: 'SALES',
+        doj: '2026-11-01',
         assignedShifts: [
           { shiftId: 'shift_morning', isPrimary: true, applicableDays: [1, 2, 3] },
           { shiftId: 'shift_evening', isPrimary: false, applicableDays: [4, 5, 6] }

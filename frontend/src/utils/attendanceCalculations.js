@@ -1,6 +1,6 @@
 // Attendance Calculation & Rules Engine matching dashboard-v1.html verbatim
 
-import { isEmployeeNewJoiner } from './dateHelpers.js';
+import { isEmployeeNewJoiner, isPreJoiningDate } from './dateHelpers.js';
 import { CURRENT_YEAR } from './constants.js';
 
 export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext = null) {
@@ -32,7 +32,7 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
 
   // Sunday is a normal working day at Yash Honda showrooms.
   // Weekly off is honored only when explicitly recorded as 'WO' or 'SWO'.
-  const defaultStatus = isSunday ? 'WO' : '';
+  const defaultStatus = '';
 
   if (detail && (detail.inTime || detail.outTime || detail.lateMin || detail.earlyMin || detail.status)) {
     const inT = detail.inTime || '';
@@ -174,8 +174,19 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
   let convertedAbsentCount = 0;
   emp.autoWoDays = {};
 
+  const yr = emp._year || CURRENT_YEAR;
+
   for (let d = 1; d <= daysInMonth; d++) {
     const dStr = String(d);
+
+    // Joining Date (DOJ) protection: pre-joining dates stay blank and do not affect totals
+    if (isPreJoiningDate(emp.doj, yr, selectedMonthIdx, d)) {
+      if (emp.days) {
+        emp.days[dStr] = '';
+      }
+      continue;
+    }
+
     const rawCode = emp._rawDays[dStr] || '';
     const detail = (emp.dayDetails && emp.dayDetails[dStr]) ? emp.dayDetails[dStr] : null;
 
@@ -197,8 +208,12 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
       if (m) earlyM = parseInt(m[1], 10);
     }
 
-    const waiveLate = (lateM > 0 && lateM <= (rules.lateGraceMinutes || 5) && rules.waiveGraceUnderThreshold);
-    const waiveEarly = (earlyM > 0 && earlyM <= (rules.earlyGraceMinutes || 5) && rules.waiveGraceUnderThreshold);
+    const effectiveLateGrace = detail?.shiftInfo?.graceMinutes ?? rules.lateGraceMinutes ?? 5;
+    const effectiveEarlyGrace = detail?.shiftInfo?.earlyGraceMinutes ?? detail?.shiftInfo?.graceMinutes ?? rules.earlyGraceMinutes ?? 5;
+    const waiveUnder = rules.waiveGraceUnderThreshold !== false;
+
+    const waiveLate = (lateM > 0 && lateM <= effectiveLateGrace && waiveUnder);
+    const waiveEarly = (earlyM > 0 && earlyM <= effectiveEarlyGrace && waiveUnder);
 
     if (waiveLate && waiveEarly) {
       curCode = (rawCode && /LT|EG/i.test(rawCode)) ? 'P' : rawCode;

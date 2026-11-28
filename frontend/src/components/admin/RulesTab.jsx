@@ -19,10 +19,10 @@ import { DEFAULT_ATTENDANCE_RULES } from '../../utils/constants';
 const YASH_APPROVER_CONFIG_KEY = 'yash_approver_config';
 
 export default function RulesTab() {
-  const { rules, saveRules } = useRules();
+  const { rules, saveRules, rulesSaving } = useRules();
   const { currentUser, hasRbacPermission } = useAuth();
   const { toast } = useModal();
-  const { activeDepartments, allRosterEmployees } = useOrgStore();
+  const { activeDepartments, allRosterEmployees, currentOrgKey } = useOrgStore();
 
   const userRole = currentUser?.role || 'Admin';
   const isSovereign = ['Admin', 'Owner', 'CEO'].includes(userRole);
@@ -573,25 +573,43 @@ export default function RulesTab() {
     };
   }, [form.fullDayMinHours, form.halfDayMinHours, form.absentCeilingHours]);
 
-  // Handlers for Save & Reset
-  const handleSaveRules = () => {
-    saveRules(form);
+  // Handlers for Save & Reset (persists to PostgreSQL via PUT /api/rules)
+  const handleSaveRules = async () => {
+    if (rulesSaving) return;
+    if (!canEditRules) {
+      toast('You do not have permission to edit attendance rules.', 'error');
+      return;
+    }
+    const res = await saveRules(form, currentOrgKey);
+    if (res && res.ok === false) {
+      toast(res.error || 'Failed to save attendance rules to server.', 'error');
+      return;
+    }
     saveApproverConfigToStorage(approverConfig);
     setShowAppliedBanner(true);
-    toast('Attendance rules updated and applied live across all rosters!', 'success');
+    toast(res?.message || 'Attendance rules saved to database and applied live across all rosters!', 'success');
   };
 
-  const handleResetDefaults = () => {
+  const handleResetDefaults = async () => {
+    if (rulesSaving) return;
+    if (!canEditRules) {
+      toast('You do not have permission to reset attendance rules.', 'error');
+      return;
+    }
     if (window.confirm('Reset all attendance rules and approvers to company factory defaults?')) {
       const resetForm = { ...DEFAULT_ATTENDANCE_RULES };
+      const res = await saveRules(resetForm, currentOrgKey);
+      if (res && res.ok === false) {
+        toast(res.error || 'Failed to reset attendance rules on server.', 'error');
+        return;
+      }
       setForm(resetForm);
-      saveRules(resetForm);
 
       const defaultApprovers = { appointedRoles: ['hr'], appointedEmployees: [] };
       saveApproverConfigToStorage(defaultApprovers);
 
       setShowAppliedBanner(false);
-      toast('Attendance rules reset to factory defaults.', 'info');
+      toast('Attendance rules reset to factory defaults and saved.', 'info');
     }
   };
 
@@ -642,16 +660,18 @@ export default function RulesTab() {
               <button
                 type="button"
                 id="btn-save-rules"
+                disabled={rulesSaving}
                 onClick={handleSaveRules}
                 style={{
                   background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
                   color: '#FFFFFF',
-                  boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+                  boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)',
+                  opacity: rulesSaving ? 0.65 : 1
                 }}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold hover:opacity-95 transition cursor-pointer"
               >
-                <i className="fa-solid fa-floppy-disk text-[11px]"></i>
-                <span>Save &amp; Apply Live</span>
+                <i className={`fa-solid ${rulesSaving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'} text-[11px]`}></i>
+                <span>{rulesSaving ? 'Saving...' : 'Save & Apply Live'}</span>
               </button>
             </div>
           </div>
@@ -752,14 +772,16 @@ export default function RulesTab() {
               {canEditRules && (
                 <button
                   type="button"
-                  onClick={() => saveRules(form)}
+                  disabled={rulesSaving}
+                  onClick={handleSaveRules}
                   style={{
                     backgroundColor: '#0F172A',
-                    color: '#FFFFFF'
+                    color: '#FFFFFF',
+                    opacity: rulesSaving ? 0.65 : 1
                   }}
                   className="px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer self-start sm:self-auto hover:opacity-90"
                 >
-                  Save Policy
+                  {rulesSaving ? 'Saving...' : 'Save Policy'}
                 </button>
               )}
             </div>

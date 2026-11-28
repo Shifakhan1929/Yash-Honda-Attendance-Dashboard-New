@@ -7,7 +7,7 @@ import { usePreferences } from '../context/PreferencesContext';
 import { useRules } from '../context/RulesContext';
 import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR } from '../utils/constants';
-import { getCalendarDaysInfo, isEmployeeNewJoiner, getIstCurrentDate, isFutureDate } from '../utils/dateHelpers';
+import { getCalendarDaysInfo, isEmployeeNewJoiner, getIstCurrentDate, isFutureDate, isPreJoiningDate } from '../utils/dateHelpers';
 
 const METRIC_TEMPLATES = [
   {
@@ -240,6 +240,7 @@ export default function ExecutiveMusterPage() {
   const getDayMetrics = (e, d) => {
     const res = new Set();
     if (isFutureDate(yearToUse, selectedMonthIdx, d)) return res;
+    if (isPreJoiningDate(e.doj, yearToUse, selectedMonthIdx, d)) return res;
 
     if (isEmployeeTerminatedOnDay(e, d, yearToUse, selectedMonthIdx)) {
       res.add('TERMINATED');

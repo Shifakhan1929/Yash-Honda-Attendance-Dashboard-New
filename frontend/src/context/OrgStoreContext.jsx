@@ -145,7 +145,7 @@ function determineInitialYear() {
 }
 
 export function OrgStoreProvider({ children }) {
-  const { rules } = useRules();
+  const { rules, loadOrgRules } = useRules();
   const authContext = useAuth();
   const isAuth = authContext ? authContext.isAuth : false;
   const currentUser = authContext ? authContext.currentUser : null;
@@ -402,8 +402,9 @@ export function OrgStoreProvider({ children }) {
   const switchOrg = useCallback((orgKey) => {
     if (orgStore[orgKey]) {
       setCurrentOrgKey(orgKey);
+      if (loadOrgRules) loadOrgRules(orgKey);
     }
-  }, [orgStore]);
+  }, [orgStore, loadOrgRules]);
 
   const switchMonth = useCallback((monthIdx, year = null) => {
     const idx = Number(monthIdx);

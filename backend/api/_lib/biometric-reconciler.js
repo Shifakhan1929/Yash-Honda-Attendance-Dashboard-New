@@ -162,8 +162,9 @@ function reconcileDayPunches({
     if (isHoliday || cleanExistingCode === 'H' || cleanExistingCode === 'HMS') {
       return { code: 'H', detail: { status: 'H' } };
     }
-    if (isSunday || cleanExistingCode === 'WO' || cleanExistingCode === 'SWO') {
-      return { code: 'WO', detail: { status: 'WO' } };
+    // Weekly off is honored only when explicitly marked as WO/SWO (Sunday is a working day)
+    if (cleanExistingCode === 'WO' || cleanExistingCode === 'SWO') {
+      return { code: cleanExistingCode, detail: { status: cleanExistingCode } };
     }
     // Return existing code if set, else 'A'
     const finalCode = cleanExistingCode || 'A';
@@ -201,8 +202,6 @@ function reconcileDayPunches({
       dayCode = cleanExistingCode;
     } else if (isHoliday) {
       dayCode = 'H';
-    } else if (isSunday) {
-      dayCode = 'WO';
     }
 
     const detail = {
@@ -314,8 +313,6 @@ function reconcileDayPunches({
     dayCode = cleanExistingCode;
   } else if (isHoliday) {
     dayCode = 'H';
-  } else if (isSunday) {
-    dayCode = 'WO';
   } else if (netWorkingMinutes < absentCeilingMin) {
     dayCode = 'A'; // Under absent threshold = Absent
   } else if (netWorkingMinutes < fullDayMin) {

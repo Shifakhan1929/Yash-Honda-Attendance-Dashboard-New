@@ -11,6 +11,7 @@ import {
   getEmployeeKey,
   getIstCurrentDate,
   isFutureDate,
+  isPreJoiningDate,
   resolveCellAttendanceStatus
 } from '../utils/dateHelpers';
 import { exportDepartmentMatrixToExcel } from '../utils/excelService';
@@ -271,7 +272,7 @@ export default function MusterMatrixPage() {
     if (c.startsWith('LT')) return 'bg-[#fef9e7] dark:bg-amber-950/40 text-[#b45309] dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/40 font-bold';
     if (c.startsWith('EG')) return 'bg-[#fff7ed] dark:bg-orange-950/40 text-[#c2410c] dark:text-orange-300 border border-orange-200/70 dark:border-orange-800/40 font-bold';
     if (c === 'HD' || c === 'SE') return 'bg-[#eff6ff] dark:bg-blue-950/40 text-[#1d4ed8] dark:text-blue-300 border border-blue-200/60 font-bold';
-    if (c === 'H') return 'bg-[#eff6ff] dark:bg-blue-950/40 text-[#1d4ed8] dark:text-blue-300 border border-blue-200/60 font-bold';
+    if (c === 'H') return 'bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/40 font-bold';
     if (c === 'WO' || c === 'SWO') return 'bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/40 font-bold';
     if (c === 'A' || c === 'LOP') return 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/40 font-black';
     if (c === 'MP') return 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/40 font-bold';
@@ -870,39 +871,48 @@ export default function MusterMatrixPage() {
                             const isSun = sundays.includes(day);
                             const isToday = day === istToday.day && selectedMonthIdx === istToday.monthIdx && yearToUse === istToday.year;
                             const isFuture = isFutureDate(yearToUse, selectedMonthIdx, day);
+                            const isPreDoj = isPreJoiningDate(emp.doj, yearToUse, selectedMonthIdx, day);
 
                             const rawPunch = (emp.days && emp.days[String(day)]) != null ? String(emp.days[String(day)]).trim() : '';
                             const dayDetail = (emp.dayDetails && (emp.dayDetails[String(day)] || emp.dayDetails[day])) || null;
-                            const isLocked = !isFuture && isCellLockedForEdit(emp, curMonth.year, selectedMonthIdx, day);
+                            const isLocked = !isFuture && !isPreDoj && isCellLockedForEdit(emp, curMonth.year, selectedMonthIdx, day);
 
-                            // Future dates are strictly blank: no auto P, A, WO, HD or fallback.
-                            // Past and today dates display rawPunch or default 'P'.
+                            // Future dates, pre-joining dates, and unmarked dates remain strictly blank (no auto P).
                             let displayStatus = '';
                             let isCellBlank = false;
 
-                            if (isFuture) {
+                            if (isFuture || isPreDoj) {
+                              displayStatus = '';
+                              isCellBlank = true;
+                            } else if (!rawPunch) {
                               displayStatus = '';
                               isCellBlank = true;
                             } else {
-                              const effectiveStatus = rawPunch || 'P';
-                              const isExactP = effectiveStatus.toUpperCase() === 'P';
+                              const isExactP = rawPunch.toUpperCase() === 'P';
 
                               if (hidePStatus && isExactP) {
                                 displayStatus = '';
                                 isCellBlank = true;
                               } else {
-                                displayStatus = effectiveStatus;
+                                displayStatus = rawPunch;
                                 isCellBlank = false;
                               }
                             }
 
                             let cellTitle = `${emp.name} • Day ${day} (${curMonth.short})`;
-                            if (isFuture) {
+                            if (isPreDoj) {
+                              cellTitle += ` (Pre-Joining Date — Joined ${emp.doj})`;
+                            } else if (isFuture) {
                               cellTitle += ' (Future Date - No Data)';
-                            } else if (isCellBlank && hidePStatus) {
+                            } else if (isCellBlank && hidePStatus && rawPunch.toUpperCase() === 'P') {
                               cellTitle += ': Present (P hidden)';
+                            } else if (isCellBlank) {
+                              cellTitle += ': No attendance marked';
+                              if (isLocked) cellTitle += ' (Protected by 14-day lock)';
+                              else if (!canInlineEdit) cellTitle += ' (Read-only)';
+                              else cellTitle += ' (Click to mark)';
                             } else {
-                              cellTitle += `: ${displayStatus || 'Present'}`;
+                              cellTitle += `: ${displayStatus}`;
                               if (dayDetail && (dayDetail.inTime || dayDetail.outTime)) {
                                 const parts = [];
                                 if (dayDetail.inTime) parts.push(`IN: ${dayDetail.inTime}`);
@@ -919,11 +929,11 @@ export default function MusterMatrixPage() {
                             return (
                               <td
                                 key={day}
-                                onClick={() => handleCellClick(emp, day)}
+                                onClick={() => { if (!isPreDoj && !isFuture) handleCellClick(emp, day); }}
                                 title={cellTitle}
                                 style={{ width: '95px', height: '36px' }}
                                 className={`p-0 text-center border-r border-slate-200/80 dark:border-white/5 transition-colors relative box-border align-middle overflow-hidden ${
-                                  isFuture
+                                  isFuture || isPreDoj
                                     ? 'bg-slate-50/30 dark:bg-white/[0.01] cursor-not-allowed select-none'
                                     : isLocked || !canInlineEdit
                                     ? 'opacity-90'

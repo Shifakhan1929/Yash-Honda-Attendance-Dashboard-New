@@ -19,7 +19,7 @@
 
 const { getDatabaseMode, getSanitizedDbInfo, transaction: pgTransaction } = require('./db');
 const { getOrgAttendanceRules } = require('./rules');
-const { mergeMonthlyAttendanceWithLocks } = require('./locks');
+const { mergeMonthlyAttendanceWithLocks, isDateOlderThanLockWindow } = require('./locks');
 const { toIstComponents, parseTimeToMinutes, reconcileDayPunches, recomputeMonthlyStats } = require('./biometric-reconciler');
 const { resolveEmployeeShiftForDate } = require('./shift-resolver');
 const { resolveHolidayAndExceptionForDate } = require('./holiday-resolver');
@@ -48,15 +48,39 @@ const { broadcastToOrg } = require('./ws-server');
  *   affectedMonths: Array<{ year: number, monthIdx: number, empKey: string }>
  * }>}
  */
+function normalizeDojIso(dojRaw) {
+  if (!dojRaw) return null;
+  const s = String(dojRaw).trim().replace(/[\sT].*$/, '');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  }
+  const parsed = new Date(dojRaw);
+  if (!isNaN(parsed.getTime())) {
+    const ist = new Date(parsed.getTime() + 330 * 60 * 1000);
+    return `${ist.getUTCFullYear()}-${String(ist.getUTCMonth() + 1).padStart(2, '0')}-${String(ist.getUTCDate()).padStart(2, '0')}`;
+  }
+  return null;
+}
+
+function isDateBeforeDoj(dateStr, dojRaw) {
+  const dojIso = normalizeDojIso(dojRaw);
+  if (!dojIso || !dateStr) return false;
+  return dateStr < dojIso;
+}
+
 async function executeReconciliation(options = {}) {
   const {
     orgKey,
     empKey: targetEmpKey = null,
+    empKeys: targetEmpKeys = null,
     batchId: targetBatchId = null,
     startDate = null,
     endDate = null,
     year: contextYear = null,
     monthIdx: contextMonthIdx = null,
+    includeProcessed = false,
     actor = 'System',
     tx: externalTx = null
   } = options;
@@ -106,7 +130,7 @@ async function executeReconciliation(options = {}) {
       LEFT JOIN biometric_devices d ON d.device_id = r.device_id
       WHERE r.org_key = $1
         AND r.matched_emp_key IS NOT NULL
-        AND r.processing_status = 'pending'
+        AND ${includeProcessed ? "r.processing_status IN ('pending', 'processed')" : "r.processing_status = 'pending'"}
     `;
     const punchParams = [orgKey];
     let pIdx = 2;
@@ -114,6 +138,10 @@ async function executeReconciliation(options = {}) {
     if (targetEmpKey) {
       punchSql += ` AND r.matched_emp_key = $${pIdx++}`;
       punchParams.push(targetEmpKey);
+    }
+    if (Array.isArray(targetEmpKeys) && targetEmpKeys.length > 0) {
+      punchSql += ` AND r.matched_emp_key = ANY($${pIdx++}::text[])`;
+      punchParams.push(targetEmpKeys.map(String));
     }
     if (targetBatchId) {
       punchSql += ` AND r.import_batch_id = $${pIdx++}`;
@@ -148,7 +176,7 @@ async function executeReconciliation(options = {}) {
     // 2. Pre-load employee metadata, authoritative organization shifts, multi-shift assignments & date schedules
     // (Loaded before bucketing so overnight shift punches are attributed to the intended shift attendance date)
     const [empRowsRes, shiftsRes, empShiftsRes, schedulesRes, holidaysRes, exceptionsRes] = await Promise.all([
-      tx.query('SELECT emp_key, dept_name, loc, shift, is_dynamic_shift, assigned_shift_id FROM org_employees WHERE org_key = $1', [orgKey]),
+      tx.query('SELECT emp_key, dept_name, loc, shift, is_dynamic_shift, assigned_shift_id, doj FROM org_employees WHERE org_key = $1', [orgKey]),
       tx.query('SELECT * FROM org_shifts WHERE org_key = $1', [orgKey]),
       tx.query('SELECT emp_key, shift_id, slot_order, is_primary, applicable_days FROM employee_shifts WHERE org_key = $1 ORDER BY slot_order ASC', [orgKey]).catch(() => ({ rows: [] })),
       tx.query("SELECT emp_key, TO_CHAR(schedule_date, 'YYYY-MM-DD') AS schedule_date, shift_id FROM employee_shift_schedules WHERE org_key = $1", [orgKey]).catch(() => ({ rows: [] })),
@@ -335,6 +363,11 @@ async function executeReconciliation(options = {}) {
         const isSunday = dayOfWeek === 0;
         const dateStr = `${bYear}-${String(bMonthIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
 
+        // Joining Date (DOJ) protection: never mark attendance prior to employee joining date
+        if (isDateBeforeDoj(dateStr, empMeta.doj)) {
+          continue;
+        }
+
         const baseShift = resolveEmployeeShiftForDate({
           empKey,
           dateStr,
@@ -386,6 +419,18 @@ async function executeReconciliation(options = {}) {
       });
 
       totalLockedDaysSkipped += mergeResult.lockedDaysSkipped;
+
+      // Clear any stale unlocked pre-DOJ entries without violating locked-day preservation
+      if (empMeta.doj && !mergeResult.isLocked) {
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dStr = String(d);
+          const dIso = `${bYear}-${String(bMonthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          if (isDateBeforeDoj(dIso, empMeta.doj) && !isDateOlderThanLockWindow(bYear, bMonthIdx, d)) {
+            delete mergeResult.days[dStr];
+            if (mergeResult.dayDetails) delete mergeResult.dayDetails[dStr];
+          }
+        }
+      }
 
       // Recompute final monthly stats with authoritative rules
       const updatedStats = recomputeMonthlyStats(
@@ -491,5 +536,7 @@ async function executeReconciliation(options = {}) {
 }
 
 module.exports = {
-  executeReconciliation
+  executeReconciliation,
+  isDateBeforeDoj,
+  normalizeDojIso
 };

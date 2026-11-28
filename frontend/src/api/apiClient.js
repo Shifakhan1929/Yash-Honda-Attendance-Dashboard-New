@@ -771,3 +771,23 @@ export async function actionRegularizationRequest(actionData) {
     body: JSON.stringify(actionData)
   });
 }
+
+/**
+ * Fetch organization attendance rules.
+ * GET /api/rules
+ */
+export async function fetchAttendanceRules(orgKey = 'yashhonda') {
+  const qs = orgKey ? `?orgKey=${encodeURIComponent(orgKey)}` : '';
+  return await apiFetch(`/api/rules${qs}`);
+}
+
+/**
+ * Persist organization attendance rules.
+ * PUT /api/rules
+ */
+export async function updateAttendanceRules(rulesData) {
+  return await apiFetch('/api/rules', {
+    method: 'PUT',
+    body: JSON.stringify(rulesData)
+  });
+}
