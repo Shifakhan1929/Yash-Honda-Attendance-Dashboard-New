@@ -91,9 +91,14 @@ async function run() {
       dojEmp.days['1'] === '' && dojEmp.days['4'] === '' && dojEmp.days['5'] === 'P' && dojEmp.tpd === 2 && dojEmp.ab === 0
     );
 
-    // 2. Empty attendance: blank, never fabricated P
+    // 2. Empty attendance: blank, never fabricated P (backend, frontend calc, and MusterMatrixPage desktop+mobile)
     const emptyBio = getEmployeeDayBiometric({ days: {}, dayDetails: {}, _monthIdx: 10, _year: 2026 }, 22, origRules);
-    check('2. Empty attendance returns blank status (not P or WO)', emptyBio.status === '');
+    check('2a. Empty attendance returns blank status (not P or WO)', emptyBio.status === '');
+    const musterSource = fs.readFileSync(path.resolve(__dirname, '../../frontend/src/pages/MusterMatrixPage.jsx'), 'utf8');
+    check('2c. MusterMatrixPage has zero rawPunch || P fallbacks in desktop or mobile/flat rendering',
+      !/rawPunch\s*\|\|\s*['"]P['"]/.test(musterSource) &&
+      (musterSource.match(/else if \(!rawPunch\)/g) || []).length >= 2
+    );
 
     // 3-7. P, LT, EG, HD, A
     const rP = reconcileDayPunches({

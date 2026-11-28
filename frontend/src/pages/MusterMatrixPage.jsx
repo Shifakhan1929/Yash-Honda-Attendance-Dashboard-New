@@ -732,35 +732,43 @@ export default function MusterMatrixPage() {
                     {Array.from({ length: totalDays }, (_, i) => i + 1).map(day => {
                       const isToday = day === istToday.day && selectedMonthIdx === istToday.monthIdx && yearToUse === istToday.year;
                       const isFuture = isFutureDate(yearToUse, selectedMonthIdx, day);
+                      const isPreDoj = isPreJoiningDate(emp.doj, yearToUse, selectedMonthIdx, day);
                       const rawPunch = (emp.days && emp.days[String(day)]) != null ? String(emp.days[String(day)]).trim() : '';
-                      const dayDetail = (emp.dayDetails && (emp.dayDetails[String(day)] || emp.dayDetails[day])) || null;
-                      const isLocked = !isFuture && isCellLockedForEdit(emp, curMonth.year, selectedMonthIdx, day);
+                      const isLocked = !isFuture && !isPreDoj && isCellLockedForEdit(emp, curMonth.year, selectedMonthIdx, day);
 
                       let displayStatus = '';
                       let isCellBlank = false;
-                      if (isFuture) {
+                      if (isFuture || isPreDoj) {
+                        displayStatus = '';
+                        isCellBlank = true;
+                      } else if (!rawPunch) {
                         displayStatus = '';
                         isCellBlank = true;
                       } else {
-                        const effectiveStatus = rawPunch || 'P';
-                        const isExactP = effectiveStatus.toUpperCase() === 'P';
+                        const isExactP = rawPunch.toUpperCase() === 'P';
                         if (hidePStatus && isExactP) {
                           displayStatus = '';
                           isCellBlank = true;
                         } else {
-                          displayStatus = effectiveStatus;
+                          displayStatus = rawPunch;
                           isCellBlank = false;
                         }
                       }
 
+                      const cellTitle = isPreDoj
+                        ? `${emp.name} • Day ${day} (${curMonth.short}) (Pre-Joining Date — Joined ${emp.doj})`
+                        : isFuture
+                        ? `${emp.name} • Day ${day} (${curMonth.short}): Future Date`
+                        : `${emp.name} • Day ${day} (${curMonth.short}): ${displayStatus || (hidePStatus && rawPunch.toUpperCase() === 'P' ? 'Present (P hidden)' : 'No attendance marked')}`;
+
                       return (
                         <td
                           key={day}
-                          onClick={() => handleCellClick(emp, day)}
-                          title={`${emp.name} • Day ${day} (${curMonth.short}): ${isFuture ? 'Future Date' : (displayStatus || 'Present')}`}
+                          onClick={() => { if (!isPreDoj && !isFuture) handleCellClick(emp, day); }}
+                          title={cellTitle}
                           style={{ width: '95px', height: '36px' }}
                           className={`p-0 text-center border-r border-slate-200/80 dark:border-white/5 transition-colors relative box-border align-middle overflow-hidden ${
-                            isFuture
+                            isFuture || isPreDoj
                               ? 'bg-slate-50/30 dark:bg-white/[0.01] cursor-not-allowed select-none'
                               : isLocked || !canInlineEdit
                               ? 'opacity-90'
