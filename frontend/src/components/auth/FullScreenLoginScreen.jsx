@@ -1,10 +1,12 @@
 // Full-Screen Login Screen with Real RFC 7519 JWT Backend Authentication
+// Yash Honda Light Theme & Automotive Brand Identity (Honda Red & White)
 // Integrates with POST /api/auth/login and PostgreSQL Scrypt Security
 
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useModal } from '../../context/ModalContext';
+import PwaInstallButton from '../common/PwaInstallButton';
 
 export default function FullScreenLoginScreen() {
   const { isAuth, login } = useAuth();
@@ -13,6 +15,8 @@ export default function FullScreenLoginScreen() {
 
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaRequired, setMfaRequired] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -22,6 +26,7 @@ export default function FullScreenLoginScreen() {
   const handleLogin = async (phoneToUse, passwordToUse) => {
     const p = phoneToUse !== undefined ? phoneToUse : phoneNumber;
     const pass = passwordToUse !== undefined ? passwordToUse : password;
+    const codeToUse = phoneToUse !== undefined ? '' : mfaCode;
 
     const cleanPhone = String(p || '').trim().replace(/[^0-9]/g, '');
     const cleanPass = String(pass || '');
@@ -32,18 +37,27 @@ export default function FullScreenLoginScreen() {
       return;
     }
 
+    if (mfaRequired && !String(codeToUse || '').trim()) {
+      setErrorMessage('Please enter your 6-digit authenticator code.');
+      toast('Authenticator code required.', 'error');
+      return;
+    }
+
     setErrorMessage('');
     setIsLoading(true);
 
     try {
-      const result = await login(cleanPhone, cleanPass);
+      const result = await login(cleanPhone, cleanPass, codeToUse);
 
       if (!result.success) {
+        if (result.mfaRequired) {
+          setMfaRequired(true);
+        }
         setErrorMessage(result.message || 'Authentication failed. Please check credentials.');
-        toast(result.message || 'Authentication failed.', 'error');
+        toast(result.message || 'Authentication failed.', result.mfaRequired ? 'info' : 'error');
       } else {
         toast(`Signed in successfully as ${result.user.name} (${result.user.role})`, 'success');
-        if (result.user.role === 'Employee') {
+        if (String(result.user.role || '').toLowerCase() === 'employee') {
           switchView('employee-portal');
         } else {
           switchView('executive-muster');
@@ -73,83 +87,83 @@ export default function FullScreenLoginScreen() {
         left: 0,
         right: 0,
         bottom: 0,
-        width: '100vw',
-        height: '100vh',
+        width: '100%',
+        height: '100dvh',
         zIndex: 9999999,
-        backgroundColor: '#020617',
-        display: 'flex'
+        backgroundColor: '#F8FAFC',
+        backgroundImage: 'radial-gradient(120% 90% at 50% 0%, #FFFFFF 0%, #FFF1F2 35%, #F8FAFC 100%)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        padding: '1rem',
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        boxSizing: 'border-box'
       }}
-      className="flex-col items-center justify-center p-4 overflow-y-auto select-none"
+      className="select-none"
     >
-      {/* Ambient Lighting Glows */}
+      {/* Subtle Honda Red Ambient Halo */}
       <div
         style={{
           position: 'absolute',
-          top: '-8rem',
+          top: '-10rem',
           left: '50%',
           transform: 'translateX(-50%)',
-          width: '24rem',
+          width: 'min(32rem, 100vw)',
           height: '24rem',
-          background: 'radial-gradient(circle, rgba(99,102,241,0.25), transparent 70%)',
-          filter: 'blur(60px)',
-          pointerEvents: 'none'
-        }}
-      />
-      <div
-        style={{
-          position: 'absolute',
-          bottom: '-8rem',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          width: '24rem',
-          height: '24rem',
-          background: 'radial-gradient(circle, rgba(16,185,129,0.25), transparent 70%)',
+          background: 'radial-gradient(circle, rgba(220,38,38,0.12), transparent 70%)',
           filter: 'blur(60px)',
           pointerEvents: 'none'
         }}
       />
 
-      {/* Main Login Container Card */}
+      {/* Main Login Card - Light Theme Only with Honda Red Accent */}
       <div
         style={{
           position: 'relative',
           width: '100%',
-          maxWidth: '32rem',
-          background: 'rgba(15,23,42,0.92)',
-          backdropFilter: 'blur(24px)',
-          WebkitBackdropFilter: 'blur(24px)',
-          border: '1px solid rgba(255,255,255,0.12)',
+          maxWidth: '30rem',
+          margin: 'auto',
+          background: '#FFFFFF',
+          border: '1px solid #E2E8F0',
+          borderTop: '4px solid #DC2626',
           borderRadius: '1.5rem',
-          boxShadow: '0 25px 50px -12px rgba(0,0,0,0.7)',
-          padding: '1.75rem',
-          color: '#ffffff',
+          boxShadow: '0 25px 60px -15px rgba(220,38,38,0.12), 0 10px 30px -10px rgba(15,23,42,0.06)',
+          padding: 'clamp(1.25rem, 4vw, 2rem) clamp(1rem, 4vw, 1.75rem)',
+          color: '#0F172A',
           boxSizing: 'border-box'
         }}
       >
-        {/* Brand Header */}
-        <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
+        {/* Brand Header with Honda Logo */}
+        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+          {/* Logo Badge Container */}
           <div
             style={{
               width: '4.5rem',
               height: '4.5rem',
-              borderRadius: '1rem',
-              background: '#ffffff',
+              borderRadius: '1.15rem',
+              background: '#FFFFFF',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               margin: '0 auto 0.75rem auto',
-              border: '1px solid rgba(255,255,255,0.3)',
-              boxShadow: '0 10px 25px -5px rgba(225,29,72,0.3)',
-              padding: '0.4rem'
+              border: '1.5px solid #FEE2E2',
+              boxShadow: '0 10px 25px -6px rgba(220,38,38,0.2), 0 4px 6px -2px rgba(0,0,0,0.04)',
+              padding: '0.45rem'
             }}
           >
-            <img src="/honda-logo.png" alt="Honda Logo" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+            <img
+              src="/honda-logo.png"
+              alt="Honda Logo"
+              style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+            />
           </div>
-          <h1 style={{ fontSize: '1.35rem', fontWeight: 900, letterSpacing: '-0.02em', color: '#ffffff', margin: 0 }}>
-            Yash Honda Attendance Suite
+
+          <h1 style={{ fontSize: '1.35rem', fontWeight: 900, letterSpacing: '-0.025em', color: '#0F172A', margin: 0 }}>
+            Yash Honda Attendance
           </h1>
-          <p style={{ fontSize: '0.75rem', color: '#94a3b8', margin: '0.25rem 0 0 0' }}>
-            Enterprise Attendance Intelligence, Ingestion &amp; Muster Cockpit
+          <p style={{ fontSize: '0.78rem', color: '#64748B', margin: '0.35rem 0 0 0', fontWeight: 500 }}>
+            Biometric Intelligence, Shift Management &amp; Workforce Portal
           </p>
         </div>
 
@@ -157,42 +171,42 @@ export default function FullScreenLoginScreen() {
         {errorMessage && (
           <div
             style={{
-              padding: '0.65rem 0.85rem',
-              borderRadius: '0.75rem',
-              background: 'rgba(239, 68, 68, 0.15)',
-              border: '1px solid rgba(239, 68, 68, 0.35)',
-              color: '#fca5a5',
+              padding: '0.7rem 0.9rem',
+              borderRadius: '0.85rem',
+              background: '#FEF2F2',
+              border: '1px solid #FECACA',
+              color: '#B91C1C',
               fontSize: '0.75rem',
+              fontWeight: 600,
               display: 'flex',
               alignItems: 'center',
               gap: '0.5rem',
-              marginBottom: '1rem'
+              marginBottom: '1.25rem'
             }}
           >
-            <i className="fa-solid fa-circle-exclamation text-rose-400"></i>
+            <i className="fa-solid fa-circle-exclamation" style={{ color: '#DC2626' }}></i>
             <span>{errorMessage}</span>
           </div>
         )}
 
-        {/* Phone & Password Credentials Form */}
-        <div style={{ marginBottom: '1.25rem' }}>
-          {/* Phone Number Input */}
-          <div style={{ marginBottom: '0.75rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#cbd5e1' }}>
+        {/* Credentials Form */}
+        <div style={{ marginBottom: '1.5rem' }}>
+          {/* Mobile Phone Input */}
+          <div style={{ marginBottom: '0.9rem' }}>
+            <div style={{ marginBottom: '0.35rem' }}>
+              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#334155' }}>
                 Mobile Phone Number
               </label>
-              <span style={{ fontSize: '10.5px', fontFamily: 'monospace', color: '#34d399' }}>10 Digits</span>
             </div>
             <div style={{ position: 'relative' }}>
               <span
                 style={{
                   position: 'absolute',
-                  left: '1rem',
+                  left: '0.9rem',
                   top: '50%',
                   transform: 'translateY(-50%)',
-                  color: '#94a3b8',
-                  fontSize: '0.75rem',
+                  color: '#64748B',
+                  fontSize: '0.8rem',
                   fontFamily: 'monospace',
                   fontWeight: 700
                 }}
@@ -203,7 +217,7 @@ export default function FullScreenLoginScreen() {
                 type="tel"
                 id="screen-login-phone"
                 maxLength={10}
-                placeholder="e.g. 9822000001"
+                placeholder="Enter registered mobile number"
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') handleLogin(); }}
@@ -211,35 +225,47 @@ export default function FullScreenLoginScreen() {
                 style={{
                   width: '100%',
                   padding: '0.75rem 1rem 0.75rem 3.25rem',
-                  borderRadius: '1rem',
-                  background: 'rgba(0,0,0,0.5)',
-                  border: '1px solid rgba(255,255,255,0.15)',
+                  borderRadius: '0.9rem',
+                  background: '#F8FAFC',
+                  border: '1.5px solid #E2E8F0',
                   fontFamily: 'monospace',
-                  fontSize: '0.95rem',
-                  color: '#ffffff',
-                  boxSizing: 'border-box'
+                  fontSize: '0.92rem',
+                  fontWeight: 600,
+                  color: '#0F172A',
+                  boxSizing: 'border-box',
+                  outline: 'none',
+                  transition: 'all 0.2s ease'
+                }}
+                onFocus={(e) => {
+                  e.target.style.background = '#FFFFFF';
+                  e.target.style.borderColor = '#DC2626';
+                  e.target.style.boxShadow = '0 0 0 3px rgba(220, 38, 38, 0.12)';
+                }}
+                onBlur={(e) => {
+                  e.target.style.background = '#F8FAFC';
+                  e.target.style.borderColor = '#E2E8F0';
+                  e.target.style.boxShadow = 'none';
                 }}
               />
             </div>
           </div>
 
           {/* Password Input */}
-          <div style={{ marginBottom: '1rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#cbd5e1' }}>
+          <div style={{ marginBottom: '1.15rem' }}>
+            <div style={{ marginBottom: '0.35rem' }}>
+              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#334155' }}>
                 Account Password
               </label>
-              <span style={{ fontSize: '10.5px', fontFamily: 'monospace', color: '#94a3b8' }}>Secure Scrypt</span>
             </div>
             <div style={{ position: 'relative' }}>
               <span
                 style={{
                   position: 'absolute',
-                  left: '1rem',
+                  left: '0.95rem',
                   top: '50%',
                   transform: 'translateY(-50%)',
-                  color: '#94a3b8',
-                  fontSize: '0.85rem'
+                  color: '#94A3B8',
+                  fontSize: '0.82rem'
                 }}
               >
                 <i className="fa-solid fa-lock"></i>
@@ -254,14 +280,27 @@ export default function FullScreenLoginScreen() {
                 disabled={isLoading}
                 style={{
                   width: '100%',
-                  padding: '0.75rem 2.75rem 0.75rem 2.75rem',
-                  borderRadius: '1rem',
-                  background: 'rgba(0,0,0,0.5)',
-                  border: '1px solid rgba(255,255,255,0.15)',
+                  padding: '0.75rem 2.75rem 0.75rem 2.65rem',
+                  borderRadius: '0.9rem',
+                  background: '#F8FAFC',
+                  border: '1.5px solid #E2E8F0',
                   fontFamily: 'monospace',
-                  fontSize: '0.95rem',
-                  color: '#ffffff',
-                  boxSizing: 'border-box'
+                  fontSize: '0.92rem',
+                  fontWeight: 600,
+                  color: '#0F172A',
+                  boxSizing: 'border-box',
+                  outline: 'none',
+                  transition: 'all 0.2s ease'
+                }}
+                onFocus={(e) => {
+                  e.target.style.background = '#FFFFFF';
+                  e.target.style.borderColor = '#DC2626';
+                  e.target.style.boxShadow = '0 0 0 3px rgba(220, 38, 38, 0.12)';
+                }}
+                onBlur={(e) => {
+                  e.target.style.background = '#F8FAFC';
+                  e.target.style.borderColor = '#E2E8F0';
+                  e.target.style.boxShadow = 'none';
                 }}
               />
               <button
@@ -269,14 +308,15 @@ export default function FullScreenLoginScreen() {
                 onClick={() => setShowPassword(!showPassword)}
                 style={{
                   position: 'absolute',
-                  right: '1rem',
+                  right: '0.9rem',
                   top: '50%',
                   transform: 'translateY(-50%)',
                   background: 'none',
                   border: 'none',
-                  color: '#94a3b8',
+                  color: '#94A3B8',
                   cursor: 'pointer',
-                  padding: 0
+                  padding: '0.25rem',
+                  fontSize: '0.85rem'
                 }}
                 title={showPassword ? 'Hide password' : 'Show password'}
               >
@@ -285,7 +325,64 @@ export default function FullScreenLoginScreen() {
             </div>
           </div>
 
-          {/* Sign In Button */}
+          {mfaRequired && (
+            <div style={{ marginBottom: '1.15rem' }}>
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  color: '#475569',
+                  marginBottom: '0.4rem'
+                }}
+              >
+                Authenticator Code (MFA)
+              </label>
+              <div style={{ position: 'relative' }}>
+                <span
+                  style={{
+                    position: 'absolute',
+                    left: '0.95rem',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: '#94A3B8',
+                    fontSize: '0.82rem'
+                  }}
+                >
+                  <i className="fa-solid fa-shield-halved"></i>
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  id="screen-login-mfa"
+                  placeholder="Enter 6-digit TOTP code"
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value.replace(/[^0-9]/g, ''))}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleLogin(); }}
+                  disabled={isLoading}
+                  style={{
+                    width: '100%',
+                    padding: '0.75rem 1rem 0.75rem 2.65rem',
+                    borderRadius: '0.9rem',
+                    background: '#F8FAFC',
+                    border: '1.5px solid #E2E8F0',
+                    fontFamily: 'monospace',
+                    fontSize: '1rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.25em',
+                    color: '#0F172A',
+                    boxSizing: 'border-box',
+                    outline: 'none'
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Honda Red Primary CTA Button */}
           <button
             type="button"
             onClick={() => handleLogin()}
@@ -294,14 +391,14 @@ export default function FullScreenLoginScreen() {
             style={{
               width: '100%',
               padding: '0.85rem 1.25rem',
-              borderRadius: '1rem',
+              borderRadius: '0.9rem',
               background: isLoading
-                ? 'rgba(16,185,129,0.5)'
-                : 'linear-gradient(135deg, #10b981 0%, #14b8a6 100%)',
-              color: '#020617',
-              fontWeight: 900,
-              fontSize: '0.8rem',
-              letterSpacing: '0.05em',
+                ? 'rgba(220, 38, 38, 0.65)'
+                : 'linear-gradient(135deg, #EA1828 0%, #DC2626 50%, #B91C1C 100%)',
+              color: '#FFFFFF',
+              fontWeight: 800,
+              fontSize: '0.82rem',
+              letterSpacing: '0.04em',
               textTransform: 'uppercase',
               border: 'none',
               cursor: isLoading ? 'not-allowed' : 'pointer',
@@ -309,8 +406,8 @@ export default function FullScreenLoginScreen() {
               alignItems: 'center',
               justifyContent: 'center',
               gap: '0.5rem',
-              boxShadow: '0 10px 20px -5px rgba(16,185,129,0.35)',
-              transition: 'opacity 0.2s ease'
+              boxShadow: '0 10px 25px -5px rgba(220, 38, 38, 0.4), 0 4px 6px -2px rgba(220, 38, 38, 0.15)',
+              transition: 'all 0.2s ease'
             }}
           >
             {isLoading ? (
@@ -325,251 +422,221 @@ export default function FullScreenLoginScreen() {
               </>
             )}
           </button>
+          <PwaInstallButton variant="login" />
         </div>
 
-        {/* Demo Login Accounts Section (1-Tap Test Accounts) */}
-        <div style={{ paddingTop: '0.75rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+        {/* Demo Fast Fill Section - ONLY Admin, Manager, Employee */}
+        <div style={{ paddingTop: '1rem', borderTop: '1px solid #F1F5F9' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.65rem' }}>
             <span
               style={{
                 fontSize: '11px',
-                fontWeight: 700,
+                fontWeight: 800,
                 textTransform: 'uppercase',
                 letterSpacing: '0.05em',
-                color: '#94a3b8',
+                color: '#64748B',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.35rem'
               }}
             >
-              <i className="fa-solid fa-flask-vial" style={{ color: '#818cf8' }}></i>
-              <span>One-Tap Demo Login IDs (Test Accounts)</span>
+              <i className="fa-solid fa-bolt" style={{ color: '#DC2626' }}></i>
+              <span>One-Tap Demo Credentials</span>
             </span>
-            <span style={{ fontSize: '9.5px', fontFamily: 'monospace', color: '#64748b' }}>1-Tap Fast Fill</span>
+            <span
+              style={{
+                fontSize: '9.5px',
+                fontWeight: 700,
+                color: '#DC2626',
+                background: '#FEF2F2',
+                padding: '2px 7px',
+                borderRadius: '6px',
+                border: '1px solid #FEE2E2'
+              }}
+            >
+              3 Roles
+            </span>
           </div>
 
-          {/* Demo Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.5rem' }}>
-            {/* 1. Administrator */}
+          {/* 3-Column Demo Grid: Admin, Manager, Employee Only */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem' }}>
+            {/* 1. Admin */}
             <button
               type="button"
               id="demo-login-admin"
               disabled={isLoading}
               onClick={() => handleDemoLogin('9822000001', 'AdminTest@2026')}
               style={{
-                padding: '0.75rem',
-                borderRadius: '0.75rem',
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.1)',
+                padding: '0.65rem 0.55rem',
+                borderRadius: '0.85rem',
+                background: '#FFFFFF',
+                border: '1.5px solid #FEE2E2',
                 textAlign: 'left',
                 cursor: 'pointer',
-                color: '#ffffff',
-                display: 'block',
-                width: '100%',
-                boxSizing: 'border-box'
+                color: '#0F172A',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                boxSizing: 'border-box',
+                transition: 'all 0.2s ease',
+                boxShadow: '0 2px 4px rgba(0,0,0,0.02)'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = '#DC2626';
+                e.currentTarget.style.background = '#FEF2F2';
+                e.currentTarget.style.transform = 'translateY(-1px)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = '#FEE2E2';
+                e.currentTarget.style.background = '#FFFFFF';
+                e.currentTarget.style.transform = 'translateY(0)';
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
                 <span
                   style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
+                    fontSize: '9.5px',
+                    fontWeight: 800,
                     fontFamily: 'monospace',
                     padding: '2px 6px',
                     borderRadius: '4px',
-                    background: 'rgba(99,102,241,0.2)',
-                    color: '#a5b4fc'
+                    background: '#DC2626',
+                    color: '#FFFFFF',
+                    display: 'inline-block'
                   }}
                 >
                   ADMIN
                 </span>
-                <i className="fa-solid fa-arrow-right" style={{ fontSize: '9px', color: '#94a3b8' }}></i>
+                <strong style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0F172A', display: 'block', marginTop: '5px', lineHeight: 1.2 }}>
+                  Director
+                </strong>
               </div>
-              <strong style={{ fontSize: '0.8rem', fontWeight: 700, color: '#f1f5f9', display: 'block', marginTop: '4px' }}>
-                Sovereign Admin
-              </strong>
-              <span style={{ fontSize: '10px', color: '#94a3b8', fontFamily: 'monospace', display: 'block' }}>
-                9822000001 &bull; AdminTest@2026
+              <span style={{ fontSize: '9.5px', color: '#64748B', fontFamily: 'monospace', display: 'block', marginTop: '6px' }}>
+                9822000001
               </span>
             </button>
 
-            {/* 2. CEO / Director */}
+            {/* 2. Manager */}
             <button
               type="button"
+              id="demo-login-manager"
               disabled={isLoading}
               onClick={() => handleDemoLogin('9822000002', 'Password@1')}
               style={{
-                padding: '0.75rem',
-                borderRadius: '0.75rem',
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.1)',
+                padding: '0.65rem 0.55rem',
+                borderRadius: '0.85rem',
+                background: '#FFFFFF',
+                border: '1.5px solid #E2E8F0',
                 textAlign: 'left',
                 cursor: 'pointer',
-                color: '#ffffff',
-                display: 'block',
-                width: '100%',
-                boxSizing: 'border-box'
+                color: '#0F172A',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                boxSizing: 'border-box',
+                transition: 'all 0.2s ease',
+                boxShadow: '0 2px 4px rgba(0,0,0,0.02)'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = '#DC2626';
+                e.currentTarget.style.background = '#FEF2F2';
+                e.currentTarget.style.transform = 'translateY(-1px)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = '#E2E8F0';
+                e.currentTarget.style.background = '#FFFFFF';
+                e.currentTarget.style.transform = 'translateY(0)';
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
                 <span
                   style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
+                    fontSize: '9.5px',
+                    fontWeight: 800,
                     fontFamily: 'monospace',
                     padding: '2px 6px',
                     borderRadius: '4px',
-                    background: 'rgba(245,158,11,0.2)',
-                    color: '#fcd34d'
+                    background: '#0F172A',
+                    color: '#FFFFFF',
+                    display: 'inline-block'
                   }}
                 >
-                  CEO / OWNER
+                  MANAGER
                 </span>
-                <i className="fa-solid fa-arrow-right" style={{ fontSize: '9px', color: '#94a3b8' }}></i>
+                <strong style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0F172A', display: 'block', marginTop: '5px', lineHeight: 1.2 }}>
+                  CEO / GM
+                </strong>
               </div>
-              <strong style={{ fontSize: '0.8rem', fontWeight: 700, color: '#f1f5f9', display: 'block', marginTop: '4px' }}>
-                Dealership CEO
-              </strong>
-              <span style={{ fontSize: '10px', color: '#94a3b8', fontFamily: 'monospace', display: 'block' }}>
+              <span style={{ fontSize: '9.5px', color: '#64748B', fontFamily: 'monospace', display: 'block', marginTop: '6px' }}>
                 9822000002
               </span>
             </button>
 
-            {/* 3. HR Operations */}
-            <button
-              type="button"
-              disabled={isLoading}
-              onClick={() => handleDemoLogin('9822000003', 'Password@1')}
-              style={{
-                padding: '0.75rem',
-                borderRadius: '0.75rem',
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                textAlign: 'left',
-                cursor: 'pointer',
-                color: '#ffffff',
-                display: 'block',
-                width: '100%',
-                boxSizing: 'border-box'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    fontFamily: 'monospace',
-                    padding: '2px 6px',
-                    borderRadius: '4px',
-                    background: 'rgba(16,185,129,0.2)',
-                    color: '#6ee7b7'
-                  }}
-                >
-                  HR OPERATIONS
-                </span>
-                <i className="fa-solid fa-arrow-right" style={{ fontSize: '9px', color: '#94a3b8' }}></i>
-              </div>
-              <strong style={{ fontSize: '0.8rem', fontWeight: 700, color: '#f1f5f9', display: 'block', marginTop: '4px' }}>
-                HR Lead
-              </strong>
-              <span style={{ fontSize: '10px', color: '#94a3b8', fontFamily: 'monospace', display: 'block' }}>
-                9822000003
-              </span>
-            </button>
-
-            {/* 4. Staff PWA */}
+            {/* 3. Employee */}
             <button
               type="button"
               id="demo-login-staff"
               disabled={isLoading}
               onClick={() => handleDemoLogin('9822000004', 'EmployeeTest@2026')}
               style={{
-                padding: '0.75rem',
-                borderRadius: '0.75rem',
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.1)',
+                padding: '0.65rem 0.55rem',
+                borderRadius: '0.85rem',
+                background: '#FFFFFF',
+                border: '1.5px solid #E2E8F0',
                 textAlign: 'left',
                 cursor: 'pointer',
-                color: '#ffffff',
-                display: 'block',
-                width: '100%',
-                boxSizing: 'border-box'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span
-                  style={{
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    fontFamily: 'monospace',
-                    padding: '2px 6px',
-                    borderRadius: '4px',
-                    background: 'rgba(244,63,94,0.2)',
-                    color: '#fda4af'
-                  }}
-                >
-                  STAFF PWA
-                </span>
-                <i className="fa-solid fa-arrow-right" style={{ fontSize: '9px', color: '#94a3b8' }}></i>
-              </div>
-              <strong style={{ fontSize: '0.8rem', fontWeight: 700, color: '#f1f5f9', display: 'block', marginTop: '4px' }}>
-                Master Technician
-              </strong>
-              <span style={{ fontSize: '10px', color: '#94a3b8', fontFamily: 'monospace', display: 'block' }}>
-                9822000004 &bull; EmployeeTest@2026
-              </span>
-            </button>
-          </div>
-
-          {/* 5. First-Time Setup / Reset Required Demo Card */}
-          <div style={{ marginTop: '0.5rem' }}>
-            <button
-              type="button"
-              disabled={isLoading}
-              onClick={() => handleDemoLogin('9822000005', 'TempPassword@1')}
-              style={{
-                padding: '0.65rem 0.75rem',
-                borderRadius: '0.75rem',
-                background: 'rgba(245, 158, 11, 0.08)',
-                border: '1px dashed rgba(245, 158, 11, 0.35)',
-                textAlign: 'left',
-                cursor: 'pointer',
-                color: '#ffffff',
+                color: '#0F172A',
                 display: 'flex',
-                alignItems: 'center',
+                flexDirection: 'column',
                 justifyContent: 'space-between',
-                width: '100%',
-                boxSizing: 'border-box'
+                boxSizing: 'border-box',
+                transition: 'all 0.2s ease',
+                boxShadow: '0 2px 4px rgba(0,0,0,0.02)'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = '#DC2626';
+                e.currentTarget.style.background = '#FEF2F2';
+                e.currentTarget.style.transform = 'translateY(-1px)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = '#E2E8F0';
+                e.currentTarget.style.background = '#FFFFFF';
+                e.currentTarget.style.transform = 'translateY(0)';
               }}
             >
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <span
-                    style={{
-                      fontSize: '9.5px',
-                      fontWeight: 700,
-                      fontFamily: 'monospace',
-                      padding: '1px 5px',
-                      borderRadius: '4px',
-                      background: 'rgba(245, 158, 11, 0.25)',
-                      color: '#fbbf24'
-                    }}
-                  >
-                    MANDATORY RESET
-                  </span>
-                  <strong style={{ fontSize: '0.75rem', fontWeight: 700, color: '#fef3c7' }}>
-                    Priya Verma (First-Time Login)
-                  </strong>
-                </div>
-                <span style={{ fontSize: '9.5px', color: '#cbd5e1', fontFamily: 'monospace' }}>
-                  9822000005 &bull; TempPassword@1
+                <span
+                  style={{
+                    fontSize: '9.5px',
+                    fontWeight: 800,
+                    fontFamily: 'monospace',
+                    padding: '2px 6px',
+                    borderRadius: '4px',
+                    background: '#F1F5F9',
+                    color: '#334155',
+                    border: '1px solid #CBD5E1',
+                    display: 'inline-block'
+                  }}
+                >
+                  EMPLOYEE
                 </span>
+                <strong style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0F172A', display: 'block', marginTop: '5px', lineHeight: 1.2 }}>
+                  Staff / Tech
+                </strong>
               </div>
-              <span style={{ fontSize: '10px', color: '#fbbf24', fontWeight: 700 }}>
-                Test Flow <i className="fa-solid fa-arrow-right" style={{ fontSize: '8px' }}></i>
+              <span style={{ fontSize: '9.5px', color: '#64748B', fontFamily: 'monospace', display: 'block', marginTop: '6px' }}>
+                9822000004
               </span>
             </button>
           </div>
+        </div>
+
+        {/* Footer Security Badge */}
+        <div style={{ marginTop: '1.25rem', textAlign: 'center', borderTop: '1px solid #F1F5F9', paddingTop: '0.75rem' }}>
+          <span style={{ fontSize: '10px', color: '#94A3B8', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+            <i className="fa-solid fa-shield-halved" style={{ color: '#DC2626' }}></i>
+            <span>Encrypted Session &bull; Yash Honda Attendance System &bull; 2026</span>
+          </span>
         </div>
       </div>
     </div>

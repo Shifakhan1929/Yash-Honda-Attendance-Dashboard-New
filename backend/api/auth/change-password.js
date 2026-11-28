@@ -16,7 +16,7 @@
 
 const { sendJson, parseRequestBody } = require('../_lib/supabase');
 const { getDatabaseMode, getSanitizedDbInfo, transaction: pgTransaction, queryOne: pgQueryOne, sanitizeError } = require('../_lib/db');
-const { hashPassword, verifyPassword, isTrustworthyPassword } = require('../_lib/security');
+const { hashPassword, verifyPassword, isTrustworthyPassword, isStrongSuperAdminPassword } = require('../_lib/security');
 const { authenticateToken } = require('../_lib/auth');
 const { signToken } = require('../_lib/jwt');
 
@@ -48,7 +48,14 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  // 3. Enforce Trustworthy Password Rules
+  // 3. Enforce Trustworthy Password Rules (stricter for SUPER_ADMIN)
+  const isSuper = String(authUser.role || '').trim().toUpperCase() === 'SUPER_ADMIN';
+  if (isSuper && !isStrongSuperAdminPassword(newPassword, authUser.phone)) {
+    return sendJson(res, 400, {
+      ok: false,
+      error: 'Super Admin password must be at least 10 characters and include uppercase, lowercase, number, and special character.'
+    });
+  }
   if (!isTrustworthyPassword(newPassword, authUser.phone)) {
     return sendJson(res, 400, {
       ok: false,
@@ -72,7 +79,8 @@ module.exports = async function handler(req, res) {
     try {
       // Query existing user record
       const dbUser = await pgQueryOne(
-        `SELECT user_key, org_key, phone, name, role, role_key, emp_key, password_hash, must_change_password
+        `SELECT user_key, org_key, phone, name, role, role_key, emp_key, password_hash, must_change_password,
+                COALESCE(token_version, 1) AS token_version
          FROM provisioned_users
          WHERE user_key = $1
          LIMIT 1`,
@@ -83,8 +91,8 @@ module.exports = async function handler(req, res) {
         return sendJson(res, 404, { ok: false, error: 'User account not found.' });
       }
 
-      // If user has an active password_hash, verify current password
-      if (dbUser.password_hash) {
+      // If user has an active password_hash and is NOT in forced reset flow (or provided currentPassword), verify it
+      if (dbUser.password_hash && (!dbUser.must_change_password || currentPassword)) {
         if (!currentPassword) {
           return sendJson(res, 400, {
             ok: false,
@@ -110,6 +118,7 @@ module.exports = async function handler(req, res) {
            SET password_hash = $1,
                password_value = '[MIGRATED]',
                must_change_password = FALSE,
+               token_version = COALESCE(token_version, 1) + 1,
                updated_at = NOW()
            WHERE user_key = $2`,
           [newHash, authUser.userKey]
@@ -139,7 +148,8 @@ module.exports = async function handler(req, res) {
         name: dbUser.name || authUser.name,
         role: resolvedRole,
         empKey: dbUser.emp_key || '',
-        mustChangePassword: false
+        mustChangePassword: false,
+        tokenVersion: Number(dbUser.token_version || 1) + 1
       };
 
       const { token, expiresIn } = signToken(tokenPayload);

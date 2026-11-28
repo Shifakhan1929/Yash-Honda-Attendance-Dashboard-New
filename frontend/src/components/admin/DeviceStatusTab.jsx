@@ -3,12 +3,16 @@ import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { fetchBiometricDevices, registerBiometricDevice, updateBiometricDevice, deleteBiometricDevice } from '../../api/apiClient';
+import BranchNameSubTab from './BranchNameSubTab';
+import DeviceNotesSection from './DeviceNotesSection';
 
 export default function DeviceStatusTab() {
   const { currentOrgKey } = useOrgStore();
   const { currentUser, isSovereign, hasRbacPermission } = useAuth();
   const { toast } = useModal();
 
+  const [activeSubTab, setActiveSubTab] = useState('devices'); // 'devices' | 'branches'
+  const [isAddNoteOpen, setIsAddNoteOpen] = useState(false);
   const [devices, setDevices] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -39,6 +43,54 @@ export default function DeviceStatusTab() {
     status: 'active',
     deviceType: 'biomax'
   });
+
+  // Per-machine quick notes saved locally per organization
+  const notesStorageKey = `yashhonda_device_row_notes_${currentOrgKey || 'yashhonda'}`;
+  const [rowNotes, setRowNotes] = useState(() => {
+    try {
+      const raw = localStorage.getItem(`yashhonda_device_row_notes_${currentOrgKey || 'yashhonda'}`);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [editingNoteKey, setEditingNoteKey] = useState(null);
+  const [noteDraft, setNoteDraft] = useState('');
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(notesStorageKey);
+      setRowNotes(raw ? JSON.parse(raw) : {});
+    } catch {
+      setRowNotes({});
+    }
+    setEditingNoteKey(null);
+    setNoteDraft('');
+  }, [notesStorageKey]);
+
+  const handleStartEditNote = (key) => {
+    setEditingNoteKey(key);
+    setNoteDraft(rowNotes[key] || '');
+  };
+
+  const handleSaveRowNote = (key) => {
+    const trimmed = noteDraft.trim();
+    const updated = { ...rowNotes };
+    if (trimmed) {
+      updated[key] = trimmed;
+    } else {
+      delete updated[key];
+    }
+    setRowNotes(updated);
+    try {
+      localStorage.setItem(notesStorageKey, JSON.stringify(updated));
+    } catch {
+      // Ignore storage quota errors
+    }
+    setEditingNoteKey(null);
+    setNoteDraft('');
+    toast(trimmed ? 'Note saved.' : 'Note cleared.', 'success');
+  };
 
   const canManageDevices = isSovereign || (hasRbacPermission ? hasRbacPermission(currentUser?.role, 'masterBio_addEmployee') : true);
 
@@ -299,25 +351,62 @@ export default function DeviceStatusTab() {
 
   return (
     <div id="admin-pane-devices" className="space-y-6">
+      {/* Sub-Tab Switcher: Devices & Terminals | Branch Name */}
+      <div
+        className="flex items-center gap-2 p-1.5 rounded-2xl w-fit"
+        style={{ background: '#FEF2F2', border: '1px solid #FECACA' }}
+      >
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('devices')}
+          className="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer"
+          style={
+            activeSubTab === 'devices'
+              ? { background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C', boxShadow: '0 2px 8px rgba(220,38,38,0.22)' }
+              : { background: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }
+          }
+        >
+          <i className="fa-solid fa-server text-[11px]"></i>
+          <span>Machines &amp; Terminals</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('branches')}
+          className="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer"
+          style={
+            activeSubTab === 'branches'
+              ? { background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C', boxShadow: '0 2px 8px rgba(220,38,38,0.22)' }
+              : { background: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }
+          }
+        >
+          <i className="fa-solid fa-code-branch text-[11px]"></i>
+          <span>Branch Name</span>
+        </button>
+      </div>
+
+      {activeSubTab === 'branches' ? (
+        <BranchNameSubTab />
+      ) : (
+        <>
       {/* Header Banner & Real-Time Status Capsule */}
-      <div className="p-5 md:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div
+        className="p-5 md:p-6 pr-12 rounded-3xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
+        style={{ background: '#FFFFFF', border: '1.5px solid #FECACA', borderTop: '4px solid #DC2626', boxShadow: '0 4px 16px rgba(220,38,38,0.06)' }}
+      >
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 text-white flex items-center justify-center text-2xl shadow-lg shadow-cyan-500/25 shrink-0">
+          <div
+            className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0"
+            style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', boxShadow: '0 6px 16px rgba(220,38,38,0.24)' }}
+          >
             <i className="fa-solid fa-server"></i>
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+              <h2 className="text-base font-extrabold text-slate-900">
                 Biometric Hardware &amp; Device Status
               </h2>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800">
-                Hardware ADMS
-              </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                Real-Time Telemetry
-              </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs text-slate-500 mt-1">
               Live operational monitoring, heartbeat telemetry, and device registration for all physical BioMax and eSSL biometric terminals across dealerships.
             </p>
           </div>
@@ -325,73 +414,41 @@ export default function DeviceStatusTab() {
 
         {/* Quick Badges */}
         <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="px-3.5 py-1.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/90 dark:border-white/10 flex items-center gap-2 shadow-2xs">
-            <span className={`w-2 h-2 rounded-full ${metrics.onlineCount > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`}></span>
+          <div
+            className="px-3.5 py-1.5 rounded-xl flex items-center gap-2"
+            style={{ background: '#FFF5F5', border: '1px solid #FECACA' }}
+          >
+            <span className={`w-2 h-2 rounded-full ${metrics.onlineCount > 0 ? 'animate-pulse' : ''}`} style={{ background: metrics.onlineCount > 0 ? '#16A34A' : '#94A3B8' }}></span>
             <div className="flex flex-col">
-              <span className="text-[9px] uppercase font-bold tracking-wider text-slate-400">Terminal Pulse</span>
-              <strong className="text-xs font-mono font-extrabold text-slate-900 dark:text-white leading-none">
+              <span className="text-[9px] uppercase font-bold tracking-wider text-slate-500">Terminal Pulse</span>
+              <strong className="text-xs font-mono font-extrabold text-slate-900 leading-none">
                 {metrics.onlineCount} / {metrics.total} Online
               </strong>
             </div>
           </div>
 
           {canManageDevices && (
-            <button
-              type="button"
-              onClick={() => setIsAddModalOpen(true)}
-              className="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-            >
-              <i className="fa-solid fa-plus text-[10px]"></i>
-              <span>Add Machine</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setIsAddNoteOpen(true)}
+                className="px-3.5 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                style={{ background: '#FFFFFF', color: '#B91C1C', border: '1.5px solid #DC2626' }}
+              >
+                <i className="fa-solid fa-plus text-[10px]"></i>
+                <span>Add a Note</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(true)}
+                className="px-3.5 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C', boxShadow: '0 4px 12px rgba(220,38,38,0.24)' }}
+              >
+                <i className="fa-solid fa-plus text-[10px]"></i>
+                <span>Add Machine</span>
+              </button>
+            </>
           )}
-        </div>
-      </div>
-
-      {/* KPI Bento Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm">
-          <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
-            <span className="text-[10px] font-mono uppercase font-bold">Total Machines</span>
-            <i className="fa-solid fa-server text-cyan-500 text-xs"></i>
-          </div>
-          <div className="text-2xl font-mono font-black text-slate-900 dark:text-white">
-            {metrics.total}
-          </div>
-          <span className="text-[10px] text-slate-400 mt-0.5 block">Registered terminals</span>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/40 shadow-sm">
-          <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 text-xs mb-1">
-            <span className="text-[10px] font-mono uppercase font-bold">Online &amp; Connected</span>
-            <i className="fa-solid fa-wifi text-xs"></i>
-          </div>
-          <div className="text-2xl font-mono font-black text-emerald-600 dark:text-emerald-400">
-            {metrics.onlineCount}
-          </div>
-          <span className="text-[10px] text-emerald-700/80 dark:text-emerald-300/80 mt-0.5 block">Live heartbeat recorded</span>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 shadow-sm">
-          <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
-            <span className="text-[10px] font-mono uppercase font-bold">Offline / Standby</span>
-            <i className="fa-solid fa-plug-circle-xmark text-slate-400 text-xs"></i>
-          </div>
-          <div className="text-2xl font-mono font-black text-slate-600 dark:text-slate-300">
-            {metrics.offlineCount}
-          </div>
-          <span className="text-[10px] text-slate-400 mt-0.5 block">Needs inspection</span>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/40 shadow-sm">
-          <div className="flex items-center justify-between text-indigo-600 dark:text-indigo-400 text-xs mb-1">
-            <span className="text-[10px] font-mono uppercase font-bold">Operating Branches</span>
-            <i className="fa-solid fa-building text-xs"></i>
-          </div>
-          <div className="text-2xl font-mono font-black text-indigo-600 dark:text-indigo-400">
-            {metrics.locationCount}
-          </div>
-          <span className="text-[10px] text-indigo-700/80 dark:text-indigo-300/80 mt-0.5 block">Facility locations</span>
         </div>
       </div>
 
@@ -412,37 +469,40 @@ export default function DeviceStatusTab() {
 
           <div className="flex items-center gap-2 flex-wrap">
             {/* Status Filter */}
-            <div className="inline-flex items-center bg-slate-100 dark:bg-white/10 p-1 rounded-xl text-xs">
+            <div className="inline-flex items-center p-1 rounded-xl text-xs gap-1" style={{ background: '#FEF2F2', border: '1px solid #FECACA' }}>
               <button
                 type="button"
                 onClick={() => setStatusFilter('ALL')}
-                className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+                className="px-3 py-1 rounded-lg font-bold transition cursor-pointer"
+                style={
                   statusFilter === 'ALL'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
-                }`}
+                    ? { background: '#DC2626', color: '#FFFFFF' }
+                    : { background: '#FFFFFF', color: '#475569' }
+                }
               >
                 All ({devices.length})
               </button>
               <button
                 type="button"
                 onClick={() => setStatusFilter('ONLINE')}
-                className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+                className="px-3 py-1 rounded-lg font-bold transition cursor-pointer"
+                style={
                   statusFilter === 'ONLINE'
-                    ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
-                }`}
+                    ? { background: '#16A34A', color: '#FFFFFF' }
+                    : { background: '#FFFFFF', color: '#15803D' }
+                }
               >
                 Online ({metrics.onlineCount})
               </button>
               <button
                 type="button"
                 onClick={() => setStatusFilter('OFFLINE')}
-                className={`px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
+                className="px-3 py-1 rounded-lg font-bold transition cursor-pointer"
+                style={
                   statusFilter === 'OFFLINE'
-                    ? 'bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
-                }`}
+                    ? { background: '#B91C1C', color: '#FFFFFF' }
+                    : { background: '#FFFFFF', color: '#B91C1C' }
+                }
               >
                 Offline ({metrics.offlineCount})
               </button>
@@ -452,10 +512,12 @@ export default function DeviceStatusTab() {
             <button
               type="button"
               onClick={loadDevices}
-              className="p-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-600 dark:text-slate-300 transition cursor-pointer"
+              className="px-2.5 py-2 rounded-xl transition cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+              style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
               title="Refresh Telemetry"
             >
               <i className={`fa-solid fa-arrows-rotate text-xs ${isLoading ? 'fa-spin' : ''}`}></i>
+              <span>Refresh</span>
             </button>
           </div>
         </div>
@@ -470,34 +532,38 @@ export default function DeviceStatusTab() {
                 <th className="py-2.5 pr-4">Location / Branch</th>
                 <th className="py-2.5 pr-4 text-center">Status</th>
                 <th className="py-2.5 pr-4">Last Heartbeat</th>
-                <th className="py-2.5 text-right">Type</th>
+                <th className="py-2.5 pr-4 text-right">Type</th>
+                <th className="py-2.5 px-3">Add Notes</th>
                 {canManageDevices && <th className="py-2.5 text-right pl-3">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] font-mono text-[11px]">
               {isLoading ? (
                 <tr>
-                  <td colSpan={canManageDevices ? 7 : 6} className="py-10 text-center text-slate-400">
+                  <td colSpan={canManageDevices ? 8 : 7} className="py-10 text-center text-slate-400">
                     <i className="fa-solid fa-spinner fa-spin mr-2"></i>
                     Loading registered biometric machines...
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={canManageDevices ? 7 : 6} className="py-8 text-center text-rose-500 font-sans">
+                  <td colSpan={canManageDevices ? 8 : 7} className="py-8 text-center text-rose-500 font-sans">
                     <i className="fa-solid fa-circle-exclamation mr-1.5"></i>
                     {error}
                   </td>
                 </tr>
               ) : filteredDevices.length === 0 ? (
                 <tr>
-                  <td colSpan={canManageDevices ? 7 : 6} className="py-10 text-center text-slate-400 font-sans">
+                  <td colSpan={canManageDevices ? 8 : 7} className="py-10 text-center text-slate-400 font-sans">
                     No biometric terminals match the specified criteria.
                   </td>
                 </tr>
               ) : (
                 filteredDevices.map(d => {
                   const online = isDeviceOnline(d);
+                  const noteKey = d.deviceId || d.serialNumber;
+                  const savedNote = rowNotes[noteKey] || '';
+                  const isEditingThisNote = editingNoteKey === noteKey;
                   return (
                     <tr key={d.deviceId || d.serialNumber} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition">
                       {/* Name & Device ID */}
@@ -559,10 +625,67 @@ export default function DeviceStatusTab() {
                       </td>
 
                       {/* Device Type */}
-                      <td className="py-3 text-right">
+                      <td className="py-3 pr-4 text-right">
                         <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/40">
                           {d.deviceType || 'BioMax'}
                         </span>
+                      </td>
+
+                      {/* Add Notes (Saved Locally) */}
+                      <td className="py-3 px-3 font-sans min-w-[200px]">
+                        {isEditingThisNote ? (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              autoFocus
+                              value={noteDraft}
+                              onChange={(e) => setNoteDraft(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') handleSaveRowNote(noteKey);
+                                if (e.key === 'Escape') setEditingNoteKey(null);
+                              }}
+                              placeholder="Write a note..."
+                              className="w-full min-w-[130px] rounded-lg px-2 py-1 text-[11px] text-slate-900 focus:outline-none"
+                              style={{ background: '#FFFFFF', border: '1px solid #DC2626' }}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSaveRowNote(noteKey)}
+                              className="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer shrink-0"
+                              style={{ background: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }}
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingNoteKey(null)}
+                              className="px-2 py-1 rounded-lg text-[10px] font-semibold cursor-pointer shrink-0"
+                              style={{ background: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-between gap-2">
+                            {savedNote ? (
+                              <span className="text-[11px] text-slate-700 font-medium break-words max-w-[180px]">
+                                {savedNote}
+                              </span>
+                            ) : (
+                              <span className="text-[10.5px] text-slate-400 italic">No note</span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditNote(noteKey)}
+                              className="px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer inline-flex items-center gap-1 shrink-0"
+                              style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                              title={savedNote ? 'Edit Note' : 'Add Note'}
+                            >
+                              <i className={`fa-solid ${savedNote ? 'fa-pen' : 'fa-plus'} text-[9px]`}></i>
+                              <span>{savedNote ? 'Edit' : 'Add Note'}</span>
+                            </button>
+                          </div>
+                        )}
                       </td>
 
                       {/* Management Actions */}
@@ -572,11 +695,12 @@ export default function DeviceStatusTab() {
                             <button
                               type="button"
                               onClick={() => handleToggleStatus(d)}
-                              className={`px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer border ${
+                              className="px-2.5 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer"
+                              style={
                                 d.status === 'inactive'
-                                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
-                                  : 'bg-amber-50 text-amber-700 hover:bg-amber-100 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
-                              }`}
+                                  ? { background: '#DCFCE7', color: '#15803D', border: '1px solid #86EFAC' }
+                                  : { background: '#FEF3C7', color: '#B45309', border: '1px solid #FDE68A' }
+                              }
                               title={d.status === 'inactive' ? 'Activate Biometric Machine' : 'Deactivate Biometric Machine'}
                             >
                               {d.status === 'inactive' ? (
@@ -588,18 +712,22 @@ export default function DeviceStatusTab() {
                             <button
                               type="button"
                               onClick={() => handleOpenEdit(d)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer border border-transparent hover:border-slate-200 dark:hover:border-white/10"
+                              className="px-2 py-1.5 rounded-lg transition cursor-pointer inline-flex items-center gap-1 text-[10px] font-bold"
+                              style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
                               title="Edit Machine Details"
                             >
                               <i className="fa-solid fa-pen-to-square text-xs"></i>
+                              <span>Edit</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteDevice(d)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer border border-transparent hover:border-rose-200 dark:hover:border-rose-900/50"
+                              className="px-2 py-1.5 rounded-lg transition cursor-pointer inline-flex items-center gap-1 text-[10px] font-bold"
+                              style={{ background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }}
                               title="Delete Biometric Machine"
                             >
                               <i className="fa-solid fa-trash-can text-xs"></i>
+                              <span>Delete</span>
                             </button>
                           </div>
                         </td>
@@ -630,7 +758,8 @@ export default function DeviceStatusTab() {
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-center transition cursor-pointer"
+                className="w-7 h-7 rounded-lg flex items-center justify-center transition cursor-pointer"
+                style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
               >
                 <i className="fa-solid fa-xmark text-xs"></i>
               </button>
@@ -693,6 +822,7 @@ export default function DeviceStatusTab() {
                   <option value="Urlikanchan">Urlikanchan</option>
                   <option value="BT Gowde">BT Gowde</option>
                   <option value="Sasangenagar">Sasangenagar</option>
+                  <option value="Hairport">Hairport</option>
                 </select>
               </div>
 
@@ -731,14 +861,16 @@ export default function DeviceStatusTab() {
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-white text-xs font-semibold transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
+                  style={{ background: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C' }}
                 >
                   {isSubmitting ? (
                     <>
@@ -775,7 +907,8 @@ export default function DeviceStatusTab() {
               <button
                 type="button"
                 onClick={() => { setIsEditModalOpen(false); setEditingDevice(null); }}
-                className="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white flex items-center justify-center hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer"
+                className="w-8 h-8 rounded-xl flex items-center justify-center transition cursor-pointer"
+                style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
               >
                 <i className="fa-solid fa-xmark text-sm"></i>
               </button>
@@ -821,6 +954,7 @@ export default function DeviceStatusTab() {
                     <option value="Urlikanchan">Urlikanchan</option>
                     <option value="BT Gowde">BT Gowde</option>
                     <option value="Sasangenagar">Sasangenagar</option>
+                    <option value="Hairport">Hairport</option>
                   </select>
                 </div>
 
@@ -875,14 +1009,16 @@ export default function DeviceStatusTab() {
                 <button
                   type="button"
                   onClick={() => { setIsEditModalOpen(false); setEditingDevice(null); }}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-white text-xs font-semibold transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
+                  style={{ background: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isEditSubmitting}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C' }}
                 >
                   {isEditSubmitting ? (
                     <>
@@ -900,6 +1036,9 @@ export default function DeviceStatusTab() {
             </form>
           </div>
         </div>
+      )}
+        <DeviceNotesSection isAddOpen={isAddNoteOpen} onCloseAdd={() => setIsAddNoteOpen(false)} />
+        </>
       )}
     </div>
   );

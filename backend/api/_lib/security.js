@@ -285,6 +285,43 @@ async function migrateAllPendingCredentials(clientOrPool) {
   return { migrated, resetRequired, errors };
 }
 
+function generateTotpSecret() {
+  return crypto.randomBytes(20).toString('hex');
+}
+
+function generateTotpCode(secretHex, timeStepOffset = 0) {
+  if (!secretHex) return '';
+  const key = Buffer.from(secretHex, 'hex');
+  const step = Math.floor(Date.now() / 30000) + timeStepOffset;
+  const buf = Buffer.alloc(8);
+  buf.writeBigUInt64BE(BigInt(step));
+  const hmac = crypto.createHmac('sha1', key).update(buf).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  const code = ((hmac[offset] & 0x7f) << 24) |
+               ((hmac[offset + 1] & 0xff) << 16) |
+               ((hmac[offset + 2] & 0xff) << 8) |
+               (hmac[offset + 3] & 0xff);
+  return String(code % 1000000).padStart(6, '0');
+}
+
+function verifyTotpCode(secretHex, code) {
+  const clean = String(code || '').replace(/\D/g, '');
+  if (clean.length !== 6 || !secretHex) return false;
+  for (const offset of [-1, 0, 1]) {
+    const expected = generateTotpCode(secretHex, offset);
+    if (expected && crypto.timingSafeEqual(Buffer.from(clean), Buffer.from(expected))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isStrongSuperAdminPassword(password, phone = '') {
+  if (!isTrustworthyPassword(password, phone)) return false;
+  const p = String(password);
+  return p.length >= 10 && /[A-Z]/.test(p) && /[a-z]/.test(p) && /[0-9]/.test(p) && /[^A-Za-z0-9]/.test(p);
+}
+
 module.exports = {
   hashPassword,
   hashPasswordSync,
@@ -292,6 +329,10 @@ module.exports = {
   verifyPasswordSync,
   isPasswordHash,
   isTrustworthyPassword,
+  isStrongSuperAdminPassword,
+  generateTotpSecret,
+  generateTotpCode,
+  verifyTotpCode,
   migrateAllPendingCredentials,
   SCRYPT_PREFIX,
   KEY_LENGTH,

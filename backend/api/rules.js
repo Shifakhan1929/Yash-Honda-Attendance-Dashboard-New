@@ -66,6 +66,17 @@ module.exports = async function handler(req, res) {
       });
     }
 
+    if (updatedRulesPayload.singlePunchPolicy !== undefined) {
+      const spp = String(updatedRulesPayload.singlePunchPolicy).trim().toUpperCase();
+      if (!['P', 'HD', 'A', 'MP'].includes(spp)) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Invalid singlePunchPolicy. Must be one of: P, HD, A.'
+        });
+      }
+      updatedRulesPayload.singlePunchPolicy = spp;
+    }
+
     const actor = String(authUser.name || authUser.phone || 'Admin').slice(0, 100);
     const savedRules = await saveOrgAttendanceRules(orgKey, updatedRulesPayload, actor);
 

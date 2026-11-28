@@ -41,9 +41,7 @@ export const DARK_MODE_KEY = 'yash_dark_mode';
 export const LOGGED_IN_EMP_KEY = 'yash_logged_in_emp';
 
 export const ORG_OPTIONS = [
-  { key: 'yashhonda', label: 'Yash Honda', icon: 'fa-motorcycle', tone: 'rose' },
-  { key: 'hairport', label: 'Hairport', icon: 'fa-scissors', tone: 'purple' },
-  { key: 'investment', label: 'Investment Ventures', icon: 'fa-chart-pie', tone: 'emerald' }
+  { key: 'yashhonda', label: 'Yash Honda', icon: 'fa-motorcycle', tone: 'rose' }
 ];
 
 export const METRIC_TEMPLATES = [
@@ -78,6 +76,9 @@ export const DEFAULT_ATTENDANCE_RULES = {
   enableAbsentToWo: false,
   absentToWoCount: 4,
   newJoinerDays: 60,
+  singlePunchPolicy: 'MP',
+  singlePunchPolicyByBranch: {},
+  singlePunchPolicyByShift: {},
   departmentShifts: {}
 };
 
@@ -89,7 +90,8 @@ export const DEALERSHIP_LOCATIONS = [
   'Saswad',
   'Urlikanchan',
   'BT Gowde',
-  'Sasangenagar'
+  'Sasangenagar',
+  'Hairport'
 ];
 
 export const DEFAULT_PROVISIONED_USERS = [
@@ -120,8 +122,8 @@ export const RBAC_SECTIONS = [
     desc: 'Daily roll-call roster, shift punches & status exceptions',
     icon: 'fa-solid fa-calendar-day text-indigo-500',
     subsections: [
-      { key: 'dayWise_master', label: 'Dealership Consolidated Register', desc: 'Aggregate roll call across all 8 dealership units' },
-      { key: 'dayWise_facilities', label: 'Individual Facility Registers', desc: 'Bigwing, Phursungi, Redwing, Wadki, Saswad, Urlikanchan, BT Gowde, Sasangenagar' },
+      { key: 'dayWise_master', label: 'Dealership Consolidated Register', desc: 'Aggregate roll call across all 9 dealership units' },
+      { key: 'dayWise_facilities', label: 'Individual Facility Registers', desc: 'Bigwing, Phursungi, Redwing, Wadki, Saswad, Urlikanchan, BT Gowde, Sasangenagar, Hairport' },
       { key: 'dayWise_mom', label: 'Month Comparison Velocity', desc: 'MoM attendance trend cards and comparative delta metrics' },
       { key: 'dayWise_topMovers', label: 'Top Movers Leaderboard', desc: 'Highest late arrivals vs most punctual staff rankings' },
       { key: 'dayWise_drilldown', label: 'KPI Staff Roster Drilldown', desc: 'Detailed employee inspection modal for any summary number' }

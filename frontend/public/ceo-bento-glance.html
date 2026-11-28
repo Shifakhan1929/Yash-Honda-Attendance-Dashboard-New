@@ -1,43 +1,47 @@
 <!DOCTYPE html>
 <html lang="en" class="light">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>CEO View — Executive Attendance Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <script src="data/ceo-multi-org-data.js"></script>
   <script>
-    (function() {
+    (function () {
       try {
         if (localStorage.getItem('yash_dark_mode') === 'dark') {
           document.documentElement.classList.remove('light');
           document.documentElement.classList.add('dark');
         }
-      } catch (e) {}
+      } catch (e) { }
     })();
   </script>
   <style>
     :root {
       --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       --font-mono: 'Geist Mono', monospace;
-      --bg: #F8FAFC;
+      --bg: #FFFBFB;
       --panel: #FFFFFF;
-      --border: #E2E8F0;
+      --border: #FECACA;
       --text: #0F172A;
       --text-muted: #64748B;
-      --text-subtle: #94A3B8;
+      --text-subtle: #991B1B;
       --bento-radius: 18px;
-      --primary: #0F172A;
-      --accent: #E11D48;
+      --primary: #DC2626;
+      --accent: #DC2626;
       --success: #059669;
       --warning: #D97706;
       --danger: #DC2626;
       --info: #0284C7;
       --purple: #7C3AED;
     }
+
     html.dark {
       --bg: #07090E;
       --panel: #0D121F;
@@ -47,12 +51,19 @@
       --text-subtle: #64748B;
       --primary: #F8FAFC;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
     html {
       height: 100%;
       overflow-y: auto;
       overflow-x: hidden;
     }
+
     body {
       font-family: var(--font-sans);
       background: var(--bg);
@@ -90,6 +101,7 @@
       gap: 10px;
       flex-wrap: wrap;
     }
+
     .org-select-box {
       display: flex;
       align-items: center;
@@ -97,8 +109,9 @@
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 6px 14px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+      box-shadow: 0 4px 12px -4px rgba(220, 38, 38, 0.12);
     }
+
     .org-select {
       appearance: none;
       border: none;
@@ -110,13 +123,14 @@
       outline: none;
       padding-right: 18px;
     }
+
     .theme-btn {
       width: 36px;
       height: 36px;
       border-radius: 12px;
       background: var(--panel);
       border: 1px solid var(--border);
-      color: var(--text-muted);
+      color: #DC2626;
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -124,21 +138,28 @@
       font-size: 13px;
       transition: all 0.15s;
     }
+
     .theme-btn:hover {
-      color: var(--text);
-      border-color: var(--text-muted);
+      background: #FEF2F2;
+      color: #B91C1C;
+      border-color: #FCA5A5;
     }
 
-    /* Desktop / Mobile Layout Switcher Pill */
+    /* Desktop / Mobile Layout Switcher Pill (Subtle Light Grey) */
     .layout-switch-box {
       display: inline-flex;
       align-items: center;
-      background: var(--panel);
-      border: 1px solid var(--border);
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
       border-radius: 12px;
-      padding: 2.5px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+      padding: 3px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }
+
+    html.dark .layout-switch-box {
+      background: var(--panel);
+    }
+
     .layout-pill-btn {
       padding: 5px 10px;
       border-radius: 9px;
@@ -146,7 +167,7 @@
       background: transparent;
       font-size: 11px;
       font-weight: 700;
-      color: var(--text-muted);
+      color: #64748B;
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -154,11 +175,21 @@
       transition: all 0.18s;
       white-space: nowrap;
     }
-    .layout-pill-btn.active {
-      background: #0F172A;
-      color: #FFFFFF;
-      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+
+    .layout-pill-btn:hover {
+      color: #0F172A;
     }
+
+    html.dark .layout-pill-btn {
+      color: var(--text-muted);
+    }
+
+    .layout-pill-btn.active {
+      background: #FFFFFF;
+      color: #0F172A;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+    }
+
     html.dark .layout-pill-btn.active {
       background: #F8FAFC;
       color: #0F172A;
@@ -168,13 +199,15 @@
     .date-scrubber-card {
       background: var(--panel);
       border: 1px solid var(--border);
+      border-top: 3px solid #DC2626;
       border-radius: 16px;
       padding: 10px 14px;
       display: flex;
       flex-direction: column;
       gap: 8px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+      box-shadow: 0 8px 24px -10px rgba(220, 38, 38, 0.14);
     }
+
     .scrub-row {
       display: flex;
       align-items: center;
@@ -182,6 +215,7 @@
       gap: 10px;
       flex-wrap: wrap;
     }
+
     .scrub-controls {
       display: flex;
       align-items: center;
@@ -189,13 +223,14 @@
       flex: 1;
       min-width: 240px;
     }
+
     .scrub-arrow-btn {
       width: 32px;
       height: 32px;
       border-radius: 10px;
-      background: var(--bg);
+      background: #FFF5F5;
       border: 1px solid var(--border);
-      color: var(--text);
+      color: #991B1B;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -203,19 +238,27 @@
       cursor: pointer;
       transition: all 0.15s;
     }
-    .scrub-arrow-btn:hover:not(:disabled) {
-      background: #EEF2F6;
-      border-color: var(--text-muted);
+
+    html.dark .scrub-arrow-btn {
+      background: var(--bg);
+      color: var(--text);
     }
+
+    .scrub-arrow-btn:hover:not(:disabled) {
+      background: #FEE2E2;
+      border-color: #FCA5A5;
+    }
+
     .scrub-arrow-btn:disabled {
       opacity: 0.35;
       cursor: not-allowed;
     }
+
     .date-picker-trigger {
       display: flex;
       align-items: center;
       gap: 6px;
-      background: var(--bg);
+      background: #FFF5F5;
       border: 1px solid var(--border);
       padding: 6px 12px;
       border-radius: 10px;
@@ -227,9 +270,15 @@
       position: relative;
       transition: all 0.15s;
     }
-    .date-picker-trigger:hover {
-      border-color: var(--text-muted);
+
+    html.dark .date-picker-trigger {
+      background: var(--bg);
     }
+
+    .date-picker-trigger:hover {
+      border-color: #DC2626;
+    }
+
     .date-hidden-input {
       position: absolute;
       opacity: 0;
@@ -239,28 +288,37 @@
       left: 0;
       cursor: pointer;
     }
+
     .dow-badge {
       font-size: 9.5px;
       font-weight: 800;
       text-transform: uppercase;
-      background: rgba(15, 23, 42, 0.08);
+      background: #FEE2E2;
+      color: #991B1B;
       padding: 2px 6px;
       border-radius: 6px;
       letter-spacing: 0.03em;
     }
+
     html.dark .dow-badge {
       background: rgba(255, 255, 255, 0.12);
+      color: #F8FAFC;
     }
 
     /* Mode Pill Switcher: Day vs MTD */
     .mode-switch-box {
       display: flex;
       align-items: center;
-      background: var(--bg);
+      background: #FEF2F2;
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 2px;
     }
+
+    html.dark .mode-switch-box {
+      background: var(--bg);
+    }
+
     .mode-pill {
       padding: 5px 12px;
       border-radius: 8px;
@@ -268,7 +326,7 @@
       background: transparent;
       font-size: 11.5px;
       font-weight: 700;
-      color: var(--text-muted);
+      color: #7F1D1D;
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -276,15 +334,22 @@
       transition: all 0.15s;
       white-space: nowrap;
     }
-    .mode-pill.active {
-      background: var(--panel);
-      color: var(--text);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+
+    html.dark .mode-pill {
+      color: var(--text-muted);
     }
+
+    .mode-pill.active {
+      background: linear-gradient(135deg, #EA1828 0%, #DC2626 100%);
+      color: #FFFFFF;
+      box-shadow: 0 3px 8px rgba(220, 38, 38, 0.3);
+    }
+
     html.dark .mode-pill.active {
       background: #1E293B;
       color: #FFFFFF;
     }
+
     .date-meta-sub {
       font-size: 10.5px;
       color: var(--text-muted);
@@ -300,6 +365,7 @@
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
     }
+
     .kpi-tile {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -310,26 +376,45 @@
       align-items: center;
       text-align: center;
       cursor: pointer;
-      transition: transform 0.12s, box-shadow 0.12s;
+      box-shadow: 0 6px 18px -8px rgba(220, 38, 38, 0.12);
+      transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
     }
+
     .kpi-tile:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+      transform: translateY(-2px);
+      border-color: #FCA5A5;
+      box-shadow: 0 10px 22px -8px rgba(220, 38, 38, 0.2);
     }
-    .kpi-lbl { font-size: 9.5px; font-weight: 700; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.04em; }
-    .kpi-num { font-family: var(--font-mono); font-size: 17px; font-weight: 800; margin: 2px 0; }
+
+    .kpi-lbl {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .kpi-num {
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 800;
+      margin: 2px 0;
+    }
 
     /* Desktop Mode Extensions for KPIs */
     .shell.mode-desktop .bento-kpi-grid {
       gap: 14px;
     }
+
     .shell.mode-desktop .kpi-tile {
       padding: 18px 14px;
       border-radius: 18px;
     }
+
     .shell.mode-desktop .kpi-lbl {
       font-size: 11px;
     }
+
     .shell.mode-desktop .kpi-num {
       font-size: 26px;
       margin: 4px 0;
@@ -343,7 +428,11 @@
       scrollbar-width: none;
       padding-bottom: 2px;
     }
-    .loc-pills::-webkit-scrollbar { display: none; }
+
+    .loc-pills::-webkit-scrollbar {
+      display: none;
+    }
+
     .loc-pill-btn {
       padding: 6px 12px;
       border-radius: 10px;
@@ -351,21 +440,34 @@
       border: 1px solid var(--border);
       font-size: 11px;
       font-weight: 700;
-      color: var(--text-muted);
+      color: #7F1D1D;
       cursor: pointer;
       white-space: nowrap;
       transition: all 0.15s;
     }
-    .loc-pill-btn.active {
-      background: #0F172A;
-      color: #FFFFFF;
-      border-color: #0F172A;
+
+    html.dark .loc-pill-btn {
+      color: var(--text-muted);
     }
+
+    .loc-pill-btn:hover {
+      background: #FEF2F2;
+      border-color: #FCA5A5;
+    }
+
+    .loc-pill-btn.active {
+      background: linear-gradient(135deg, #EA1828 0%, #DC2626 100%);
+      color: #FFFFFF;
+      border-color: #B91C1C;
+      box-shadow: 0 4px 10px -2px rgba(220, 38, 38, 0.35);
+    }
+
     html.dark .loc-pill-btn.active {
       background: #F8FAFC;
       color: #0F172A;
       border-color: #F8FAFC;
     }
+
     .shell.mode-desktop .loc-pill-btn {
       padding: 8px 16px;
       font-size: 12px;
@@ -378,37 +480,60 @@
       border: 1px solid var(--border);
       border-radius: var(--bento-radius);
       overflow: hidden;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.02);
+      box-shadow: 0 10px 28px -12px rgba(220, 38, 38, 0.14);
     }
+
     .panel-head {
       padding: 12px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       border-bottom: 1px solid var(--border);
+      background: #FFFBFB;
       font-size: 12.5px;
       font-weight: 800;
     }
+
+    html.dark .panel-head {
+      background: transparent;
+    }
+
     .shell.mode-desktop .panel-head {
       padding: 16px 20px;
       font-size: 14px;
     }
+
     .bento-table {
       width: 100%;
       border-collapse: collapse;
       font-size: 12px;
     }
+
     .bento-table th {
       padding: 8px 6px;
       font-size: 10px;
-      font-weight: 700;
-      color: var(--text-subtle);
+      font-weight: 800;
+      color: #991B1B;
       border-bottom: 1px solid var(--border);
       text-align: center;
-      background: rgba(0,0,0,0.01);
+      background: #FEF2F2;
     }
-    .bento-table th:first-child { text-align: left; padding-left: 14px; }
-    .bento-table th:last-child { text-align: right; padding-right: 14px; }
+
+    html.dark .bento-table th {
+      color: var(--text-subtle);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .bento-table th:first-child {
+      text-align: left;
+      padding-left: 14px;
+    }
+
+    .bento-table th:last-child {
+      text-align: right;
+      padding-right: 14px;
+    }
+
     .bento-table td {
       padding: 9px 6px;
       border-bottom: 1px solid var(--border);
@@ -416,33 +541,58 @@
       font-family: var(--font-mono);
       font-weight: 700;
     }
+
     .bento-table td:first-child {
       text-align: left;
       font-family: var(--font-sans);
       font-weight: 600;
       padding-left: 14px;
     }
-    .bento-table td:last-child { text-align: right; padding-right: 14px; font-weight: 500; font-size: 11px; color: var(--text-muted); }
-    
+
+    .bento-table td:last-child {
+      text-align: right;
+      padding-right: 14px;
+      font-weight: 500;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
     .shell.mode-desktop .bento-table th {
       padding: 12px 10px;
       font-size: 11px;
     }
-    .shell.mode-desktop .bento-table th:first-child { padding-left: 20px; }
-    .shell.mode-desktop .bento-table th:last-child { padding-right: 20px; }
+
+    .shell.mode-desktop .bento-table th:first-child {
+      padding-left: 20px;
+    }
+
+    .shell.mode-desktop .bento-table th:last-child {
+      padding-right: 20px;
+    }
+
     .shell.mode-desktop .bento-table td {
       padding: 12px 10px;
       font-size: 13px;
     }
-    .shell.mode-desktop .bento-table td:first-child { padding-left: 20px; font-size: 12.5px; }
-    .shell.mode-desktop .bento-table td:last-child { padding-right: 20px; font-size: 12px; }
+
+    .shell.mode-desktop .bento-table td:first-child {
+      padding-left: 20px;
+      font-size: 12.5px;
+    }
+
+    .shell.mode-desktop .bento-table td:last-child {
+      padding-right: 20px;
+      font-size: 12px;
+    }
 
     .bento-table tbody tr {
       transition: background 0.12s ease;
     }
+
     .bento-table tbody tr:hover {
-      background: rgba(15, 23, 42, 0.035);
+      background: rgba(220, 38, 38, 0.035);
     }
+
     html.dark .bento-table tbody tr:hover {
       background: rgba(255, 255, 255, 0.04);
     }
@@ -454,18 +604,21 @@
       transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
       display: inline-block;
     }
+
     .val-btn:hover {
-      background: #E2E8F0;
-      color: #0F172A;
+      background: #FEE2E2;
+      color: #991B1B;
       transform: scale(1.08);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      box-shadow: 0 2px 6px rgba(220, 38, 38, 0.16);
     }
+
     html.dark .val-btn:hover {
-      background: rgba(255,255,255,0.18);
+      background: rgba(255, 255, 255, 0.18);
       color: #FFFFFF;
       transform: scale(1.08);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
     }
+
     .shell.mode-desktop .val-btn {
       padding: 4px 10px;
     }
@@ -476,10 +629,12 @@
       grid-template-columns: repeat(2, 1fr);
       gap: 10px;
     }
+
     .shell.mode-desktop .mtd-bento-grid {
       grid-template-columns: repeat(4, 1fr);
       gap: 14px;
     }
+
     .mtd-tile {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -489,29 +644,38 @@
       flex-direction: column;
       gap: 6px;
       cursor: pointer;
-      transition: transform 0.12s;
+      box-shadow: 0 8px 20px -10px rgba(220, 38, 38, 0.12);
+      transition: transform 0.12s, border-color 0.12s;
     }
+
     .mtd-tile:hover {
-      transform: translateY(-1px);
+      transform: translateY(-2px);
+      border-color: #FCA5A5;
     }
+
     .mtd-tile-title {
       font-size: 10.5px;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
+
     .mtd-tile-count {
       font-family: var(--font-mono);
       font-size: 22px;
       font-weight: 800;
     }
+
     .mtd-sub-list {
       font-size: 10.5px;
       color: var(--text-muted);
       line-height: 1.4;
       margin-top: 4px;
     }
-    .mtd-sub-list:hover { color: #0284C7; }
+
+    .mtd-sub-list:hover {
+      color: #0284C7;
+    }
 
     /* Slide-Over Drawer for Multi-Level Drilldown */
     .drawer-overlay {
@@ -524,7 +688,12 @@
       pointer-events: none;
       transition: opacity 0.25s;
     }
-    .drawer-overlay.active { opacity: 1; pointer-events: auto; }
+
+    .drawer-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
     .side-drawer {
       position: fixed;
       top: 0;
@@ -534,18 +703,23 @@
       max-width: 480px;
       background: var(--panel);
       border-left: 1px solid var(--border);
-      box-shadow: -8px 0 30px rgba(0,0,0,0.15);
+      box-shadow: -8px 0 30px rgba(0, 0, 0, 0.15);
       z-index: 101;
       display: flex;
       flex-direction: column;
       transform: translateX(100%);
       transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), max-width 0.2s;
     }
-    .shell.mode-desktop ~ .side-drawer,
+
+    .shell.mode-desktop~.side-drawer,
     .side-drawer.drawer-desktop {
       max-width: 580px;
     }
-    .side-drawer.active { transform: translateX(0); }
+
+    .side-drawer.active {
+      transform: translateX(0);
+    }
+
     .drawer-header {
       padding: 14px 18px;
       border-bottom: 1px solid var(--border);
@@ -557,12 +731,14 @@
       top: 0;
       z-index: 10;
     }
+
     .drawer-header-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
     }
+
     .drawer-body {
       padding: 16px 18px 48px;
       overflow-y: auto;
@@ -580,7 +756,11 @@
       font-weight: 600;
       color: var(--text-muted);
     }
-    .drawer-breadcrumbs::-webkit-scrollbar { display: none; }
+
+    .drawer-breadcrumbs::-webkit-scrollbar {
+      display: none;
+    }
+
     .crumb-item {
       cursor: pointer;
       display: flex;
@@ -589,9 +769,21 @@
       white-space: nowrap;
       transition: color 0.12s;
     }
-    .crumb-item:hover { color: var(--text); }
-    .crumb-item.active { color: var(--text); font-weight: 800; cursor: default; }
-    .crumb-sep { opacity: 0.4; font-size: 9px; }
+
+    .crumb-item:hover {
+      color: var(--text);
+    }
+
+    .crumb-item.active {
+      color: var(--text);
+      font-weight: 800;
+      cursor: default;
+    }
+
+    .crumb-sep {
+      opacity: 0.4;
+      font-size: 9px;
+    }
 
     /* Search filter box */
     .drawer-search-box {
@@ -604,6 +796,7 @@
       padding: 6px 10px;
       margin-bottom: 12px;
     }
+
     .drawer-search-input {
       border: none;
       background: transparent;
@@ -626,6 +819,7 @@
       transition: all 0.12s;
       background: var(--panel);
     }
+
     .candidate-card:hover {
       border-color: #0284C7;
       background: rgba(2, 132, 199, 0.02);
@@ -639,6 +833,7 @@
       gap: 7px;
       margin: 14px 0 18px;
     }
+
     .dow-header-cell {
       text-align: center;
       font-size: 11.5px;
@@ -648,6 +843,7 @@
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }
+
     .ledger-day-cell {
       min-height: 52px;
       padding: 4px 2px;
@@ -664,15 +860,18 @@
       position: relative;
       transition: all 0.15s;
     }
+
     .ledger-day-cell:hover {
       transform: scale(1.08);
       z-index: 5;
-      box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
       border-color: #0F172A;
     }
+
     html.dark .ledger-day-cell:hover {
       border-color: #FFFFFF;
     }
+
     .day-num-micro {
       font-size: 10px;
       font-weight: 700;
@@ -692,12 +891,14 @@
       gap: 12px;
       margin-bottom: 12px;
     }
+
     .punch-bento-2x2 {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 8px;
       margin-bottom: 12px;
     }
+
     .punch-tile {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -707,6 +908,7 @@
       flex-direction: column;
       gap: 2px;
     }
+
     .punch-tile-lbl {
       font-size: 9.5px;
       font-weight: 700;
@@ -714,12 +916,14 @@
       color: var(--text-muted);
       letter-spacing: 0.03em;
     }
+
     .punch-tile-val {
       font-family: var(--font-mono);
       font-size: 15px;
       font-weight: 800;
       color: var(--text);
     }
+
     .punch-tile-sub {
       font-size: 9.5px;
       color: var(--text-muted);
@@ -734,6 +938,7 @@
       background: var(--panel);
       margin-bottom: 14px;
     }
+
     .detail-row-item {
       padding: 10px 14px;
       border-bottom: 1px solid var(--border);
@@ -742,13 +947,16 @@
       align-items: center;
       font-size: 11.5px;
     }
+
     .detail-row-item:last-child {
       border-bottom: none;
     }
+
     .detail-key {
       color: var(--text-muted);
       font-weight: 600;
     }
+
     .detail-val {
       font-family: var(--font-mono);
       font-weight: 700;
@@ -756,28 +964,23 @@
     }
   </style>
 </head>
+
 <body>
 
   <div class="shell" id="appShell">
-    
-    <!-- Top Nav: Brand Switcher, Layout Toggle, Day Indicator & Theme -->
-    <div class="exec-nav">
-      <div class="org-select-box">
-        <select id="bentoOrgSelect" class="org-select" onchange="onOrgChange(this.value)">
-          <option value="yashhonda">Yash Honda</option>
-          <option value="hairport">Hairport</option>
-        </select>
-        <i class="fa-solid fa-chevron-down" style="font-size:10px; color:var(--text-muted); margin-left:-12px; pointer-events:none;"></i>
-      </div>
 
+    <!-- Top Nav: Layout Toggle -->
+    <div class="exec-nav" style="justify-content: flex-end;">
       <div style="display:flex; align-items:center; gap:8px;">
         <!-- Desktop vs Mobile Layout Switcher (Requested by User) -->
         <div class="layout-switch-box">
-          <button class="layout-pill-btn active" id="btnLayoutMobile" onclick="setLayout('mobile')" title="Switch to Mobile View">
+          <button class="layout-pill-btn active" id="btnLayoutMobile" onclick="setLayout('mobile')"
+            title="Switch to Mobile View">
             <i class="fa-solid fa-mobile-screen"></i>
             <span>Mobile</span>
           </button>
-          <button class="layout-pill-btn" id="btnLayoutDesktop" onclick="setLayout('desktop')" title="Switch to Desktop Wide View">
+          <button class="layout-pill-btn" id="btnLayoutDesktop" onclick="setLayout('desktop')"
+            title="Switch to Desktop Wide View">
             <i class="fa-solid fa-desktop"></i>
             <span>Desktop</span>
           </button>
@@ -793,12 +996,13 @@
           <button class="scrub-arrow-btn" onclick="scrubDate(-1)" title="Previous Day">
             <i class="fa-solid fa-chevron-left"></i>
           </button>
-          
+
           <div class="date-picker-trigger" title="Tap to select specific date">
             <i class="fa-regular fa-calendar" style="color:var(--text-muted); font-size:11px;"></i>
-            <span id="displayDateLabel" style="font-family:var(--font-mono);">27 Oct 2026</span>
+            <span id="displayDateLabel" style="font-family:var(--font-mono);">27 October 2026</span>
             <span class="dow-badge" id="displayDowBadge">TUE</span>
-            <input type="date" id="dateInputHidden" class="date-hidden-input" onchange="onDatePicked(this.value)" min="2026-10-01" max="2026-10-31" value="2026-10-27" />
+            <input type="date" id="dateInputHidden" class="date-hidden-input" onchange="onDatePicked(this.value)"
+              min="2026-10-01" max="2026-10-31" value="2026-10-27" />
           </div>
 
           <button class="scrub-arrow-btn" id="nextDateBtn" onclick="scrubDate(1)" title="Next Day">
@@ -817,12 +1021,6 @@
           </button>
         </div>
       </div>
-
-      <!-- Context Sub-Indicator -->
-      <div class="date-meta-sub">
-        <span id="metaSubPeriod">Realtime Daily Biometric Logs</span>
-        <span id="metaSubStatus" style="font-family:var(--font-mono); font-weight:700; color:var(--success);">LIVE PUNCHES</span>
-      </div>
     </div>
 
     <!-- 4-KPI CEO View Glance (Clickable for Level 1 Drilldown) -->
@@ -832,17 +1030,20 @@
         <span class="kpi-num" id="kpiTotal">0</span>
         <span style="font-size:9.5px; color:var(--text-subtle);" id="kpiSubTotal"></span>
       </div>
-      <div class="kpi-tile" style="border-color:rgba(16, 185, 129, 0.3);" title="Present" onclick="openDrillFromKpi('present')">
+      <div class="kpi-tile" style="border-color:rgba(16, 185, 129, 0.3);" title="Present"
+        onclick="openDrillFromKpi('present')">
         <span class="kpi-lbl" style="color:#059669;" id="kpiLblPresent">Present</span>
         <span class="kpi-num" style="color:#059669;" id="kpiPresent">0.0%</span>
         <span style="font-size:9.5px; color:#059669;" id="kpiPresentCount">0 Staff</span>
       </div>
-      <div class="kpi-tile" style="border-color:rgba(239, 68, 68, 0.3);" title="Absent" onclick="openDrillFromKpi('absents')">
+      <div class="kpi-tile" style="border-color:rgba(239, 68, 68, 0.3);" title="Absent"
+        onclick="openDrillFromKpi('absents')">
         <span class="kpi-lbl" style="color:#DC2626;" id="kpiLblAbsent">Absent</span>
         <span class="kpi-num" style="color:#DC2626;" id="kpiAbsent">0</span>
         <span style="font-size:9.5px; color:#DC2626;" id="kpiAbsentPct">0.0%</span>
       </div>
-      <div class="kpi-tile" style="border-color:rgba(245, 158, 11, 0.3);" title="Late" onclick="openDrillFromKpi('lates')">
+      <div class="kpi-tile" style="border-color:rgba(245, 158, 11, 0.3);" title="Late"
+        onclick="openDrillFromKpi('lates')">
         <span class="kpi-lbl" style="color:#D97706;" id="kpiLblLate">Lates</span>
         <span class="kpi-num" style="color:#D97706;" id="kpiLate">0</span>
         <span style="font-size:9.5px; color:#D97706;" id="kpiSubLate"></span>
@@ -857,8 +1058,9 @@
     <!-- Core Breakdown Matrix Panel -->
     <div class="bento-panel">
       <div class="panel-head">
-        <span id="panelTitle">Location Breakdown</span>
-        <span style="font-size:11px; font-weight:600; color:var(--text-muted);" id="panelLocIndicator">All Locations</span>
+        <span id="panelTitle">MTD Location Performance Matrix</span>
+        <span style="font-size:11px; font-weight:600; color:var(--text-muted);" id="panelLocIndicator">All
+          Locations</span>
       </div>
 
       <table class="bento-table">
@@ -868,9 +1070,9 @@
     </div>
 
     <!-- 2-Col / 4-Col MTD Hotspots Bento -->
-    <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted); margin-top:2px; display:flex; justify-content:space-between; align-items:center;">
+    <div
+      style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted); margin-top:2px; display:flex; justify-content:space-between; align-items:center;">
       <span>MTD Exceptions</span>
-      <span style="font-size:10px; color:#0284C7; font-weight:700; cursor:pointer;" onclick="setViewMode('mtd')">All MTD &rarr;</span>
     </div>
     <div class="mtd-bento-grid">
       <div class="mtd-tile" title="Top Latecomers" onclick="openMtdDrill('TOP LATE COMERS MTD', 'lates')">
@@ -900,7 +1102,7 @@
   <!-- Multi-Level Drilldown Slide-Over Drawer -->
   <div id="drawerOverlay" class="drawer-overlay" onclick="closeDrawer()"></div>
   <div id="sideDrawer" class="side-drawer">
-    
+
     <!-- Drawer Header with Multi-Level Breadcrumbs -->
     <div class="drawer-header">
       <div class="drawer-header-top">
@@ -1018,7 +1220,7 @@
       const modeTag = document.getElementById('headerModeTag');
       if (modeTag) modeTag.innerText = (mode === 'day') ? 'DAY VIEW' : 'MTD VIEW';
 
-      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
       const d = currentDate.getDate();
       const mStr = monthNames[currentDate.getMonth()];
       const yr = currentDate.getFullYear();
@@ -1027,15 +1229,11 @@
       if (mode === 'mtd') {
         scrubber.style.opacity = '0.5';
         scrubber.style.pointerEvents = 'none';
-        document.getElementById('metaSubPeriod').innerText = `MTD Cumulative (1 - ${d} ${mStr} ${yr})`;
-        document.getElementById('metaSubStatus').innerText = 'AGGREGATED';
         document.getElementById('panelTitle').innerText = 'MTD Location Performance Matrix';
       } else {
         scrubber.style.opacity = '1';
         scrubber.style.pointerEvents = 'auto';
-        document.getElementById('metaSubPeriod').innerText = 'Ingested Daily Biometric Logs';
-        document.getElementById('metaSubStatus').innerText = 'INGESTED DATA';
-        document.getElementById('panelTitle').innerText = 'Daily Location Statistics Matrix';
+        document.getElementById('panelTitle').innerText = 'MTD Location Performance Matrix';
       }
 
       updateDateDisplay();
@@ -1068,7 +1266,7 @@
     function updateDateDisplay() {
       const d = currentDate.getDate();
       const yr = currentDate.getFullYear();
-      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
       const dowNames = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
       const mStr = monthNames[currentDate.getMonth()];
       const dowStr = dowNames[currentDate.getDay()];
@@ -1081,7 +1279,7 @@
         document.getElementById('displayDowBadge').innerText = `MTD`;
       }
 
-      const iso = `${yr}-${String(currentDate.getMonth()+1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const iso = `${yr}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       document.getElementById('dateInputHidden').value = iso;
     }
 
@@ -1199,8 +1397,8 @@
 
       if (locationFilter === 'all') {
         let th = `<tr><th style="min-width:130px; text-align:left; padding:10px 12px;" title="Attendance metric category">Metric</th>`;
-        locs.forEach(l => { 
-          th += `<th style="text-align:center; vertical-align:middle; min-width:105px; max-width:130px; padding:8px 6px; line-height:1.25; white-space:normal; word-wrap:break-word; font-size:11px; font-weight:700;" title="${l.name} facility">${l.name}</th>`; 
+        locs.forEach(l => {
+          th += `<th style="text-align:center; vertical-align:middle; min-width:105px; max-width:130px; padding:8px 6px; line-height:1.25; white-space:normal; word-wrap:break-word; font-size:11px; font-weight:700;" title="${l.name} facility">${l.name}</th>`;
         });
         th += `<th style="text-align:center; min-width:55px; padding:8px 6px;" title="All facilities consolidated total">Total</th><th style="text-align:center; min-width:60px; padding:8px 6px;" title="Proportionate percentage rate">% Rate</th></tr>`;
         thead.innerHTML = th;
@@ -1291,7 +1489,7 @@
       if (count === 0) return;
       const org = window.CEO_ORGS[brand];
       const locName = (locId === 'all') ? 'All Locations' : (org.locations.find(l => l.id === locId)?.name || locId);
-      
+
       drillStack.level = 1;
       drillStack.level1 = { metric, locId, locName, count, isMtd: (viewMode === 'mtd') };
 
@@ -1352,7 +1550,7 @@
     function renderLevel1Candidates() {
       drillStack.level = 1;
       const { metric, locName, count, isMtd, rawList } = drillStack.level1;
-      
+
       const list = getCandidatePool(metric, drillStack.level1.locId, count, rawList);
 
       document.getElementById('drawerTitle').innerText = `${metric}`;
@@ -1415,7 +1613,7 @@
           localStorage.removeItem('yash_ceo_terminated_2026-10');
           localStorage.setItem('yash_term_mock_purged_v2', '1');
         }
-      } catch (e) {}
+      } catch (e) { }
     })();
 
     function getCeoMonthKey() {
@@ -1433,7 +1631,7 @@
         try {
           const parsed = JSON.parse(raw);
           return Array.isArray(parsed) ? parsed : Array.from(parsed);
-        } catch (e) {}
+        } catch (e) { }
       }
       return [];
     }
@@ -1458,9 +1656,9 @@
       }
       localStorage.setItem(storeKey, JSON.stringify(list));
       localStorage.setItem(parentStoreKey, JSON.stringify(list));
-      
+
       renderLevel2Ledger();
-      
+
       const org = window.CEO_ORGS[brand];
       if (org && org.dailyStats && org.dailyStats.terminated) {
         org.dailyStats.terminated.sum = list.length;
@@ -1513,7 +1711,7 @@
         <div class="dow-header-cell">Sa</div>
       `;
 
-      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
       const fullMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
       const curMShort = monthNames[currentDate.getMonth()].toUpperCase();
       const curMFull = fullMonths[currentDate.getMonth()];
@@ -1643,7 +1841,7 @@
       drillStack.level = 3;
       const { day, emp } = drillStack.level3;
       const l1 = drillStack.level1;
-      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
       const fullMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
       const curMShort = monthNames[currentDate.getMonth()];
       const curMFull = fullMonths[currentDate.getMonth()];
@@ -1661,13 +1859,13 @@
       `;
 
       const statusBg = (day.code === '—' || day.code === 'WO' || day.code === 'swo') ? 'rgba(100, 116, 139, 0.1)' :
-                       (day.code.startsWith('LT')) ? 'rgba(245, 158, 11, 0.12)' :
-                       (day.code.startsWith('EO') || day.code.startsWith('EG')) ? 'rgba(124, 58, 237, 0.12)' :
-                       (day.code === 'A' || day.code === 'T') ? 'rgba(239, 68, 68, 0.12)' : 'rgba(16, 185, 129, 0.12)';
+        (day.code.startsWith('LT')) ? 'rgba(245, 158, 11, 0.12)' :
+          (day.code.startsWith('EO') || day.code.startsWith('EG')) ? 'rgba(124, 58, 237, 0.12)' :
+            (day.code === 'A' || day.code === 'T') ? 'rgba(239, 68, 68, 0.12)' : 'rgba(16, 185, 129, 0.12)';
       const statusFg = (day.code === '—' || day.code === 'WO' || day.code === 'swo') ? 'var(--text-muted)' :
-                       (day.code.startsWith('LT')) ? '#D97706' :
-                       (day.code.startsWith('EO') || day.code.startsWith('EG')) ? '#7C3AED' :
-                       (day.code === 'A' || day.code === 'T') ? '#DC2626' : '#059669';
+        (day.code.startsWith('LT')) ? '#D97706' :
+          (day.code.startsWith('EO') || day.code.startsWith('EG')) ? '#7C3AED' :
+            (day.code === 'A' || day.code === 'T') ? '#DC2626' : '#059669';
 
       const bodyHtml = `
         <!-- Hero Punch Banner -->
@@ -1820,7 +2018,7 @@
       try {
         localStorage.setItem('yash_dark_mode', isDark ? 'dark' : 'light');
         window.parent?.postMessage({ type: 'THEME_CHANGE', isDarkMode: isDark }, '*');
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // Sync theme from parent window or storage
@@ -1851,4 +2049,5 @@
     init();
   </script>
 </body>
+
 </html>

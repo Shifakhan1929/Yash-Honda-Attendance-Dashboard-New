@@ -4,6 +4,14 @@
       --font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       --font-mono: 'JetBrains Mono', 'Geist Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
       --font-serif: 'Instrument Serif', Georgia, serif;
+      --brand-red: #DC2626;
+      --brand-red-bright: #EA1828;
+      --brand-red-dark: #B91C1C;
+      --brand-red-soft: #FEF2F2;
+      --brand-red-border: #FECACA;
+      --surface-white: #FFFFFF;
+      --surface-subtle: #F8FAFC;
+      --border-subtle: #E2E8F0;
     }
 
     html,
@@ -322,13 +330,12 @@
       z-index: 0;
       pointer-events: none;
       background:
-        radial-gradient(circle at 10% 8%, rgba(228, 5, 33, 0.05), transparent 45%),
-        radial-gradient(circle at 92% 14%, rgba(14, 165, 233, 0.06), transparent 50%),
-        radial-gradient(circle at 75% 88%, rgba(245, 158, 11, 0.05), transparent 45%),
-        linear-gradient(180deg, #FCFDFE 0%, #F2F5FA 55%, #EDF1F7 100%);
+        radial-gradient(circle at 12% 8%, rgba(220, 38, 38, 0.045), transparent 45%),
+        radial-gradient(circle at 88% 12%, rgba(220, 38, 38, 0.03), transparent 48%),
+        linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 55%, #F1F5F9 100%);
     }
 
-    /* Layer 2: Floating Aurora Spheres */
+    /* Layer 2: Floating Aurora Spheres (Subtle Red & White) */
     .aurora-sphere {
       position: fixed;
       border-radius: 9999px;
@@ -343,7 +350,7 @@
       height: 520px;
       top: -140px;
       left: -100px;
-      background: radial-gradient(circle, rgba(228, 5, 33, 0.13) 0%, rgba(228, 5, 33, 0) 70%);
+      background: radial-gradient(circle, rgba(220, 38, 38, 0.09) 0%, rgba(220, 38, 38, 0) 70%);
       animation: auroraDrift1 22s ease-in-out infinite alternate;
     }
 
@@ -352,7 +359,7 @@
       height: 580px;
       top: 12%;
       right: -160px;
-      background: radial-gradient(circle, rgba(14, 165, 233, 0.13) 0%, rgba(14, 165, 233, 0) 70%);
+      background: radial-gradient(circle, rgba(239, 68, 68, 0.06) 0%, rgba(239, 68, 68, 0) 70%);
       animation: auroraDrift2 26s ease-in-out infinite alternate;
     }
 
@@ -361,7 +368,7 @@
       height: 540px;
       bottom: -130px;
       left: 32%;
-      background: radial-gradient(circle, rgba(245, 158, 11, 0.10) 0%, rgba(16, 185, 129, 0.07) 70%);
+      background: radial-gradient(circle, rgba(220, 38, 38, 0.05) 0%, rgba(248, 250, 252, 0.02) 70%);
       animation: auroraDrift3 24s ease-in-out infinite alternate;
     }
 
@@ -1253,12 +1260,13 @@
       width: 100vw !important;
       height: 100vh !important;
       z-index: 9999999 !important;
-      background-color: #020617 !important;
+      background-color: #f8fafc !important;
+      background: radial-gradient(120% 90% at 50% 0%, #ffffff 0%, #fff1f2 35%, #f8fafc 100%) !important;
       display: flex !important;
       flex-direction: column !important;
       align-items: center !important;
       justify-content: center !important;
-      padding: 1rem !important;
+      padding: 1.5rem !important;
       overflow-y: auto !important;
       box-sizing: border-box !important;
     }
@@ -1738,23 +1746,42 @@ button:not(:disabled) {
   cursor: pointer;
 }
 
-button:focus-visible {
-  outline: 2px solid #6366f1;
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #DC2626;
   outline-offset: 2px;
 }
 
-/* Light Theme: prevent washed-out buttons */
+/* Honda Red & White System Tokens */
+.yh-active-pill {
+  background: linear-gradient(135deg, #EA1828 0%, #DC2626 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 12px -2px rgba(220, 38, 38, 0.35) !important;
+}
+
+.yh-btn-primary {
+  background: linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 16px -4px rgba(220, 38, 38, 0.35) !important;
+}
+.yh-btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+/* Light Theme: prevent washed-out buttons with refined Red & White hover */
 html.light button[class*="bg-white"],
 html.light button[class*="bg-slate-50"],
 html.light button[class*="bg-slate-100"] {
-  border-color: rgba(148, 163, 184, 0.45) !important;
+  border-color: rgba(203, 213, 225, 0.85) !important;
 }
 
 html.light button[class*="bg-white"]:hover,
 html.light button[class*="bg-slate-50"]:hover,
 html.light button[class*="bg-slate-100"]:hover {
-  border-color: rgba(99, 102, 241, 0.5) !important;
-  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.12) !important;
+  border-color: rgba(220, 38, 38, 0.45) !important;
+  box-shadow: 0 2px 8px -2px rgba(220, 38, 38, 0.12) !important;
 }
 
 /* Dark Theme: ensure crisp delineation against deep dark background */
@@ -1770,4 +1797,204 @@ html.dark button[class*="dark:bg-white/10"]:hover {
   border-color: rgba(255, 255, 255, 0.32) !important;
   box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.4) !important;
 }
+
+/* ================= 13. ADMIN PANEL RED & WHITE CARD SYSTEM ================= */
+/* Converts Admin Setup tab cards, panels, and primary actions to Honda Red & White
+   while strictly preserving attendance status badge colors (Present/Absent/HD/WO/Leave). */
+html.light #module-admin-panel :is(section, div)[class*="rounded-2xl"][class*="bg-white"],
+html.light #module-admin-panel :is(section, div)[class*="rounded-3xl"][class*="bg-white"],
+html.light #module-admin-panel :is(section, div)[class*="rounded-2xl"][class*="ring-1"] {
+  background-color: #FFFFFF !important;
+  border-color: #FECACA !important;
+  --tw-ring-color: #FECACA !important;
+  box-shadow: 0 8px 24px -12px rgba(220, 38, 38, 0.14) !important;
+}
+
+html.light #module-admin-panel :is(div, section)[class*="rounded-2xl"][class*="bg-indigo-50"],
+html.light #module-admin-panel :is(div, section)[class*="rounded-2xl"][class*="bg-blue-50"],
+html.light #module-admin-panel :is(div, section)[class*="rounded-2xl"][class*="bg-cyan-50"],
+html.light #module-admin-panel :is(div, section)[class*="rounded-2xl"][class*="bg-slate-50"] {
+  background-color: #FFF5F5 !important;
+  border-color: #FECACA !important;
+}
+
+/* Admin Panel Primary Action Buttons -> Honda Red */
+html.light #module-admin-panel button[class*="bg-slate-950"],
+html.light #module-admin-panel button[class*="bg-slate-900"],
+html.light #module-admin-panel button[class*="bg-indigo-600"],
+html.light #module-admin-panel button[class*="bg-blue-600"],
+html.light #module-admin-panel button[class*="from-indigo-"],
+html.light #module-admin-panel button[class*="from-blue-"],
+html.light #module-admin-panel button[class*="from-cyan-"] {
+  background: linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%) !important;
+  color: #FFFFFF !important;
+  border-color: #B91C1C !important;
+  box-shadow: 0 6px 16px -4px rgba(220, 38, 38, 0.35) !important;
+}
+
+/* Admin Panel Header Icon Badges -> Honda Red & White */
+html.light #module-admin-panel div[class*="rounded-2xl"][class*="from-cyan-"],
+html.light #module-admin-panel div[class*="rounded-2xl"][class*="from-indigo-"],
+html.light #module-admin-panel div[class*="rounded-2xl"][class*="from-blue-"],
+html.light #module-admin-panel div[class*="rounded-xl"][class*="from-indigo-"],
+html.light #module-admin-panel div[class*="rounded-xl"][class*="from-blue-"] {
+  background: linear-gradient(135deg, #EA1828 0%, #DC2626 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 14px -3px rgba(220, 38, 38, 0.3) !important;
+}
+
+/* Admin Panel Table Headers inside cards -> Subtle Red & White */
+html.light #module-admin-panel table thead tr {
+  background-color: #FEF2F2 !important;
+  border-bottom-color: #FECACA !important;
+}
+
+html.light #module-admin-panel table thead th {
+  color: #991B1B !important;
+}
+
+/* ================= MOBILE & TABLET RESPONSIVE POLISH (320px - 1024px) ================= */
+html,
+body,
+#root {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+.aurora-sphere {
+  max-width: 100vw;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Ensure table containers always scroll smoothly inside their own bounds */
+.overflow-x-auto,
+.muster-scroll-container,
+#muster-table-container {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 767px) {
+  /* Prevent oversized headings and tighten mobile container padding */
+  #module-admin-panel h1,
+  #module-operational h1,
+  #module-master-biometric h1 {
+    font-size: 1rem !important;
+    line-height: 1.3 !important;
+  }
+
+  /* Ensure all fixed modal overlays fit within the mobile viewport with independent scroll */
+  .fixed.inset-0[class*="z-"] {
+    padding: 0.5rem !important;
+  }
+
+  .fixed.inset-0[class*="z-"] > div:not(.fixed):not([aria-hidden="true"]) {
+    max-width: calc(100vw - 1rem) !important;
+    max-height: 92dvh !important;
+  }
+
+  /* Comfortable touch targets for mobile buttons, inputs, and selects (excluding dense matrix cells) */
+  #module-admin-panel button:not(.compact-chip),
+  #module-admin-panel input:not([type="checkbox"]):not([type="radio"]),
+  #module-admin-panel select,
+  .fixed.inset-0 button:not(.compact-chip),
+  .fixed.inset-0 input:not([type="checkbox"]):not([type="radio"]),
+  .fixed.inset-0 select {
+    min-height: 36px;
+  }
+
+  /* Prevent mobile input auto-zoom on iOS/Android while keeping crisp readability */
+  input[type="text"],
+  input[type="tel"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="date"],
+  input[type="time"],
+  select,
+  textarea {
+    font-size: max(13px, 0.82rem);
+  }
+}
+
+@media (max-width: 414px) {
+  /* Extra compact spacing for 320px - 414px viewports */
+  .m-exec-table {
+    min-width: 320px;
+    font-size: 10.5px;
+  }
+
+  .m-exec-table th,
+  .m-exec-table td {
+    padding: 7px 4px;
+  }
+}
+
+@media (min-width: 1024px) {
+  #admin-setup-cards-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
+/* ================= MOBILE PREVIEW HARDENING (< 768px) ================= */
+html,
+body {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+@media (max-width: 767px) {
+  /* Prevent Muster Matrix 525px sticky left columns from blocking mobile horizontal scroll */
+  #module-operational table th.sticky:nth-child(1),
+  #module-operational table td.sticky:nth-child(1),
+  #module-operational table th.sticky:nth-child(2),
+  #module-operational table td.sticky:nth-child(2),
+  #module-operational table th.sticky:nth-child(4),
+  #module-operational table td.sticky:nth-child(4),
+  #module-operational table th.sticky:nth-child(5),
+  #module-operational table td.sticky:nth-child(5) {
+    position: static !important;
+    left: auto !important;
+    z-index: auto !important;
+  }
+
+  #module-operational table th.sticky:nth-child(3),
+  #module-operational table td.sticky:nth-child(3) {
+    left: 0 !important;
+    width: 145px !important;
+    min-width: 145px !important;
+    max-width: 145px !important;
+    box-shadow: 3px 0 8px -2px rgba(15, 23, 42, 0.12);
+  }
+
+  /* Keep Executive Summary daily columns scrollable on narrow mobile screens */
+  #module-executive .h-sync-scroll th.sticky.left-0,
+  #module-executive .h-sync-scroll td.sticky.left-0 {
+    width: 132px !important;
+    min-width: 132px !important;
+    max-width: 132px !important;
+  }
+
+  #module-executive .h-sync-scroll th.sticky[class*="right-"],
+  #module-executive .h-sync-scroll td.sticky[class*="right-"] {
+    position: static !important;
+    right: auto !important;
+  }
+
+  /* Prevent Admin Panel panes from causing horizontal page overflow */
+  #module-admin-panel {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+}
+
+
 

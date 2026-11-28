@@ -9,46 +9,63 @@ import { MONTHS, CURRENT_YEAR } from '../utils/constants';
 import { getEmployeeDayBiometric } from '../utils/attendanceCalculations';
 
 export default function EmployeePortalPage() {
-  const { allRosterEmployees, selectedMonthIdx, switchMonth, switchView, currentActiveDay } = useOrgStore();
-  const { currentUser } = useAuth();
+  const {
+    allRosterEmployees,
+    selectedMonthIdx,
+    switchMonth,
+    currentActiveDay,
+    currentOrgKey,
+    leaves,
+    leavesLoading,
+    reloadLeaves,
+    applyLeave,
+    portalPreviewEmp
+  } = useOrgStore();
+  const { currentUser, isEmployee, logout } = useAuth();
   const { rules } = useRules();
   const { openModal } = useModal();
 
   const [activeEssScreen, setActiveEssScreen] = useState('today'); // 'today' | 'report'
-  const [essDisplayMode, setEssDisplayMode] = useState('calendar'); // 'calendar' | 'table'
-  const [selectedEmpKey, setSelectedEmpKey] = useState(null);
-  const [isSwitchModalOpen, setIsSwitchModalOpen] = useState(false);
-  const [staffSearchQuery, setStaffSearchQuery] = useState('');
+  const [essDisplayMode, setEssDisplayMode] = useState('table'); // 'table' | 'leaves'
 
-  // Determine active employee record (supports demo accounts, Priya Verma, and roster lookup)
+  // Leave Management State
+  const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
+  const [leaveSubmitting, setLeaveSubmitting] = useState(false);
+  const [leaveError, setLeaveError] = useState('');
+  const [leaveSuccess, setLeaveSuccess] = useState('');
+  const [leaveForm, setLeaveForm] = useState({
+    leaveType: 'Casual Leave',
+    fromDate: '',
+    toDate: '',
+    durationType: 'FULL_DAY',
+    halfDaySession: 'FIRST_HALF',
+    reason: ''
+  });
+
+  // Determine active employee record strictly scoped to authenticated user or Admin preview selection
   const currentEmp = useMemo(() => {
     if (!allRosterEmployees || allRosterEmployees.length === 0) return null;
-    if (selectedEmpKey) {
-      const match = allRosterEmployees.find(e =>
-        String(e.punc) === String(selectedEmpKey) ||
-        String(e.sl) === String(selectedEmpKey) ||
-        (e.name && e.name.toLowerCase() === selectedEmpKey.toLowerCase())
-      );
-      if (match) return match;
-    }
+    const targetIdentity = (!isEmployee && portalPreviewEmp) ? portalPreviewEmp : currentUser;
     const matchUser = allRosterEmployees.find(e =>
-      (currentUser?.punch && String(e.punc) === String(currentUser.punch)) ||
-      (e.name && currentUser?.name && e.name.toLowerCase() === currentUser.name.toLowerCase())
+      (targetIdentity?.punch && String(e.punc) === String(targetIdentity.punch)) ||
+      (targetIdentity?.empKey && (String(e.empKey) === String(targetIdentity.empKey) || String(e.punc) === String(targetIdentity.empKey) || String(e.id) === String(targetIdentity.empKey))) ||
+      (e.name && targetIdentity?.name && e.name.toLowerCase() === targetIdentity.name.toLowerCase())
     );
-    const base = matchUser || allRosterEmployees[0];
+    const base = matchUser || (!isEmployee ? allRosterEmployees[0] : null);
 
-    // Harmonize with authenticated session info (e.g. Priya Verma demo account)
-    if (base && (currentUser?.role === 'Employee' || (currentUser?.punch && String(currentUser.punch) === String(base.punc)))) {
+    if (base) {
       return {
         ...base,
-        name: currentUser.name || base.name,
-        loc: currentUser.location || base.loc || 'Main Branch',
-        desig: currentUser.desig || base.desig || 'Staff',
-        dept: currentUser.dept || base.dept || 'Operations'
+        name: base.name || targetIdentity?.name || 'Employee',
+        punc: base.punc || targetIdentity?.punch || base.sl || '—',
+        loc: base.loc || targetIdentity?.location || targetIdentity?.loc || 'Main Branch',
+        desig: base.desig || targetIdentity?.desig || 'Staff',
+        dept: base._deptName || base.dept || targetIdentity?.dept || 'Workshop',
+        days: { ...(base.days || {}) }
       };
     }
-    return base;
-  }, [allRosterEmployees, currentUser, selectedEmpKey]);
+    return null;
+  }, [allRosterEmployees, currentUser, isEmployee, portalPreviewEmp]);
 
   const curMonth = MONTHS[selectedMonthIdx] || { name: 'November', short: 'Nov', year: CURRENT_YEAR, days: 30 };
   const daysInMonth = curMonth.days || 30;
@@ -68,7 +85,7 @@ export default function EmployeePortalPage() {
   }, [targetYear, selectedMonthIdx, daysInMonth]);
 
   // Today biometric details
-  const todayDayNum = currentActiveDay || 25;
+  const todayDayNum = currentActiveDay || 26;
   const isTodaySun = sundays.includes(todayDayNum);
   const todayBio = useMemo(() => {
     return getEmployeeDayBiometric(currentEmp, todayDayNum, rules, isTodaySun);
@@ -79,40 +96,44 @@ export default function EmployeePortalPage() {
 
   // Dynamic status-based background and theme colors matching reference UI
   const todayTheme = useMemo(() => {
-    if (/LT|LATE/.test(todayStatus) || (todayBio.lateMin > 0)) {
+    if (/^P\b|PRESENT/.test(todayStatus)) {
+      return {
+        style: {
+          background: 'radial-gradient(ellipse at 30% 20%, #10b981 0%, #059669 45%, #047857 100%)'
+        },
+        badgeColorHex: '#047857',
+        statusText: 'PRESENT',
+        titleText: "You're right on schedule",
+        subtitleText: 'Your attendance is marked for today'
+      };
+    } else if (/LT|LATE/.test(todayStatus) || (todayBio.lateMin > 0)) {
       return {
         style: {
           background: 'radial-gradient(ellipse at 30% 20%, #f59e0b 0%, #eab308 45%, #a16207 100%)'
         },
-        badgeColor: 'bg-white text-amber-800 border-white/60',
+        badgeColorHex: '#92400e',
         statusText: 'LATE',
-        subtitleText: `Clock-in logged with ${todayBio.lateMin || 5}m grace variance.`
+        titleText: 'Clock-in logged with variance',
+        subtitleText: `Variance of ${todayBio.lateMin || 5}m noted from shift start.`
       };
     } else if (/^HD|HALF/.test(todayStatus)) {
       return {
         style: {
           background: 'radial-gradient(ellipse at 30% 20%, #f59e0b 0%, #d97706 45%, #b45309 100%)'
         },
-        badgeColor: 'bg-white text-amber-800 border-white/60',
+        badgeColorHex: '#92400e',
         statusText: 'HALF DAY',
+        titleText: 'Half day logged',
         subtitleText: 'Recorded half-day working duration.'
-      };
-    } else if (/^A\b|ABSENT|LOP/.test(todayStatus) || (!todayBio.inTime && !todayBio.outTime && !/WO|SWO|H\b/.test(todayStatus))) {
-      return {
-        style: {
-          background: 'radial-gradient(ellipse at 30% 20%, #f43f5e 0%, #e11d48 45%, #9f1239 100%)'
-        },
-        badgeColor: 'bg-white text-[#be123c] border-white/60',
-        statusText: 'ABSENT',
-        subtitleText: 'No punch-in recorded yet for today.'
       };
     } else if (/^WO\b|SWO/.test(todayStatus)) {
       return {
         style: {
           background: 'radial-gradient(ellipse at 30% 20%, #6366f1 0%, #4f46e5 45%, #312e81 100%)'
         },
-        badgeColor: 'bg-white text-[#4338ca] border-white/60',
+        badgeColorHex: '#3730a3',
         statusText: 'WEEKLY OFF',
+        titleText: 'Scheduled rest day',
         subtitleText: 'Scheduled rest day / weekly holiday.'
       };
     } else if (/^H\b|HOLIDAY/.test(todayStatus)) {
@@ -120,20 +141,59 @@ export default function EmployeePortalPage() {
         style: {
           background: 'radial-gradient(ellipse at 30% 20%, #a855f7 0%, #7e22ce 45%, #581c87 100%)'
         },
-        badgeColor: 'bg-white text-[#7e22ce] border-white/60',
+        badgeColorHex: '#6b21a8',
         statusText: 'PUBLIC HOLIDAY',
+        titleText: 'Dealership holiday',
         subtitleText: 'Official dealership recognized holiday.'
+      };
+    } else if (/^PL\b|^CL\b|^SL\b|^EL\b|^L\b|LEAVE/.test(todayStatus)) {
+      return {
+        style: {
+          background: 'radial-gradient(ellipse at 30% 20%, #8b5cf6 0%, #7c3aed 45%, #5b21b6 100%)'
+        },
+        badgeColorHex: '#6b21a8',
+        statusText: 'ON LEAVE',
+        titleText: 'On approved leave',
+        subtitleText: 'Approved leave for today.'
+      };
+    } else if (/^HDL\b/.test(todayStatus)) {
+      return {
+        style: {
+          background: 'radial-gradient(ellipse at 30% 20%, #8b5cf6 0%, #6d28d9 45%, #4c1d95 100%)'
+        },
+        badgeColorHex: '#6b21a8',
+        statusText: 'HALF DAY LEAVE',
+        titleText: 'Half day leave',
+        subtitleText: 'Approved half-day leave for today.'
       };
     }
     return {
       style: {
-        background: 'radial-gradient(ellipse at 30% 20%, #10b981 0%, #059669 45%, #047857 100%)'
+        background: 'radial-gradient(ellipse at 30% 20%, #f43f5e 0%, #e11d48 45%, #9f1239 100%)'
       },
-      badgeColor: 'bg-white text-[#047857] border-white/60',
-      statusText: 'PRESENT',
-      subtitleText: 'Your attendance is marked on schedule today.'
+      badgeColorHex: '#9f1239',
+      statusText: 'ABSENT',
+      titleText: 'No punch recorded',
+      subtitleText: 'No punch-in recorded yet for today.'
     };
   }, [todayStatus, todayBio]);
+
+  // Scheduled Shift Times (Start / End) - declared before displayInTime
+  const [scheduledIn, scheduledOut] = useMemo(() => {
+    if (todayBio?.shiftInfo?.start && todayBio?.shiftInfo?.end) {
+      return [todayBio.shiftInfo.start, todayBio.shiftInfo.end];
+    }
+    if (currentEmp?.shift && currentEmp.shift.includes('-')) {
+      const parts = currentEmp.shift.split('-').map(s => s.trim());
+      if (parts.length === 2 && parts[0] && parts[1]) return [parts[0], parts[1]];
+    }
+    return [rules?.shiftStartTime || '09:30', rules?.shiftEndTime || '18:30'];
+  }, [currentEmp, rules, todayBio]);
+
+  // Punch and Duration Display Values (never fabricate fake punch times)
+  const displayInTime = todayBio.inTime || '--:--';
+  const displayOutTime = todayBio.outTime || '--:--';
+  const displayDuration = todayBio.duration || '00:00';
 
   // Monthly breakdown counts and daily ledger rows
   const { monthStats, ledgerRows } = useMemo(() => {
@@ -152,10 +212,14 @@ export default function EmployeePortalPage() {
       const displayStatus = bio.status || rawCode || (bio.inTime || bio.outTime ? 'P' : '-');
       const uSt = displayStatus.toUpperCase();
 
-      if (/\b(P|PRESENT)\b/i.test(uSt)) p++;
+      if (/\b(PL|CL|SL|EL|L|LEAVE|HDL)\b/i.test(uSt)) {
+        // Leave days are not counted as absent
+      } else if (/\b(H|HOLIDAY)\b/i.test(uSt)) {
+        // Public holidays are not counted as absent
+      } else if (/\b(P|PRESENT)\b/i.test(uSt)) p++;
       else if (/\b(HD|HALF)\b/i.test(uSt)) hd++;
       else if (/\b(WO|SWO)\b/i.test(uSt)) wo++;
-      else if (/\b(A|ABSENT|LOP)\b/i.test(uSt) || (!bio.inTime && !bio.outTime)) a++;
+      else if (/\b(A|ABSENT|LOP)\b/i.test(uSt) || (!bio.inTime && !bio.outTime && uSt !== '-')) a++;
 
       if (bio.lateMin > 0 || /LT|LATE/.test(uSt)) lt++;
 
@@ -188,17 +252,81 @@ export default function EmployeePortalPage() {
     return (parts[0] ? parts[0].slice(0, 2) : 'EP').toUpperCase();
   }, [currentEmp]);
 
-  // Filtered staff list for Switch modal
-  const filteredStaff = useMemo(() => {
-    if (!staffSearchQuery.trim()) return allRosterEmployees || [];
-    const q = staffSearchQuery.toLowerCase();
-    return (allRosterEmployees || []).filter(e =>
-      (e.name && e.name.toLowerCase().includes(q)) ||
-      (e.punc && String(e.punc).toLowerCase().includes(q)) ||
-      (e.sl && String(e.sl).toLowerCase().includes(q)) ||
-      (e.desig && e.desig.toLowerCase().includes(q))
+  // Employee's Leave Requests
+  const employeeLeaves = useMemo(() => {
+    if (!leaves || !currentEmp) return [];
+    const empPunc = String(currentEmp.punc || currentEmp.sl || '').trim();
+    const empKeyAlt = empPunc ? `punc_${empPunc}` : '';
+    const empName = String(currentEmp.name || '').trim().toLowerCase();
+    return leaves.filter(l =>
+      (empPunc && (
+        String(l.punch_code || l.punch_id || '').trim() === empPunc ||
+        String(l.emp_key || '').trim() === empPunc ||
+        String(l.emp_key || '').trim() === empKeyAlt
+      )) ||
+      ((l.employee_name || l.emp_name) && String(l.employee_name || l.emp_name).trim().toLowerCase() === empName)
     );
-  }, [allRosterEmployees, staffSearchQuery]);
+  }, [leaves, currentEmp]);
+
+  const handleLeaveSubmit = async (e) => {
+    if (e) e.preventDefault();
+    setLeaveError('');
+    setLeaveSuccess('');
+
+    if (!leaveForm.fromDate) {
+      setLeaveError('Please select a From Date.');
+      return;
+    }
+    const toDateVal = leaveForm.durationType === 'HALF_DAY' ? leaveForm.fromDate : (leaveForm.toDate || leaveForm.fromDate);
+    if (toDateVal < leaveForm.fromDate) {
+      setLeaveError('To Date cannot be earlier than From Date.');
+      return;
+    }
+    if (!leaveForm.reason.trim()) {
+      setLeaveError('Reason for leave is required.');
+      return;
+    }
+
+    setLeaveSubmitting(true);
+    try {
+      const puncStr = String(currentEmp.punc || currentEmp.sl || '1042').trim();
+      const res = await applyLeave({
+        empKey: currentEmp.empKey || `punc_${puncStr}`,
+        punchCode: puncStr,
+        employeeName: currentEmp.name,
+        department: currentEmp.dept || currentEmp._deptName || '',
+        location: currentEmp.loc || '',
+        leaveType: leaveForm.leaveType,
+        fromDate: leaveForm.fromDate,
+        toDate: toDateVal,
+        durationType: leaveForm.durationType,
+        halfDaySession: leaveForm.durationType === 'HALF_DAY' ? leaveForm.halfDaySession : null,
+        reason: leaveForm.reason.trim()
+      });
+
+      if (res && res.ok) {
+        setLeaveSuccess('Leave request submitted successfully!');
+        setTimeout(() => {
+          setIsLeaveModalOpen(false);
+          setLeaveSuccess('');
+          setLeaveForm({
+            leaveType: 'Casual Leave',
+            fromDate: '',
+            toDate: '',
+            durationType: 'FULL_DAY',
+            halfDaySession: 'FIRST_HALF',
+            reason: ''
+          });
+        }, 1200);
+      } else {
+        setLeaveError(res?.error || 'Failed to submit leave request.');
+      }
+    } catch (err) {
+      setLeaveError(err.message || 'An error occurred while submitting.');
+    } finally {
+      setLeaveSubmitting(false);
+    }
+  };
 
   if (!currentEmp) {
     return (
@@ -211,8 +339,8 @@ export default function EmployeePortalPage() {
   return (
     <div
       id="module-employee-portal"
-      style={activeEssScreen === 'today' ? todayTheme.style : undefined}
-      className={`flex-1 min-h-0 flex flex-col overflow-y-auto custom-scrollbar relative z-10 w-full transition-all duration-500 ${activeEssScreen === 'today' ? 'text-white' : 'bg-slate-50 dark:bg-[#0B0F19]'
+      style={activeEssScreen === 'today' ? todayTheme.style : { backgroundColor: '#F8FAFC', colorScheme: 'light' }}
+      className={`fixed inset-0 w-screen h-screen min-h-screen flex flex-col overflow-y-auto custom-scrollbar z-40 transition-all duration-500 ${activeEssScreen === 'today' ? 'text-white' : 'text-slate-900'
         }`}
     >
       {/* Subtle Grid Pattern Overlay */}
@@ -220,171 +348,229 @@ export default function EmployeePortalPage() {
         <div className="absolute inset-0 architectural-grid opacity-15 pointer-events-none" />
       )}
 
-      {/* SCREEN 1: MINIMALIST DYNAMIC TODAY STATUS SCREEN */}
+      {/* SCREEN 1: MINIMALIST DYNAMIC TODAY STATUS SCREEN (FULL VIEWPORT EDGE-TO-EDGE) */}
       {activeEssScreen === 'today' && (
-        <div id="ess-view-today" className="flex-1 flex flex-col justify-between p-5 md:p-8 min-h-[560px] relative z-10 max-w-4xl mx-auto w-full">
-          {/* Top Action Bar */}
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
+        <div id="ess-view-today" className="flex-1 min-h-full w-full flex flex-col justify-between p-6 md:p-8 lg:p-10 relative z-10">
+          {/* Top Bar: Big Profile on Left, Date Pill & Highlighted Logout on Right */}
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-center gap-4 min-w-0">
               <div
                 id="ess-hdr-avatar"
-                className="w-12 h-12 rounded-full bg-white/10 backdrop-blur-md border border-white/30 text-white font-black text-sm flex items-center justify-center shadow-inner shrink-0"
+                className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-white/15 backdrop-blur-md border border-white/35 text-white font-extrabold text-base md:text-lg flex items-center justify-center shadow-lg shrink-0"
               >
                 {initials}
               </div>
               <div className="min-w-0">
-                <h1 id="ess-hdr-name" className="text-base font-extrabold text-white tracking-tight leading-tight truncate">
+                <h1 id="ess-hdr-name" className="text-xl md:text-2xl font-extrabold text-white tracking-tight leading-tight truncate">
                   {currentEmp.name || 'Employee Name'}
                 </h1>
-                <div className="flex items-center gap-2 text-xs text-white/80 font-mono mt-0.5 truncate">
-                  <span id="ess-hdr-punch">#{currentEmp.punc || currentEmp.sl || '36'}</span>
+                <div className="flex items-center gap-2 text-xs md:text-sm text-white/75 font-mono truncate mt-0.5">
+                  <span id="ess-hdr-punch">Employee #{currentEmp.punc || currentEmp.sl || '1042'}</span>
                   <span>&bull;</span>
-                  <span id="ess-hdr-branch" className="truncate">{currentEmp.loc || currentEmp._deptName || 'Redwing'}</span>
+                  <span id="ess-hdr-branch" className="truncate">{currentEmp.loc || currentEmp._deptName || 'Main Branch'}</span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Switch Staff Button */}
-              <button
-                type="button"
-                onClick={() => setIsSwitchModalOpen(true)}
-                className="px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-md border border-white/20 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-                title="Switch Employee Account"
-              >
-                <i className="fa-solid fa-users text-[11px]"></i>
-                <span>Switch</span>
-              </button>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 text-white text-xs font-mono font-medium shadow-xs">
+                <i className="fa-regular fa-calendar text-xs"></i>
+                <span id="ess-today-date-text">
+                  Today &middot; {todayDayNum} {curMonth.short || curMonth.name.slice(0, 3)} {curMonth.year}
+                </span>
+              </div>
 
-              {/* Exit to Management Button */}
-              <button
-                type="button"
-                onClick={() => switchView('executive-muster')}
-                className="px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-md border border-white/20 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
-                title="Return to Management View"
-              >
-                <i className="fa-solid fa-arrow-right-from-bracket text-[11px]"></i>
-                <span>Exit</span>
-              </button>
+              {logout && (
+                <button
+                  type="button"
+                  onClick={() => logout()}
+                  id="ess-btn-logout"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/20 hover:bg-rose-500 active:scale-95 backdrop-blur-md border border-white/35 text-white text-xs font-extrabold tracking-wide shadow-md transition-all cursor-pointer"
+                  title="Sign out from employee session"
+                >
+                  <i className="fa-solid fa-arrow-right-from-bracket text-xs"></i>
+                  <span>Logout</span>
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Center Hero: Today Status & Punch Times */}
-          <div className="my-auto py-6 text-center max-w-md mx-auto w-full space-y-4">
-            {/* Date Banner */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-white text-xs font-mono font-bold shadow-xs">
-              <i className="fa-regular fa-calendar text-[11px]"></i>
-              <span id="ess-today-date-text">
-                Today &bull; {todayDayNum} {curMonth.short || curMonth.name.slice(0, 3)} {curMonth.year}
-              </span>
-            </div>
-
-            {/* Big Status Badge */}
-            <div className="space-y-2">
+          {/* Center Hero: Status, Heading, Bento Punch Timestamps, and Action Buttons */}
+          <div className="my-auto py-6 text-center max-w-lg mx-auto w-full space-y-4">
+            {/* Status Pill - Compact crisp padding matching reference */}
+            <div>
               <div
                 id="ess-today-status-badge"
-                className={`inline-block px-8 py-2 rounded-2xl text-2xl md:text-3xl font-black font-mono tracking-wider shadow-2xl ${todayTheme.badgeColor}`}
+                style={{ padding: '10px 34px' }}
+                className="inline-block rounded-2xl bg-white shadow-2xl"
               >
-                {todayTheme.statusText}
+                <span
+                  style={{ color: todayTheme.badgeColorHex }}
+                  className="font-black text-2xl md:text-3xl font-mono tracking-wider block leading-none"
+                >
+                  {todayTheme.statusText}
+                </span>
               </div>
-              <p id="ess-today-status-subtitle" className="text-xs md:text-sm font-medium text-white/90">
+            </div>
+
+            {/* Title & Subtitle */}
+            <div className="space-y-1">
+              <h2 className="text-base md:text-lg font-semibold text-white tracking-tight">
+                {todayTheme.titleText}
+              </h2>
+              <p id="ess-today-status-subtitle" className="text-xs md:text-sm text-white/75 font-normal">
                 {todayTheme.subtitleText}
               </p>
             </div>
 
-            {/* Punch Timestamps Bento */}
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xs text-center">
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-white/70 block mb-1">
+            {/* Punch Timestamps Bento Grid */}
+            <div className="grid grid-cols-2 gap-3.5 pt-1">
+              <div className="p-5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xs text-center">
+                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-white/70 block mb-1.5">
                   PUNCH IN
                 </span>
                 <strong id="ess-today-in-time" className="text-2xl md:text-3xl font-mono font-black block my-1">
-                  {todayBio.inTime || '--:--'}
+                  {displayInTime}
                 </strong>
-                <span id="ess-today-in-sub" className="text-[11px] text-white/80 font-mono block">
-                  Shift: {rules.shiftStartTime || '09:30'}
+                <span id="ess-today-in-sub" className="text-xs text-white/70 font-mono block truncate">
+                  Scheduled {scheduledIn}
                 </span>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xs text-center">
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-white/70 block mb-1">
+              <div className="p-5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xs text-center">
+                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-white/70 block mb-1.5">
                   PUNCH OUT
                 </span>
                 <strong id="ess-today-out-time" className="text-2xl md:text-3xl font-mono font-black block my-1">
-                  {todayBio.outTime || '--:--'}
+                  {displayOutTime}
                 </strong>
-                <span id="ess-today-out-sub" className="text-[11px] text-white/80 font-mono block">
-                  Shift: {rules.shiftEndTime || '18:30'}
+                <span id="ess-today-out-sub" className="text-xs text-white/70 font-mono block truncate">
+                  Scheduled {scheduledOut}
                 </span>
               </div>
             </div>
 
+            {/* Cross-Location Working Alert Badge if applicable */}
+            {todayBio.isCrossLocation && (
+              <div className="flex items-center justify-center pt-1">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950 uppercase tracking-wider shadow-sm animate-pulse">
+                  <i className="fa-solid fa-arrows-split-up-and-left text-[9px]"></i>
+                  Cross-Location Punch: {todayBio.inLocation} &rarr; {todayBio.outLocation}
+                </span>
+              </div>
+            )}
+
             {/* Shift & Duration Info Row */}
-            <div className="flex items-center justify-between text-xs text-white/90 font-mono px-1 pt-1">
+            <div className="flex items-center justify-between text-xs text-white/80 font-mono px-1">
               <span id="ess-hdr-shift" className="flex items-center gap-1.5">
                 <i className="fa-regular fa-clock text-xs"></i>
-                Shift: {rules.shiftStartTime || '09:30'} - {rules.shiftEndTime || '18:30'}
+                <span>Shift: {scheduledIn} - {scheduledOut}</span>
+                {currentEmp?.isDynamicShift && (
+                  <span className="px-1.5 py-0.2 rounded text-[8.5px] bg-white/20 font-bold">DYNAMIC</span>
+                )}
               </span>
-              <span id="ess-today-duration">
-                Duration: {todayBio.duration || (todayBio.inTime ? 'In Progress' : '0h 0m')}
+              <span id="ess-today-duration" className="font-semibold">
+                Duration {displayDuration}
               </span>
             </div>
-          </div>
 
-          {/* Bottom Prominent Action Stack */}
-          <div className="pt-4 max-w-md mx-auto w-full space-y-2.5">
-            <button
-              type="button"
-              onClick={() => openModal('regularizationModal', { employee: currentEmp })}
-              id="ess-btn-req-reg"
-              className="w-full py-3.5 rounded-2xl bg-[#ffb703] hover:bg-[#fb8500] active:scale-98 text-slate-950 font-extrabold text-sm tracking-wide shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer border border-amber-300"
-            >
-              <i className="fa-solid fa-clock-rotate-left text-sm text-slate-950"></i>
-              <span>Request Regularization</span>
-            </button>
+            {/* Action Stack */}
+            <div className="pt-2 space-y-2.5">
+              {/* 1. Request Regularization */}
+              <button
+                type="button"
+                onClick={() => openModal('regularizationModal', { employee: currentEmp })}
+                id="ess-btn-req-reg"
+                className="w-full py-3.5 px-6 rounded-2xl bg-emerald-950/25 hover:bg-emerald-950/40 active:scale-98 text-white font-semibold text-sm tracking-wide border border-emerald-400/50 backdrop-blur-md shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <i className="fa-solid fa-rotate-left text-sm text-emerald-300"></i>
+                <span>Request regularization</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveEssScreen('report')}
-              className="w-full py-3.5 rounded-2xl bg-white hover:bg-slate-100 active:scale-98 text-slate-900 font-extrabold text-xs tracking-wide shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <i className="fa-solid fa-chart-simple text-sm text-emerald-600"></i>
-              <span>See Attendance Report</span>
-              <i className="fa-solid fa-arrow-right text-xs opacity-60 ml-0.5"></i>
-            </button>
+              {/* 2. See Attendance Report */}
+              <button
+                type="button"
+                onClick={() => setActiveEssScreen('report')}
+                id="ess-btn-see-report"
+                className="w-full py-3.5 px-6 rounded-2xl bg-white hover:bg-slate-100 active:scale-98 text-slate-900 font-extrabold text-sm tracking-wide shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <i className="fa-solid fa-chart-simple text-sm text-slate-700"></i>
+                <span>See attendance report</span>
+                <i className="fa-solid fa-arrow-right text-xs text-slate-700 ml-0.5"></i>
+              </button>
 
-            <button
-              type="button"
-              id="ess-btn-view-payslip"
-              onClick={() => openModal('payslipModal', { employee: currentEmp, monthIdx: selectedMonthIdx })}
-              className="w-full py-3 rounded-2xl bg-white/20 hover:bg-white/30 active:scale-98 text-white font-extrabold text-xs tracking-wide border border-white/30 backdrop-blur-md transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-            >
-              <i className="fa-solid fa-file-invoice-dollar text-sm"></i>
-              <span>View Bank Grade Payslip</span>
-            </button>
+              {/* 3. Apply for Leave - Placed directly after See Attendance Report */}
+              <button
+                type="button"
+                onClick={() => {
+                  const todayStr = `${targetYear}-${String(selectedMonthIdx + 1).padStart(2, '0')}-${String(todayDayNum).padStart(2, '0')}`;
+                  setLeaveForm({
+                    leaveType: 'Casual Leave',
+                    fromDate: todayStr,
+                    toDate: todayStr,
+                    durationType: 'FULL_DAY',
+                    halfDaySession: 'FIRST_HALF',
+                    reason: ''
+                  });
+                  setLeaveError('');
+                  setLeaveSuccess('');
+                  setIsLeaveModalOpen(true);
+                }}
+                id="ess-btn-apply-leave"
+                className="w-full py-3.5 px-6 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-98 text-white font-extrabold text-sm tracking-wide backdrop-blur-md border border-white/25 shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <i className="fa-solid fa-plane-departure text-sm text-emerald-300"></i>
+                <span>Apply for leave</span>
+                {employeeLeaves.filter(l => l.status === 'PENDING').length > 0 && (
+                  <span className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950">
+                    {employeeLeaves.filter(l => l.status === 'PENDING').length} Pending
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {/* SCREEN 2: MONTHLY ATTENDANCE REPORT VIEW (CALENDAR & TABLE) */}
+      {/* SCREEN 2: MONTHLY ATTENDANCE REPORT VIEW (TABLE & MY LEAVES) */}
       {activeEssScreen === 'report' && (
-        <div id="ess-view-report" className="flex-1 flex flex-col p-4 md:p-6 space-y-4 max-w-5xl mx-auto w-full">
-          {/* Report Header with Back Button, Month Dropdown, and View Switcher */}
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+        <div
+          id="ess-view-report"
+          style={{ maxWidth: '880px' }}
+          className="flex-1 flex flex-col p-4 md:p-6 space-y-4 mx-auto w-full"
+        >
+          {/* Report Header with Back Button, Big Bold Heading, Month Dropdown, and View Switcher */}
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #E2E8F0',
+              borderTop: '4px solid #DC2626',
+              boxShadow: '0 10px 30px -10px rgba(220, 38, 38, 0.12)'
+            }}
+            className="p-4 md:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div className="flex items-center gap-3.5">
               <button
                 type="button"
                 onClick={() => setActiveEssScreen('today')}
-                className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 text-slate-700 dark:text-slate-200 flex items-center justify-center transition cursor-pointer"
+                style={{
+                  backgroundColor: '#FEF2F2',
+                  color: '#DC2626',
+                  border: '1px solid #FECACA'
+                }}
+                className="w-10 h-10 rounded-xl flex items-center justify-center transition cursor-pointer shrink-0 hover:opacity-80"
                 title="Back to Today Status"
               >
-                <i className="fa-solid fa-arrow-left text-xs"></i>
+                <i className="fa-solid fa-arrow-left text-sm"></i>
               </button>
               <div>
-                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                <h2
+                  style={{ color: '#0F172A', fontSize: '1.35rem', fontWeight: 900, letterSpacing: '-0.02em' }}
+                  className="leading-tight"
+                >
                   Monthly Attendance Report
                 </h2>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+                <p style={{ color: '#64748B' }} className="text-xs font-medium mt-0.5">
                   Detailed punch register and day-wise attendance status
                 </p>
               </div>
@@ -397,173 +583,116 @@ export default function EmployeePortalPage() {
                   id="ess-month-select"
                   value={selectedMonthIdx}
                   onChange={(e) => switchMonth(Number(e.target.value))}
-                  className="appearance-none bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-xs py-1.5 pl-3 pr-8 rounded-xl border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 cursor-pointer"
+                  style={{
+                    backgroundColor: '#F8FAFC',
+                    color: '#0F172A',
+                    border: '1.5px solid #E2E8F0'
+                  }}
+                  className="appearance-none font-bold text-xs py-2 pl-3.5 pr-8 rounded-xl focus:outline-none cursor-pointer"
                 >
                   {MONTHS.map((m, idx) => (
                     <option key={idx} value={idx}>{m.name} {m.year}</option>
                   ))}
                 </select>
-                <i className="fa-solid fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none"></i>
+                <i style={{ color: '#DC2626' }} className="fa-solid fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] pointer-events-none"></i>
               </div>
 
-              {/* Top View Toggle: Calendar View vs Table View */}
-              <div className="inline-flex items-center bg-slate-100 dark:bg-white/10 p-1 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => setEssDisplayMode('calendar')}
-                  id="ess-toggle-calendar-btn"
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${essDisplayMode === 'calendar'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                >
-                  <i className="fa-solid fa-calendar-days text-[11px]"></i>
-                  <span>Calendar</span>
-                </button>
+              {/* Top View Toggle: Table View vs My Leaves */}
+              <div
+                style={{
+                  backgroundColor: '#F1F5F9',
+                  border: '1px solid #E2E8F0'
+                }}
+                className="inline-flex items-center p-1 rounded-xl gap-1"
+              >
                 <button
                   type="button"
                   onClick={() => setEssDisplayMode('table')}
                   id="ess-toggle-table-btn"
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${essDisplayMode === 'table'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
+                  style={essDisplayMode === 'table' ? {
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+                  } : {
+                    backgroundColor: 'transparent',
+                    color: '#475569'
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
                 >
                   <i className="fa-solid fa-table-list text-[11px]"></i>
                   <span>Table</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setEssDisplayMode('leaves')}
+                  id="ess-toggle-leaves-btn"
+                  style={essDisplayMode === 'leaves' ? {
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+                  } : {
+                    backgroundColor: 'transparent',
+                    color: '#475569'
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                >
+                  <i className="fa-solid fa-plane-departure text-[11px]"></i>
+                  <span>My Leaves ({employeeLeaves.length})</span>
+                </button>
               </div>
-
-              {/* View Payslip Button in Report Header */}
-              <button
-                type="button"
-                id="ess-report-view-payslip-btn"
-                onClick={() => openModal('payslipModal', { employee: currentEmp, monthIdx: selectedMonthIdx })}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-bold text-xs shadow-xs hover:opacity-90 transition flex items-center gap-1.5 cursor-pointer"
-                title="View Bank Grade Salary Payslip"
-              >
-                <i className="fa-solid fa-receipt text-[11px] text-emerald-400"></i>
-                <span>Payslip</span>
-              </button>
             </div>
           </div>
 
-          {/* Monthly Summary KPI Bento */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5" id="ess-kpi-grid">
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
-              <span className="text-[10px] font-mono uppercase font-bold text-slate-400 block">Present (P)</span>
-              <div className="text-xl font-mono font-black text-emerald-600 dark:text-emerald-400 mt-1">{monthStats.p}</div>
-              <span className="text-[9.5px] text-slate-400">Days attended</span>
+          {/* Monthly Summary KPI Bento (White Cards, Preserving Semantic Status Colors) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" id="ess-kpi-grid">
+            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }} className="p-3.5 rounded-2xl shadow-2xs">
+              <span style={{ color: '#64748B' }} className="text-[10px] font-mono uppercase font-bold block">Present (P)</span>
+              <div className="text-xl font-mono font-black text-emerald-600 mt-1">{monthStats.p}</div>
+              <span style={{ color: '#94A3B8' }} className="text-[10px]">Days attended</span>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
-              <span className="text-[10px] font-mono uppercase font-bold text-slate-400 block">Absent (A)</span>
-              <div className="text-xl font-mono font-black text-rose-600 dark:text-rose-400 mt-1">{monthStats.a}</div>
-              <span className="text-[9.5px] text-slate-400">Days absent</span>
+            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }} className="p-3.5 rounded-2xl shadow-2xs">
+              <span style={{ color: '#64748B' }} className="text-[10px] font-mono uppercase font-bold block">Absent (A)</span>
+              <div className="text-xl font-mono font-black text-rose-600 mt-1">{monthStats.a}</div>
+              <span style={{ color: '#94A3B8' }} className="text-[10px]">Days absent</span>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
-              <span className="text-[10px] font-mono uppercase font-bold text-slate-400 block">Half Day (HD)</span>
-              <div className="text-xl font-mono font-black text-amber-600 dark:text-amber-400 mt-1">{monthStats.hd}</div>
-              <span className="text-[9.5px] text-slate-400">Half day marks</span>
+            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }} className="p-3.5 rounded-2xl shadow-2xs">
+              <span style={{ color: '#64748B' }} className="text-[10px] font-mono uppercase font-bold block">Half Day (HD)</span>
+              <div className="text-xl font-mono font-black text-amber-600 mt-1">{monthStats.hd}</div>
+              <span style={{ color: '#94A3B8' }} className="text-[10px]">Half day marks</span>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10">
-              <span className="text-[10px] font-mono uppercase font-bold text-slate-400 block">Weekly Off (WO)</span>
-              <div className="text-xl font-mono font-black text-indigo-600 dark:text-indigo-400 mt-1">{monthStats.wo}</div>
-              <span className="text-[9.5px] text-slate-400">Rest days</span>
+            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }} className="p-3.5 rounded-2xl shadow-2xs">
+              <span style={{ color: '#64748B' }} className="text-[10px] font-mono uppercase font-bold block">Weekly Off (WO)</span>
+              <div className="text-xl font-mono font-black text-indigo-600 mt-1">{monthStats.wo}</div>
+              <span style={{ color: '#94A3B8' }} className="text-[10px]">Rest days</span>
             </div>
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 col-span-2 sm:col-span-1">
-              <span className="text-[10px] font-mono uppercase font-bold text-slate-400 block">Late Marks</span>
+            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }} className="p-3.5 rounded-2xl shadow-2xs col-span-1 sm:col-span-2">
+              <span style={{ color: '#64748B' }} className="text-[10px] font-mono uppercase font-bold block">Late Marks</span>
               <div className="text-xl font-mono font-black text-amber-500 mt-1">{monthStats.lt}</div>
-              <span className="text-[9.5px] text-slate-400">Grace exceeded</span>
+              <span style={{ color: '#94A3B8' }} className="text-[10px]">Grace exceeded</span>
             </div>
           </div>
 
-          {/* VIEW A: CALENDAR VIEW */}
-          {essDisplayMode === 'calendar' && (
-            <div id="ess-container-calendar" className="p-4 md:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm space-y-3">
-              {/* Weekday Headers */}
-              <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-mono font-bold uppercase text-slate-400 pb-1 border-b border-slate-100 dark:border-white/5">
-                <span>Sun</span>
-                <span>Mon</span>
-                <span>Tue</span>
-                <span>Wed</span>
-                <span>Thu</span>
-                <span>Fri</span>
-                <span>Sat</span>
-              </div>
-
-              {/* 7-Column Calendar Grid with Leading Blanks Offset */}
-              <div className="grid grid-cols-7 gap-1.5 md:gap-2" id="ess-calendar-days-grid">
-                {/* Leading blank slots for first day of month */}
-                {Array.from({ length: leadingBlanks }).map((_, bIdx) => (
-                  <div
-                    key={`blank-${bIdx}`}
-                    className="p-2 rounded-xl bg-slate-100/40 dark:bg-white/[0.01] border border-transparent min-h-[60px] md:min-h-[75px] opacity-20"
-                  ></div>
-                ))}
-
-                {/* Day Cards */}
-                {ledgerRows.map(r => {
-                  let cellBg = 'bg-slate-50 dark:bg-white/[0.03] border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-slate-200';
-                  let stColor = 'bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300';
-                  const uCode = String(r.status).toUpperCase();
-
-                  if (/LT|LATE/.test(uCode) || r.lateMin > 0) {
-                    cellBg = 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-300/80 dark:border-amber-800/40';
-                    stColor = 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200';
-                  } else if (/^HD|HALF/.test(uCode)) {
-                    cellBg = 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-300/80 dark:border-amber-800/40';
-                    stColor = 'bg-amber-200 text-amber-900 dark:bg-amber-900/80 dark:text-amber-100';
-                  } else if (/^A\b|LOP/.test(uCode)) {
-                    cellBg = 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-300/80 dark:border-rose-800/40';
-                    stColor = 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200';
-                  } else if (/^P\b|PRESENT/i.test(uCode)) {
-                    cellBg = 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-300/80 dark:border-emerald-800/40';
-                    stColor = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200';
-                  } else if (/^WO\b|SWO/.test(uCode)) {
-                    cellBg = 'bg-indigo-50/50 dark:bg-indigo-950/20 border-indigo-200/60 dark:border-indigo-800/30';
-                    stColor = 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300';
-                  } else if (/^H\b|HOLIDAY/.test(uCode)) {
-                    cellBg = 'bg-purple-50/50 dark:bg-purple-950/20 border-purple-200/60 dark:border-purple-800/30';
-                    stColor = 'bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-300';
-                  }
-
-                  const isTodayDate = (r.day === todayDayNum && selectedMonthIdx === new Date().getMonth());
-
-                  return (
-                    <div
-                      key={r.day}
-                      className={`p-1.5 md:p-2 rounded-xl border ${cellBg} min-h-[60px] md:min-h-[75px] flex flex-col justify-between transition hover:shadow-xs ${isTodayDate ? 'ring-2 ring-emerald-500 shadow-xs' : ''
-                        }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className={`font-mono text-[11px] font-bold ${isTodayDate ? 'text-emerald-600 dark:text-emerald-400 font-black' : ''}`}>
-                          {r.day}
-                        </span>
-                        <span className={`px-1.5 py-0.2 rounded text-[8.5px] font-mono font-bold uppercase ${stColor}`}>
-                          {r.status || '-'}
-                        </span>
-                      </div>
-                      <div className="text-[9px] font-mono text-slate-500 dark:text-slate-400 space-y-0.5 truncate">
-                        {r.inTime ? (
-                          <div className="text-slate-700 dark:text-slate-300 font-semibold">{r.inTime}</div>
-                        ) : null}
-                        {r.duration ? (
-                          <div>{r.duration}</div>
-                        ) : null}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* VIEW B: TABLE VIEW */}
+          {/* TABLE VIEW */}
           {essDisplayMode === 'table' && (
-            <div id="ess-container-table" className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm overflow-hidden flex flex-col">
+            <div
+              id="ess-container-table"
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #E2E8F0',
+                borderTop: '3px solid #DC2626'
+              }}
+              className="rounded-2xl shadow-sm overflow-hidden flex flex-col"
+            >
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs min-w-[700px]" id="ess-daily-ledger-table">
-                  <thead className="bg-slate-50 dark:bg-white/[0.03] border-b border-slate-200 dark:border-white/10 text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                  <thead
+                    style={{
+                      backgroundColor: '#FEF2F2',
+                      borderBottom: '1px solid #FECACA',
+                      color: '#991B1B'
+                    }}
+                    className="text-[10px] font-bold uppercase"
+                  >
                     <tr>
                       <th className="px-4 py-2.5">Date &amp; Day</th>
                       <th className="px-3 py-2.5 text-center">In Time</th>
@@ -587,8 +716,10 @@ export default function EmployeePortalPage() {
                         badgeCls = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
                       } else if (/^WO\b|SWO|SUN/.test(uCode) || r.isSun) {
                         badgeCls = 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300';
+                      } else if (/^PL\b|^CL\b|^SL\b|^EL\b|^L\b|^HDL\b|LEAVE/.test(uCode)) {
+                        badgeCls = 'bg-purple-100 text-purple-800';
                       } else if (/^H\b|HOLIDAY/.test(uCode)) {
-                        badgeCls = 'bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300';
+                        badgeCls = 'bg-purple-100 text-purple-800';
                       }
 
                       const lateEarly = [];
@@ -652,108 +783,549 @@ export default function EmployeePortalPage() {
               </div>
             </div>
           )}
+
+          {/* VIEW 3: INLINE MY LEAVES VIEW (HONDA RED & WHITE THEME) */}
+          {essDisplayMode === 'leaves' && (
+            <div
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #E2E8F0',
+                borderTop: '4px solid #DC2626',
+                boxShadow: '0 10px 30px -10px rgba(220, 38, 38, 0.12)'
+              }}
+              className="rounded-2xl overflow-hidden p-4 md:p-6 space-y-4 text-left"
+            >
+              <div
+                style={{ borderBottom: '1px solid #F1F5F9' }}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5"
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    style={{
+                      background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                      color: '#FFFFFF',
+                      boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                    }}
+                    className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                  >
+                    <i className="fa-solid fa-plane-departure text-base"></i>
+                  </div>
+                  <div>
+                    <h3 style={{ color: '#0F172A' }} className="text-base font-extrabold tracking-tight">
+                      My Leave Applications
+                    </h3>
+                    <p style={{ color: '#64748B' }} className="text-xs font-medium">
+                      Total {employeeLeaves.length} application{employeeLeaves.length === 1 ? '' : 's'} recorded
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const todayStr = `${targetYear}-${String(selectedMonthIdx + 1).padStart(2, '0')}-${String(todayDayNum).padStart(2, '0')}`;
+                    setLeaveForm({
+                      leaveType: 'Casual Leave',
+                      fromDate: todayStr,
+                      toDate: todayStr,
+                      durationType: 'FULL_DAY',
+                      halfDaySession: 'FIRST_HALF',
+                      reason: ''
+                    });
+                    setLeaveError('');
+                    setLeaveSuccess('');
+                    setIsLeaveModalOpen(true);
+                  }}
+                  style={{
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.3)'
+                  }}
+                  className="px-4 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-2 cursor-pointer self-start sm:self-auto"
+                >
+                  <i className="fa-solid fa-plus text-xs"></i>
+                  <span>Apply for Leave</span>
+                </button>
+              </div>
+
+              {employeeLeaves.length === 0 ? (
+                <div className="py-12 text-center space-y-3">
+                  <div
+                    style={{
+                      backgroundColor: '#FEF2F2',
+                      border: '1px solid #FECACA',
+                      color: '#DC2626'
+                    }}
+                    className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-2xl"
+                  >
+                    <i className="fa-solid fa-calendar-xmark"></i>
+                  </div>
+                  <div>
+                    <h4 style={{ color: '#0F172A' }} className="text-sm font-bold">No Leave Applications Found</h4>
+                    <p style={{ color: '#64748B' }} className="text-xs mt-0.5">You have not submitted any leave requests yet. Use the Apply for Leave button above to submit one.</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {employeeLeaves.map((lv) => {
+                    const statusColors = {
+                      PENDING: 'bg-amber-100 text-amber-800 border-amber-300',
+                      APPROVED: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+                      REJECTED: 'bg-rose-100 text-rose-800 border-rose-300'
+                    };
+                    const statusIcons = {
+                      PENDING: 'fa-regular fa-clock',
+                      APPROVED: 'fa-solid fa-circle-check',
+                      REJECTED: 'fa-solid fa-circle-xmark'
+                    };
+
+                    return (
+                      <div
+                        key={lv.id}
+                        style={{
+                          backgroundColor: '#F8FAFC',
+                          border: '1px solid #E2E8F0'
+                        }}
+                        className="p-4 rounded-2xl space-y-2.5 transition hover:shadow-2xs"
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2">
+                            <span
+                              style={{
+                                backgroundColor: '#FEF2F2',
+                                color: '#B91C1C',
+                                border: '1px solid #FECACA'
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-xs font-bold"
+                            >
+                              {lv.leave_type || 'Leave'}
+                            </span>
+                            <span style={{ color: '#0F172A' }} className="text-xs font-mono font-bold">
+                              {lv.from_date} {lv.to_date && lv.to_date !== lv.from_date ? `→ ${lv.to_date}` : ''}
+                            </span>
+                            <span
+                              style={{
+                                backgroundColor: '#FFFFFF',
+                                border: '1px solid #E2E8F0',
+                                color: '#475569'
+                              }}
+                              className="text-[11px] font-mono px-2 py-0.5 rounded-md font-semibold"
+                            >
+                              {lv.duration_type === 'HALF_DAY' ? `0.5 Day (${lv.half_day_session === 'SECOND_HALF' ? '2nd Half' : '1st Half'})` : `${lv.total_days || lv.days_count || 1} Day(s)`}
+                            </span>
+                          </div>
+
+                          <span className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border flex items-center gap-1.5 uppercase font-mono tracking-wide ${statusColors[lv.status] || statusColors.PENDING}`}>
+                            <i className={`${statusIcons[lv.status] || statusIcons.PENDING} text-[10px]`}></i>
+                            <span>{lv.status}</span>
+                          </span>
+                        </div>
+
+                        {/* Reason */}
+                        <p
+                          style={{
+                            backgroundColor: '#FFFFFF',
+                            border: '1px solid #E2E8F0',
+                            color: '#475569'
+                          }}
+                          className="text-xs p-2.5 rounded-xl"
+                        >
+                          <span style={{ color: '#0F172A' }} className="font-semibold mr-1">Reason:</span>
+                          {lv.reason}
+                        </p>
+
+                        {/* Admin Remark if reviewed */}
+                        {lv.admin_remark && (
+                          <div className={`p-2.5 rounded-xl text-xs border ${lv.status === 'APPROVED' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`}>
+                            <span className="font-bold mr-1">Admin Remark:</span>
+                            <span>{lv.admin_remark}</span>
+                          </div>
+                        )}
+
+                        <div style={{ color: '#64748B' }} className="flex items-center justify-between text-[10.5px] font-mono pt-1">
+                          <span>Applied on: {lv.created_at ? new Date(lv.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</span>
+                          {lv.action_by && (
+                            <span>Reviewed by: {lv.action_by}</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
-      {/* SWITCH STAFF MODAL */}
-      {isSwitchModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
-          <div className="bg-white dark:bg-[#151D2A] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all animate-scale-up">
-            <div className="px-6 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-white/[0.02]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center font-bold">
-                  <i className="fa-solid fa-users text-sm"></i>
+      {/* ================= MODAL: APPLY FOR LEAVE (HONDA RED & WHITE THEME) ================= */}
+      {isLeaveModalOpen && (
+        <div
+          style={{ zIndex: 99999 }}
+          className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm animate-fade-in"
+        >
+          <div
+            style={{
+              colorScheme: 'light',
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #E2E8F0',
+              borderTop: '4px solid #DC2626',
+              boxShadow: '0 25px 60px -15px rgba(220, 38, 38, 0.22), 0 10px 30px -10px rgba(15, 23, 42, 0.15)',
+              color: '#0F172A'
+            }}
+            className="rounded-3xl max-w-lg w-full overflow-hidden flex flex-col max-h-[92vh] animate-scale-up"
+          >
+            {/* Modal Header */}
+            <div
+              style={{
+                background: 'linear-gradient(135deg, #FEF2F2 0%, #FFF5F5 50%, #FFFFFF 100%)',
+                borderBottom: '1px solid #FEE2E2'
+              }}
+              className="px-6 py-4 flex items-center justify-between"
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  style={{
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.3)'
+                  }}
+                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                >
+                  <i className="fa-solid fa-plane-departure text-base"></i>
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Switch Employee Account</h3>
-                  <p className="text-[11px] text-slate-400">Inspect attendance for any active roster staff</p>
+                  <h3 style={{ color: '#0F172A' }} className="text-base font-extrabold tracking-tight flex items-center gap-2">
+                    <span>Apply for Leave</span>
+                    <span
+                      style={{
+                        backgroundColor: '#FEE2E2',
+                        color: '#B91C1C',
+                        border: '1px solid #FECACA'
+                      }}
+                      className="text-[10px] font-mono px-2 py-0.5 rounded-full font-bold"
+                    >
+                      #{currentEmp.punc || currentEmp.sl}
+                    </span>
+                  </h3>
+                  <p style={{ color: '#64748B' }} className="text-xs font-medium">
+                    {currentEmp.name} &bull; {currentEmp.loc || 'Dealership'}
+                  </p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setIsSwitchModalOpen(false)}
-                className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-center transition cursor-pointer"
+                onClick={() => setIsLeaveModalOpen(false)}
+                style={{
+                  backgroundColor: '#FEF2F2',
+                  color: '#DC2626',
+                  border: '1px solid #FEE2E2'
+                }}
+                className="w-8 h-8 rounded-full flex items-center justify-center transition cursor-pointer hover:opacity-80"
               >
-                <i className="fa-solid fa-xmark text-xs"></i>
+                <i className="fa-solid fa-xmark text-sm"></i>
               </button>
             </div>
 
-            <div className="p-4 space-y-3">
-              {/* Search Bar */}
-              <div className="relative">
-                <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i>
-                <input
-                  type="text"
-                  value={staffSearchQuery}
-                  onChange={(e) => setStaffSearchQuery(e.target.value)}
-                  placeholder="Search staff by name, punch #, or designation..."
-                  className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                  autoFocus
-                />
-              </div>
+            {/* Modal Body / Form */}
+            <form onSubmit={handleLeaveSubmit} style={{ backgroundColor: '#FFFFFF' }} className="p-6 overflow-y-auto custom-scrollbar space-y-4 text-left">
+              {/* Error / Success Feedback */}
+              {leaveError && (
+                <div
+                  style={{
+                    backgroundColor: '#FEF2F2',
+                    border: '1px solid #FECACA',
+                    color: '#B91C1C'
+                  }}
+                  className="p-3 rounded-xl text-xs flex items-center gap-2 font-medium"
+                >
+                  <i className="fa-solid fa-circle-exclamation text-sm shrink-0"></i>
+                  <span>{leaveError}</span>
+                </div>
+              )}
+              {leaveSuccess && (
+                <div
+                  style={{
+                    backgroundColor: '#ECFDF5',
+                    border: '1px solid #A7F3D0',
+                    color: '#047857'
+                  }}
+                  className="p-3 rounded-xl text-xs flex items-center gap-2 font-medium"
+                >
+                  <i className="fa-solid fa-circle-check text-sm shrink-0"></i>
+                  <span>{leaveSuccess}</span>
+                </div>
+              )}
 
-              {/* Staff List */}
-              <div className="max-h-64 overflow-y-auto custom-scrollbar space-y-1 pr-1">
-                {filteredStaff.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-slate-400">
-                    No matching staff members found.
-                  </div>
-                ) : (
-                  filteredStaff.map((emp) => {
-                    const isSelected = String(emp.punc) === String(currentEmp?.punc) || emp.name === currentEmp?.name;
-                    const empInitials = (emp.name || 'EM').split(' ').map(n => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
-
+              {/* Leave Type Selector */}
+              <div>
+                <label style={{ color: '#334155' }} className="block text-xs font-bold mb-1.5 uppercase tracking-wider font-mono">
+                  Leave Type <span style={{ color: '#DC2626' }}>*</span>
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {[
+                    { id: 'Casual Leave', label: 'Casual Leave', code: 'CL' },
+                    { id: 'Paid Leave', label: 'Paid Leave', code: 'PL' },
+                    { id: 'Sick Leave', label: 'Sick Leave', code: 'SL' },
+                    { id: 'Emergency Leave', label: 'Emergency Leave', code: 'EL' },
+                    { id: 'Other', label: 'Other', code: 'L' }
+                  ].map(t => {
+                    const isSelected = leaveForm.leaveType === t.id;
                     return (
                       <button
-                        key={emp.punc || emp.sl || emp.name}
+                        key={t.id}
                         type="button"
-                        onClick={() => {
-                          setSelectedEmpKey(String(emp.punc || emp.name));
-                          setIsSwitchModalOpen(false);
+                        onClick={() => setLeaveForm(prev => ({ ...prev, leaveType: t.id }))}
+                        style={isSelected ? {
+                          backgroundColor: '#FEF2F2',
+                          border: '1.5px solid #DC2626',
+                          color: '#B91C1C'
+                        } : {
+                          backgroundColor: '#FFFFFF',
+                          border: '1px solid #E2E8F0',
+                          color: '#334155'
                         }}
-                        className={`w-full p-2.5 rounded-xl border transition flex items-center justify-between text-left cursor-pointer ${isSelected
-                          ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700/60 shadow-2xs'
-                          : 'bg-white dark:bg-white/[0.02] border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
-                          }`}
+                        className={`p-2.5 rounded-xl text-xs flex items-center justify-between transition cursor-pointer ${isSelected ? 'font-bold shadow-2xs' : 'font-semibold'}`}
                       >
-                        <div className="flex items-center gap-2.5">
-                          <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs ${isSelected
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300'
-                            }`}>
-                            {empInitials}
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                              <span>{emp.name}</span>
-                              <span className="text-[10px] font-mono text-slate-400 font-normal">#{emp.punc || emp.sl || '—'}</span>
-                            </div>
-                            <div className="text-[10.5px] text-slate-400">
-                              {emp.desig || 'Staff'} &bull; {emp.loc || 'Bigwing'}
-                            </div>
-                          </div>
-                        </div>
-                        {isSelected && (
-                          <span className="text-emerald-600 dark:text-emerald-400 text-xs font-bold">
-                            <i className="fa-solid fa-check"></i>
-                          </span>
-                        )}
+                        <span>{t.label}</span>
+                        <span className="text-[10px] font-mono opacity-80">({t.code})</span>
                       </button>
                     );
-                  })
+                  })}
+                </div>
+              </div>
+
+              {/* Duration: Full Day / Half Day */}
+              <div>
+                <label style={{ color: '#334155' }} className="block text-xs font-bold mb-1.5 uppercase tracking-wider font-mono">
+                  Duration <span style={{ color: '#DC2626' }}>*</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLeaveForm(prev => ({ ...prev, durationType: 'FULL_DAY' }))}
+                    style={leaveForm.durationType === 'FULL_DAY' ? {
+                      background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                      color: '#FFFFFF',
+                      border: '1px solid #DC2626',
+                      boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                    } : {
+                      backgroundColor: '#FFFFFF',
+                      color: '#334155',
+                      border: '1px solid #E2E8F0'
+                    }}
+                    className="p-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+                  >
+                    <i className="fa-solid fa-sun text-xs"></i>
+                    <span>Full Day (1.0)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setLeaveForm(prev => ({
+                      ...prev,
+                      durationType: 'HALF_DAY',
+                      toDate: prev.fromDate || prev.toDate
+                    }))}
+                    style={leaveForm.durationType === 'HALF_DAY' ? {
+                      background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                      color: '#FFFFFF',
+                      border: '1px solid #DC2626',
+                      boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                    } : {
+                      backgroundColor: '#FFFFFF',
+                      color: '#334155',
+                      border: '1px solid #E2E8F0'
+                    }}
+                    className="p-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
+                  >
+                    <i className="fa-solid fa-cloud-sun text-xs"></i>
+                    <span>Half Day (0.5)</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Half Day Session Selector (Only if Half Day) */}
+              {leaveForm.durationType === 'HALF_DAY' && (
+                <div
+                  style={{
+                    backgroundColor: '#FEF2F2',
+                    border: '1px solid #FECACA'
+                  }}
+                  className="p-3 rounded-2xl"
+                >
+                  <label style={{ color: '#991B1B' }} className="block text-xs font-bold mb-1.5">
+                    Select Half Day Session:
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setLeaveForm(prev => ({ ...prev, halfDaySession: 'FIRST_HALF' }))}
+                      style={leaveForm.halfDaySession === 'FIRST_HALF' ? {
+                        backgroundColor: '#DC2626',
+                        color: '#FFFFFF',
+                        border: '1px solid #DC2626'
+                      } : {
+                        backgroundColor: '#FFFFFF',
+                        color: '#991B1B',
+                        border: '1px solid #FECACA'
+                      }}
+                      className="p-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <i className="fa-regular fa-clock text-[11px]"></i>
+                      <span>First Half</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLeaveForm(prev => ({ ...prev, halfDaySession: 'SECOND_HALF' }))}
+                      style={leaveForm.halfDaySession === 'SECOND_HALF' ? {
+                        backgroundColor: '#DC2626',
+                        color: '#FFFFFF',
+                        border: '1px solid #DC2626'
+                      } : {
+                        backgroundColor: '#FFFFFF',
+                        color: '#991B1B',
+                        border: '1px solid #FECACA'
+                      }}
+                      className="p-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <i className="fa-regular fa-clock text-[11px]"></i>
+                      <span>Second Half</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Date Pickers */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label style={{ color: '#334155' }} className="block text-xs font-bold mb-1.5 uppercase tracking-wider font-mono">
+                    From Date <span style={{ color: '#DC2626' }}>*</span>
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={leaveForm.fromDate}
+                    onChange={(e) => {
+                      const newFrom = e.target.value;
+                      setLeaveForm(prev => ({
+                        ...prev,
+                        fromDate: newFrom,
+                        toDate: (prev.durationType === 'HALF_DAY' || !prev.toDate || prev.toDate < newFrom)
+                          ? newFrom
+                          : prev.toDate
+                      }));
+                    }}
+                    style={{
+                      backgroundColor: '#F8FAFC',
+                      border: '1.5px solid #E2E8F0',
+                      color: '#0F172A'
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl text-xs font-mono focus:outline-none"
+                  />
+                </div>
+
+                {leaveForm.durationType === 'FULL_DAY' ? (
+                  <div>
+                    <label style={{ color: '#334155' }} className="block text-xs font-bold mb-1.5 uppercase tracking-wider font-mono">
+                      To Date <span style={{ color: '#DC2626' }}>*</span>
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      min={leaveForm.fromDate}
+                      value={leaveForm.toDate}
+                      onChange={(e) => setLeaveForm(prev => ({ ...prev, toDate: e.target.value }))}
+                      style={{
+                        backgroundColor: '#F8FAFC',
+                        border: '1.5px solid #E2E8F0',
+                        color: '#0F172A'
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-xl text-xs font-mono focus:outline-none"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label style={{ color: '#334155' }} className="block text-xs font-bold mb-1.5 uppercase tracking-wider font-mono">
+                      To Date (Single Day)
+                    </label>
+                    <input
+                      type="text"
+                      disabled
+                      value={leaveForm.fromDate || 'Same Day'}
+                      style={{
+                        backgroundColor: '#F1F5F9',
+                        border: '1px solid #E2E8F0',
+                        color: '#64748B'
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-xl text-xs font-mono cursor-not-allowed"
+                    />
+                  </div>
                 )}
               </div>
-            </div>
 
-            <div className="px-6 py-3 bg-slate-50 dark:bg-white/[0.02] border-t border-slate-100 dark:border-white/10 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setIsSwitchModalOpen(false)}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-white text-xs font-semibold transition cursor-pointer"
+              {/* Reason for Leave */}
+              <div>
+                <label style={{ color: '#334155' }} className="block text-xs font-bold mb-1.5 uppercase tracking-wider font-mono">
+                  Reason for Leave <span style={{ color: '#DC2626' }}>*</span>
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  value={leaveForm.reason}
+                  onChange={(e) => setLeaveForm(prev => ({ ...prev, reason: e.target.value }))}
+                  placeholder="Please state the genuine reason for your leave request (e.g. medical checkup, personal emergency, family function)..."
+                  style={{
+                    backgroundColor: '#F8FAFC',
+                    border: '1.5px solid #E2E8F0',
+                    color: '#0F172A'
+                  }}
+                  className="w-full p-3 rounded-xl text-xs focus:outline-none"
+                ></textarea>
+                <p style={{ color: '#94A3B8' }} className="text-[10px] text-right mt-0.5">Required for admin verification</p>
+              </div>
+
+              {/* Submission Buttons */}
+              <div
+                style={{ borderTop: '1px solid #F1F5F9' }}
+                className="pt-3 flex items-center justify-end gap-2.5"
               >
-                Close
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setIsLeaveModalOpen(false)}
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid #E2E8F0',
+                    color: '#475569'
+                  }}
+                  className="px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer hover:opacity-80"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={leaveSubmitting}
+                  style={{
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 50%, #B91C1C 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 8px 20px -4px rgba(220, 38, 38, 0.4)'
+                  }}
+                  className="px-5 py-2.5 rounded-xl active:scale-95 text-xs font-extrabold tracking-wide transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {leaveSubmitting ? (
+                    <>
+                      <i className="fa-solid fa-circle-notch fa-spin text-xs"></i>
+                      <span>Submitting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <i className="fa-solid fa-paper-plane text-xs"></i>
+                      <span>Submit Leave Request</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

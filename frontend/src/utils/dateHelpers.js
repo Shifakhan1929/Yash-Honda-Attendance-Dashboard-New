@@ -131,7 +131,110 @@ export function getIstCurrentTime() {
   }
 }
 
-export function resolveShiftEndMinutes(emp, rules = {}) {
+/**
+ * Deterministically resolve an employee's applicable shift for a specific date.
+ * Preserves historical shiftInfo recorded on dayDetails[dayNum].
+ */
+export function resolveEmployeeShiftForDate(emp, { dayNum, monthIdx, year, shifts = [], rules = {} } = {}) {
+  const dStr = dayNum != null ? String(dayNum) : '';
+  const detail = (emp && dStr && emp.dayDetails && emp.dayDetails[dStr]) ? emp.dayDetails[dStr] : null;
+  if (detail && detail.shiftInfo && (detail.shiftInfo.start || detail.shiftInfo.start_time)) {
+    return {
+      shift_id: detail.shiftInfo.shiftId || emp?.assignedShiftId || 'shift_general',
+      name: detail.shiftInfo.name || 'Assigned Shift',
+      start_time: detail.shiftInfo.start || detail.shiftInfo.start_time,
+      end_time: detail.shiftInfo.end || detail.shiftInfo.end_time,
+      required_hours: detail.shiftInfo.requiredHours || 9.0,
+      grace_minutes: detail.shiftInfo.graceMinutes ?? rules.lateGraceMinutes ?? 5,
+      early_grace_minutes: detail.shiftInfo.earlyGraceMinutes ?? rules.earlyGraceMinutes ?? 5,
+      break_minutes: detail.shiftInfo.breakMinutes ?? rules.lunchBreakMinutes ?? 60,
+      break_policy: detail.shiftInfo.breakPolicy || 'inclusive'
+    };
+  }
+
+  const shiftsMap = new Map((shifts || []).map(s => [s.shift_id, s]));
+  const y = Number(year || CURRENT_YEAR);
+  const m = typeof monthIdx === 'number' ? monthIdx : ACTIVE_MONTH_IDX;
+  const d = Number(dayNum || 1);
+  const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const dayOfWeek = new Date(y, m, d).getDay();
+
+  // 1. Explicit date schedule override
+  if (emp && emp.shiftSchedules && emp.shiftSchedules[dateStr]) {
+    const scId = emp.shiftSchedules[dateStr];
+    if (shiftsMap.has(scId)) return shiftsMap.get(scId);
+  }
+
+  // 2. Multi-shift weekday match (ordered by slotOrder)
+  if (emp && Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 0) {
+    const match = emp.assignedShifts.find(as => {
+      const days = Array.isArray(as.applicableDays) ? as.applicableDays : [0, 1, 2, 3, 4, 5, 6];
+      return days.includes(dayOfWeek) && shiftsMap.has(as.shiftId);
+    });
+    if (match) return shiftsMap.get(match.shiftId);
+
+    const primary = emp.assignedShifts.find(as => as.isPrimary && shiftsMap.has(as.shiftId)) ||
+                    emp.assignedShifts.find(as => shiftsMap.has(as.shiftId));
+    if (primary) return shiftsMap.get(primary.shiftId);
+  }
+
+  // 3. Single assignedShiftId
+  if (emp && emp.assignedShiftId && shiftsMap.has(emp.assignedShiftId)) {
+    return shiftsMap.get(emp.assignedShiftId);
+  }
+
+  return null;
+}
+
+export function resolveShiftStartMinutes(emp, rules = {}, dateCtx = null) {
+  const resolved = dateCtx ? resolveEmployeeShiftForDate(emp, { ...dateCtx, rules }) : null;
+  if (resolved && resolved.start_time) {
+    const parts = String(resolved.start_time).split(':').map(Number);
+    if (!isNaN(parts[0])) return parts[0] * 60 + (parts[1] || 0);
+  }
+
+  // Check assigned employee shift string first (e.g. "09:00 - 18:00" or "09:30 TO 18:30")
+  if (emp && emp.shift) {
+    const s = String(emp.shift);
+    const parts = s.includes('TO') ? s.split('TO') : s.split('-');
+    if (parts.length > 0) {
+      const match = parts[0].trim().match(/(\d{1,2}):(\d{2})/);
+      if (match) {
+        return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+      }
+    }
+  }
+
+  const deptName = (emp && (emp.dept || emp.deptName || emp.department || '')) || '';
+  const deptOverride = (rules && rules.departmentShifts && deptName && rules.departmentShifts[deptName])
+    ? rules.departmentShifts[deptName]
+    : null;
+  const shiftStartStr = (deptOverride && deptOverride.shiftStartTime) || (rules && rules.shiftStartTime) || '09:30';
+  const parts = String(shiftStartStr).split(':').map(Number);
+  const h = isNaN(parts[0]) ? 9 : parts[0];
+  const m = isNaN(parts[1]) ? 30 : parts[1];
+  return h * 60 + m;
+}
+
+export function resolveShiftEndMinutes(emp, rules = {}, dateCtx = null) {
+  const resolved = dateCtx ? resolveEmployeeShiftForDate(emp, { ...dateCtx, rules }) : null;
+  if (resolved && resolved.end_time) {
+    const parts = String(resolved.end_time).split(':').map(Number);
+    if (!isNaN(parts[0])) return parts[0] * 60 + (parts[1] || 0);
+  }
+
+  // Check assigned employee shift string first (e.g. "09:00 - 18:00" or "09:30 TO 18:30")
+  if (emp && emp.shift) {
+    const s = String(emp.shift);
+    const parts = s.includes('TO') ? s.split('TO') : s.split('-');
+    if (parts.length > 1) {
+      const match = parts[1].trim().match(/(\d{1,2}):(\d{2})/);
+      if (match) {
+        return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+      }
+    }
+  }
+
   const deptName = (emp && (emp.dept || emp.deptName || emp.department || '')) || '';
   const deptOverride = (rules && rules.departmentShifts && deptName && rules.departmentShifts[deptName])
     ? rules.departmentShifts[deptName]
@@ -141,6 +244,52 @@ export function resolveShiftEndMinutes(emp, rules = {}) {
   const h = isNaN(parts[0]) ? 18 : parts[0];
   const m = isNaN(parts[1]) ? 30 : parts[1];
   return h * 60 + m;
+}
+
+/**
+ * Resolve Holiday or Exception Day for a specific date and employee branch.
+ * Priority: Active Exception Day (branch-specific > ALL) > Active Public Holiday (branch-specific > ALL).
+ */
+export function resolveDateHolidayOrException({ dateStr, empBranch = '', holidays = [], exceptions = [] }) {
+  const eb = String(empBranch || '').trim().toLowerCase();
+  const branchMatches = (b) => {
+    const nb = String(b || 'ALL').trim().toLowerCase();
+    return nb === 'all' || (eb !== '' && nb === eb);
+  };
+  const pickBest = (list) => {
+    if (!list || list.length === 0) return null;
+    return list.find(x => String(x.branch || '').trim().toLowerCase() === eb && eb !== '') ||
+           list.find(x => String(x.branch || 'ALL').trim().toLowerCase() === 'all') ||
+           null;
+  };
+
+  const exMatch = pickBest((exceptions || []).filter(
+    ex => ex.is_active !== false && String(ex.exception_date).slice(0, 10) === dateStr && branchMatches(ex.branch)
+  ));
+  if (exMatch) {
+    return {
+      isHoliday: exMatch.exception_type === 'special_holiday',
+      isSpecialWorkingDay: exMatch.exception_type === 'special_working_day',
+      isModifiedHours: exMatch.exception_type === 'modified_working_hours',
+      exception: exMatch,
+      holiday: null
+    };
+  }
+
+  const holMatch = pickBest((holidays || []).filter(
+    h => h.is_active !== false && String(h.holiday_date).slice(0, 10) === dateStr && branchMatches(h.branch)
+  ));
+  if (holMatch) {
+    return {
+      isHoliday: true,
+      isSpecialWorkingDay: false,
+      isModifiedHours: false,
+      exception: null,
+      holiday: holMatch
+    };
+  }
+
+  return { isHoliday: false, isSpecialWorkingDay: false, isModifiedHours: false, exception: null, holiday: null };
 }
 
 /**

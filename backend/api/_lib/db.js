@@ -120,6 +120,7 @@ function sanitizeError(err, durationMs) {
       }
     } catch {}
   }
+  sanitizedMsg = sanitizedMsg.replace(/(postgres(?:ql)?:\/\/[^:\s]+:)([^@\s]+)(@)/gi, '$1***$3');
   const cleanErr = new Error(sanitizedMsg);
   cleanErr.code = err.code;
   if (err.statusCode) cleanErr.statusCode = err.statusCode;

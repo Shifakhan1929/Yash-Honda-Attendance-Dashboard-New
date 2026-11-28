@@ -30,7 +30,8 @@ const {
   sanitizeError
 } = require('../_lib/db');
 const {
-  verifyPassword
+  verifyPassword,
+  verifyTotpCode
 } = require('../_lib/security');
 const {
   signToken,
@@ -152,7 +153,10 @@ module.exports = async function handler(req, res) {
       // Query provisioned_users with multi-format phone normalization
       const user = await pgQueryOne(
         `SELECT user_key, org_key, emp_key, name, phone, punch, role, role_key,
-                location, dept, desig, doj, salary, password_hash, must_change_password
+                location, dept, desig, doj, salary, password_hash, must_change_password,
+                COALESCE(token_version, 1) AS token_version,
+                COALESCE(mfa_enabled, FALSE) AS mfa_enabled,
+                mfa_secret
          FROM provisioned_users
          WHERE phone = $1
             OR regexp_replace(phone, '\\D', '', 'g') = $2
@@ -188,7 +192,7 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      // Verify submitted password against stored scrypt hash
+      // Verify submitted password against stored scrypt hash BEFORE MFA challenge
       const isPasswordValid = await verifyPassword(rawPassword, user.password_hash);
       if (!isPasswordValid) {
         // Record failed attempt in audit log
@@ -213,6 +217,44 @@ module.exports = async function handler(req, res) {
         });
       }
 
+      // MFA Enforcement when enabled (e.g. SUPER_ADMIN)
+      if (user.mfa_enabled && user.mfa_secret) {
+        const mfaCode = body.mfaCode !== undefined ? String(body.mfaCode).trim() : '';
+        if (!mfaCode) {
+          return sendJson(res, 200, {
+            ok: false,
+            mfaRequired: true,
+            message: 'MFA verification code required.'
+          });
+        }
+        if (!verifyTotpCode(user.mfa_secret, mfaCode)) {
+          return sendJson(res, 401, {
+            ok: false,
+            mfaRequired: true,
+            error: 'Invalid or expired MFA verification code.'
+          });
+        }
+      }
+
+      // MFA Enforcement when enabled (e.g. SUPER_ADMIN)
+      if (user.mfa_enabled && user.mfa_secret) {
+        const mfaCode = body.mfaCode !== undefined ? String(body.mfaCode).trim() : '';
+        if (!mfaCode) {
+          return sendJson(res, 200, {
+            ok: false,
+            mfaRequired: true,
+            message: 'MFA verification code required.'
+          });
+        }
+        if (!verifyTotpCode(user.mfa_secret, mfaCode)) {
+          return sendJson(res, 401, {
+            ok: false,
+            mfaRequired: true,
+            error: 'Invalid or expired MFA verification code.'
+          });
+        }
+      }
+
       // Authentication Succeeded: Generate signed HMAC-SHA256 JWT
       const resolvedRole = user.role_key || user.role || 'Employee';
       const tokenPayload = {
@@ -222,7 +264,8 @@ module.exports = async function handler(req, res) {
         name: user.name || 'Staff Member',
         role: resolvedRole,
         empKey: user.emp_key || '',
-        mustChangePassword: Boolean(user.must_change_password)
+        mustChangePassword: Boolean(user.must_change_password),
+        tokenVersion: Number(user.token_version || 1)
       };
 
       const { token, expiresIn } = signToken(tokenPayload);

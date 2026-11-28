@@ -91,7 +91,7 @@ export default function BankGradePayslipModal() {
           </div>
 
           {/* Attendance Summary Strip */}
-          <div className="grid grid-cols-4 gap-2 text-center p-3 rounded-xl border border-slate-200 dark:border-white/10 font-mono text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center p-3 rounded-xl border border-slate-200 dark:border-white/10 font-mono text-xs">
             <div>
               <span className="text-[10px] text-slate-400 uppercase block">Present Days</span>
               <strong className="text-emerald-700 dark:text-emerald-400 font-black">{payslip.pCount}</strong>

@@ -14,13 +14,7 @@ export function PreferencesProvider({ children }) {
     }
   });
 
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    try {
-      return localStorage.getItem(DARK_MODE_KEY) === 'dark' || document.documentElement.classList.contains('dark');
-    } catch {
-      return false;
-    }
-  });
+  const [isDarkMode, setIsDarkMode] = useState(false);
 
   const [isMomExpanded, setIsMomExpanded] = useState(() => {
     try {
@@ -90,7 +84,7 @@ export function PreferencesProvider({ children }) {
     };
   }, []);
 
-  const toggleTheme = () => setIsDarkMode(prev => !prev);
+  const toggleTheme = () => setIsDarkMode(false);
 
   const toggleMom = () => {
     setIsMomExpanded(prev => {

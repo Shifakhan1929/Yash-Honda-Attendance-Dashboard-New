@@ -1,0 +1,431 @@
+// Sub-tab: ADMIN -> DEVICE STATUS -> BRANCH NAME
+// Live database-backed branch management with active/inactive employee counts, rename, and safe-delete.
+
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useOrgStore } from '../../context/OrgStoreContext';
+import { useAuth } from '../../context/AuthContext';
+import { useModal } from '../../context/ModalContext';
+import { fetchBranches, createBranch, renameBranch, deleteBranch } from '../../api/apiClient';
+
+export default function BranchNameSubTab() {
+  const { currentOrgKey, reloadFromCloud } = useOrgStore();
+  const { currentUser, hasRbacPermission } = useAuth();
+  const { toast } = useModal();
+
+  const userRole = currentUser?.role || 'Employee';
+  const isSovereign = ['Admin', 'Owner', 'CEO'].includes(userRole);
+  const canManageBranches = isSovereign || (hasRbacPermission ? (hasRbacPermission(userRole, 'companyProfile') || hasRbacPermission(userRole, 'masterBio_editStaff')) : false);
+
+  const [branches, setBranches] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Modal state: { mode: 'add' | 'rename', oldName?: string } | null
+  const [modalState, setModalState] = useState(null);
+  const [branchInput, setBranchInput] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState('');
+
+  const loadBranches = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const res = await fetchBranches(currentOrgKey);
+      if (res && res.ok && Array.isArray(res.branches)) {
+        setBranches(res.branches);
+      } else {
+        setErrorMsg(res?.error || 'Failed to load branches.');
+      }
+    } catch (err) {
+      setErrorMsg(err?.message || 'Failed to load branches.');
+    } finally {
+      setLoading(false);
+    }
+  }, [currentOrgKey]);
+
+  useEffect(() => {
+    loadBranches();
+  }, [loadBranches]);
+
+  const filteredBranches = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return branches;
+    return branches.filter(b => b.name && b.name.toLowerCase().includes(q));
+  }, [branches, searchTerm]);
+
+  const totals = useMemo(() => {
+    return branches.reduce(
+      (acc, b) => ({
+        branches: acc.branches + 1,
+        employees: acc.employees + (b.totalEmployees || 0),
+        active: acc.active + (b.activeEmployees || 0),
+        inactive: acc.inactive + (b.inactiveEmployees || 0)
+      }),
+      { branches: 0, employees: 0, active: 0, inactive: 0 }
+    );
+  }, [branches]);
+
+  const openAddModal = () => {
+    setBranchInput('');
+    setModalError('');
+    setModalState({ mode: 'add' });
+  };
+
+  const openRenameModal = (branch) => {
+    setBranchInput(branch.name);
+    setModalError('');
+    setModalState({ mode: 'rename', oldName: branch.name });
+  };
+
+  const handleModalSubmit = async (e) => {
+    e.preventDefault();
+    const clean = branchInput.trim();
+    if (!clean) {
+      setModalError('Branch name is required.');
+      return;
+    }
+
+    if (modalState?.mode === 'rename') {
+      if (clean === modalState.oldName) {
+        setModalState(null);
+        return;
+      }
+      if (!window.confirm(`Rename branch "${modalState.oldName}" to "${clean}"?\nAll assigned employees and biometric devices will be updated.`)) {
+        return;
+      }
+    }
+
+    setSubmitting(true);
+    setModalError('');
+    try {
+      const res = modalState?.mode === 'add'
+        ? await createBranch({ orgKey: currentOrgKey, name: clean })
+        : await renameBranch({ orgKey: currentOrgKey, oldName: modalState.oldName, newName: clean });
+
+      if (res && res.ok) {
+        toast(res.message || 'Branch saved successfully.', 'success');
+        setModalState(null);
+        await Promise.all([loadBranches(), reloadFromCloud()]);
+      } else {
+        setModalError(res?.error || 'Failed to save branch.');
+      }
+    } catch (err) {
+      setModalError(err?.message || 'Error saving branch.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteBranch = async (branch) => {
+    if (branch.totalEmployees > 0) {
+      toast(
+        `Cannot delete "${branch.name}": ${branch.totalEmployees} employee(s) are currently assigned. Reassign them to another branch first.`,
+        'error'
+      );
+      return;
+    }
+    if (branch.deviceCount > 0) {
+      toast(
+        `Cannot delete "${branch.name}": ${branch.deviceCount} biometric machine(s) are registered to it. Reassign or remove them first.`,
+        'error'
+      );
+      return;
+    }
+    if (!window.confirm(`Delete branch "${branch.name}"? Historical attendance and biometric records will remain preserved.`)) {
+      return;
+    }
+
+    setErrorMsg('');
+    try {
+      const res = await deleteBranch(branch.name, currentOrgKey);
+      if (res && res.ok) {
+        toast(res.message || `Branch "${branch.name}" deleted.`, 'success');
+        await Promise.all([loadBranches(), reloadFromCloud()]);
+      } else {
+        const msg = res?.error || 'Failed to delete branch.';
+        setErrorMsg(msg);
+        toast(msg, 'error');
+      }
+    } catch (err) {
+      const msg = err?.message || 'Error deleting branch.';
+      setErrorMsg(msg);
+      toast(msg, 'error');
+    }
+  };
+
+  return (
+    <div id="admin-pane-branch-name" className="space-y-5">
+      {/* KPI Summary Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-red-200/80 dark:border-white/10 shadow-xs flex items-center justify-between">
+          <div>
+            <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Total Branches
+            </span>
+            <div className="text-2xl font-black font-display text-slate-900 dark:text-white mt-0.5">
+              {totals.branches}
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 border border-red-100 dark:border-red-800/40 flex items-center justify-center">
+            <i className="fa-solid fa-code-branch"></i>
+          </div>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-red-200/80 dark:border-white/10 shadow-xs flex items-center justify-between">
+          <div>
+            <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Assigned Employees
+            </span>
+            <div className="text-2xl font-black font-display text-red-600 dark:text-red-400 mt-0.5">
+              {totals.employees}
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 border border-red-100 dark:border-red-800/40 flex items-center justify-center">
+            <i className="fa-solid fa-users"></i>
+          </div>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-red-200/80 dark:border-white/10 shadow-xs flex items-center justify-between">
+          <div>
+            <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Active / Inactive
+            </span>
+            <div className="text-lg font-black font-display text-slate-900 dark:text-white mt-0.5">
+              <span className="text-emerald-600 dark:text-emerald-400">{totals.active}</span>
+              <span className="text-slate-400 mx-1.5">/</span>
+              <span className="text-rose-600 dark:text-rose-400">{totals.inactive}</span>
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <i className="fa-solid fa-user-check"></i>
+          </div>
+        </div>
+      </div>
+
+      {/* Toolbar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-red-200/80 dark:border-white/10 shadow-xs">
+        <div className="relative flex-1 max-w-sm">
+          <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-red-400"></i>
+          <input
+            type="text"
+            placeholder="Search branches..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800/60 border border-red-200/80 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/20 text-slate-900 dark:text-white"
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={loadBranches}
+            className="px-2.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5"
+            style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
+            title="Refresh Branches"
+          >
+            <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i>
+            <span>Refresh</span>
+          </button>
+
+          {canManageBranches && (
+            <button
+              type="button"
+              onClick={openAddModal}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer"
+              style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C' }}
+            >
+              <i className="fa-solid fa-plus text-[10px]"></i>
+              <span>Add Branch</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {errorMsg && (
+        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/40 text-xs font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-2">
+          <i className="fa-solid fa-circle-exclamation text-rose-600"></i>
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* Branches Table */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-red-200/80 border-t-2 border-t-red-600 dark:border-white/10 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead className="bg-red-50/90 dark:bg-slate-800/80 border-b border-red-200/80 dark:border-white/10 text-[10.5px] font-extrabold uppercase tracking-wider text-red-900 dark:text-slate-200">
+              <tr>
+                <th className="py-3 px-4">Branch Name</th>
+                <th className="py-3 px-4">Total Employees</th>
+                <th className="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-red-100/70 dark:divide-white/5">
+              {loading ? (
+                <tr>
+                  <td colSpan={3} className="py-10 text-center text-slate-400">
+                    <i className="fa-solid fa-spinner fa-spin mr-2 text-red-600"></i>
+                    Loading branches from database...
+                  </td>
+                </tr>
+              ) : filteredBranches.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="py-10 text-center text-slate-400">
+                    No branches match your search.
+                  </td>
+                </tr>
+              ) : (
+                filteredBranches.map((branch) => {
+                  const canDelete = branch.totalEmployees === 0 && branch.deviceCount === 0;
+                  return (
+                    <tr key={branch.name} className="hover:bg-red-50/35 dark:hover:bg-white/[0.02] transition">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-8 h-8 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-100 dark:border-red-800/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                            <i className="fa-solid fa-location-dot text-xs"></i>
+                          </span>
+                          <div>
+                            <div className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                              {branch.name}
+                            </div>
+                            {branch.deviceCount > 0 && (
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                                {branch.deviceCount} biometric device{branch.deviceCount > 1 ? 's' : ''}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200/80 dark:border-red-800/40 font-mono font-extrabold text-red-800 dark:text-red-200">
+                            {branch.totalEmployees}
+                          </span>
+                          <span className="text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400">
+                            {branch.activeEmployees} active
+                          </span>
+                          {branch.inactiveEmployees > 0 && (
+                            <span className="text-[10.5px] font-medium text-rose-600 dark:text-rose-400">
+                              &bull; {branch.inactiveEmployees} inactive
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-4 text-right">
+                        {canManageBranches ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openRenameModal(branch)}
+                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer inline-flex items-center gap-1"
+                              style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                              title={`Rename ${branch.name}`}
+                            >
+                              <i className="fa-solid fa-pen-to-square text-[10px]"></i>
+                              <span>Rename</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBranch(branch)}
+                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1 cursor-pointer"
+                              style={
+                                canDelete
+                                  ? { background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }
+                                  : { background: '#F8FAFC', color: '#64748B', border: '1px solid #CBD5E1' }
+                              }
+                              title={
+                                canDelete
+                                  ? `Delete ${branch.name}`
+                                  : `Cannot delete: ${branch.totalEmployees} employee(s), ${branch.deviceCount} device(s) assigned`
+                              }
+                            >
+                              <i className="fa-solid fa-trash-can text-[10px]"></i>
+                              <span>Delete</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[10.5px] text-slate-400">Read-only</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Add / Rename Branch Modal */}
+      {modalState && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
+          <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden">
+            <div className="p-4 border-b border-red-100 dark:border-white/10 flex items-center justify-between bg-red-50/40 dark:bg-slate-900">
+              <h3 className="font-display font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
+                <i className={`fa-solid ${modalState.mode === 'add' ? 'fa-plus' : 'fa-pen-to-square'} text-red-600`}></i>
+                <span>{modalState.mode === 'add' ? 'Add New Branch' : `Rename Branch: ${modalState.oldName}`}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalState(null)}
+                className="text-slate-400 hover:text-red-600 p-1 rounded-lg cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            <form onSubmit={handleModalSubmit} className="p-5 space-y-4">
+              {modalError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                  {modalError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Branch Name <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={branchInput}
+                  onChange={(e) => setBranchInput(e.target.value)}
+                  placeholder="e.g. Chakan, Hadapsar, Bigwing"
+                  className="w-full px-3.5 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-red-200/80 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/20 text-slate-900 dark:text-white"
+                />
+                {modalState.mode === 'rename' && (
+                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-1.5">
+                    Renaming updates all assigned employees, user profiles, and biometric devices while preserving historical attendance.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalState(null)}
+                  className="px-4 py-2 text-xs font-semibold rounded-xl transition cursor-pointer"
+                  style={{ background: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-5 py-2 text-xs font-bold rounded-xl transition disabled:opacity-50 cursor-pointer"
+                  style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C' }}
+                >
+                  {submitting ? 'Saving...' : (modalState.mode === 'add' ? 'Add Branch' : 'Rename Branch')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

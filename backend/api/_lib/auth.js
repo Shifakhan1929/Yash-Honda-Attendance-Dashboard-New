@@ -26,6 +26,7 @@ const { getDatabaseMode, getSanitizedDbInfo, queryOne: pgQueryOne } = require('.
  * Parity verified against database role_permissions and frontend DEFAULT_RBAC.
  */
 const RBAC_PERMISSIONS = {
+  SUPER_ADMIN: { all: true },
   Admin: { all: true },
   CEO: { all: true },
   HR: new Set([
@@ -63,8 +64,14 @@ const RBAC_PERMISSIONS = {
   ])
 };
 
-const POWER_ROLES = new Set(['admin', 'ceo', 'hr']);
-const SOVEREIGN_ROLES = new Set(['admin', 'ceo']);
+const POWER_ROLES = new Set(['super_admin', 'admin', 'ceo', 'hr']);
+const SOVEREIGN_ROLES = new Set(['super_admin', 'admin', 'ceo']);
+const SUPER_ADMIN_ROLES = new Set(['super_admin']);
+
+function isSuperAdmin(user) {
+  if (!user) return false;
+  return SUPER_ADMIN_ROLES.has(String(user.role || '').trim().toLowerCase());
+}
 
 /**
  * Normalize role name to canonical casing (e.g. 'admin' -> 'Admin').
@@ -75,6 +82,9 @@ function normalizeRoleName(role) {
   if (!role || typeof role !== 'string') return 'Employee';
   const lower = role.trim().toLowerCase();
   switch (lower) {
+    case 'super_admin':
+    case 'superadmin':
+      return 'SUPER_ADMIN';
     case 'admin': return 'Admin';
     case 'ceo': return 'CEO';
     case 'hr': return 'HR';
@@ -188,7 +198,8 @@ async function authenticateToken(req, res, options = {}) {
       try {
         const dbRow = await pgQueryOne(
           `SELECT user_key, org_key, emp_key, name, phone, punch, role, role_key,
-                  location, dept, desig, doj, salary, password_hash, must_change_password
+                  location, dept, desig, doj, salary, password_hash, must_change_password,
+                  COALESCE(token_version, 1) AS token_version
            FROM provisioned_users
            WHERE user_key = $1
            LIMIT 1`,
@@ -199,6 +210,15 @@ async function authenticateToken(req, res, options = {}) {
           sendJson(res, 401, {
             ok: false,
             error: 'Unauthorized: User account no longer exists or has been deactivated.'
+          });
+          return null;
+        }
+
+        // Reject sessions invalidated by admin password reset
+        if (payload.tokenVersion !== undefined && Number(payload.tokenVersion) !== Number(dbRow.token_version || 1)) {
+          sendJson(res, 401, {
+            ok: false,
+            error: 'Unauthorized: Your session has been invalidated. Please log in again.'
           });
           return null;
         }
@@ -435,5 +455,7 @@ module.exports = {
   extractBearerToken,
   RBAC_PERMISSIONS,
   POWER_ROLES,
-  SOVEREIGN_ROLES
+  SOVEREIGN_ROLES,
+  SUPER_ADMIN_ROLES,
+  isSuperAdmin
 };

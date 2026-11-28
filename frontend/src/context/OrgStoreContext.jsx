@@ -39,7 +39,11 @@ const CANONICAL_LOC_MAP = {
   'Saswad': 'Saswad',
   'Urlikanchan': 'Urlikanchan',
   'BT Gowde': 'BT Gowde',
-  'Sasangenagar': 'Sasangenagar'
+  'Sasangenagar': 'Sasangenagar',
+  'Hairport': 'Hairport',
+  'Hairpot': 'Hairport',
+  'hairport': 'Hairport',
+  'hairpot': 'Hairport'
 };
 
 export function normalizeLocation(rawLoc, empIdx = 0) {
@@ -50,7 +54,26 @@ export function normalizeLocation(rawLoc, empIdx = 0) {
   }
   return CANONICAL_LOC_MAP[trimmed] || trimmed;
 }
-import { fetchState, postState, createEmployee, updateEmployee, deleteEmployee } from '../api/apiClient';
+import {
+  fetchState,
+  postState,
+  createEmployee,
+  updateEmployee,
+  deleteEmployee,
+  fetchShifts,
+  createShift,
+  updateShift,
+  deleteShift,
+  assignShift,
+  saveShiftSchedule,
+  deleteShiftSchedule,
+  fetchLeaves,
+  createLeaveRequest,
+  actionLeaveRequest,
+  fetchRegularizations,
+  createRegularizationRequest,
+  actionRegularizationRequest
+} from '../api/apiClient';
 import { recalculateEmployeeWithRules } from '../utils/attendanceCalculations';
 import { useRules } from './RulesContext';
 import { useAuth } from './AuthContext';
@@ -125,13 +148,15 @@ export function OrgStoreProvider({ children }) {
   const { rules } = useRules();
   const authContext = useAuth();
   const isAuth = authContext ? authContext.isAuth : false;
+  const currentUser = authContext ? authContext.currentUser : null;
+  const isEmployee = String(currentUser?.role || '').toLowerCase() === 'employee';
   const mustChangePassword = authContext ? authContext.mustChangePassword : false;
 
   const [orgStore, setOrgStore] = useState(loadInitialOrgStore);
   const [currentOrgKey, setCurrentOrgKey] = useState(() => {
     try {
       const saved = localStorage.getItem(ORG_SEL_KEY);
-      if (saved && (saved === 'yashhonda' || saved === 'hairport' || saved === 'investment')) return saved;
+      if (saved && saved === 'yashhonda') return saved;
     } catch { }
     return 'yashhonda';
   });
@@ -139,8 +164,44 @@ export function OrgStoreProvider({ children }) {
   const [selectedMonthIdx, setSelectedMonthIdx] = useState(determineInitialMonthIdx);
   const [selectedYear, setSelectedYear] = useState(determineInitialYear);
   const [currentActiveDay, setCurrentActiveDay] = useState(ACTIVE_DAY_IN_MONTH);
-  const [currentSuiteView, setCurrentSuiteView] = useState('executive-muster'); // 'executive-muster' | 'muster-matrix' | 'ceo-bento' | 'admin-panel' | 'employee-portal'
+  const [currentSuiteView, setCurrentSuiteView] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('yash_portal_nav_state');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.suiteView === 'employee-portal' && parsed?.previewEmp) {
+          return 'employee-portal';
+        }
+      }
+    } catch {}
+    return 'executive-muster'; // 'executive-muster' | 'muster-matrix' | 'ceo-bento' | 'admin-panel' | 'employee-portal'
+  });
   const [currentAdminTab, setCurrentAdminTab] = useState('master');
+  const [adminHubOpen, setAdminHubOpen] = useState(true);
+  const [portalPreviewEmp, setPortalPreviewEmp] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('yash_portal_nav_state');
+      return saved ? (JSON.parse(saved)?.previewEmp || null) : null;
+    } catch { return null; }
+  });
+  const [portalNavOrigin, setPortalNavOrigin] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('yash_portal_nav_state');
+      return saved ? (JSON.parse(saved)?.origin || null) : null;
+    } catch { return null; }
+  });
+  const [portalSearchQuery, setPortalSearchQuery] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('yash_portal_nav_state');
+      return saved ? (JSON.parse(saved)?.searchQuery || '') : '';
+    } catch { return ''; }
+  });
+  const [shifts, setShifts] = useState([]);
+  const [shiftsLoading, setShiftsLoading] = useState(false);
+  const [leaves, setLeaves] = useState([]);
+  const [leavesLoading, setLeavesLoading] = useState(false);
+  const [regularizations, setRegularizations] = useState([]);
+  const [regularizationsLoading, setRegularizationsLoading] = useState(false);
   const [cloudSyncState, setCloudSyncState] = useState({
     dbConfigured: false,
     lockPolicyDays: 14,
@@ -215,18 +276,79 @@ export function OrgStoreProvider({ children }) {
           });
           return updated;
         });
+        const currentShifts = data.orgStore[currentOrgKey]?.shifts;
+        if (Array.isArray(currentShifts) && currentShifts.length > 0) {
+          setShifts(currentShifts);
+        }
       }
       return data;
     } catch (e) {
       console.warn('reloadFromCloud failed:', e);
       return null;
     }
-  }, []);
+  }, [currentOrgKey]);
+
+  const reloadShifts = useCallback(async (orgKey = currentOrgKey) => {
+    setShiftsLoading(true);
+    try {
+      const res = await fetchShifts(orgKey);
+      if (res && res.ok && Array.isArray(res.shifts)) {
+        setShifts(res.shifts);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch shifts:', err);
+    } finally {
+      setShiftsLoading(false);
+    }
+  }, [currentOrgKey]);
+
+  const reloadLeaves = useCallback(async (filters = {}) => {
+    setLeavesLoading(true);
+    try {
+      const res = await fetchLeaves(
+        filters.orgKey || currentOrgKey,
+        filters.empKey || null,
+        filters.status || null
+      );
+      if (res && res.ok && Array.isArray(res.leaves)) {
+        setLeaves(res.leaves);
+      }
+      return res;
+    } catch (err) {
+      console.warn('Failed to fetch leaves:', err);
+      return { ok: false, error: err.message };
+    } finally {
+      setLeavesLoading(false);
+    }
+  }, [currentOrgKey]);
+
+  const reloadRegularizations = useCallback(async (filters = {}) => {
+    setRegularizationsLoading(true);
+    try {
+      const res = await fetchRegularizations(
+        filters.orgKey || currentOrgKey,
+        filters.empKey || null,
+        filters.status || null
+      );
+      if (res && res.ok && Array.isArray(res.regularizations)) {
+        setRegularizations(res.regularizations);
+      }
+      return res;
+    } catch (err) {
+      console.warn('Failed to fetch regularizations:', err);
+      return { ok: false, error: err.message };
+    } finally {
+      setRegularizationsLoading(false);
+    }
+  }, [currentOrgKey]);
 
   useEffect(() => {
     if (!isAuth || mustChangePassword) return;
     reloadFromCloud();
-  }, [isAuth, mustChangePassword, reloadFromCloud]);
+    reloadShifts();
+    reloadLeaves();
+    reloadRegularizations();
+  }, [isAuth, mustChangePassword, reloadFromCloud, reloadShifts, reloadLeaves, reloadRegularizations]);
 
   // Real-Time Attendance Synchronization via WebSocket (Master Step 5.9)
   const isReloadingRef = useRef(false);
@@ -296,10 +418,78 @@ export function OrgStoreProvider({ children }) {
     }
   }, []);
 
-  const switchView = useCallback((view, subTab) => {
-    setCurrentSuiteView(view);
-    if (subTab) setCurrentAdminTab(subTab);
+  const persistPortalNav = useCallback((next) => {
+    try {
+      if (!next || (!next.previewEmp && !next.origin && !next.searchQuery)) {
+        sessionStorage.removeItem('yash_portal_nav_state');
+      } else {
+        sessionStorage.setItem('yash_portal_nav_state', JSON.stringify(next));
+      }
+    } catch {}
   }, []);
+
+  const switchView = useCallback((view, subTab) => {
+    if (isEmployee && view !== 'employee-portal') {
+      return; // Lock employee strictly to employee-portal view
+    }
+    if (view !== 'employee-portal') {
+      setPortalPreviewEmp(null);
+      setPortalNavOrigin(null);
+      persistPortalNav({ previewEmp: null, origin: null, searchQuery: portalSearchQuery });
+    }
+    setCurrentSuiteView(view);
+    if (subTab) {
+      setCurrentAdminTab(subTab);
+      if (view === 'admin-panel') setAdminHubOpen(false);
+    } else if (view === 'admin-panel') {
+      setAdminHubOpen(true);
+    }
+  }, [isEmployee, portalSearchQuery, persistPortalNav]);
+
+  const openEmployeeFromPortal = useCallback((emp, searchQ = '') => {
+    if (isEmployee || !emp) return;
+    const preview = {
+      empKey: emp.empKey || (emp.punc ? `punc_${emp.punc}` : emp.id),
+      punch: String(emp.punc || emp.sl || '').trim(),
+      name: emp.name || '',
+      dept: emp._deptName || emp.dept || '',
+      loc: emp.loc || '',
+      desig: emp.desig || ''
+    };
+    const origin = { source: 'employee-portal', selectedEmpKey: preview.empKey };
+    setPortalPreviewEmp(preview);
+    setPortalNavOrigin(origin);
+    setPortalSearchQuery(searchQ);
+    setCurrentSuiteView('employee-portal');
+    persistPortalNav({
+      suiteView: 'employee-portal',
+      previewEmp: preview,
+      origin,
+      searchQuery: searchQ
+    });
+  }, [isEmployee, persistPortalNav]);
+
+  const returnToEmployeePortal = useCallback(() => {
+    if (isEmployee) return;
+    setPortalPreviewEmp(null);
+    setPortalNavOrigin(null);
+    setCurrentSuiteView('admin-panel');
+    setCurrentAdminTab('portal');
+    setAdminHubOpen(false);
+    persistPortalNav({
+      suiteView: 'admin-panel',
+      previewEmp: null,
+      origin: null,
+      searchQuery: portalSearchQuery
+    });
+  }, [isEmployee, portalSearchQuery, persistPortalNav]);
+
+  // Enforce Employee portal lock
+  useEffect(() => {
+    if (isEmployee && currentSuiteView !== 'employee-portal') {
+      setCurrentSuiteView('employee-portal');
+    }
+  }, [isEmployee, currentSuiteView]);
 
   const switchAdminTab = useCallback((tab) => {
     setCurrentAdminTab(tab);
@@ -366,6 +556,24 @@ export function OrgStoreProvider({ children }) {
     return list;
   }, [activeDepartments]);
 
+  const orgBranches = useMemo(() => {
+    const locs = orgStore?.[currentOrgKey]?.locations;
+    if (Array.isArray(locs) && locs.length > 0) {
+      return locs;
+    }
+    return DEALERSHIP_LOCATIONS;
+  }, [orgStore, currentOrgKey]);
+
+  const orgHolidays = useMemo(() => {
+    const h = orgStore?.[currentOrgKey]?.holidays;
+    return Array.isArray(h) ? h : [];
+  }, [orgStore, currentOrgKey]);
+
+  const orgExceptions = useMemo(() => {
+    const ex = orgStore?.[currentOrgKey]?.exceptions;
+    return Array.isArray(ex) ? ex : [];
+  }, [orgStore, currentOrgKey]);
+
   // Update a single employee day punch
   const updateCellPunch = useCallback((empKey, dayNum, newCode) => {
     setOrgStore(prev => {
@@ -401,24 +609,7 @@ export function OrgStoreProvider({ children }) {
   const updateEmployeeMaster = useCallback(async (empKey, updatedFields) => {
     const orgKey = currentOrgKey || 'yashhonda';
 
-    // 1. Optimistic UI update
-    setOrgStore(prev => {
-      const copy = JSON.parse(JSON.stringify(prev));
-      const org = copy[orgKey];
-      if (!org || !org.departments) return prev;
-
-      org.departments.forEach(dept => {
-        (dept.employees || []).forEach(emp => {
-          const k = getEmployeeKey(emp);
-          if (k === empKey || String(emp.punc) === String(empKey)) {
-            Object.assign(emp, updatedFields);
-          }
-        });
-      });
-      return copy;
-    });
-
-    // 2. Direct PostgreSQL persistence via API
+    // Direct PostgreSQL persistence via API first (prevents stale UI state on API failure)
     try {
       const res = await updateEmployee({
         orgKey,
@@ -426,16 +617,29 @@ export function OrgStoreProvider({ children }) {
         ...updatedFields
       });
       if (res && res.ok) {
+        setOrgStore(prev => {
+          const copy = JSON.parse(JSON.stringify(prev));
+          const org = copy[orgKey];
+          if (!org || !org.departments) return prev;
+
+          org.departments.forEach(dept => {
+            (dept.employees || []).forEach(emp => {
+              const k = getEmployeeKey(emp);
+              if (k === empKey || String(emp.punc) === String(empKey)) {
+                Object.assign(emp, updatedFields);
+              }
+            });
+          });
+          return copy;
+        });
         await reloadFromCloud();
       }
-      return res;
+      return res || { ok: false, error: 'Unable to update employee details.' };
     } catch (err) {
       console.warn('Direct PostgreSQL employee update warning:', err);
-      // Fallback to state sync
-      scheduleCloudSync(orgStore);
-      return { ok: false, error: err.message };
+      return { ok: false, error: err?.message || 'Unable to update employee details.' };
     }
-  }, [currentOrgKey, orgStore, reloadFromCloud, scheduleCloudSync]);
+  }, [currentOrgKey, reloadFromCloud]);
 
   // Delete employee directly from PostgreSQL
   const deleteEmployeeMaster = useCallback(async (empKey) => {
@@ -498,6 +702,9 @@ export function OrgStoreProvider({ children }) {
         deptName: newEmp.deptName || newEmp.dept || newUser?.dept || 'WORKSHOP',
         desig: newEmp.desig || newUser?.desig || 'Staff',
         shift: newEmp.shift || '09:30 - 18:30',
+        isDynamicShift: Boolean(newEmp.isDynamicShift),
+        assignedShiftId: newEmp.assignedShiftId || '',
+        assignedShifts: Array.isArray(newEmp.assignedShifts) ? newEmp.assignedShifts : undefined,
         salary: Number(newEmp.salary || newUser?.salary || 24000),
         doj: newEmp.doj || newUser?.doj,
         provisionImmediately: Boolean(newUser)
@@ -568,6 +775,129 @@ export function OrgStoreProvider({ children }) {
     return { ok: true };
   }, [currentOrgKey, reloadFromCloud]);
 
+  const createNewShift = useCallback(async (shiftData) => {
+    const res = await createShift({ orgKey: currentOrgKey, ...shiftData });
+    if (res && res.ok) {
+      await reloadShifts(currentOrgKey);
+      await reloadFromCloud();
+    }
+    return res;
+  }, [currentOrgKey, reloadShifts, reloadFromCloud]);
+
+  const editShift = useCallback(async (shiftData) => {
+    const res = await updateShift({ orgKey: currentOrgKey, ...shiftData });
+    if (res && res.ok) {
+      await reloadShifts(currentOrgKey);
+      await reloadFromCloud();
+    }
+    return res;
+  }, [currentOrgKey, reloadShifts, reloadFromCloud]);
+
+  const removeShift = useCallback(async (shiftId) => {
+    const res = await deleteShift(shiftId, currentOrgKey);
+    if (res && res.ok) {
+      await reloadShifts(currentOrgKey);
+      await reloadFromCloud();
+    }
+    return res;
+  }, [currentOrgKey, reloadShifts, reloadFromCloud]);
+
+  const assignEmployeeShift = useCallback(async (shiftId, empKeys, isDynamicShift = true) => {
+    const res = await assignShift({
+      orgKey: currentOrgKey,
+      shiftId,
+      empKeys,
+      isDynamicShift
+    });
+    if (res && res.ok) {
+      await reloadShifts(currentOrgKey);
+      await reloadFromCloud();
+    }
+    return res;
+  }, [currentOrgKey, reloadShifts, reloadFromCloud]);
+
+  const assignEmployeeMultiShifts = useCallback(async (empKey, assignedShifts) => {
+    const res = await assignShift({
+      orgKey: currentOrgKey,
+      empKey,
+      assignedShifts
+    });
+    if (res && res.ok) {
+      await reloadShifts(currentOrgKey);
+      await reloadFromCloud();
+    }
+    return res;
+  }, [currentOrgKey, reloadShifts, reloadFromCloud]);
+
+  const saveEmployeeShiftSchedule = useCallback(async (payload) => {
+    const res = await saveShiftSchedule({
+      orgKey: currentOrgKey,
+      ...payload
+    });
+    if (res && res.ok) {
+      await reloadFromCloud();
+    }
+    return res;
+  }, [currentOrgKey, reloadFromCloud]);
+
+  const clearEmployeeShiftSchedule = useCallback(async (empKey, scheduleDate) => {
+    const res = await deleteShiftSchedule({
+      orgKey: currentOrgKey,
+      empKey,
+      scheduleDate
+    });
+    if (res && res.ok) {
+      await reloadFromCloud();
+    }
+    return res;
+  }, [currentOrgKey, reloadFromCloud]);
+
+  const applyLeave = useCallback(async (payload) => {
+    const res = await createLeaveRequest({
+      orgKey: currentOrgKey,
+      ...payload
+    });
+    if (res && res.ok) {
+      await reloadLeaves({ orgKey: currentOrgKey });
+    }
+    return res;
+  }, [currentOrgKey, reloadLeaves]);
+
+  const reviewLeave = useCallback(async (payload) => {
+    const res = await actionLeaveRequest({
+      orgKey: currentOrgKey,
+      ...payload
+    });
+    if (res && res.ok) {
+      await reloadLeaves({ orgKey: currentOrgKey });
+      await reloadFromCloud();
+    }
+    return res;
+  }, [currentOrgKey, reloadLeaves, reloadFromCloud]);
+
+  const submitRegularization = useCallback(async (payload) => {
+    const res = await createRegularizationRequest({
+      orgKey: currentOrgKey,
+      ...payload
+    });
+    if (res && res.ok) {
+      await reloadRegularizations({ orgKey: currentOrgKey });
+    }
+    return res;
+  }, [currentOrgKey, reloadRegularizations]);
+
+  const reviewRegularization = useCallback(async (payload) => {
+    const res = await actionRegularizationRequest({
+      orgKey: currentOrgKey,
+      ...payload
+    });
+    if (res && res.ok) {
+      await reloadRegularizations({ orgKey: currentOrgKey });
+      await reloadFromCloud();
+    }
+    return res;
+  }, [currentOrgKey, reloadRegularizations, reloadFromCloud]);
+
   return (
     <OrgStoreContext.Provider
       value={{
@@ -581,14 +911,45 @@ export function OrgStoreProvider({ children }) {
         setCurrentActiveDay,
         currentSuiteView,
         currentAdminTab,
+        adminHubOpen,
+        setAdminHubOpen,
+        shifts,
+        shiftsLoading,
+        reloadShifts,
+        createNewShift,
+        editShift,
+        removeShift,
+        assignEmployeeShift,
+        assignEmployeeMultiShifts,
+        saveEmployeeShiftSchedule,
+        clearEmployeeShiftSchedule,
+        leaves,
+        leavesLoading,
+        reloadLeaves,
+        applyLeave,
+        reviewLeave,
+        regularizations,
+        regularizationsLoading,
+        reloadRegularizations,
+        submitRegularization,
+        reviewRegularization,
         cloudSyncState,
         activeDepartments,
         allRosterEmployees,
+        orgBranches,
+        orgHolidays,
+        orgExceptions,
         reloadFromCloud,
         switchOrg,
         switchMonth,
         switchView,
         switchAdminTab,
+        portalPreviewEmp,
+        portalNavOrigin,
+        portalSearchQuery,
+        setPortalSearchQuery,
+        openEmployeeFromPortal,
+        returnToEmployeePortal,
         updateCellPunch,
         updateEmployeeMaster,
         addEmployee,

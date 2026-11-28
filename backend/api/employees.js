@@ -19,7 +19,7 @@
  */
 
 const { sendJson, parseRequestBody } = require('./_lib/supabase');
-const { query: pgQuery, queryOne: pgQueryOne } = require('./_lib/db');
+const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction } = require('./_lib/db');
 const {
   authenticateToken,
   checkPermission,
@@ -28,6 +28,7 @@ const {
   SOVEREIGN_ROLES
 } = require('./_lib/auth');
 const { hashPassword } = require('./_lib/security');
+const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-resolver');
 
 /**
  * GET /api/employees
@@ -46,31 +47,65 @@ async function handleListEmployees(req, res) {
   }
 
   try {
-    const empRows = await pgQuery(
-      `SELECT org_key, emp_key, sl, punc, name, dept_id, dept_name, badge_color,
-              desig, loc, phone, email, doj, dob, dob_month, shift, source,
-              eme_person, eme_contact, salary, new_joiner, master_overrides,
-              extra_meta, created_at, updated_at
-       FROM org_employees
-       WHERE org_key = $1
-       ORDER BY sl ASC, created_at ASC`,
-      [orgKey]
-    );
+    const [empRows, userRows, empShiftRows] = await Promise.all([
+      pgQuery(
+        `SELECT org_key, emp_key, sl, punc, name, dept_id, dept_name, badge_color,
+                desig, loc, phone, email, doj, dob, dob_month, shift, source,
+                is_dynamic_shift, assigned_shift_id,
+                eme_person, eme_contact, salary, new_joiner, master_overrides,
+                extra_meta, created_at, updated_at
+         FROM org_employees
+         WHERE org_key = $1
+         ORDER BY sl ASC, created_at ASC`,
+        [orgKey]
+      ),
+      pgQuery(
+        `SELECT user_key, org_key, emp_key, name, phone, punch, role, role_key,
+                location, dept, desig, doj, salary, must_change_password, created_at, updated_at
+         FROM provisioned_users
+         WHERE org_key = $1`,
+        [orgKey]
+      ),
+      pgQuery(
+        `SELECT emp_key, shift_id, slot_order, is_primary, applicable_days
+         FROM employee_shifts
+         WHERE org_key = $1
+         ORDER BY slot_order ASC`,
+        [orgKey]
+      ).catch(() => ({ rows: [] }))
+    ]);
 
-    const userRows = await pgQuery(
-      `SELECT user_key, org_key, emp_key, name, phone, punch, role, role_key,
-              location, dept, desig, doj, salary, must_change_password, created_at, updated_at
-       FROM provisioned_users
-       WHERE org_key = $1`,
-      [orgKey]
-    );
+    const empList = Array.isArray(empRows) ? empRows : (empRows?.rows || []);
+    const userList = Array.isArray(userRows) ? userRows : (userRows?.rows || []);
+    const esList = Array.isArray(empShiftRows) ? empShiftRows : (empShiftRows?.rows || []);
+
+    const esMap = new Map();
+    for (const r of esList) {
+      if (!esMap.has(r.emp_key)) esMap.set(r.emp_key, []);
+      esMap.get(r.emp_key).push({
+        shiftId: r.shift_id,
+        slotOrder: Number(r.slot_order || 1),
+        isPrimary: Boolean(r.is_primary),
+        applicableDays: Array.isArray(r.applicable_days) ? r.applicable_days : [0, 1, 2, 3, 4, 5, 6]
+      });
+    }
+
+    const enrichedEmployees = empList.map(e => ({
+      ...e,
+      assignedShifts: esMap.get(e.emp_key) || [{
+        shiftId: e.assigned_shift_id || 'shift_general',
+        slotOrder: 1,
+        isPrimary: true,
+        applicableDays: [0, 1, 2, 3, 4, 5, 6]
+      }]
+    }));
 
     return sendJson(res, 200, {
       ok: true,
       orgKey,
-      count: empRows.length,
-      employees: empRows,
-      users: userRows
+      count: enrichedEmployees.length,
+      employees: enrichedEmployees,
+      users: userList
     });
   } catch (err) {
     console.error('[employees] List failed:', err);
@@ -112,11 +147,30 @@ async function handleCreateEmployee(req, res) {
   const deptName = String(body.deptName || body.dept || 'WORKSHOP').trim().toUpperCase();
   const deptId = String(body.deptId || `dept-${deptName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
   const desig = String(body.desig || 'Staff').trim();
-  const shift = String(body.shift || '09:30 - 18:30').trim();
+  let shift = String(body.shift || '').trim();
   const salary = Number(body.salary || 24000) || 24000;
   const doj = String(body.doj || new Date().toISOString().slice(0, 10)).trim();
+  const email = String(body.email || '').trim();
+  const dob = String(body.dob || '').trim();
+  const dobMonth = String(body.dobMonth || body.dob_month || '').trim();
+  const source = String(body.source || '').trim();
+  const emePerson = String(body.emePerson || body.eme_person || '').trim();
+  const emeContact = String(body.emeContact || body.eme_contact || '').trim();
   const role = String(body.role || 'Employee').trim();
   const provisionImmediately = body.provisionImmediately !== undefined ? Boolean(body.provisionImmediately) : true;
+  const isDynamicShift = body.isDynamicShift !== undefined ? Boolean(body.isDynamicShift) : (body.is_dynamic_shift !== undefined ? Boolean(body.is_dynamic_shift) : false);
+  let assignedShiftId = String(body.assignedShiftId || body.assigned_shift_id || '').trim();
+  let validatedMultiShifts = null;
+
+  if (Array.isArray(body.assignedShifts) && body.assignedShifts.length > 0) {
+    const check = validateShiftAssignments(body.assignedShifts);
+    if (!check.ok) {
+      return sendJson(res, 400, { ok: false, error: check.error });
+    }
+    validatedMultiShifts = check.items;
+    const primaryItem = validatedMultiShifts.find(it => it.isPrimary) || validatedMultiShifts[0];
+    assignedShiftId = primaryItem.shiftId;
+  }
 
   if (!name) {
     return sendJson(res, 400, { ok: false, error: 'Employee full name is required.' });
@@ -126,6 +180,48 @@ async function handleCreateEmployee(req, res) {
   }
 
   try {
+    // Resolve multi-shift, dynamic shift, or default shift
+    if (validatedMultiShifts && validatedMultiShifts.length > 0) {
+      const sIds = validatedMultiShifts.map(it => it.shiftId);
+      const sRows = await pgQuery(
+        'SELECT shift_id, name, start_time, end_time, is_active FROM org_shifts WHERE org_key = $1 AND shift_id = ANY($2::text[])',
+        [orgKey, sIds]
+      );
+      const sList = Array.isArray(sRows) ? sRows : (sRows?.rows || []);
+      const sMap = new Map(sList.map(r => [r.shift_id, r]));
+      for (const it of validatedMultiShifts) {
+        const sr = sMap.get(it.shiftId);
+        if (!sr) return sendJson(res, 400, { ok: false, error: `Assigned shift "${it.shiftId}" not found for organization "${orgKey}".` });
+        if (!sr.is_active) return sendJson(res, 400, { ok: false, error: `Cannot assign inactive shift "${sr.name}".` });
+      }
+      const primarySr = sMap.get(assignedShiftId);
+      if (!shift && primarySr) shift = `${primarySr.start_time} - ${primarySr.end_time}`;
+    } else if (isDynamicShift && assignedShiftId) {
+      const shiftRow = await pgQueryOne(
+        'SELECT shift_id, name, start_time, end_time, is_active FROM org_shifts WHERE org_key = $1 AND shift_id = $2 LIMIT 1',
+        [orgKey, assignedShiftId]
+      );
+      if (!shiftRow) {
+        return sendJson(res, 400, { ok: false, error: `Assigned shift "${assignedShiftId}" not found for organization "${orgKey}".` });
+      }
+      if (!shiftRow.is_active) {
+        return sendJson(res, 400, { ok: false, error: `Cannot assign inactive shift "${shiftRow.name}".` });
+      }
+      assignedShiftId = shiftRow.shift_id;
+      if (!shift) shift = `${shiftRow.start_time} - ${shiftRow.end_time}`;
+    } else {
+      const defaultShiftRow = await pgQueryOne(
+        'SELECT shift_id, name, start_time, end_time FROM org_shifts WHERE org_key = $1 AND is_default = TRUE LIMIT 1',
+        [orgKey]
+      );
+      if (defaultShiftRow) {
+        assignedShiftId = defaultShiftRow.shift_id;
+        if (!shift) shift = `${defaultShiftRow.start_time} - ${defaultShiftRow.end_time}`;
+      } else {
+        assignedShiftId = 'shift_general';
+        if (!shift) shift = '09:30 - 18:30';
+      }
+    }
     // 1. Check duplicate punch ID
     if (punch) {
       const dupPunch = await pgQueryOne(
@@ -164,11 +260,15 @@ async function handleCreateEmployee(req, res) {
     const insertEmpSql = `
       INSERT INTO org_employees (
         org_key, emp_key, sl, punc, name, dept_id, dept_name, badge_color,
-        desig, loc, phone, doj, shift, salary, new_joiner,
+        desig, loc, phone, doj, email, dob, dob_month, source, eme_person, eme_contact,
+        shift, salary, new_joiner,
+        is_dynamic_shift, assigned_shift_id,
         master_overrides, extra_meta, created_at, updated_at
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, 'bg-indigo-600',
-        $8, $9, $10, $11, $12, $13, TRUE,
+        $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
+        $18, $19, TRUE,
+        $20, $21,
         '{}'::jsonb, '{}'::jsonb, NOW(), NOW()
       ) RETURNING *;
     `;
@@ -184,9 +284,23 @@ async function handleCreateEmployee(req, res) {
       loc,
       cleanPhone,
       doj,
+      email,
+      dob,
+      dobMonth,
+      source,
+      emePerson,
+      emeContact,
       shift,
-      salary
+      salary,
+      Boolean(validatedMultiShifts ? true : isDynamicShift),
+      assignedShiftId
     ]);
+
+    // 4b. Sync employee_shifts table (supports 1 to 3 shifts)
+    const shiftsToSync = validatedMultiShifts || [{ shiftId: assignedShiftId, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }];
+    await pgTransaction(async (tx) => {
+      await syncEmployeeShifts(tx, { orgKey, empKey, items: shiftsToSync, allowInactiveExisting: false });
+    });
 
     // 5. Optionally provision user account
     let createdUser = null;
@@ -324,17 +438,91 @@ async function handleUpdateEmployee(req, res) {
     const loc = body.loc !== undefined ? String(body.loc).trim() : existing.loc;
     const deptName = body.deptName !== undefined ? String(body.deptName).trim() : existing.dept_name;
     const deptId = body.deptId !== undefined ? String(body.deptId).trim() : existing.dept_id;
-    const shift = body.shift !== undefined ? String(body.shift).trim() : existing.shift;
+    let shift = body.shift !== undefined ? String(body.shift).trim() : existing.shift;
+    let isDynamicShift = body.isDynamicShift !== undefined
+      ? Boolean(body.isDynamicShift)
+      : (body.is_dynamic_shift !== undefined ? Boolean(body.is_dynamic_shift) : Boolean(existing.is_dynamic_shift));
+    let assignedShiftId = body.assignedShiftId !== undefined
+      ? String(body.assignedShiftId).trim()
+      : (body.assigned_shift_id !== undefined ? String(body.assigned_shift_id).trim() : (existing.assigned_shift_id || 'shift_general'));
+
+    let validatedMultiShifts = null;
+    if (Array.isArray(body.assignedShifts)) {
+      const check = validateShiftAssignments(body.assignedShifts);
+      if (!check.ok) {
+        return sendJson(res, 400, { ok: false, error: check.error });
+      }
+      validatedMultiShifts = check.items;
+      if (validatedMultiShifts.length > 0) {
+        const primaryIt = validatedMultiShifts.find(it => it.isPrimary) || validatedMultiShifts[0];
+        assignedShiftId = primaryIt.shiftId;
+        isDynamicShift = true;
+      } else {
+        isDynamicShift = false;
+      }
+    }
+
+    // Validate and update shift if changed or dynamic toggled
+    if (!validatedMultiShifts && isDynamicShift && assignedShiftId && (assignedShiftId !== existing.assigned_shift_id || !existing.is_dynamic_shift)) {
+      const shiftRow = await pgQueryOne(
+        'SELECT shift_id, name, start_time, end_time, is_active FROM org_shifts WHERE org_key = $1 AND shift_id = $2 LIMIT 1',
+        [orgKey, assignedShiftId]
+      );
+      if (!shiftRow) {
+        return sendJson(res, 400, { ok: false, error: `Assigned shift "${assignedShiftId}" not found for organization "${orgKey}".` });
+      }
+      if (!shiftRow.is_active) {
+        return sendJson(res, 400, { ok: false, error: `Cannot assign inactive shift "${shiftRow.name}".` });
+      }
+      shift = `${shiftRow.start_time} - ${shiftRow.end_time}`;
+    } else if (!isDynamicShift && (body.isDynamicShift === false || body.is_dynamic_shift === false)) {
+      // Revert to organization default shift
+      const defaultShiftRow = await pgQueryOne(
+        'SELECT shift_id, name, start_time, end_time FROM org_shifts WHERE org_key = $1 AND is_default = TRUE LIMIT 1',
+        [orgKey]
+      );
+      if (defaultShiftRow) {
+        assignedShiftId = defaultShiftRow.shift_id;
+        shift = `${defaultShiftRow.start_time} - ${defaultShiftRow.end_time}`;
+      }
+    }
     const salary = body.salary !== undefined ? Number(body.salary) : existing.salary;
     const doj = body.doj !== undefined ? String(body.doj).trim() : existing.doj;
+    const email = body.email !== undefined ? String(body.email).trim() : (existing.email || '');
+    const dob = body.dob !== undefined ? String(body.dob).trim() : (existing.dob || '');
+    const dobMonth = body.dobMonth !== undefined
+      ? String(body.dobMonth).trim()
+      : (body.dob_month !== undefined ? String(body.dob_month).trim() : (existing.dob_month || ''));
+    const source = body.source !== undefined ? String(body.source).trim() : (existing.source || '');
     const emePerson = body.emePerson !== undefined ? String(body.emePerson).trim() : existing.eme_person;
     const emeContact = body.emeContact !== undefined ? String(body.emeContact).trim() : existing.eme_contact;
-    const status = body.status !== undefined ? String(body.status).toLowerCase().trim() : (existing.extra_meta?.status || 'active');
+
+    const terminationType = body.terminationType !== undefined
+      ? String(body.terminationType).trim()
+      : (existing.extra_meta?.terminationType || (existing.extra_meta?.terminated ? (existing.extra_meta?.terminationDate ? 'specific_date' : 'full_month') : 'active'));
+    const terminationDate = terminationType === 'specific_date'
+      ? String(body.terminationDate !== undefined ? body.terminationDate : (existing.extra_meta?.terminationDate || '')).trim()
+      : '';
+    if (terminationType === 'specific_date' && !terminationDate) {
+      return sendJson(res, 400, { ok: false, error: 'Termination effective date is required.' });
+    }
+    const terminated = terminationType === 'full_month' || terminationType === 'specific_date';
+    const status = terminated
+      ? 'inactive'
+      : (body.status !== undefined ? String(body.status).toLowerCase().trim() : (existing.extra_meta?.status || 'active'));
+    const auditNotes = body.auditNotes !== undefined
+      ? String(body.auditNotes).trim()
+      : (existing.extra_meta?.auditNotes || '');
+
     const masterOverrides = body.masterOverrides !== undefined ? body.masterOverrides : existing.master_overrides;
     const extraMeta = {
       ...(existing.extra_meta || {}),
       ...(body.extraMeta || {}),
-      status
+      status,
+      terminated,
+      terminationType,
+      terminationDate,
+      auditNotes
     };
 
     // Check duplicate phone if phone changed
@@ -363,12 +551,18 @@ async function handleUpdateEmployee(req, res) {
           shift = $7,
           salary = $8,
           doj = $9,
-          eme_person = $10,
-          eme_contact = $11,
-          master_overrides = $12::jsonb,
-          extra_meta = $13::jsonb,
+          email = $10,
+          dob = $11,
+          dob_month = $12,
+          source = $13,
+          eme_person = $14,
+          eme_contact = $15,
+          is_dynamic_shift = $16,
+          assigned_shift_id = $17,
+          master_overrides = $18::jsonb,
+          extra_meta = $19::jsonb,
           updated_at = NOW()
-      WHERE org_key = $14 AND emp_key = $15
+      WHERE org_key = $20 AND emp_key = $21
       RETURNING *;
     `;
     const updatedEmp = await pgQueryOne(updateEmpSql, [
@@ -381,19 +575,42 @@ async function handleUpdateEmployee(req, res) {
       shift,
       salary,
       doj,
+      email,
+      dob,
+      dobMonth,
+      source,
       emePerson,
       emeContact,
+      isDynamicShift,
+      assignedShiftId,
       JSON.stringify(masterOverrides || {}),
       JSON.stringify(extraMeta || {}),
       orgKey,
       targetEmpKey
     ]);
 
-    // 3. Update provisioned_users if linked
+    // 2b. Sync multi-shift assignments if provided or single shift changed
+    if (validatedMultiShifts !== null) {
+      await pgTransaction(async (tx) => {
+        const syncRes = await syncEmployeeShifts(tx, { orgKey, empKey: targetEmpKey, items: validatedMultiShifts });
+        updatedEmp.shift = syncRes.shiftStr;
+        updatedEmp.assigned_shift_id = syncRes.primaryShiftId;
+      });
+    } else if (assignedShiftId !== existing.assigned_shift_id || isDynamicShift !== Boolean(existing.is_dynamic_shift)) {
+      await pgTransaction(async (tx) => {
+        await syncEmployeeShifts(tx, {
+          orgKey,
+          empKey: targetEmpKey,
+          items: isDynamicShift ? [{ shiftId: assignedShiftId, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }] : []
+        });
+      });
+    }
+
+    // 3. Update provisioned_users if linked (preserve existing login phone if new phone is blank)
     await pgQuery(
       `UPDATE provisioned_users
        SET name = $1,
-           phone = $2,
+           phone = COALESCE(NULLIF($2, ''), phone),
            location = $3,
            dept = $4,
            desig = $5,
@@ -402,10 +619,10 @@ async function handleUpdateEmployee(req, res) {
            role = COALESCE($8, role),
            role_key = COALESCE($8, role_key),
            updated_at = NOW()
-       WHERE org_key = $9 AND (emp_key = $10 OR phone = $11)`,
+       WHERE org_key = $9 AND (emp_key = $10 OR ($11 <> '' AND phone = $11))`,
       [
         name,
-        phone,
+        phone || '',
         loc,
         deptName,
         desig,
@@ -414,7 +631,7 @@ async function handleUpdateEmployee(req, res) {
         body.role || null,
         orgKey,
         targetEmpKey,
-        existing.phone
+        existing.phone || ''
       ]
     );
 

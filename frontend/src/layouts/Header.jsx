@@ -5,7 +5,7 @@ import { useOrgStore } from '../../src/context/OrgStoreContext';
 import { useAuth } from '../../src/context/AuthContext';
 import { usePreferences } from '../../src/context/PreferencesContext';
 import { useModal } from '../../src/context/ModalContext';
-import { ORG_OPTIONS, MONTHS } from '../../src/utils/constants';
+import { MONTHS } from '../../src/utils/constants';
 import { exportDepartmentMatrixToExcel } from '../../src/utils/excelService';
 import NavigationBar from './NavigationBar';
 import MonthPickerPopover from '../components/common/MonthPickerPopover';
@@ -51,52 +51,52 @@ export default function Header() {
   return (
     <header
       id="desktop-header"
-      className="hidden md:flex sticky top-2 z-40 mx-3 md:mx-6 my-2 rounded-[22px] backdrop-blur-2xl bg-white/85 dark:bg-[#0F172A]/85 border border-white/80 dark:border-white/10 shadow-[0_16px_40px_-14px_rgba(15,23,42,0.08)] flex-col shrink-0 transition-all duration-400 ease-spring"
+      style={{
+        borderTop: '3px solid #DC2626',
+        backgroundColor: '#FFFFFF',
+        borderLeft: '1px solid #FECACA',
+        borderRight: '1px solid #FECACA',
+        borderBottom: '1px solid #FECACA',
+        boxShadow: '0 12px 32px -12px rgba(220, 38, 38, 0.16)'
+      }}
+      className="hidden md:flex sticky top-2 z-40 mx-3 md:mx-6 my-2 rounded-[22px] backdrop-blur-2xl flex-col shrink-0 transition-all duration-400 ease-spring"
     >
       {/* ROW 1: BRAND, ORGANIZATION SELECTOR, MONTH & ENTERPRISE ACTIONS */}
-      <div className="h-13 px-4 md:px-5 flex items-center justify-between border-b border-slate-100/80 dark:border-white/5">
+      <div
+        className="h-13 px-4 md:px-5 flex items-center justify-between"
+      >
         {/* Left: Brand, Couture Typography & Breadcrumb Navigation */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 px-2 py-0.5 rounded-xl bg-white dark:bg-white/10 flex items-center justify-center shadow-xs border border-slate-200/80 dark:border-white/10 shrink-0">
+            <div
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #FECACA'
+              }}
+              className="h-8 px-2 py-0.5 rounded-xl flex items-center justify-center shadow-2xs shrink-0"
+            >
               <img src="/honda-logo.png" alt="Honda Logo" className="h-6 w-auto object-contain" />
             </div>
             <div className="flex items-center gap-2">
-              <span className="font-display text-sm font-extrabold tracking-tight text-slate-950 dark:text-white leading-none">
+              <span style={{ color: '#0F172A' }} className="font-display text-sm font-extrabold tracking-tight leading-none">
                 Attendance Dashboard
               </span>
             </div>
           </div>
 
-          <div className="h-4 w-px bg-slate-200/80 dark:bg-white/10"></div>
+          <div style={{ backgroundColor: '#FECACA' }} className="h-4 w-px"></div>
 
-          {/* Org Selector Dropdown inside soft capsule */}
-          <div className="relative flex items-center">
-            <select
-              id="org-select"
-              value={currentOrgKey}
-              disabled={!isOrgSwitchAllowed}
-              title={isOrgSwitchAllowed ? "Switch active organization" : "Organization switching is restricted to executive leadership (Admin / CEO)"}
-              onChange={(e) => switchOrg(e.target.value)}
-              className={`appearance-none bg-slate-100/90 hover:bg-slate-200/90 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-white/10 rounded-xl pl-3 pr-7 py-1 text-xs font-bold text-slate-800 dark:text-slate-200 transition ${
-                !isOrgSwitchAllowed ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
-              }`}
-            >
-              {ORG_OPTIONS.map(opt => (
-                <option key={opt.key} value={opt.key}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <svg
-              className="w-2.5 h-2.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7"></path>
-            </svg>
+          {/* Active Dealership Brand Capsule */}
+          <div
+            style={{
+              backgroundColor: '#FEF2F2',
+              border: '1px solid #FECACA',
+              color: '#991B1B'
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold shadow-2xs"
+          >
+            <i style={{ color: '#DC2626' }} className="fa-solid fa-motorcycle text-[11px]"></i>
+            <span>Yash Honda</span>
           </div>
 
           {/* Back to Overview Button */}
@@ -105,7 +105,12 @@ export default function Header() {
               id="nav-btn-home"
               type="button"
               onClick={() => switchView('executive-muster')}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 shadow-2xs transition-all duration-300 ease-spring cursor-pointer"
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #FCA5A5',
+                color: '#B91C1C'
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold hover:bg-red-50 shadow-2xs transition-all duration-300 ease-spring cursor-pointer"
             >
               <i className="fa-solid fa-arrow-left text-[10px]"></i>
               <span>Overview</span>
@@ -120,76 +125,66 @@ export default function Header() {
 
           {/* Quick Command Palette Trigger (Cmd+K) */}
           <button
+            id="btn-header-search"
             type="button"
             onClick={() => openModal('cmdPalette')}
-            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100/80 hover:bg-slate-200/80 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200/90 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-slate-300 transition cursor-pointer"
+            style={{
+              backgroundColor: '#FEF2F2',
+              border: '1px solid #FECACA',
+              color: '#991B1B'
+            }}
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl hover:bg-red-100/70 text-xs font-semibold transition cursor-pointer"
             title="Search actions and employees (Ctrl / ⌘ + K)"
           >
-            <i className="fa-solid fa-magnifying-glass text-[10px] text-slate-400"></i>
-            <kbd className="px-1 py-0.2 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-[8.5px] font-mono text-slate-400">
+            <i style={{ color: '#DC2626' }} className="fa-solid fa-magnifying-glass text-[10px]"></i>
+            <kbd
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #FECACA',
+                color: '#B91C1C'
+              }}
+              className="px-1 py-0.2 rounded text-[8.5px] font-mono"
+            >
               ⌘K
             </kbd>
           </button>
 
           {/* Readability / Font-Size Toggle (A, Aa, AA, AAA) */}
           <div
-            className="inline-flex items-center bg-slate-100/90 dark:bg-white/10 p-0.5 rounded-xl border border-slate-200/90 dark:border-white/10 shadow-2xs font-sans"
+            style={{
+              backgroundColor: '#FEF2F2',
+              border: '1px solid #FECACA'
+            }}
+            className="inline-flex items-center p-0.5 rounded-xl shadow-2xs font-sans"
             role="group"
             aria-label="Text readability scale"
             title="Adjust text size (persisted)"
           >
-            <button
-              type="button"
-              id="btn-scale-small"
-              onClick={() => setReadabilityMode('small')}
-              className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer flex items-center justify-center leading-none ${
-                readabilityMode === 'small'
-                  ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-2xs font-black border border-slate-200/70 dark:border-white/10'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-              title="Small Scale (A - 12.5px)"
-            >
-              A
-            </button>
-            <button
-              type="button"
-              id="btn-scale-standard"
-              onClick={() => setReadabilityMode('standard')}
-              className={`h-7 px-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center leading-none ${
-                readabilityMode === 'standard'
-                  ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-2xs font-black border border-slate-200/70 dark:border-white/10'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-              title="Standard Scale (Aa - 14px)"
-            >
-              Aa
-            </button>
-            <button
-              type="button"
-              id="btn-scale-comfort"
-              onClick={() => setReadabilityMode('comfort')}
-              className={`h-7 px-2.5 rounded-lg text-[13px] font-bold transition-all cursor-pointer flex items-center justify-center leading-none ${
-                readabilityMode === 'comfort'
-                  ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-2xs font-black border border-slate-200/70 dark:border-white/10'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-              title="Comfort Scale (AA - +15% scale)"
-            >
-              AA
-            </button>
-            <button
-              type="button"
-              id="btn-scale-large"
-              onClick={() => setReadabilityMode('large')}
-              className={`h-7 px-2.5 rounded-lg text-sm font-extrabold transition-all cursor-pointer flex items-center justify-center leading-none ${
-                readabilityMode === 'large'
-                  ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-2xs font-black border border-slate-200/70 dark:border-white/10'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-              title="Large Scale (AAA - +30% scale)"
-            >
-              AAA
-            </button>
+            {[
+              { id: 'btn-scale-small', mode: 'small', label: 'A', cls: 'text-[11px] font-semibold', title: 'Small Scale (A - 12.5px)' },
+              { id: 'btn-scale-standard', mode: 'standard', label: 'Aa', cls: 'text-xs font-semibold', title: 'Standard Scale (Aa - 14px)' },
+              { id: 'btn-scale-comfort', mode: 'comfort', label: 'AA', cls: 'text-[13px] font-bold', title: 'Comfort Scale (AA - +15% scale)' },
+              { id: 'btn-scale-large', mode: 'large', label: 'AAA', cls: 'text-sm font-extrabold', title: 'Large Scale (AAA - +30% scale)' }
+            ].map((item) => {
+              const isActive = readabilityMode === item.mode;
+              return (
+                <button
+                  key={item.mode}
+                  type="button"
+                  id={item.id}
+                  onClick={() => setReadabilityMode(item.mode)}
+                  style={
+                    isActive
+                      ? { backgroundColor: '#DC2626', color: '#FFFFFF', boxShadow: '0 2px 6px rgba(220,38,38,0.28)' }
+                      : { backgroundColor: 'transparent', color: '#7F1D1D' }
+                  }
+                  className={`h-7 px-2.5 rounded-lg ${item.cls} transition-all cursor-pointer flex items-center justify-center leading-none hover:opacity-85`}
+                  title={item.title}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </div>
 
           {/* Staff Master & Persistent Field Overrides */}
@@ -197,15 +192,21 @@ export default function Header() {
             id="btn-staff-master"
             type="button"
             onClick={() => openModal('staffMasterModal')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100/90 hover:bg-amber-50 hover:text-amber-800 dark:bg-white/10 dark:hover:bg-amber-950/40 border border-slate-200/90 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer"
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #FECACA',
+              color: '#991B1B'
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl hover:bg-red-50 text-xs font-bold transition cursor-pointer shadow-2xs"
             title="Manual Master Field Overrides (DOJ, Department, Designation, Location)"
           >
-            <i className="fa-solid fa-user-pen text-[11px] text-amber-500"></i>
+            <i style={{ color: '#DC2626' }} className="fa-solid fa-user-pen text-[11px]"></i>
             <span>Staff Master</span>
             {overridesCount > 0 && (
               <span
                 id="badge-master-overrides-count"
-                className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-amber-500 text-slate-950"
+                style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+                className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold"
               >
                 {overridesCount}
               </span>
@@ -218,9 +219,14 @@ export default function Header() {
             type="button"
             onClick={() => openModal('exportReportModal')}
             title="Export Attendance & Payroll Reports (Monthly & Date-Range)"
-            className="bg-slate-950 hover:bg-black text-white text-xs font-bold px-3.5 py-1.5 rounded-xl transition-all duration-300 ease-spring flex items-center gap-1.5 cursor-pointer shadow-lg shadow-slate-950/20 active:scale-95"
+            style={{
+              background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
+              color: '#FFFFFF',
+              boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.4)'
+            }}
+            className="text-xs font-bold px-3.5 py-1.5 rounded-xl transition-all duration-300 ease-spring flex items-center gap-1.5 cursor-pointer active:scale-95 hover:opacity-95"
           >
-            <i className="fa-solid fa-file-excel text-emerald-400 text-[10.5px]"></i>
+            <i className="fa-solid fa-file-excel text-[10.5px]"></i>
             <span>Export Report</span>
           </button>
         </div>

@@ -93,7 +93,10 @@ const LOC_LABELS = {
   'Saswad': 'Saswad',
   'Urlikanchan': 'Urlikanchan',
   'BT Gowde': 'BT Gowde',
-  'Sasangenagar': 'Sasangenagar'
+  'Sasangenagar': 'Sasangenagar',
+  'Hairport': 'Hairport',
+  'Hairpot': 'Hairport',
+  'HP': 'Hairport'
 };
 
 const LOC_BADGES = {
@@ -113,16 +116,27 @@ const LOC_BADGES = {
   'Saswad': 'Saswad',
   'Urlikanchan': 'Urlikanchan',
   'BT Gowde': 'BT Gowde',
-  'Sasangenagar': 'Sasangenagar'
+  'Sasangenagar': 'Sasangenagar',
+  'Hairport': 'Hairport',
+  'Hairpot': 'Hairport',
+  'HP': 'Hairport'
 };
 
-function isEmployeeTerminatedOnDay(emp, d) {
+function isEmployeeTerminatedOnDay(emp, d, year, monthIdx) {
   if (!emp) return false;
   if (emp.terminated || emp.isTerminated) {
     if (emp.terminationDate) {
       const parts = String(emp.terminationDate).split('-');
-      const dayNum = parseInt(parts[2], 10);
-      if (!isNaN(dayNum)) return Number(d) >= dayNum;
+      const tYear = parseInt(parts[0], 10);
+      const tMonthIdx = parseInt(parts[1], 10) - 1;
+      const tDay = parseInt(parts[2], 10);
+      if (!isNaN(tYear) && !isNaN(tMonthIdx) && !isNaN(tDay)) {
+        if (year < tYear) return false;
+        if (year > tYear) return true;
+        if (monthIdx < tMonthIdx) return false;
+        if (monthIdx > tMonthIdx) return true;
+        return Number(d) >= tDay;
+      }
     }
     return true;
   }
@@ -149,7 +163,7 @@ export default function ExecutiveMusterPage() {
   const { openModal } = useModal();
 
   const [codeLegendOpen, setCodeLegendOpen] = useState(false);
-  const [showMomMatrix, setShowMomMatrix] = useState(true);
+  const [showMomMatrix, setShowMomMatrix] = useState(false);
   const [selectedMomLocSlot, setSelectedMomLocSlot] = useState(0);
 
   const istToday = useMemo(() => getIstCurrentDate(), []);
@@ -164,6 +178,15 @@ export default function ExecutiveMusterPage() {
   };
   const isLeap = (yearToUse % 4 === 0 && (yearToUse % 100 !== 0 || yearToUse % 400 === 0));
   const totalDays = (selectedMonthIdx === 1) ? (isLeap ? 29 : 28) : (curMonth.days || 31);
+  const effectiveMaxDay = useMemo(() => {
+    if (yearToUse < istToday.year || (yearToUse === istToday.year && selectedMonthIdx < istToday.monthIdx)) {
+      return totalDays;
+    }
+    if (yearToUse > istToday.year || (yearToUse === istToday.year && selectedMonthIdx > istToday.monthIdx)) {
+      return 0;
+    }
+    return Math.min(currentActiveDay || istToday.day, totalDays);
+  }, [yearToUse, selectedMonthIdx, istToday.year, istToday.monthIdx, istToday.day, currentActiveDay, totalDays]);
   const { daysOfWeek, sundays } = useMemo(
     () => getCalendarDaysInfo(selectedMonthIdx, yearToUse),
     [selectedMonthIdx, yearToUse]
@@ -216,9 +239,9 @@ export default function ExecutiveMusterPage() {
   // Day metrics classifier matching dashboard-v1.html line 13726
   const getDayMetrics = (e, d) => {
     const res = new Set();
-    if (d > currentActiveDay) return res;
+    if (isFutureDate(yearToUse, selectedMonthIdx, d)) return res;
 
-    if (isEmployeeTerminatedOnDay(e, d)) {
+    if (isEmployeeTerminatedOnDay(e, d, yearToUse, selectedMonthIdx)) {
       res.add('TERMINATED');
       return res;
     }
@@ -234,12 +257,14 @@ export default function ExecutiveMusterPage() {
 
     if (/^WO\b/.test(code) || code === 'SWO') return res;
     if (/^LEFT/.test(code)) return res;
+    // Approved full-day & half-day leaves are distinct from physical attendance and unapproved absence
+    if (/^(PL|CL|SL|EL|L|LEAVE|HDL)\b/.test(code)) return res;
     if (/^A\b|^\d{1,2}A\b|^DA\b|LOP/.test(code)) { res.add('ABSENT'); return res; }
     if (/MP|MISS/.test(code)) { res.add('MISSING'); return res; }
     if (/^H\b|^HMS/.test(code)) return res;
 
-    const lateGrace = (rules && typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5;
-    const earlyGrace = (rules && typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5;
+    const lateGrace = rawDetail?.shiftInfo?.graceMinutes ?? ((rules && typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5);
+    const earlyGrace = rawDetail?.shiftInfo?.earlyGraceMinutes ?? rawDetail?.shiftInfo?.graceMinutes ?? ((rules && typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5);
     const waiveUnder = (rules && rules.waiveGraceUnderThreshold !== false);
 
     let lateM = 0;
@@ -417,7 +442,7 @@ export default function ExecutiveMusterPage() {
   // Calculate rolling Month-over-Month Velocity KPIs for any employee subset up to activeDay
   const calcVelocityMetrics = (empsList, activeDay) => {
     const emps = empsList || [];
-    const dMax = Math.min(activeDay || currentActiveDay || 1, totalDays || 31);
+    const dMax = Math.min(activeDay || effectiveMaxDay || 0, totalDays || 31);
     let totalEligibleShifts = 0;
     let totalPresentShifts = 0;
     let totalLateIncidents = 0;
@@ -431,7 +456,7 @@ export default function ExecutiveMusterPage() {
       for (let d = 1; d <= dMax; d++) {
         const rawDayVal = (e.days || {})[String(d)] !== undefined ? (e.days || {})[String(d)] : (e.days || {})[d];
         const code = String(rawDayVal || '').trim().toUpperCase();
-        if (/^WO\b/.test(code) || code === 'SWO' || /^LEFT/.test(code)) continue;
+        if (/^WO\b/.test(code) || code === 'SWO' || /^LEFT/.test(code) || /^(PL|CL|SL|EL|L|LEAVE)\b/.test(code)) continue;
 
         totalEligibleShifts++;
         const metrics = getDayMetrics(e, d);
@@ -561,8 +586,8 @@ export default function ExecutiveMusterPage() {
               </td>
 
               {Array.from({ length: totalDays }, (_, i) => i + 1).map(d => {
-                const isFuture = d > currentActiveDay;
-                const isToday = d === currentActiveDay;
+                const isFuture = isFutureDate(yearToUse, selectedMonthIdx, d);
+                const isToday = d === istToday.day && selectedMonthIdx === istToday.monthIdx && yearToUse === istToday.year;
 
                 if (isFuture || !scopeHasData) {
                   return (
@@ -626,8 +651,8 @@ export default function ExecutiveMusterPage() {
 
                   {Array.from({ length: totalDays }, (_, i) => i + 1).map(d => {
                     const isSun = sundays.includes(d);
-                    const isToday = d === currentActiveDay;
-                    const isFuture = d > currentActiveDay;
+                    const isToday = d === istToday.day && selectedMonthIdx === istToday.monthIdx && yearToUse === istToday.year;
+                    const isFuture = isFutureDate(yearToUse, selectedMonthIdx, d);
 
                     if (isFuture || !scopeHasData) {
                       return (
@@ -687,7 +712,14 @@ export default function ExecutiveMusterPage() {
     <div id="module-executive" className="flex-1 min-h-0 w-full flex flex-col overflow-y-auto custom-scrollbar relative z-10">
       {/* ================= ON-SCREEN ABBREVIATION / CODE LEGEND & VIEW CONTROLS ================= */}
       <section className="shrink-0 px-3 md:px-6 pt-2 pb-1">
-        <div className="rounded-xl bg-white/70 dark:bg-white/[0.04] ring-1 ring-slate-200/80 dark:ring-white/10 px-3 py-2 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300">
+        <div
+          style={{
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #FECACA',
+            boxShadow: '0 4px 14px -6px rgba(220, 38, 38, 0.1)'
+          }}
+          className="rounded-xl px-3 py-2 text-[10.5px] font-semibold text-slate-600"
+        >
           <div className="flex items-center justify-between flex-wrap gap-2">
             {/* Left: All codes & columns dropdown toggle */}
             <div className="flex items-center gap-2">
@@ -695,9 +727,26 @@ export default function ExecutiveMusterPage() {
                 type="button"
                 id="code-legend-toggle"
                 onClick={() => setCodeLegendOpen(prev => !prev)}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-indigo-50/90 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/50 ring-1 ring-indigo-500/20 font-bold text-xs transition cursor-pointer shadow-2xs"
+                style={
+                  codeLegendOpen
+                    ? {
+                      background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                      color: '#FFFFFF',
+                      border: '1px solid #B91C1C',
+                      boxShadow: '0 4px 12px -2px rgba(220, 38, 38, 0.35)'
+                    }
+                    : {
+                      backgroundColor: '#FFF5F5',
+                      color: '#991B1B',
+                      border: '1px solid #FECACA'
+                    }
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl font-bold text-xs transition cursor-pointer shadow-2xs hover:opacity-95"
               >
-                <i className="fa-solid fa-table-list text-[10px]"></i>
+                <i
+                  style={{ color: codeLegendOpen ? '#FFFFFF' : '#DC2626' }}
+                  className="fa-solid fa-table-list text-[10px]"
+                ></i>
                 <span>All codes &amp; columns</span>
                 <i className={`fa-solid fa-chevron-${codeLegendOpen ? 'up' : 'down'} text-[9px] transition-transform`}></i>
               </button>
@@ -709,39 +758,51 @@ export default function ExecutiveMusterPage() {
                 type="button"
                 id="btn-toggle-mom-view"
                 onClick={toggleMom}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl font-bold text-xs transition cursor-pointer shadow-2xs ${
+                style={
                   isMomExpanded
-                    ? 'bg-amber-400 hover:bg-amber-500 text-slate-950 ring-1 ring-amber-500/50 shadow-xs'
-                    : 'bg-slate-100/90 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-white/10'
-                }`}
+                    ? {
+                      background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                      color: '#FFFFFF',
+                      border: '1px solid #B91C1C',
+                      boxShadow: '0 4px 12px -2px rgba(220, 38, 38, 0.35)'
+                    }
+                    : {
+                      backgroundColor: '#FFFFFF',
+                      color: '#991B1B',
+                      border: '1px solid #FECACA'
+                    }
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl font-bold text-xs transition cursor-pointer shadow-2xs hover:opacity-95"
                 title="Toggle Month comparison card"
               >
-                <i className={`fa-solid fa-chart-line ${isMomExpanded ? 'text-slate-950' : 'text-indigo-500'} text-[10.5px]`}></i>
+                <i
+                  style={{ color: isMomExpanded ? '#FFFFFF' : '#DC2626' }}
+                  className="fa-solid fa-chart-line text-[10.5px]"
+                ></i>
                 <span>Month comparison</span>
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    isMomExpanded ? 'border border-slate-950/70 bg-transparent' : 'bg-slate-300 dark:bg-slate-600'
-                  }`}
-                ></span>
               </button>
               <button
                 type="button"
                 id="btn-toggle-top-movers"
                 onClick={toggleTopMovers}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl font-bold text-xs transition cursor-pointer shadow-2xs ${
+                style={
                   isTopMoversExpanded
-                    ? 'bg-amber-400 hover:bg-amber-500 text-slate-950 ring-1 ring-amber-500/50 shadow-xs'
-                    : 'bg-slate-100/90 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-white/10'
-                }`}
+                    ? {
+                      background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                      color: '#FFFFFF',
+                      border: '1px solid #B91C1C',
+                      boxShadow: '0 4px 12px -2px rgba(220, 38, 38, 0.35)'
+                    }
+                    : {
+                      backgroundColor: '#FFFFFF',
+                      color: '#991B1B',
+                      border: '1px solid #FECACA'
+                    }
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl font-bold text-xs transition cursor-pointer shadow-2xs hover:opacity-95"
                 title="Toggle Top movers card"
               >
-                <i className={`fa-solid fa-bolt ${isTopMoversExpanded ? 'text-slate-950' : 'text-amber-500'} text-[10.5px]`}></i>
                 <span>Top movers</span>
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    isTopMoversExpanded ? 'border border-slate-950/70 bg-transparent' : 'bg-slate-300 dark:bg-slate-600'
-                  }`}
-                ></span>
               </button>
             </div>
           </div>
@@ -750,7 +811,8 @@ export default function ExecutiveMusterPage() {
           {codeLegendOpen && (
             <div
               id="code-legend-full"
-              className="mt-2 pt-2 border-t border-slate-100 dark:border-white/10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-1 normal-case font-medium text-slate-500 dark:text-slate-400"
+              style={{ borderTop: '1px solid #FEE2E2' }}
+              className="mt-2 pt-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-1 normal-case font-medium text-slate-600"
             >
               <span>P / blank = Present</span>
               <span>LT = Late (mins)</span>
@@ -781,7 +843,7 @@ export default function ExecutiveMusterPage() {
       {isMomExpanded && (() => {
         const selectedFac = selectedMomLocSlot === 0 ? null : facilities.find(f => f.slot === selectedMomLocSlot);
         const scopeEmps = selectedMomLocSlot === 0 ? allRosterEmployees : (selectedFac?.employees || []);
-        const scopeName = selectedMomLocSlot === 0 ? 'Enterprise Consolidated' : (selectedFac?.name || 'Facility');
+        const scopeName = selectedMomLocSlot === 0 ? 'All Facilities' : (selectedFac?.name || 'Facility');
         const kpi = calcVelocityMetrics(scopeEmps, currentActiveDay);
         const enterpriseKpi = calcVelocityMetrics(allRosterEmployees, currentActiveDay);
 
@@ -792,22 +854,44 @@ export default function ExecutiveMusterPage() {
 
         return (
           <section id="exec-mom-trend" className="shrink-0 px-3 md:px-6 pt-1 transition-all duration-300">
-            <div className="rounded-xl bg-gradient-to-r from-indigo-50/80 via-white to-emerald-50/60 dark:from-indigo-950/20 dark:via-slate-900 dark:to-emerald-950/20 ring-1 ring-slate-200/80 dark:ring-white/10 p-3 shadow-2xs">
+            <div
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1.5px solid #FECACA',
+                borderTop: '3px solid #DC2626',
+                boxShadow: '0 10px 28px -12px rgba(220, 38, 38, 0.14)'
+              }}
+              className="rounded-2xl p-3.5"
+            >
               {/* Header Bar */}
-              <div className="flex items-center justify-between flex-wrap gap-2 mb-2 select-none">
+              <div className="flex items-center justify-between flex-wrap gap-2 mb-2.5 select-none">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-[10px]">
+                  <span
+                    style={{
+                      background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                      boxShadow: '0 4px 10px rgba(220, 38, 38, 0.25)'
+                    }}
+                    className="w-6 h-6 rounded-lg text-white flex items-center justify-center text-[10px]"
+                  >
                     <i className="fa-solid fa-chart-line"></i>
                   </span>
-                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                  <h3 style={{ color: '#0F172A' }} className="text-xs font-black uppercase tracking-wider">
                     MONTH COMPARISON
                   </h3>
-                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/70 dark:bg-white/10 ring-1 ring-slate-200/60 dark:ring-white/10 text-[10px] font-mono text-slate-600 dark:text-slate-300 font-bold">
-                    <span>{scopeName} &middot; {curMonth.name} vs {prevMonth.name}</span>
+                  <div
+                    style={{
+                      backgroundColor: '#FFF5F5',
+                      border: '1px solid #FECACA',
+                      color: '#991B1B'
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-[10px] font-mono font-bold"
+                  >
+                    <span>{selectedMomLocSlot === 0 ? `${curMonth.name} vs ${prevMonth.name}` : `${scopeName} · ${curMonth.name} vs ${prevMonth.name}`}</span>
                     <button
                       type="button"
                       onClick={toggleMom}
-                      className="text-slate-400 hover:text-slate-700 dark:hover:text-white ml-1 cursor-pointer"
+                      style={{ color: '#DC2626' }}
+                      className="hover:opacity-75 ml-1 cursor-pointer"
                       title="Hide Month Comparison"
                     >
                       <i className="fa-solid fa-xmark text-[9px]"></i>
@@ -819,14 +903,19 @@ export default function ExecutiveMusterPage() {
                   <button
                     type="button"
                     onClick={() => setShowMomMatrix(prev => !prev)}
-                    className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 ring-1 ring-slate-200/80 dark:ring-white/10 hover:ring-indigo-400 transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                    style={
+                      showMomMatrix
+                        ? { backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
+                        : { backgroundColor: '#FEE2E2', color: '#991B1B', border: '1px solid #FECACA' }
+                    }
+                    className="px-2.5 py-0.5 rounded-full text-[9.5px] font-bold font-mono transition flex items-center gap-1.5 cursor-pointer hover:opacity-95"
                   >
-                    <i className="fa-solid fa-layer-group text-[9px] text-indigo-500"></i>
+                    <i
+                      style={{ color: showMomMatrix ? '#FFFFFF' : '#DC2626' }}
+                      className="fa-solid fa-layer-group text-[9px]"
+                    ></i>
                     <span>{showMomMatrix ? 'Hide Facility Matrix' : 'Facility Velocity Matrix'}</span>
                   </button>
-                  <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-mono">
-                    Rolling Comparison
-                  </span>
                 </div>
               </div>
 
@@ -835,13 +924,17 @@ export default function ExecutiveMusterPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedMomLocSlot(0)}
-                  className={`px-2.5 py-1 rounded-xl text-[10.5px] font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                  style={
                     selectedMomLocSlot === 0
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'bg-white/70 dark:bg-white/5 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-white/10 hover:bg-slate-50 dark:hover:bg-white/10'
-                  }`}
+                      ? { backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
+                      : { backgroundColor: '#FFFBFB', color: '#7F1D1D', border: '1px solid #FECACA' }
+                  }
+                  className="px-2.5 py-1 rounded-xl text-[10.5px] font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer hover:opacity-95"
                 >
-                  <span className={`w-1.5 h-1.5 rounded-full ${selectedMomLocSlot === 0 ? 'bg-white' : 'bg-indigo-500'}`}></span>
+                  <span
+                    style={{ backgroundColor: selectedMomLocSlot === 0 ? '#FFFFFF' : '#DC2626' }}
+                    className="w-1.5 h-1.5 rounded-full"
+                  ></span>
                   <span>All Facilities ({totalStaff})</span>
                 </button>
                 {facilities.map((fac) => {
@@ -851,13 +944,17 @@ export default function ExecutiveMusterPage() {
                       key={fac.code}
                       type="button"
                       onClick={() => setSelectedMomLocSlot(fac.slot)}
-                      className={`px-2.5 py-1 rounded-xl text-[10.5px] font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer ${
+                      style={
                         isAct
-                          ? 'bg-indigo-600 text-white shadow-xs'
-                          : 'bg-white/70 dark:bg-white/5 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-white/10 hover:bg-slate-50 dark:hover:bg-white/10'
-                      }`}
+                          ? { backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
+                          : { backgroundColor: '#FFFBFB', color: '#7F1D1D', border: '1px solid #FECACA' }
+                      }
+                      className="px-2.5 py-1 rounded-xl text-[10.5px] font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer hover:opacity-95"
                     >
-                      <span className={`w-1.5 h-1.5 rounded-full ${isAct ? 'bg-white' : 'bg-slate-400'}`}></span>
+                      <span
+                        style={{ backgroundColor: isAct ? '#FFFFFF' : '#FCA5A5' }}
+                        className="w-1.5 h-1.5 rounded-full"
+                      ></span>
                       <span>{fac.name} ({fac.staff})</span>
                     </button>
                   );
@@ -870,95 +967,99 @@ export default function ExecutiveMusterPage() {
                 <div
                   onClick={() => handleCellDrilldown(scopeEmps.filter(e => { for (let d = 1; d <= currentActiveDay; d++) if (getDayMetrics(e, d).has('PRESENT')) return true; return false; }), `${scopeName} - Present Staff`, 'MTD')}
                   title={`${scopeName} Presenteeism: ${kpi.presRate.toFixed(1)}% (${kpi.totalPresentShifts} present shifts out of ${kpi.totalEligibleShifts} scheduled shifts) · Click to view present staff`}
-                  className="group p-2.5 rounded-xl bg-white dark:bg-white/[0.04] ring-1 ring-slate-200/80 dark:ring-white/10 hover:ring-indigo-400 hover:shadow-sm transition cursor-pointer"
+                  style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA' }}
+                  className="group p-2.5 rounded-xl hover:border-red-500 hover:shadow-sm transition cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 truncate">Presenteeism</span>
-                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                    <span className="text-[10.5px] font-bold text-slate-600 truncate">Presenteeism</span>
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-emerald-50 text-emerald-700">
                       <i className="fa-solid fa-arrow-trend-up text-[8px]"></i>+{presDelta.toFixed(1)}%
                     </span>
                   </div>
                   <div className="flex items-baseline gap-1.5">
-                    <span className="font-mono text-lg font-black text-slate-900 dark:text-white">{kpi.presRate.toFixed(1)}%</span>
+                    <span className="font-mono text-lg font-black text-slate-900">{kpi.presRate.toFixed(1)}%</span>
                     <span className="text-[10px] text-slate-400 font-mono truncate">MTD 01-{String(Math.min(currentActiveDay || 1, totalDays)).padStart(2, '0')}</span>
                   </div>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate mt-0.5">{kpi.totalPresentShifts} present shifts</p>
+                  <p className="text-[10px] text-slate-500 truncate mt-0.5">{kpi.totalPresentShifts} present shifts</p>
                 </div>
 
                 {/* 2. Late Rate */}
                 <div
                   onClick={() => openTopMoversDrill(scopeEmps, scopeName, TOP_METRICS[0])}
                   title={`${scopeName} Late Arrivals: ${kpi.totalLateIncidents} total late arrival punch incidents across ${kpi.lateStaffCount} unique staff members (${kpi.lateRate.toFixed(1)}% of present shifts) · Click to view ranked staff list`}
-                  className="group p-2.5 rounded-xl bg-white dark:bg-white/[0.04] ring-1 ring-slate-200/80 dark:ring-white/10 hover:ring-amber-400 hover:shadow-sm transition cursor-pointer"
+                  style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA' }}
+                  className="group p-2.5 rounded-xl hover:border-red-500 hover:shadow-sm transition cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 truncate">Late Rate</span>
-                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                    <span className="text-[10.5px] font-bold text-slate-600 truncate">Late Rate</span>
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-emerald-50 text-emerald-700">
                       <i className="fa-solid fa-arrow-trend-down text-[8px]"></i>{lateDelta.toFixed(1)}%
                     </span>
                   </div>
                   <div className="flex items-baseline gap-1.5">
-                    <span className="font-mono text-lg font-black text-amber-600 dark:text-amber-400">{kpi.totalLateIncidents}</span>
+                    <span className="font-mono text-lg font-black text-amber-600">{kpi.totalLateIncidents}</span>
                     <span className="text-[10px] text-slate-400 font-mono truncate">lates ({kpi.lateRate.toFixed(1)}%)</span>
                   </div>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate mt-0.5">{kpi.lateStaffCount} staff affected ({scopeName})</p>
+                  <p className="text-[10px] text-slate-500 truncate mt-0.5">{kpi.lateStaffCount} staff affected ({scopeName})</p>
                 </div>
 
                 {/* 3. Overtime Staff */}
                 <div
                   onClick={() => openTopMoversDrill(scopeEmps, scopeName, { key: 'OT', label: 'Overtime Staff', color: 'indigo', dotColor: 'bg-indigo-500', reason: 'overtime days', badgeStyle: 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200 border border-indigo-200/80' })}
                   title={`${scopeName} Overtime: ${kpi.otStaffCount} active staff members recorded overtime during the month · Click to view staff`}
-                  className="group p-2.5 rounded-xl bg-white dark:bg-white/[0.04] ring-1 ring-slate-200/80 dark:ring-white/10 hover:ring-indigo-400 hover:shadow-sm transition cursor-pointer"
+                  style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA' }}
+                  className="group p-2.5 rounded-xl hover:border-red-500 hover:shadow-sm transition cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 truncate">Overtime Staff</span>
-                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                    <span className="text-[10.5px] font-bold text-slate-600 truncate">Overtime Staff</span>
+                    <span style={{ backgroundColor: '#FEF2F2', color: '#DC2626' }} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold">
                       <i className="fa-solid fa-arrow-trend-up text-[8px]"></i>+{otDelta.toFixed(1)}%
                     </span>
                   </div>
                   <div className="flex items-baseline gap-1.5">
-                    <span className="font-mono text-lg font-black text-indigo-600 dark:text-indigo-400">{kpi.otStaffCount}</span>
+                    <span style={{ color: '#DC2626' }} className="font-mono text-lg font-black">{kpi.otStaffCount}</span>
                     <span className="text-[10px] text-slate-400 font-mono truncate">active</span>
                   </div>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate mt-0.5">Workshop &amp; delivery peak</p>
+                  <p className="text-[10px] text-slate-500 truncate mt-0.5">Workshop &amp; delivery peak</p>
                 </div>
 
                 {/* 4. Headcount */}
                 <div
                   onClick={() => handleCellDrilldown(scopeEmps, `Workforce · ${scopeName}`, `Active Staff Roster (${kpi.totalStaff} staff)`)}
                   title={`${scopeName} Headcount: ${kpi.totalStaff} total on-roll staff members (${kpi.newJoinersCount} new joiners) · Click to view active roster`}
-                  className="group p-2.5 rounded-xl bg-white dark:bg-white/[0.04] ring-1 ring-slate-200/80 dark:ring-white/10 hover:ring-sky-400 hover:shadow-sm transition cursor-pointer"
+                  style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA' }}
+                  className="group p-2.5 rounded-xl hover:border-red-500 hover:shadow-sm transition cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 truncate">Headcount</span>
-                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300">
+                    <span className="text-[10.5px] font-bold text-slate-600 truncate">Headcount</span>
+                    <span style={{ backgroundColor: '#FEF2F2', color: '#991B1B' }} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold">
                       <i className="fa-solid fa-user-plus text-[8px]"></i>{joinerDelta} net
                     </span>
                   </div>
                   <div className="flex items-baseline gap-1.5">
-                    <span className="font-mono text-lg font-black text-slate-900 dark:text-white">{kpi.totalStaff}</span>
+                    <span className="font-mono text-lg font-black text-slate-900">{kpi.totalStaff}</span>
                     <span className="text-[10px] text-slate-400 font-mono truncate">staff</span>
                   </div>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate mt-0.5">{scopeName}</p>
+                  <p className="text-[10px] text-slate-500 truncate mt-0.5">{scopeName}</p>
                 </div>
               </div>
 
               {/* All Locations Velocity Breakdown Matrix */}
               {showMomMatrix && (
-                <div id="mom-location-matrix" className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-white/10 overflow-x-auto custom-scrollbar">
+                <div id="mom-location-matrix" style={{ borderTop: '1px solid #FEE2E2' }} className="mt-3 pt-2.5 overflow-x-auto custom-scrollbar">
                   <div className="flex items-center justify-between flex-wrap gap-2 mb-2 select-none">
-                    <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                      <i className="fa-solid fa-chart-simple text-indigo-500 text-[11px]"></i>
+                    <div style={{ color: '#991B1B' }} className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider">
+                      <i style={{ color: '#DC2626' }} className="fa-solid fa-chart-simple text-[11px]"></i>
                       <span>HISTORICAL VELOCITY MATRIX ACROSS ALL {facilities.length} LOCATIONS</span>
                     </div>
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[10px] text-slate-500">
                       Hover over any metric or header for calculation details - Click to drill down
                     </span>
                   </div>
 
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-slate-200/80 dark:border-white/10 text-[9px] uppercase font-bold text-slate-400 dark:text-slate-500">
+                      <tr style={{ backgroundColor: '#FEF2F2', borderBottom: '1px solid #FECACA', color: '#991B1B' }} className="text-[9px] uppercase font-extrabold">
                         <th className="py-1 px-2 text-left">LOCATION</th>
                         <th className="py-1 px-2 text-right">STAFF (% SHARE)</th>
                         <th className="py-1 px-2 text-right">PRESENTEEISM (MTD)</th>
@@ -991,9 +1092,8 @@ export default function ExecutiveMusterPage() {
                         return (
                           <tr
                             key={fac.code}
-                            className={`border-b border-slate-100 dark:border-white/5 hover:bg-indigo-50/40 dark:hover:bg-white/[0.02] transition ${
-                              isAct ? 'bg-indigo-50/60 dark:bg-indigo-950/30 font-semibold' : ''
-                            }`}
+                            className={`border-b border-slate-100 dark:border-white/5 hover:bg-indigo-50/40 dark:hover:bg-white/[0.02] transition ${isAct ? 'bg-indigo-50/60 dark:bg-indigo-950/30 font-semibold' : ''
+                              }`}
                           >
                             <td className="py-2 px-2 whitespace-nowrap">
                               <button
@@ -1044,11 +1144,17 @@ export default function ExecutiveMusterPage() {
                             <td className="py-2 px-2 text-right whitespace-nowrap">
                               <button
                                 type="button"
-                                onClick={() => handleCellDrilldown(fac.employees, `${fac.name} · Staff`, `Active Facility Roster (${facKpi.totalStaff} staff)`)}
+                                onClick={() => openModal('facilityRosterModal', {
+                                  employees: fac.employees,
+                                  facilityName: fac.name,
+                                  facilityCode: fac.code,
+                                  isAllStaff: false
+                                })}
                                 title={`Open roster for ${fac.name}`}
-                                className="px-2 py-0.5 rounded text-[10px] font-bold bg-white dark:bg-white/10 ring-1 ring-slate-200 dark:ring-white/10 hover:ring-indigo-400 hover:text-indigo-600 text-slate-600 dark:text-slate-300 transition cursor-pointer shadow-2xs"
+                                style={{ backgroundColor: '#FFF5F5', border: '1px solid #FECACA', color: '#991B1B' }}
+                                className="px-2.5 py-0.5 rounded-lg text-[10px] font-bold hover:bg-red-100/70 transition cursor-pointer shadow-2xs"
                               >
-                                <i className="fa-solid fa-arrow-up-right-from-square mr-1 text-[8.5px]"></i>Roster
+                                <i style={{ color: '#DC2626' }} className="fa-solid fa-arrow-up-right-from-square mr-1 text-[8.5px]"></i>Roster
                               </button>
                             </td>
                           </tr>
@@ -1091,8 +1197,14 @@ export default function ExecutiveMusterPage() {
                         <td className="py-2.5 px-2 text-right whitespace-nowrap">
                           <button
                             type="button"
-                            onClick={() => handleCellDrilldown(allRosterEmployees, 'Enterprise Consolidated Roster', `${totalStaff} Staff`)}
-                            className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer shadow-2xs"
+                            onClick={() => openModal('facilityRosterModal', {
+                              employees: allRosterEmployees,
+                              facilityName: 'All Facilities',
+                              facilityCode: 'ALL',
+                              isAllStaff: true
+                            })}
+                            style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+                            className="px-2.5 py-0.5 rounded-lg text-[10px] font-bold hover:opacity-90 transition cursor-pointer shadow-2xs"
                           >
                             All Staff
                           </button>
@@ -1110,21 +1222,30 @@ export default function ExecutiveMusterPage() {
       {/* ================= TOP MOVERS · MTD (HIDDEN BY DEFAULT - APPEARS ON CLICK) ================= */}
       {isTopMoversExpanded && (
         <section id="exec-top-movers" className="shrink-0 px-3 md:px-6 pt-1 pb-0.5 transition-all duration-300">
-          <div className="rounded-xl bg-white/70 dark:bg-white/[0.04] ring-1 ring-slate-200/80 dark:ring-white/10 px-3 py-2 shadow-2xs">
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1.5px solid #FECACA',
+              borderTop: '3px solid #DC2626',
+              boxShadow: '0 10px 28px -12px rgba(220, 38, 38, 0.14)'
+            }}
+            className="rounded-2xl px-3.5 py-2.5"
+          >
             {/* Header Line */}
             <div className="flex items-center gap-2 mb-1.5 select-none">
-              <span className="w-2 h-2 rounded-full bg-rose-500 live-dot"></span>
-              <h2 className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-700 dark:text-slate-200">
+              <span style={{ backgroundColor: '#DC2626' }} className="w-2 h-2 rounded-full live-dot"></span>
+              <h2 style={{ color: '#0F172A' }} className="text-[10px] font-black uppercase tracking-[0.14em]">
                 TOP MOVERS &middot; MONTH - TO - DATE
               </h2>
-              <span className="text-[9px] text-slate-500 dark:text-slate-400 font-medium ml-auto hidden sm:inline">
-                <i className="fa-solid fa-hand-pointer mr-1 text-rose-500"></i>
+              <span className="text-[9px] text-slate-500 font-medium ml-auto hidden sm:inline">
+                <i style={{ color: '#DC2626' }} className="fa-solid fa-hand-pointer mr-1"></i>
                 Unique Staff (Total MTD Incidents) &middot; click a number for ranked staff
               </span>
               <button
                 type="button"
                 onClick={toggleTopMovers}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-white ml-2 cursor-pointer transition"
+                style={{ color: '#DC2626' }}
+                className="hover:opacity-75 ml-2 cursor-pointer transition"
                 title="Hide Top Movers"
               >
                 <i className="fa-solid fa-xmark text-xs"></i>
@@ -1135,9 +1256,10 @@ export default function ExecutiveMusterPage() {
             <div id="top-movers-grid" className="overflow-x-auto pb-0.5 custom-scrollbar">
               <table className="w-full border-collapse">
                 <thead>
-                  <tr>
+                  <tr style={{ backgroundColor: '#FEF2F2', borderBottom: '1px solid #FECACA' }}>
                     <th
-                      className="text-left py-1 pr-3 font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide text-[8.5px] whitespace-nowrap cursor-help leading-tight"
+                      style={{ color: '#991B1B' }}
+                      className="text-left py-1.5 px-2 font-extrabold uppercase tracking-wide text-[8.5px] whitespace-nowrap cursor-help leading-tight"
                       title={`MTD leaderboard metrics showing Unique Staff Count and Total Incidents in brackets: unique (total) for ${curMonth.short}`}
                     >
                       METRIC &middot; UNIQUE (TOTAL MTD)
@@ -1145,7 +1267,8 @@ export default function ExecutiveMusterPage() {
                     {facilities.map((f) => (
                       <th
                         key={f.code}
-                        className="px-2 py-1 font-bold text-slate-500 dark:text-slate-400 text-[8.5px] uppercase cursor-help text-center leading-tight"
+                        style={{ color: '#991B1B' }}
+                        className="px-2 py-1.5 font-extrabold text-[8.5px] uppercase cursor-help text-center leading-tight"
                         title={`${f.name}: Unique Staff (Total Incidents)`}
                       >
                         <span className="inline-block max-w-[95px] truncate align-bottom">
@@ -1154,7 +1277,8 @@ export default function ExecutiveMusterPage() {
                       </th>
                     ))}
                     <th
-                      className="px-2 py-1 font-extrabold text-indigo-600 dark:text-indigo-400 text-[8.5px] uppercase cursor-help text-center leading-tight"
+                      style={{ color: '#DC2626' }}
+                      className="px-2 py-1.5 font-black text-[8.5px] uppercase cursor-help text-center leading-tight"
                       title={`All facilities combined total: Unique Staff (Total Incidents) for month of ${curMonth.short}`}
                     >
                       TOTAL

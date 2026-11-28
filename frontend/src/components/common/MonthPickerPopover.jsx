@@ -81,19 +81,23 @@ export default function MonthPickerPopover({ compact = false }) {
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(prev => !prev)}
-        className={`inline-flex items-center gap-2 rounded-xl border border-slate-200/90 dark:border-white/10 font-bold transition-all cursor-pointer shadow-2xs select-none active:scale-95 ${
-          compact
-            ? 'px-2 py-1 text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100'
-            : 'px-3 py-1 text-xs bg-slate-100/90 hover:bg-slate-200/90 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100'
-        } ${isOpen ? 'ring-2 ring-rose-500/40 border-rose-400 dark:border-rose-500' : ''}`}
+        style={{
+          backgroundColor: isOpen ? '#FEF2F2' : '#FFFFFF',
+          border: isOpen ? '1.5px solid #DC2626' : '1px solid #FECACA',
+          color: '#991B1B'
+        }}
+        className={`inline-flex items-center gap-2 rounded-xl font-bold transition-all cursor-pointer shadow-2xs select-none active:scale-95 hover:bg-red-50 ${
+          compact ? 'px-2 py-1 text-[11px]' : 'px-3 py-1 text-xs'
+        }`}
         title="Choose attendance month and year"
       >
-        <i className="fa-regular fa-calendar text-[11px] text-rose-500"></i>
+        <i style={{ color: '#DC2626' }} className="fa-regular fa-calendar text-[11px]"></i>
         <span id={displayId} className="tracking-tight whitespace-nowrap">
           {compact ? `${curMonthObj.short} ${curYear}` : `${curMonthObj.name} ${curYear}`}
         </span>
         <i
-          className={`fa-solid fa-chevron-down text-[9px] text-slate-400 transition-transform duration-200 ${
+          style={{ color: '#DC2626' }}
+          className={`fa-solid fa-chevron-down text-[9px] transition-transform duration-200 ${
             isOpen ? 'rotate-180' : ''
           }`}
         ></i>
@@ -114,23 +118,29 @@ export default function MonthPickerPopover({ compact = false }) {
           id={dropdownId}
           role="dialog"
           aria-label="Month and year picker"
-          className="fixed md:absolute left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-0 top-20 md:top-full mt-2 w-[310px] md:w-[320px] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 shadow-2xl p-3.5 z-[100] animate-popover"
+          style={{
+            backgroundColor: '#FFFFFF',
+            border: '1.5px solid #FECACA',
+            boxShadow: '0 20px 42px -12px rgba(220, 38, 38, 0.22)'
+          }}
+          className="fixed md:absolute left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-0 top-24 md:top-full mt-2 w-[min(310px,calc(100vw-1rem))] md:w-[320px] rounded-2xl p-3.5 z-[120] animate-popover"
         >
           {/* Header: Year navigation */}
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/10">
+          <div style={{ borderBottom: '1px solid #FEE2E2' }} className="flex items-center justify-between pb-3">
             <button
               id={prevYearId}
               type="button"
               aria-label="Previous Year"
               onClick={() => setViewYear(y => y - 1)}
-              className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition cursor-pointer active:scale-95"
+              style={{ color: '#991B1B' }}
+              className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-red-50 transition cursor-pointer active:scale-95"
               title="Previous Year"
             >
               <i className="fa-solid fa-chevron-left text-xs"></i>
             </button>
 
-            <div className="flex items-center gap-1.5 font-extrabold text-sm text-slate-900 dark:text-white">
-              <i className="fa-solid fa-calendar-days text-rose-500 text-xs"></i>
+            <div style={{ color: '#0F172A' }} className="flex items-center gap-1.5 font-extrabold text-sm">
+              <i style={{ color: '#DC2626' }} className="fa-solid fa-calendar-days text-xs"></i>
               <span id={yearLabelId}>{viewYear}</span>
             </div>
 
@@ -139,7 +149,8 @@ export default function MonthPickerPopover({ compact = false }) {
               type="button"
               aria-label="Next Year"
               onClick={() => setViewYear(y => y + 1)}
-              className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition cursor-pointer active:scale-95"
+              style={{ color: '#991B1B' }}
+              className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-red-50 transition cursor-pointer active:scale-95"
               title="Next Year"
             >
               <i className="fa-solid fa-chevron-right text-xs"></i>
@@ -159,18 +170,27 @@ export default function MonthPickerPopover({ compact = false }) {
                   data-month-idx={idx}
                   type="button"
                   onClick={() => handleSelectMonth(idx)}
-                  className={`py-2.5 px-2 rounded-xl text-xs flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer relative select-none ${
+                  style={
                     isSelected
-                      ? 'bg-rose-600 text-white font-extrabold shadow-sm ring-2 ring-rose-300 dark:ring-rose-900 scale-102'
-                      : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border border-transparent hover:border-slate-200 dark:hover:border-white/5'
-                  }`}
+                      ? {
+                          backgroundColor: '#DC2626',
+                          color: '#FFFFFF',
+                          boxShadow: '0 4px 12px -2px rgba(220, 38, 38, 0.4)',
+                          border: '1.5px solid #B91C1C'
+                        }
+                      : {
+                          backgroundColor: '#FFFBFB',
+                          color: '#7F1D1D',
+                          border: '1px solid #FEE2E2'
+                        }
+                  }
+                  className="py-2.5 px-2 rounded-xl text-xs flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer relative select-none hover:bg-red-50 font-bold"
                   title={`${m.name} ${viewYear}`}
                 >
-                  <span className="text-[13px] leading-none">{m.short}</span>
+                  <span className="text-[13px] leading-none font-extrabold">{m.short}</span>
                   <span
-                    className={`text-[9px] font-mono leading-none ${
-                      isSelected ? 'text-white/80' : 'text-slate-400 dark:text-slate-500'
-                    }`}
+                    style={{ color: isSelected ? 'rgba(255,255,255,0.85)' : '#DC2626' }}
+                    className="text-[9px] font-mono leading-none"
                   >
                     {String(idx + 1).padStart(2, '0')}
                   </span>
@@ -178,7 +198,8 @@ export default function MonthPickerPopover({ compact = false }) {
                   {/* Dot indicator for real current calendar month */}
                   {isCurrentCalMonth && !isSelected && (
                     <span
-                      className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-rose-500"
+                      style={{ backgroundColor: '#DC2626' }}
+                      className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full"
                       title="Current Calendar Month"
                     />
                   )}
@@ -188,12 +209,13 @@ export default function MonthPickerPopover({ compact = false }) {
           </div>
 
           {/* Footer: Jump to Current Month */}
-          <div className="pt-2.5 border-t border-slate-100 dark:border-white/10 flex items-center justify-between text-xs">
+          <div style={{ borderTop: '1px solid #FEE2E2' }} className="pt-2.5 flex items-center justify-between text-xs">
             <button
               id={todayBtnId}
               type="button"
               onClick={handleJumpCurrent}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+              style={{ color: '#DC2626' }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold hover:bg-red-50 transition cursor-pointer"
             >
               <i className="fa-solid fa-clock-rotate-left text-[10px]"></i>
               <span>Current (Nov {CURRENT_YEAR})</span>

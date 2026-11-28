@@ -1,0 +1,712 @@
+/**
+ * Dynamic Shift Management API
+ *
+ * Implements Phase 2:
+ * - Full CRUD for organization shifts:
+ *     * Create Shift (Name, Start, End, Required Hours, Break Minutes, Break Policy, Active, Default)
+ *     * Edit Shift
+ *     * Activate / Deactivate Shift
+ *     * Set Default Shift (atomic toggle per org)
+ *     * Delete Shift with employee-assignment safeguard (409 Conflict if assigned)
+ *     * Assign Shift to employee(s) (bulk or single)
+ * - Strict organization isolation (prevents cross-org assignment)
+ * - Audited via audit_logs table
+ */
+
+const { sendJson, parseRequestBody } = require('./_lib/supabase');
+const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode, getSanitizedDbInfo } = require('./_lib/db');
+const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES } = require('./_lib/auth');
+const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-resolver');
+
+function validateTimeFormat(t) {
+  return typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t.trim());
+}
+
+/**
+ * GET /api/shifts
+ * List all shifts for an organization
+ */
+async function handleListShifts(req, res, authUser) {
+  const reqOrgKey = String(req.query.orgKey || req.query.org || authUser.orgKey || 'yashhonda').toLowerCase().trim();
+  if (!enforceOrgAccess(req, res, reqOrgKey)) return;
+
+  const dbMode = getDatabaseMode();
+  if (dbMode === 'mock') {
+    return sendJson(res, 200, {
+      ok: true,
+      orgKey: reqOrgKey,
+      shifts: [
+        {
+          shift_id: 'shift_general',
+          org_key: reqOrgKey,
+          name: 'General Shift',
+          start_time: '09:30',
+          end_time: '18:30',
+          required_hours: 9.0,
+          break_minutes: 60,
+          break_policy: 'inclusive',
+          is_active: true,
+          is_default: true,
+          assigned_count: 0
+        }
+      ]
+    });
+  }
+
+  try {
+    const sql = `
+      SELECT
+        s.shift_id,
+        s.org_key,
+        s.name,
+        s.start_time,
+        s.end_time,
+        s.required_hours,
+        s.break_minutes,
+        s.break_policy,
+        COALESCE(s.grace_minutes, 5) AS grace_minutes,
+        COALESCE(s.early_grace_minutes, 5) AS early_grace_minutes,
+        s.is_active,
+        s.is_default,
+        s.config,
+        s.created_at,
+        s.updated_at,
+        COUNT(DISTINCT es.emp_key)::int AS assigned_count
+      FROM org_shifts s
+      LEFT JOIN employee_shifts es ON es.org_key = s.org_key AND es.shift_id = s.shift_id
+      WHERE s.org_key = $1
+      GROUP BY s.org_key, s.shift_id
+      ORDER BY s.is_default DESC, s.is_active DESC, s.start_time ASC, s.name ASC
+    `;
+    const result = await pgQuery(sql, [reqOrgKey]);
+
+    return sendJson(res, 200, {
+      ok: true,
+      orgKey: reqOrgKey,
+      shifts: result.rows || []
+    });
+  } catch (err) {
+    console.error('[shifts] List failed:', err);
+    return sendJson(res, 500, { ok: false, error: 'Failed to fetch shifts: ' + err.message });
+  }
+}
+
+/**
+ * POST /api/shifts
+ * Create new shift
+ */
+async function handleCreateShift(req, res, authUser) {
+  if (!SOVEREIGN_ROLES.has(authUser.role) && !checkPermission(req, res, 'rules_edit')) {
+    return;
+  }
+
+  let body;
+  try {
+    body = await parseRequestBody(req);
+  } catch (e) {
+    return sendJson(res, 400, { ok: false, error: 'Invalid JSON payload.' });
+  }
+
+  const orgKey = String(body.orgKey || authUser.orgKey || 'yashhonda').toLowerCase().trim();
+  if (!enforceOrgAccess(req, res, orgKey)) return;
+
+  const name = String(body.name || '').trim();
+  const startTime = String(body.startTime || body.start_time || '').trim();
+  const endTime = String(body.endTime || body.end_time || '').trim();
+  const requiredHours = Number(body.requiredHours || body.required_hours || 9.0);
+  const breakMinutes = parseInt(body.breakMinutes ?? body.break_minutes ?? 60, 10);
+  const breakPolicy = String(body.breakPolicy || body.break_policy || 'inclusive').toLowerCase().trim();
+  const graceMinutes = parseInt(body.graceMinutes ?? body.grace_minutes ?? 5, 10);
+  const earlyGraceMinutes = parseInt(body.earlyGraceMinutes ?? body.early_grace_minutes ?? graceMinutes, 10);
+  const isActive = body.isActive !== undefined ? Boolean(body.isActive) : (body.is_active !== undefined ? Boolean(body.is_active) : true);
+  const isDefault = body.isDefault !== undefined ? Boolean(body.isDefault) : (body.is_default !== undefined ? Boolean(body.is_default) : false);
+
+  if (!name) {
+    return sendJson(res, 400, { ok: false, error: 'Shift name is required.' });
+  }
+  if (!validateTimeFormat(startTime)) {
+    return sendJson(res, 400, { ok: false, error: 'Start time must be in HH:mm 24-hour format (e.g. 09:30).' });
+  }
+  if (!validateTimeFormat(endTime)) {
+    return sendJson(res, 400, { ok: false, error: 'End time must be in HH:mm 24-hour format (e.g. 18:30).' });
+  }
+  if (isNaN(requiredHours) || requiredHours <= 0 || requiredHours > 24) {
+    return sendJson(res, 400, { ok: false, error: 'Required hours must be a positive number up to 24.' });
+  }
+  if (isNaN(breakMinutes) || breakMinutes < 0 || breakMinutes > 360) {
+    return sendJson(res, 400, { ok: false, error: 'Break duration must be between 0 and 360 minutes.' });
+  }
+  if (isNaN(graceMinutes) || graceMinutes < 0 || graceMinutes > 120) {
+    return sendJson(res, 400, { ok: false, error: 'Grace period must be between 0 and 120 minutes.' });
+  }
+
+  const shiftId = String(body.shiftId || body.shift_id || `shift_${Date.now()}_${Math.floor(Math.random() * 1000)}`).trim();
+
+  try {
+    return await pgTransaction(async (tx) => {
+      // Prevent duplicate shift names within same org
+      const dupCheck = await tx.query(
+        'SELECT shift_id FROM org_shifts WHERE org_key = $1 AND LOWER(name) = LOWER($2) LIMIT 1',
+        [orgKey, name]
+      );
+      if (dupCheck.rows.length > 0) {
+        return sendJson(res, 409, { ok: false, error: `A shift named "${name}" already exists.` });
+      }
+
+      // If setting this shift as default, unset existing default
+      if (isDefault) {
+        await tx.query(
+          'UPDATE org_shifts SET is_default = FALSE, updated_at = NOW() WHERE org_key = $1',
+          [orgKey]
+        );
+      }
+
+      const insertSql = `
+        INSERT INTO org_shifts (
+          shift_id, org_key, name, start_time, end_time, required_hours,
+          break_minutes, break_policy, grace_minutes, early_grace_minutes,
+          is_active, is_default, config, created_at, updated_at
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6,
+          $7, $8, $9, $10,
+          $11, $12, $13::jsonb, NOW(), NOW()
+        )
+        RETURNING *;
+      `;
+      const config = body.config && typeof body.config === 'object' ? body.config : { description: body.description || '' };
+
+      const resInsert = await tx.query(insertSql, [
+        shiftId,
+        orgKey,
+        name,
+        startTime,
+        endTime,
+        requiredHours,
+        breakMinutes,
+        breakPolicy,
+        graceMinutes,
+        isNaN(earlyGraceMinutes) ? graceMinutes : earlyGraceMinutes,
+        isActive,
+        isDefault,
+        JSON.stringify(config)
+      ]);
+
+      const createdShift = resInsert.rows[0];
+
+      // Audit log
+      const actor = authUser.name || authUser.phone || 'Admin';
+      await tx.query(
+        `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+         VALUES ($1, 'SHIFT_CREATED', $2, $3, $4::jsonb, NOW())`,
+        [orgKey, actor, shiftId, JSON.stringify({ name, startTime, endTime, requiredHours, isDefault })]
+      );
+
+      return sendJson(res, 201, {
+        ok: true,
+        message: `Shift "${name}" created successfully.`,
+        shift: createdShift
+      });
+    });
+  } catch (err) {
+    console.error('[shifts] Create failed:', err);
+    return sendJson(res, 500, { ok: false, error: 'Failed to create shift: ' + err.message });
+  }
+}
+
+/**
+ * PUT /api/shifts
+ * Update existing shift
+ */
+async function handleUpdateShift(req, res, authUser) {
+  if (!SOVEREIGN_ROLES.has(authUser.role) && !checkPermission(req, res, 'rules_edit')) {
+    return;
+  }
+
+  let body;
+  try {
+    body = await parseRequestBody(req);
+  } catch (e) {
+    return sendJson(res, 400, { ok: false, error: 'Invalid JSON payload.' });
+  }
+
+  const orgKey = String(body.orgKey || authUser.orgKey || 'yashhonda').toLowerCase().trim();
+  if (!enforceOrgAccess(req, res, orgKey)) return;
+
+  const shiftId = String(body.shiftId || body.shift_id || '').trim();
+  if (!shiftId) {
+    return sendJson(res, 400, { ok: false, error: 'Shift ID (shiftId) is required.' });
+  }
+
+  try {
+    return await pgTransaction(async (tx) => {
+      const existingRes = await tx.query(
+        'SELECT * FROM org_shifts WHERE org_key = $1 AND shift_id = $2 LIMIT 1 FOR UPDATE',
+        [orgKey, shiftId]
+      );
+      const existing = existingRes.rows[0];
+      if (!existing) {
+        return sendJson(res, 404, { ok: false, error: `Shift "${shiftId}" not found for organization "${orgKey}".` });
+      }
+
+      const name = body.name !== undefined ? String(body.name).trim() : existing.name;
+      const startTime = body.startTime || body.start_time ? String(body.startTime || body.start_time).trim() : existing.start_time;
+      const endTime = body.endTime || body.end_time ? String(body.endTime || body.end_time).trim() : existing.end_time;
+      const requiredHours = body.requiredHours !== undefined ? Number(body.requiredHours) : (body.required_hours !== undefined ? Number(body.required_hours) : Number(existing.required_hours));
+      const breakMinutes = body.breakMinutes !== undefined ? parseInt(body.breakMinutes, 10) : (body.break_minutes !== undefined ? parseInt(body.break_minutes, 10) : existing.break_minutes);
+      const breakPolicy = body.breakPolicy !== undefined ? String(body.breakPolicy).toLowerCase().trim() : (body.break_policy !== undefined ? String(body.break_policy).toLowerCase().trim() : existing.break_policy);
+      const graceMinutes = body.graceMinutes !== undefined ? parseInt(body.graceMinutes, 10) : (body.grace_minutes !== undefined ? parseInt(body.grace_minutes, 10) : (existing.grace_minutes ?? 5));
+      const earlyGraceMinutes = body.earlyGraceMinutes !== undefined ? parseInt(body.earlyGraceMinutes, 10) : (body.early_grace_minutes !== undefined ? parseInt(body.early_grace_minutes, 10) : (existing.early_grace_minutes ?? graceMinutes));
+      const isActive = body.isActive !== undefined ? Boolean(body.isActive) : (body.is_active !== undefined ? Boolean(body.is_active) : existing.is_active);
+      const isDefault = body.isDefault !== undefined ? Boolean(body.isDefault) : (body.is_default !== undefined ? Boolean(body.is_default) : existing.is_default);
+      const nextConfig = body.config && typeof body.config === 'object'
+        ? body.config
+        : (body.description !== undefined ? { ...(existing.config || {}), description: String(body.description || '') } : (existing.config || {}));
+
+      if (!name) {
+        return sendJson(res, 400, { ok: false, error: 'Shift name cannot be empty.' });
+      }
+      if (!validateTimeFormat(startTime)) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid start time format (HH:mm).' });
+      }
+      if (!validateTimeFormat(endTime)) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid end time format (HH:mm).' });
+      }
+      if (isNaN(graceMinutes) || graceMinutes < 0 || graceMinutes > 120) {
+        return sendJson(res, 400, { ok: false, error: 'Grace period must be between 0 and 120 minutes.' });
+      }
+
+      // Prevent duplicate shift name on rename
+      if (name.toLowerCase() !== String(existing.name || '').toLowerCase()) {
+        const dupName = await tx.query(
+          'SELECT shift_id FROM org_shifts WHERE org_key = $1 AND shift_id != $2 AND LOWER(name) = LOWER($3) LIMIT 1',
+          [orgKey, shiftId, name]
+        );
+        if (dupName.rows.length > 0) {
+          return sendJson(res, 409, { ok: false, error: `A shift named "${name}" already exists.` });
+        }
+      }
+
+      // If making default, unset other defaults
+      if (isDefault && !existing.is_default) {
+        await tx.query(
+          'UPDATE org_shifts SET is_default = FALSE, updated_at = NOW() WHERE org_key = $1 AND shift_id != $2',
+          [orgKey, shiftId]
+        );
+      }
+
+      // If unsetting default when it was default, ensure there's at least one default or alert
+      if (!isDefault && existing.is_default) {
+        const otherDefaults = await tx.query(
+          'SELECT shift_id FROM org_shifts WHERE org_key = $1 AND shift_id != $2 AND is_default = TRUE LIMIT 1',
+          [orgKey, shiftId]
+        );
+        if (otherDefaults.rows.length === 0) {
+          return sendJson(res, 400, { ok: false, error: 'Cannot unset default status. Please designate another shift as default first.' });
+        }
+      }
+
+      const updateSql = `
+        UPDATE org_shifts
+        SET name = $1,
+            start_time = $2,
+            end_time = $3,
+            required_hours = $4,
+            break_minutes = $5,
+            break_policy = $6,
+            grace_minutes = $7,
+            early_grace_minutes = $8,
+            is_active = $9,
+            is_default = $10,
+            config = $11::jsonb,
+            updated_at = NOW()
+        WHERE org_key = $12 AND shift_id = $13
+        RETURNING *;
+      `;
+      const updateRes = await tx.query(updateSql, [
+        name,
+        startTime,
+        endTime,
+        requiredHours,
+        breakMinutes,
+        breakPolicy,
+        graceMinutes,
+        isNaN(earlyGraceMinutes) ? graceMinutes : earlyGraceMinutes,
+        isActive,
+        isDefault,
+        JSON.stringify(nextConfig),
+        orgKey,
+        shiftId
+      ]);
+
+      const updatedShift = updateRes.rows[0];
+
+      // Audit log
+      const actor = authUser.name || authUser.phone || 'Admin';
+      await tx.query(
+        `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+         VALUES ($1, 'SHIFT_UPDATED', $2, $3, $4::jsonb, NOW())`,
+        [orgKey, actor, shiftId, JSON.stringify({ name, startTime, endTime, requiredHours, isActive, isDefault })]
+      );
+
+      return sendJson(res, 200, {
+        ok: true,
+        message: `Shift "${name}" updated successfully.`,
+        shift: updatedShift
+      });
+    });
+  } catch (err) {
+    console.error('[shifts] Update failed:', err);
+    return sendJson(res, 500, { ok: false, error: 'Failed to update shift: ' + err.message });
+  }
+}
+
+/**
+ * DELETE /api/shifts
+ * Delete shift with assignment prevention check
+ */
+async function handleDeleteShift(req, res, authUser) {
+  if (!SOVEREIGN_ROLES.has(authUser.role) && !checkPermission(req, res, 'rules_edit')) {
+    return;
+  }
+
+  let body;
+  try {
+    body = await parseRequestBody(req);
+  } catch (e) {
+    return sendJson(res, 400, { ok: false, error: 'Invalid JSON payload.' });
+  }
+
+  const orgKey = String(body.orgKey || authUser.orgKey || 'yashhonda').toLowerCase().trim();
+  if (!enforceOrgAccess(req, res, orgKey)) return;
+
+  const shiftId = String(body.shiftId || body.shift_id || req.query.shiftId || '').trim();
+  if (!shiftId) {
+    return sendJson(res, 400, { ok: false, error: 'Shift ID (shiftId) is required.' });
+  }
+
+  try {
+    return await pgTransaction(async (tx) => {
+      const shiftRes = await tx.query(
+        'SELECT * FROM org_shifts WHERE org_key = $1 AND shift_id = $2 LIMIT 1 FOR UPDATE',
+        [orgKey, shiftId]
+      );
+      const shift = shiftRes.rows[0];
+      if (!shift) {
+        return sendJson(res, 404, { ok: false, error: `Shift "${shiftId}" not found for organization "${orgKey}".` });
+      }
+
+      if (shift.is_default) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: `Cannot delete the default shift "${shift.name}". Set another shift as default before deleting this one.`
+        });
+      }
+
+      // Check assigned employees count across employee_shifts and org_employees
+      const empCountRes = await tx.query(
+        `SELECT COUNT(DISTINCT emp_key)::int AS count FROM (
+           SELECT emp_key FROM employee_shifts WHERE org_key = $1 AND shift_id = $2
+           UNION
+           SELECT emp_key FROM org_employees WHERE org_key = $1 AND assigned_shift_id = $2
+         ) t`,
+        [orgKey, shiftId]
+      );
+      const assignedCount = empCountRes.rows[0]?.count || 0;
+      if (assignedCount > 0) {
+        return sendJson(res, 409, {
+          ok: false,
+          error: `Cannot delete shift "${shift.name}" because it is currently assigned to ${assignedCount} employee(s). Please reassign them before deletion.`
+        });
+      }
+
+      await tx.query('DELETE FROM org_shifts WHERE org_key = $1 AND shift_id = $2', [orgKey, shiftId]);
+
+      // Audit log
+      const actor = authUser.name || authUser.phone || 'Admin';
+      await tx.query(
+        `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+         VALUES ($1, 'SHIFT_DELETED', $2, $3, $4::jsonb, NOW())`,
+        [orgKey, actor, shiftId, JSON.stringify({ name: shift.name, shiftId })]
+      );
+
+      return sendJson(res, 200, {
+        ok: true,
+        message: `Shift "${shift.name}" deleted successfully.`
+      });
+    });
+  } catch (err) {
+    console.error('[shifts] Delete failed:', err);
+    return sendJson(res, 500, { ok: false, error: 'Failed to delete shift: ' + err.message });
+  }
+}
+
+/**
+ * POST /api/shifts/assign
+ * Assign up to 3 shifts to one employee (assignedShifts) OR bulk-assign a single shiftId to empKeys
+ */
+async function handleAssignShift(req, res, authUser) {
+  if (!SOVEREIGN_ROLES.has(authUser.role) && !checkPermission(req, res, 'masterBio_editStaff')) {
+    return;
+  }
+
+  let body;
+  try {
+    body = await parseRequestBody(req);
+  } catch (e) {
+    return sendJson(res, 400, { ok: false, error: 'Invalid JSON payload.' });
+  }
+
+  const orgKey = String(body.orgKey || authUser.orgKey || 'yashhonda').toLowerCase().trim();
+  if (!enforceOrgAccess(req, res, orgKey)) return;
+
+  // Mode A: Multi-shift assignment for a single employee (up to 3 shifts)
+  if (Array.isArray(body.assignedShifts)) {
+    const empKey = String(body.empKey || body.id || '').trim();
+    if (!empKey) {
+      return sendJson(res, 400, { ok: false, error: 'Employee key (empKey) is required for multi-shift assignment.' });
+    }
+    const check = validateShiftAssignments(body.assignedShifts);
+    if (!check.ok) {
+      return sendJson(res, 400, { ok: false, error: check.error });
+    }
+
+    try {
+      return await pgTransaction(async (tx) => {
+        const empRes = await tx.query(
+          'SELECT emp_key, name FROM org_employees WHERE org_key = $1 AND emp_key = $2 LIMIT 1',
+          [orgKey, empKey]
+        );
+        if (!empRes.rows[0]) {
+          return sendJson(res, 404, { ok: false, error: `Employee "${empKey}" not found.` });
+        }
+        const syncRes = await syncEmployeeShifts(tx, { orgKey, empKey, items: check.items });
+        const actor = authUser.name || authUser.phone || 'Admin';
+        await tx.query(
+          `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+           VALUES ($1, 'EMPLOYEE_SHIFTS_UPDATED', $2, $3, $4::jsonb, NOW())`,
+          [orgKey, actor, empKey, JSON.stringify({ assignedShifts: check.items, primaryShiftId: syncRes.primaryShiftId })]
+        );
+        return sendJson(res, 200, {
+          ok: true,
+          message: `Updated ${syncRes.count} shift assignment(s) for ${empRes.rows[0].name}.`,
+          assignedCount: syncRes.count,
+          primaryShiftId: syncRes.primaryShiftId
+        });
+      });
+    } catch (err) {
+      const code = err.statusCode || 500;
+      return sendJson(res, code, { ok: false, error: err.message });
+    }
+  }
+
+  // Mode B: Bulk assign single shiftId to multiple employees
+  const shiftId = String(body.shiftId || body.shift_id || '').trim();
+  const isDynamicShift = body.isDynamicShift !== undefined ? Boolean(body.isDynamicShift) : true;
+  const rawEmpKeys = Array.isArray(body.empKeys) ? body.empKeys : [body.empKey || body.id];
+  const empKeys = rawEmpKeys.filter(Boolean).map(String);
+
+  if (!shiftId) {
+    return sendJson(res, 400, { ok: false, error: 'Shift ID (shiftId) is required.' });
+  }
+  if (empKeys.length === 0) {
+    return sendJson(res, 400, { ok: false, error: 'At least one employee key (empKey) is required.' });
+  }
+
+  try {
+    return await pgTransaction(async (tx) => {
+      const shiftRes = await tx.query(
+        'SELECT * FROM org_shifts WHERE org_key = $1 AND shift_id = $2 LIMIT 1',
+        [orgKey, shiftId]
+      );
+      const shift = shiftRes.rows[0];
+      if (!shift) {
+        return sendJson(res, 404, { ok: false, error: `Shift "${shiftId}" not found for organization "${orgKey}".` });
+      }
+      if (!shift.is_active) {
+        return sendJson(res, 400, { ok: false, error: `Shift "${shift.name}" is inactive and cannot be assigned.` });
+      }
+
+      const formattedShiftStr = `${shift.start_time} - ${shift.end_time}`;
+      const updateEmpSql = `
+        UPDATE org_employees
+        SET assigned_shift_id = $1,
+            is_dynamic_shift = $2,
+            shift = $3,
+            updated_at = NOW()
+        WHERE org_key = $4 AND emp_key = ANY($5::text[])
+        RETURNING emp_key, name;
+      `;
+      const updateRes = await tx.query(updateEmpSql, [
+        shiftId,
+        isDynamicShift,
+        formattedShiftStr,
+        orgKey,
+        empKeys
+      ]);
+
+      // Keep employee_shifts primary slot in sync for each updated employee
+      for (const row of updateRes.rows || []) {
+        await syncEmployeeShifts(tx, {
+          orgKey,
+          empKey: row.emp_key,
+          items: [{ shiftId, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }]
+        });
+      }
+
+      const updatedCount = updateRes.rows.length;
+      const actor = authUser.name || authUser.phone || 'Admin';
+      await tx.query(
+        `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+         VALUES ($1, 'SHIFT_ASSIGNED', $2, $3, $4::jsonb, NOW())`,
+        [
+          orgKey,
+          actor,
+          shiftId,
+          JSON.stringify({
+            shiftName: shift.name,
+            isDynamicShift,
+            assignedCount: updatedCount,
+            employees: updateRes.rows.map(r => r.name)
+          })
+        ]
+      );
+
+      return sendJson(res, 200, {
+        ok: true,
+        message: `Successfully assigned shift "${shift.name}" to ${updatedCount} employee(s).`,
+        assignedCount: updatedCount,
+        shift
+      });
+    });
+  } catch (err) {
+    console.error('[shifts] Assign failed:', err);
+    return sendJson(res, 500, { ok: false, error: 'Failed to assign shift: ' + err.message });
+  }
+}
+
+/**
+ * GET / POST / DELETE /api/shifts/schedule
+ * Manage date-specific shift schedules (employee_shift_schedules)
+ */
+async function handleShiftSchedule(req, res, authUser) {
+  if (req.method === 'GET') {
+    const reqOrgKey = String(req.query.orgKey || authUser.orgKey || 'yashhonda').toLowerCase().trim();
+    if (!enforceOrgAccess(req, res, reqOrgKey)) return;
+    const empKey = req.query.empKey ? String(req.query.empKey).trim() : null;
+    const startDate = req.query.startDate ? String(req.query.startDate).trim() : null;
+    const endDate = req.query.endDate ? String(req.query.endDate).trim() : null;
+
+    let sql = `
+      SELECT sc.org_key, sc.emp_key, TO_CHAR(sc.schedule_date, 'YYYY-MM-DD') AS schedule_date,
+             sc.shift_id, sc.notes, sc.assigned_by, sc.updated_at,
+             s.name AS shift_name, s.start_time, s.end_time
+      FROM employee_shift_schedules sc
+      JOIN org_shifts s ON s.org_key = sc.org_key AND s.shift_id = sc.shift_id
+      WHERE sc.org_key = $1
+    `;
+    const params = [reqOrgKey];
+    let idx = 2;
+    if (empKey) { sql += ` AND sc.emp_key = $${idx++}`; params.push(empKey); }
+    if (startDate) { sql += ` AND sc.schedule_date >= $${idx++}::date`; params.push(startDate); }
+    if (endDate) { sql += ` AND sc.schedule_date <= $${idx++}::date`; params.push(endDate); }
+    sql += ' ORDER BY sc.schedule_date ASC, sc.emp_key ASC';
+
+    const r = await pgQuery(sql, params);
+    return sendJson(res, 200, { ok: true, schedules: r.rows || [] });
+  }
+
+  if (!checkPermission(req, res, 'masterBio_editStaff') && !SOVEREIGN_ROLES.has(authUser.role)) {
+    return sendJson(res, 403, { ok: false, error: 'Forbidden: Insufficient privileges to schedule shifts.' });
+  }
+
+  let body;
+  try {
+    body = await parseRequestBody(req);
+  } catch (e) {
+    return sendJson(res, 400, { ok: false, error: 'Invalid JSON payload.' });
+  }
+
+  const orgKey = String(body.orgKey || authUser.orgKey || 'yashhonda').toLowerCase().trim();
+  if (!enforceOrgAccess(req, res, orgKey)) return;
+
+  const empKey = String(body.empKey || '').trim();
+  const scheduleDate = String(body.scheduleDate || body.date || '').trim();
+  if (!empKey || !/^\d{4}-\d{2}-\d{2}$/.test(scheduleDate)) {
+    return sendJson(res, 400, { ok: false, error: 'empKey and valid scheduleDate (YYYY-MM-DD) are required.' });
+  }
+
+  if (req.method === 'DELETE') {
+    await pgQuery(
+      'DELETE FROM employee_shift_schedules WHERE org_key = $1 AND emp_key = $2 AND schedule_date = $3::date',
+      [orgKey, empKey, scheduleDate]
+    );
+    return sendJson(res, 200, { ok: true, message: `Cleared shift schedule override for ${scheduleDate}.` });
+  }
+
+  if (req.method === 'POST') {
+    const shiftId = String(body.shiftId || '').trim();
+    const notes = String(body.notes || '').trim();
+    if (!shiftId) {
+      return sendJson(res, 400, { ok: false, error: 'shiftId is required.' });
+    }
+
+    const shiftRow = await pgQueryOne(
+      'SELECT shift_id, name, is_active FROM org_shifts WHERE org_key = $1 AND shift_id = $2 LIMIT 1',
+      [orgKey, shiftId]
+    );
+    if (!shiftRow) {
+      return sendJson(res, 404, { ok: false, error: `Shift "${shiftId}" not found.` });
+    }
+    if (!shiftRow.is_active) {
+      return sendJson(res, 400, { ok: false, error: `Cannot schedule inactive shift "${shiftRow.name}".` });
+    }
+
+    const actor = authUser.name || authUser.phone || 'Admin';
+    await pgQuery(
+      `INSERT INTO employee_shift_schedules (org_key, emp_key, schedule_date, shift_id, notes, assigned_by, created_at, updated_at)
+       VALUES ($1, $2, $3::date, $4, $5, $6, NOW(), NOW())
+       ON CONFLICT (org_key, emp_key, schedule_date)
+       DO UPDATE SET shift_id = EXCLUDED.shift_id, notes = EXCLUDED.notes, assigned_by = EXCLUDED.assigned_by, updated_at = NOW()`,
+      [orgKey, empKey, scheduleDate, shiftId, notes, actor]
+    );
+
+    return sendJson(res, 200, { ok: true, message: `Scheduled "${shiftRow.name}" on ${scheduleDate}.` });
+  }
+
+  res.setHeader('Allow', 'GET, POST, DELETE');
+  return sendJson(res, 405, { ok: false, error: 'Method not allowed for /schedule.' });
+}
+
+/**
+ * Main HTTP Handler for /api/shifts, /api/shifts/assign, and /api/shifts/schedule
+ */
+module.exports = async function handler(req, res) {
+  const authUser = await authenticateToken(req, res);
+  if (!authUser) return;
+
+  const url = req.url || '';
+  if (url.includes('/schedule')) {
+    return handleShiftSchedule(req, res, authUser);
+  }
+  if (url.includes('/assign')) {
+    if (req.method === 'POST') {
+      return handleAssignShift(req, res, authUser);
+    }
+    res.setHeader('Allow', 'POST');
+    return sendJson(res, 405, { ok: false, error: 'Method not allowed for /assign.' });
+  }
+
+  switch (req.method) {
+    case 'GET':
+      return handleListShifts(req, res, authUser);
+    case 'POST':
+      return handleCreateShift(req, res, authUser);
+    case 'PUT':
+      return handleUpdateShift(req, res, authUser);
+    case 'DELETE':
+      return handleDeleteShift(req, res, authUser);
+    default:
+      res.setHeader('Allow', 'GET, POST, PUT, DELETE');
+      return sendJson(res, 405, { ok: false, error: `Method ${req.method} not allowed.` });
+  }
+};

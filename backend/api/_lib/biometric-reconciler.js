@@ -14,7 +14,7 @@
  * - Full parity with frontend attendanceCalculations.js and payslipEngine.js.
  */
 
-const PROTECTED_CODES = new Set(['FILD', 'FLEX', 'SL', 'CL', 'PL', 'CO', 'OD', 'ML', 'HL']);
+const PROTECTED_CODES = new Set(['FILD', 'FLEX', 'SL', 'CL', 'PL', 'EL', 'L', 'LEAVE', 'HDL', 'CO', 'OD', 'ML', 'HL']);
 
 /**
  * Convert a Date or TIMESTAMPTZ to India Standard Time (IST, UTC+05:30) components.
@@ -100,6 +100,7 @@ function reconcileDayPunches({
   punches = [],
   rules = {},
   deptName = '',
+  empShift = null,
   existingDayCode = '',
   existingDetail = null,
   isSunday = false,
@@ -113,22 +114,43 @@ function reconcileDayPunches({
     cleanExistingCode.startsWith('FLEX') ||
     Boolean(existingDetail && (existingDetail.is_manual || existingDetail.approved_cr));
 
-  // Determine shift timings (check department override first)
+  // Determine shift timings:
+  // Priority: 1. empShift (Dynamic shift) -> 2. deptOverride -> 3. rules.shiftStartTime/rules.shiftEndTime -> 4. default "09:30"/"18:30"
   const deptOverride = (rules && rules.departmentShifts && deptName && rules.departmentShifts[deptName])
     ? rules.departmentShifts[deptName]
     : null;
 
-  const shiftStartStr = (deptOverride && deptOverride.shiftStartTime) || rules.shiftStartTime || '09:30';
-  const shiftEndStr = (deptOverride && deptOverride.shiftEndTime) || rules.shiftEndTime || '18:30';
+  const shiftStartStr = (empShift && (empShift.start_time || empShift.startTime)) ||
+    (deptOverride && deptOverride.shiftStartTime) ||
+    rules.shiftStartTime ||
+    '09:30';
+
+  const shiftEndStr = (empShift && (empShift.end_time || empShift.endTime)) ||
+    (deptOverride && deptOverride.shiftEndTime) ||
+    rules.shiftEndTime ||
+    '18:30';
+
+  const requiredHours = Number((empShift && (empShift.required_hours || empShift.requiredHours)) || rules.scheduledHours || 9.0);
+  const requiredMinutes = Math.round(requiredHours * 60);
+
+  const breakMinutes = parseInt((empShift && (empShift.break_minutes || empShift.breakMinutes)) || rules.lunchBreakMinutes || 60, 10);
+  const breakPolicy = String((empShift && (empShift.break_policy || empShift.breakPolicy)) || 'inclusive').toLowerCase().trim();
+
   const shiftStartMin = parseTimeToMinutes(shiftStartStr);
   const shiftEndMin = parseTimeToMinutes(shiftEndStr);
 
-  const lateGrace = (typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5;
-  const earlyGrace = (typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5;
+  const lateGrace = (empShift && (empShift.grace_minutes !== undefined || empShift.graceMinutes !== undefined))
+    ? parseInt(empShift.grace_minutes ?? empShift.graceMinutes, 10)
+    : ((typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5);
+  const earlyGrace = (empShift && (empShift.early_grace_minutes !== undefined || empShift.earlyGraceMinutes !== undefined || empShift.grace_minutes !== undefined))
+    ? parseInt(empShift.early_grace_minutes ?? empShift.earlyGraceMinutes ?? empShift.grace_minutes, 10)
+    : ((typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5);
   const waiveUnder = rules.waiveGraceUnderThreshold !== false;
 
-  const absentCeilingMin = ((typeof rules.absentCeilingHours === 'number') ? rules.absentCeilingHours : 4.0) * 60;
-  const fullDayMin = ((typeof rules.fullDayMinHours === 'number') ? rules.fullDayMinHours : 7.5) * 60;
+  const rawAbsentCeilingMin = ((typeof rules.absentCeilingHours === 'number') ? rules.absentCeilingHours : 4.0) * 60;
+  const rawFullDayMin = ((typeof rules.fullDayMinHours === 'number') ? rules.fullDayMinHours : 7.5) * 60;
+  const absentCeilingMin = Math.min(rawAbsentCeilingMin, Math.round(requiredMinutes * 0.45));
+  const fullDayMin = Math.min(rawFullDayMin, Math.round(requiredMinutes * 0.85));
   const otBuffer = (typeof rules.overtimeBufferMinutes === 'number') ? rules.overtimeBufferMinutes : 60;
   const otRounding = (typeof rules.otRoundingMinutes === 'number') ? rules.otRoundingMinutes : 30;
 
@@ -140,12 +162,12 @@ function reconcileDayPunches({
     if (isHoliday || cleanExistingCode === 'H' || cleanExistingCode === 'HMS') {
       return { code: 'H', detail: { status: 'H' } };
     }
-    if (cleanExistingCode === 'WO' || cleanExistingCode === 'SWO') {
+    if (isSunday || cleanExistingCode === 'WO' || cleanExistingCode === 'SWO') {
       return { code: 'WO', detail: { status: 'WO' } };
     }
     // Return existing code if set, else 'A'
     const finalCode = cleanExistingCode || 'A';
-    return { code: finalCode, detail: { status: finalCode, inTime: '', outTime: '', duration: '' } };
+    return { code: finalCode, detail: { status: finalCode, inTime: '', outTime: '', duration: '', shortfallMin: requiredMinutes } };
   }
 
   // 3. Extract First Punch (IN) and Last Punch (OUT)
@@ -155,22 +177,49 @@ function reconcileDayPunches({
   const inTime = firstPunch.timeStr;
   const inMinutes = parseTimeToMinutes(inTime);
 
-  // 4. Single Punch Case (or multiple scans within the exact same minute)
-  const isSinglePunch = punches.length === 1 || (firstPunch.timeStr === lastPunch.timeStr);
+  const inLocation = firstPunch.location || firstPunch.locationName || 'HQ';
+  const inDeviceSn = firstPunch.deviceSn || 'DEFAULT_DEVICE';
+
+  // 4. Single Punch Case (or repeated double-tap within 15 minutes with no separate OUT punch)
+  const firstMs = firstPunch.punchTime ? new Date(firstPunch.punchTime).getTime() : null;
+  const lastMs = lastPunch.punchTime ? new Date(lastPunch.punchTime).getTime() : null;
+  const punchSpanMin = (firstMs && lastMs && !isNaN(firstMs) && !isNaN(lastMs))
+    ? Math.abs(lastMs - firstMs) / 60000
+    : Math.abs(parseTimeToMinutes(lastPunch.timeStr) - inMinutes);
+  const isSinglePunch = punches.length === 1 || (firstPunch.timeStr === lastPunch.timeStr) || (punchSpanMin < 15);
 
   if (isSinglePunch) {
-    let dayCode = 'MP'; // Missing Punch
+    // Priority for Single Punch Policy: Shift override > Branch override > Global rules.singlePunchPolicy > 'MP'
+    const shiftId = empShift?.shift_id || empShift?.shiftId || '';
+    const byShift = rules?.singlePunchPolicyByShift && shiftId ? rules.singlePunchPolicyByShift[shiftId] : null;
+    const byBranch = rules?.singlePunchPolicyByBranch && inLocation ? rules.singlePunchPolicyByBranch[inLocation] : null;
+    const configuredPolicy = String(byShift || byBranch || rules?.singlePunchPolicy || 'MP').trim().toUpperCase();
+    const resolvedSingleCode = ['P', 'HD', 'A', 'MP'].includes(configuredPolicy) ? configuredPolicy : 'MP';
+
+    let dayCode = resolvedSingleCode;
     if (isProtectedCode) {
       dayCode = cleanExistingCode;
     } else if (isHoliday) {
       dayCode = 'H';
+    } else if (isSunday) {
+      dayCode = 'WO';
     }
 
     const detail = {
       inTime,
       outTime: null,
+      inLocation,
+      outLocation: null,
+      inDeviceSn,
+      outDeviceSn: null,
+      isCrossLocation: false,
+      punchLocations: punches.map(p => ({ time: p.timeStr, loc: p.location || 'HQ', sn: p.deviceSn || '' })),
       duration: '',
       totDuration: '',
+      elapsedMinutes: 0,
+      netWorkingMinutes: 0,
+      requiredMinutes,
+      shortfallMin: requiredMinutes,
       lateMin: 0,
       earlyMin: 0,
       otMin: 0,
@@ -178,7 +227,18 @@ function reconcileDayPunches({
       isLateWaived: false,
       isEarlyWaived: false,
       singlePunch: true,
-      punchCount: punches.length
+      punchCount: punches.length,
+      shiftInfo: {
+        shiftId: empShift?.shift_id || empShift?.shiftId || 'shift_general',
+        name: empShift?.name || 'Standard',
+        start: shiftStartStr,
+        end: shiftEndStr,
+        requiredHours,
+        graceMinutes: lateGrace,
+        earlyGraceMinutes: earlyGrace,
+        breakMinutes,
+        breakPolicy
+      }
     };
 
     return { code: dayCode, detail };
@@ -187,10 +247,27 @@ function reconcileDayPunches({
   // 5. Normal Dual/Multi-Punch Case (2+ distinct punches)
   const outTime = lastPunch.timeStr;
   const outMinutes = parseTimeToMinutes(outTime);
-  const elapsedMinutes = Math.max(0, outMinutes - inMinutes);
+  const outLocation = lastPunch.location || lastPunch.locationName || 'HQ';
+  const outDeviceSn = lastPunch.deviceSn || 'DEFAULT_DEVICE';
+
+  // Support overnight shifts if shift ends past midnight or outMinutes < inMinutes
+  let elapsedMinutes = outMinutes - inMinutes;
+  if (elapsedMinutes < 0 || (shiftEndMin < shiftStartMin && outMinutes < shiftStartMin)) {
+    elapsedMinutes = (outMinutes + 1440) - inMinutes;
+  }
+  elapsedMinutes = Math.max(0, elapsedMinutes);
   const duration = formatMinutesToDuration(elapsedMinutes);
 
-  // Evaluate Late Arrival
+  // Compute Net Working Duration based on Shift Break Policy
+  const netWorkingMinutes = breakPolicy === 'exclusive'
+    ? Math.max(0, elapsedMinutes - breakMinutes)
+    : elapsedMinutes;
+
+  // Working Duration Shortfall against 9-hour requirement (or shift required duration)
+  const durationDiff = netWorkingMinutes - requiredMinutes;
+  const shortfallMin = durationDiff < 0 ? Math.abs(durationDiff) : 0;
+
+  // Evaluate Late Arrival against Shift Start
   let lateMin = 0;
   let isLateWaived = false;
   const rawLateMin = Math.max(0, inMinutes - shiftStartMin);
@@ -203,10 +280,15 @@ function reconcileDayPunches({
     }
   }
 
-  // Evaluate Early Departure
+  // Evaluate Early Departure against Shift End (overnight-safe)
+  const effectiveShiftEndMin = (shiftEndMin < shiftStartMin) ? (shiftEndMin + 1440) : shiftEndMin;
+  const effectiveOutMin = (outMinutes < inMinutes || (shiftEndMin < shiftStartMin && outMinutes < shiftStartMin))
+    ? (outMinutes + 1440)
+    : outMinutes;
+
   let earlyMin = 0;
   let isEarlyWaived = false;
-  const rawEarlyMin = Math.max(0, shiftEndMin - outMinutes);
+  const rawEarlyMin = Math.max(0, effectiveShiftEndMin - effectiveOutMin);
   if (rawEarlyMin > 0) {
     if (rawEarlyMin <= earlyGrace && waiveUnder) {
       earlyMin = 0;
@@ -216,11 +298,13 @@ function reconcileDayPunches({
     }
   }
 
-  // Evaluate Overtime
+  // Evaluate Overtime:
+  // Requires meeting or exceeding shift end and/or required working hours
   let otMin = 0;
-  const rawOtMin = outMinutes - shiftEndMin;
-  if (rawOtMin >= otBuffer && otRounding > 0) {
-    otMin = Math.floor(rawOtMin / otRounding) * otRounding;
+  const rawOtFromShiftEnd = effectiveOutMin - effectiveShiftEndMin;
+  const rawOtCandidate = Math.max(0, Math.min(rawOtFromShiftEnd, durationDiff));
+  if (rawOtCandidate >= otBuffer && otRounding > 0) {
+    otMin = Math.floor(rawOtCandidate / otRounding) * otRounding;
   }
 
   // Determine Daily Attendance Code
@@ -230,10 +314,12 @@ function reconcileDayPunches({
     dayCode = cleanExistingCode;
   } else if (isHoliday) {
     dayCode = 'H';
-  } else if (elapsedMinutes < absentCeilingMin) {
-    dayCode = 'A'; // Under 4 hours = Absent
-  } else if (elapsedMinutes < fullDayMin) {
-    dayCode = 'HD'; // Between 4.0h and 7.5h = Half Day
+  } else if (isSunday) {
+    dayCode = 'WO';
+  } else if (netWorkingMinutes < absentCeilingMin) {
+    dayCode = 'A'; // Under absent threshold = Absent
+  } else if (netWorkingMinutes < fullDayMin) {
+    dayCode = 'HD'; // Between absent ceiling and full day = Half Day
   } else {
     // Full Day Worked (>= 7.5h)
     if (lateMin > 0) {
@@ -245,11 +331,23 @@ function reconcileDayPunches({
     }
   }
 
+  const isCrossLocation = Boolean(inLocation && outLocation && inLocation.toLowerCase() !== outLocation.toLowerCase());
+
   const detail = {
     inTime,
     outTime,
+    inLocation,
+    outLocation,
+    inDeviceSn,
+    outDeviceSn,
+    isCrossLocation,
+    punchLocations: punches.map(p => ({ time: p.timeStr, loc: p.location || 'HQ', sn: p.deviceSn || '' })),
     duration,
     totDuration: duration,
+    elapsedMinutes,
+    netWorkingMinutes,
+    requiredMinutes,
+    shortfallMin,
     lateMin,
     earlyMin,
     otMin,
@@ -257,7 +355,18 @@ function reconcileDayPunches({
     isLateWaived,
     isEarlyWaived,
     singlePunch: false,
-    punchCount: punches.length
+    punchCount: punches.length,
+    shiftInfo: {
+      shiftId: empShift?.shift_id || empShift?.shiftId || 'shift_general',
+      name: empShift?.name || 'Standard',
+      start: shiftStartStr,
+      end: shiftEndStr,
+      requiredHours,
+      graceMinutes: lateGrace,
+      earlyGraceMinutes: earlyGrace,
+      breakMinutes,
+      breakPolicy
+    }
   };
 
   return { code: dayCode, detail };
@@ -313,9 +422,12 @@ function recomputeMonthlyStats(days = {}, dayDetails = {}, rules = {}, daysInMon
     }
     otMinTotal += otM;
 
-    if (/(?:^|[\/\s])(P\b|LT\b|EG\b|NJ\b|FILD|FLEX)/i.test(code)) presentCount++;
-    if (/(?:^|[\/\s])(HD\b|SE\b|SHORT)/i.test(code)) seCount++;
-    if (/(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP|ABSENT)/i.test(code)) abCount++;
+    const isLeave = /(?:^|[\/\s])(PL\b|CL\b|SL\b|EL\b|L\b|LEAVE\b)/i.test(code);
+    const isHalfDayLeave = /(?:^|[\/\s])(HDL\b)/i.test(code);
+
+    if (/(?:^|[\/\s])(P\b|LT\b|EG\b|NJ\b|FILD|FLEX)/i.test(code) || isLeave) presentCount++;
+    if (/(?:^|[\/\s])(HD\b|SE\b|SHORT)/i.test(code) || isHalfDayLeave) seCount++;
+    if (/(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP|ABSENT)/i.test(code) && !isLeave && !isHalfDayLeave) abCount++;
     if (/(?:^|[\/\s])(WO\b|SWO\b|SUN\b|OFF\b)/i.test(code)) woCount++;
     if (/MP|MISS/i.test(code)) missingCount++;
   }

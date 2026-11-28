@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#DC2626" />
+  <title>Offline — Yash Honda Attendance</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(120% 90% at 50% 0%, #FFFFFF 0%, #FFF1F2 40%, #F8FAFC 100%);
+      color: #0F172A;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #FFFFFF;
+      border: 1px solid #FECACA;
+      border-top: 4px solid #DC2626;
+      border-radius: 1.25rem;
+      padding: 2rem 1.5rem;
+      text-align: center;
+      box-shadow: 0 20px 50px -12px rgba(220, 38, 38, 0.14);
+    }
+    .logo {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 1rem;
+      border-radius: 1rem;
+      border: 1.5px solid #FEE2E2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.4rem;
+    }
+    .logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #B91C1C;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 0.75rem;
+    }
+    h1 { font-size: 1.25rem; font-weight: 800; margin: 0 0 0.5rem; }
+    p { font-size: 0.875rem; color: #475569; line-height: 1.5; margin: 0 0 1.25rem; }
+    button {
+      width: 100%;
+      padding: 0.8rem 1.25rem;
+      border: none;
+      border-radius: 0.85rem;
+      background: linear-gradient(135deg, #EA1828 0%, #DC2626 100%);
+      color: #FFFFFF;
+      font-size: 0.85rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 20px -4px rgba(220, 38, 38, 0.35);
+    }
+    .note {
+      margin-top: 1rem;
+      font-size: 11.5px;
+      color: #64748B;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">
+      <img src="/honda-logo.png" alt="Yash Honda" />
+    </div>
+    <div class="badge">You Are Offline</div>
+    <h1>Internet Connection Required</h1>
+    <p>
+      Yash Honda Attendance requires an active network connection to load live biometric records and submit attendance punches securely.
+    </p>
+    <button type="button" onclick="window.location.reload()">Retry Connection</button>
+    <div class="note">Private employee attendance data is never stored unencrypted offline.</div>
+  </div>
+</body>
+</html>

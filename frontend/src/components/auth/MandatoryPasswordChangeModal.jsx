@@ -32,14 +32,21 @@ export default function MandatoryPasswordChangeModal() {
       return;
     }
 
+    const cleanPhone = String(currentUser?.phone || '').replace(/\D/g, '');
+    if (cleanPhone && newPassword.replace(/\D/g, '') === cleanPhone) {
+      setErrorMessage('New password cannot be your registered mobile number.');
+      toast('New password cannot be your registered mobile number.', 'error');
+      return;
+    }
+
     if (newPassword !== confirmPassword) {
       setErrorMessage('Passwords do not match.');
       toast('Passwords do not match.', 'error');
       return;
     }
 
-    if (newPassword === currentPassword) {
-      setErrorMessage('New password must be different from your current/temporary password.');
+    if (!isEnforced && newPassword === currentPassword) {
+      setErrorMessage('New password must be different from your current password.');
       toast('New password must be different from current password.', 'error');
       return;
     }
@@ -74,9 +81,9 @@ export default function MandatoryPasswordChangeModal() {
       id="mandatoryPasswordChangeModal"
       className="fixed inset-0 z-[999999] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md select-none"
     >
-      <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden p-6 space-y-4 animate-popover">
+      <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden p-6 space-y-4 animate-popover">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center text-lg font-bold">
+          <div className="w-10 h-10 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/40 text-red-600 flex items-center justify-center text-lg font-bold shrink-0">
             <i className="fa-solid fa-key"></i>
           </div>
           <div>
@@ -99,20 +106,22 @@ export default function MandatoryPasswordChangeModal() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
-          <div>
-            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Current / Temporary Password
-            </label>
-            <input
-              type="password"
-              required
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Enter current or temporary password"
-              disabled={isSubmitting}
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
-            />
-          </div>
+          {!isEnforced && (
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                Current Password
+              </label>
+              <input
+                type="password"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Enter current password"
+                disabled={isSubmitting}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-red-200/80 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-500/20"
+              />
+            </div>
+          )}
 
           <div>
             <div className="flex justify-between items-center mb-1">
@@ -163,7 +172,7 @@ export default function MandatoryPasswordChangeModal() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`flex-1 py-2.5 rounded-xl bg-slate-950 dark:bg-white text-white dark:text-slate-900 font-bold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-1.5 ${
                 isSubmitting ? 'opacity-50 cursor-not-allowed' : ''
               }`}
             >
@@ -173,7 +182,7 @@ export default function MandatoryPasswordChangeModal() {
                   <span>Updating Password…</span>
                 </>
               ) : (
-                <span>Update Password &amp; Unlock</span>
+                <span>Save / Update Password</span>
               )}
             </button>
           </div>

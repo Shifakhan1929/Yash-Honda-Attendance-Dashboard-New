@@ -326,26 +326,41 @@ export default function WhatsAppTab() {
   }, [activeSimTrigger, previewEmpName, lateGrace, earlyGrace, shiftStart, shiftEnd, absentCeil, currentActiveDay, curMon, currentOrgKey, broadcastText]);
 
   return (
-    <div id="admin-pane-whatsapp" className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative p-4 md:p-6 bg-slate-50 dark:bg-[#0B0F19]">
+    <div id="admin-pane-whatsapp" className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative p-4 md:p-6" style={{ background: '#FFFBFB' }}>
       <div className="max-w-7xl mx-auto w-full space-y-6">
 
         {/* Header Banner & Real-Time Status Capsule */}
-        <div className="p-5 md:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div
+          className="p-5 md:p-6 pr-12 rounded-3xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
+          style={{
+            background: '#FFFFFF',
+            border: '1.5px solid #FECACA',
+            borderTop: '4px solid #DC2626',
+            boxShadow: '0 4px 18px rgba(220, 38, 38, 0.06)'
+          }}
+        >
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-600 text-white flex items-center justify-center text-2xl shadow-lg shadow-emerald-500/25 shrink-0">
+            <div
+              className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0"
+              style={{
+                background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
+                color: '#FFFFFF',
+                boxShadow: '0 6px 16px rgba(220, 38, 38, 0.28)'
+              }}
+            >
               <i className="fa-brands fa-whatsapp"></i>
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base font-extrabold text-slate-900 dark:text-white">WhatsApp Meta Automation &amp; Trigger Engine</h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                <h2 className="text-base font-extrabold text-slate-900">WhatsApp Meta Automation &amp; Trigger Engine</h2>
+                <span
+                  className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold"
+                  style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                >
                   Cloud API v21.0
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                  Utility Tier
-                </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 Autonomous employee attendance notifications, late-mark warnings, early checkouts, payslip delivery, and dealership broadcasts via official WhatsApp Business API.
               </p>
             </div>
@@ -353,27 +368,36 @@ export default function WhatsAppTab() {
 
           {/* Quick Telemetry Badges */}
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="px-3.5 py-1.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/90 dark:border-white/10 flex items-center gap-2 shadow-2xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <div
+              className="px-3.5 py-1.5 rounded-xl flex items-center gap-2"
+              style={{ background: '#FFF5F5', border: '1px solid #FECACA' }}
+            >
+              <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: '#16A34A' }}></span>
               <div className="flex flex-col">
-                <span className="text-[9px] uppercase font-bold tracking-wider text-slate-400">Gateway Status</span>
-                <strong className="text-xs font-mono font-extrabold text-emerald-600 dark:text-emerald-400 leading-none">CONNECTED</strong>
+                <span className="text-[9px] uppercase font-bold tracking-wider text-slate-500">Gateway Status</span>
+                <strong className="text-xs font-mono font-extrabold leading-none" style={{ color: '#16A34A' }}>CONNECTED</strong>
               </div>
             </div>
-            <div className="px-3.5 py-1.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/90 dark:border-white/10 flex items-center gap-2 shadow-2xs">
-              <i className="fa-solid fa-coins text-amber-500 text-xs"></i>
+            <div
+              className="px-3.5 py-1.5 rounded-xl flex items-center gap-2"
+              style={{ background: '#FFF5F5', border: '1px solid #FECACA' }}
+            >
+              <i className="fa-solid fa-coins text-xs" style={{ color: '#D97706' }}></i>
               <div className="flex flex-col">
-                <span className="text-[9px] uppercase font-bold tracking-wider text-slate-400">Monthly Usage</span>
-                <strong id="wa-stat-balance" className="text-xs font-mono font-extrabold text-slate-900 dark:text-white leading-none">
+                <span className="text-[9px] uppercase font-bold tracking-wider text-slate-500">Monthly Usage</span>
+                <strong id="wa-stat-balance" className="text-xs font-mono font-extrabold text-slate-900 leading-none">
                   {quotaMetrics.monthlyCount} / {WA_MONTHLY_LIMIT.toLocaleString()} Used ({quotaMetrics.monthlyPct}%)
                 </strong>
               </div>
             </div>
-            <div className="px-3.5 py-1.5 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/90 dark:border-white/10 flex items-center gap-2 shadow-2xs">
-              <i className="fa-solid fa-paper-plane text-indigo-500 text-xs"></i>
+            <div
+              className="px-3.5 py-1.5 rounded-xl flex items-center gap-2"
+              style={{ background: '#FFF5F5', border: '1px solid #FECACA' }}
+            >
+              <i className="fa-solid fa-paper-plane text-xs" style={{ color: '#DC2626' }}></i>
               <div className="flex flex-col">
-                <span className="text-[9px] uppercase font-bold tracking-wider text-slate-400">Daily Usage</span>
-                <strong id="wa-stat-today-sent" className="text-xs font-mono font-extrabold text-indigo-600 dark:text-indigo-400 leading-none">
+                <span className="text-[9px] uppercase font-bold tracking-wider text-slate-500">Daily Usage</span>
+                <strong id="wa-stat-today-sent" className="text-xs font-mono font-extrabold leading-none" style={{ color: '#B91C1C' }}>
                   {quotaMetrics.dailyCount} / {WA_DAILY_LIMIT} Sent ({quotaMetrics.dailyPct}%)
                 </strong>
               </div>
@@ -388,97 +412,122 @@ export default function WhatsAppTab() {
           <div className="lg:col-span-7 space-y-6">
 
             {/* Platform Managed Gateway Status Banner */}
-            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between flex-wrap gap-3">
+            <div
+              className="p-4 rounded-2xl flex items-center justify-between flex-wrap gap-3"
+              style={{ background: '#FEF2F2', border: '1.5px solid #FECACA' }}
+            >
               <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center text-sm font-bold shadow-xs">
-                  <i className="fa-solid fa-shield-check"></i>
+                <span
+                  className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold shrink-0"
+                  style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF' }}
+                >
+                  <i className="fa-solid fa-shield-halved"></i>
                 </span>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-bold text-slate-900 dark:text-white">Platform Managed WhatsApp Automation</h3>
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200">ACTIVE</span>
+                    <h3 className="text-xs font-bold text-slate-900">Platform Managed WhatsApp Automation</h3>
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold"
+                      style={{ background: '#FFFFFF', color: '#16A34A', border: '1px solid #BBF7D0' }}
+                    >
+                      ACTIVE
+                    </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-slate-600 mt-0.5">
                     Meta Cloud API infrastructure, template compliance, and tokens are fully managed with 99.9% delivery uptime.
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/40 shadow-2xs">
+                <span
+                  className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold"
+                  style={{ background: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }}
+                >
                   Sender: Yash Honda Alerts
                 </span>
               </div>
             </div>
 
             {/* Card: Message Volume & Financials Analytics */}
-            <div className="p-5 md:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/10 flex-wrap gap-2">
+            <div
+              className="p-5 md:p-6 rounded-3xl space-y-4"
+              style={{
+                background: '#FFFFFF',
+                border: '1.5px solid #FECACA',
+                borderTop: '4px solid #DC2626',
+                boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
+              }}
+            >
+              <div className="flex items-center justify-between pb-3 flex-wrap gap-2" style={{ borderBottom: '1px solid #FEE2E2' }}>
                 <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-sm font-bold shadow-2xs">
+                  <span
+                    className="w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold"
+                    style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
+                  >
                     <i className="fa-solid fa-chart-pie"></i>
                   </span>
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">WhatsApp Dispatches &amp; Financial Analytics</h3>
-                    <p className="text-[11px] text-slate-400">Volume breakdown by trigger category and real-time billing financials</p>
+                    <h3 className="text-sm font-bold text-slate-900">WhatsApp Dispatches &amp; Financial Analytics</h3>
+                    <p className="text-[11px] text-slate-500">Volume breakdown by trigger category and real-time billing financials</p>
                   </div>
                 </div>
               </div>
 
               {/* Metric Bento Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10">
-                  <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+                <div className="p-3.5 rounded-2xl" style={{ background: '#FFF5F5', border: '1px solid #FECACA' }}>
+                  <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
                     <span className="text-[10px] font-mono uppercase font-bold">Total Sent</span>
-                    <i className="fa-solid fa-paper-plane text-emerald-500 text-xs"></i>
+                    <i className="fa-solid fa-paper-plane text-xs" style={{ color: '#DC2626' }}></i>
                   </div>
-                  <div id="wa-stat-total-count" className="text-xl font-mono font-extrabold text-slate-900 dark:text-white">
+                  <div id="wa-stat-total-count" className="text-xl font-mono font-extrabold text-slate-900">
                     {quotaMetrics.monthlyCount.toLocaleString()}
                   </div>
-                  <span className="text-[10px] text-slate-400 mt-0.5 block">Lifetime dispatches</span>
+                  <span className="text-[10px] text-slate-500 mt-0.5 block">Lifetime dispatches</span>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40">
-                  <div className="flex items-center justify-between text-amber-600 dark:text-amber-400 text-xs mb-1">
+                <div className="p-3.5 rounded-2xl" style={{ background: '#FFFBEB', border: '1px solid #FDE68A' }}>
+                  <div className="flex items-center justify-between text-xs mb-1" style={{ color: '#B45309' }}>
                     <span className="text-[10px] font-mono uppercase font-bold">Late Arrival</span>
                     <i className="fa-solid fa-clock-rotate-left text-xs"></i>
                   </div>
-                  <div id="wa-stat-late-count" className="text-xl font-mono font-extrabold text-amber-600 dark:text-amber-400">
+                  <div id="wa-stat-late-count" className="text-xl font-mono font-extrabold" style={{ color: '#D97706' }}>
                     {quotaMetrics.lateCount.toLocaleString()}
                   </div>
-                  <span id="wa-stat-late-cost" className="text-[10px] font-mono font-semibold text-amber-700/80 dark:text-amber-300/80 mt-0.5 block">
+                  <span id="wa-stat-late-cost" className="text-[10px] font-mono font-semibold mt-0.5 block" style={{ color: '#B45309' }}>
                     ₹{(quotaMetrics.lateCount * WA_ALERT_RATE).toFixed(2)}
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-orange-50/50 dark:bg-orange-950/20 border border-orange-200/80 dark:border-orange-800/40">
-                  <div className="flex items-center justify-between text-orange-600 dark:text-orange-400 text-xs mb-1">
+                <div className="p-3.5 rounded-2xl" style={{ background: '#FFF7ED', border: '1px solid #FED7AA' }}>
+                  <div className="flex items-center justify-between text-xs mb-1" style={{ color: '#C2410C' }}>
                     <span className="text-[10px] font-mono uppercase font-bold">Early Logout</span>
                     <i className="fa-solid fa-person-walking-dashed-line-arrow-right text-xs"></i>
                   </div>
-                  <div id="wa-stat-early-count" className="text-xl font-mono font-extrabold text-orange-600 dark:text-orange-400">
+                  <div id="wa-stat-early-count" className="text-xl font-mono font-extrabold" style={{ color: '#EA580C' }}>
                     {quotaMetrics.earlyCount.toLocaleString()}
                   </div>
-                  <span id="wa-stat-early-cost" className="text-[10px] font-mono font-semibold text-orange-700/80 dark:text-orange-300/80 mt-0.5 block">
+                  <span id="wa-stat-early-cost" className="text-[10px] font-mono font-semibold mt-0.5 block" style={{ color: '#C2410C' }}>
                     ₹{(quotaMetrics.earlyCount * WA_ALERT_RATE).toFixed(2)}
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-800/40">
-                  <div className="flex items-center justify-between text-rose-600 dark:text-rose-400 text-xs mb-1">
+                <div className="p-3.5 rounded-2xl" style={{ background: '#FEF2F2', border: '1px solid #FECACA' }}>
+                  <div className="flex items-center justify-between text-xs mb-1" style={{ color: '#B91C1C' }}>
                     <span className="text-[10px] font-mono uppercase font-bold">Absenteeism</span>
                     <i className="fa-solid fa-user-xmark text-xs"></i>
                   </div>
-                  <div id="wa-stat-absent-count" className="text-xl font-mono font-extrabold text-rose-600 dark:text-rose-400">
+                  <div id="wa-stat-absent-count" className="text-xl font-mono font-extrabold" style={{ color: '#DC2626' }}>
                     {quotaMetrics.absentCount.toLocaleString()}
                   </div>
-                  <span id="wa-stat-absent-cost" className="text-[10px] font-mono font-semibold text-rose-700/80 dark:text-rose-300/80 mt-0.5 block">
+                  <span id="wa-stat-absent-cost" className="text-[10px] font-mono font-semibold mt-0.5 block" style={{ color: '#B91C1C' }}>
                     ₹{(quotaMetrics.absentCount * WA_ALERT_RATE).toFixed(2)}
                   </span>
                 </div>
               </div>
 
               {/* Client Quota Usage & Threshold Alerting Engine (33/day | 1,000/mo) */}
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-50 to-indigo-50/30 dark:from-white/[0.02] dark:to-indigo-950/20 border border-slate-200/80 dark:border-white/10 space-y-3.5">
+              <div className="p-4 rounded-2xl space-y-3.5" style={{ background: '#FFF5F5', border: '1px solid #FECACA' }}>
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">
                     <span className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center text-xs font-bold">
@@ -636,301 +685,205 @@ export default function WhatsAppTab() {
                 </div>
               </div>
 
-              {/* Secondary Row: Total Cost & Meta Classification Transparency Bar */}
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1">
-                <div className="sm:col-span-5 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between">
+              {/* Secondary Row: Total Cost */}
+              <div className="pt-1">
+                <div
+                  className="p-3.5 rounded-2xl flex items-center justify-between"
+                  style={{ background: '#FEF2F2', border: '1px solid #FECACA' }}
+                >
                   <div>
-                    <span className="text-[10px] font-mono uppercase font-bold text-emerald-700 dark:text-emerald-300 block">Total Incurred Cost</span>
-                    <strong className="text-lg font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
+                    <span className="text-[10px] font-mono uppercase font-bold block" style={{ color: '#B91C1C' }}>Total Incurred Cost</span>
+                    <strong className="text-lg font-mono font-extrabold" style={{ color: '#DC2626' }}>
                       ₹{quotaMetrics.totalCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </strong>
-                    <span className="text-[9.5px] text-slate-500 dark:text-slate-400 block mt-0.5">Automated Utility tier dispatches</span>
+                    <span className="text-[9.5px] text-slate-500 block mt-0.5">Automated dealership dispatches</span>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center text-sm font-bold shadow-xs">
+                  <div
+                    className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold"
+                    style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF' }}
+                  >
                     <i className="fa-solid fa-indian-rupee-sign"></i>
                   </div>
-                </div>
-
-                <div className="sm:col-span-7 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 flex flex-col justify-between space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <i className="fa-brands fa-meta text-indigo-500 text-xs"></i>
-                      <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">Meta Template Classification</span>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-md text-[9px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60">
-                      100% UTILITY TIER
-                    </span>
-                  </div>
-                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400 leading-snug">
-                    Attendance, logout, and absent alerts are strictly validated under Meta's <strong className="text-slate-700 dark:text-slate-300">UTILITY</strong> category (transactional alerts triggered by specific employee events).
-                  </p>
                 </div>
               </div>
 
             </div>
 
             {/* Card 2: Autonomous Attendance Event Triggers (Synced with Rules) */}
-            <div className="p-5 md:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/10 flex-wrap gap-2">
+            <div
+              className="p-5 md:p-6 rounded-3xl space-y-4"
+              style={{
+                background: '#FFFFFF',
+                border: '1.5px solid #FECACA',
+                borderTop: '4px solid #DC2626',
+                boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
+              }}
+            >
+              <div className="flex items-center justify-between pb-3 flex-wrap gap-2" style={{ borderBottom: '1px solid #FEE2E2' }}>
                 <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-sm font-bold shadow-2xs">
-                    <i className="fa-solid fa-bolt-lightning"></i>
+                  <span
+                    className="w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold"
+                    style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
+                  >
+                    <i className="fa-solid fa-bolt"></i>
                   </span>
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">Automated Trigger Matrix</h3>
-                    <p className="text-[11px] text-slate-400">Rules &amp; threshold engine governing when messages are dispatched</p>
+                    <h3 className="text-sm font-bold text-slate-900">Automated Trigger Matrix</h3>
+                    <p className="text-[11px] text-slate-500">Rules &amp; threshold engine governing when messages are dispatched</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => switchAdminTab('rules')}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 border border-indigo-200/80 dark:border-indigo-800/40 transition flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer"
+                  style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
                 >
                   <span>Rules Engine</span>
                   <i className="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
                 </button>
               </div>
 
-              {/* Trigger Item 1: Late Arrival Notification */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 space-y-2.5 transition hover:border-emerald-300">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center text-sm font-bold shrink-0">
-                      <i className="fa-solid fa-clock-rotate-left"></i>
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <strong className="text-xs font-bold text-slate-900 dark:text-white">Late Arrival Alert</strong>
-                        <span className="px-2 py-0.2 rounded-md text-[9.5px] font-mono font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                          Grace: {lateGrace} mins
-                        </span>
-                        <span className="px-1.5 py-0.2 rounded text-[8.5px] font-mono uppercase bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-400 font-bold">
-                          UTILITY
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        Fires when clock-in exceeds shift start ({shiftStart}) by more than {lateGrace}m grace.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setActiveSimTrigger('late')}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer ${
-                        activeSimTrigger === 'late'
-                          ? 'border border-emerald-500 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40'
-                          : 'text-slate-600 dark:text-slate-300 bg-white dark:bg-white/5 border border-slate-200/80 dark:border-white/10 hover:border-emerald-500 hover:text-emerald-600'
-                      }`}
-                    >
-                      <i className="fa-solid fa-eye text-[9px]"></i>
-                      <span>Preview</span>
-                    </button>
-                    <div className="flex items-center gap-2 pl-1 border-l border-slate-200 dark:border-white/10">
-                      <label className="relative inline-flex items-center cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={!!cfg.triggers?.late}
-                          onChange={() => toggleTrigger('late')}
-                          className="sr-only"
-                        />
-                        <div className={`w-8 h-4 rounded-full transition-colors relative flex items-center px-0.5 ${cfg.triggers?.late ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`}>
-                          <div className={`w-3 h-3 bg-white rounded-full shadow-xs transition-transform transform ${cfg.triggers?.late ? 'translate-x-4' : 'translate-x-0'}`}></div>
-                        </div>
-                      </label>
-                      <span className={`text-[9.5px] font-mono font-bold ${cfg.triggers?.late ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
-                        {cfg.triggers?.late ? 'ACTIVE' : 'PAUSED'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              {/* Trigger Items 1–4: Uniform Red & White Matrix Rows */}
+              <div className="space-y-3">
+                {[
+                  {
+                    key: 'late',
+                    title: 'Late Arrival Alert',
+                    badge: `Grace: ${lateGrace} mins`,
+                    desc: `Fires when clock-in exceeds shift start (${shiftStart}) by more than ${lateGrace}m grace.`,
+                    icon: 'fa-clock-rotate-left'
+                  },
+                  {
+                    key: 'early',
+                    title: 'Early Logout Alert',
+                    badge: `Tolerance: ${earlyGrace} mins`,
+                    desc: `Fires when clock-out is recorded before scheduled end time (${shiftEnd}).`,
+                    icon: 'fa-person-walking-dashed-line-arrow-right'
+                  },
+                  {
+                    key: 'absent',
+                    title: 'Absent Notification',
+                    badge: `< ${absentCeil.toFixed(1)}h Worked`,
+                    desc: `Notifies staff when worked duration is below minimum threshold (< ${absentCeil.toFixed(1)}h).`,
+                    icon: 'fa-user-xmark'
+                  },
+                  {
+                    key: 'payslip',
+                    title: 'Salary Slip Ready',
+                    badge: 'Monthly Cycle',
+                    desc: 'Dispatches personalized secure link to download PDF bank statement payslip.',
+                    icon: 'fa-file-invoice-dollar'
+                  }
+                ].map((item) => {
+                  const isEnabled = !!cfg.triggers?.[item.key];
+                  const isPreviewing = activeSimTrigger === item.key;
 
-              {/* Trigger Item 2: Early Logout Notification */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 space-y-2.5 transition hover:border-emerald-300">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-orange-500/10 text-orange-600 flex items-center justify-center text-sm font-bold shrink-0">
-                      <i className="fa-solid fa-person-walking-dashed-line-arrow-right"></i>
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <strong className="text-xs font-bold text-slate-900 dark:text-white">Early Logout Alert</strong>
-                        <span className="px-2 py-0.2 rounded-md text-[9.5px] font-mono font-bold bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300">
-                          Tolerance: {earlyGrace} mins
-                        </span>
-                        <span className="px-1.5 py-0.2 rounded text-[8.5px] font-mono uppercase bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-400 font-bold">
-                          UTILITY
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        Fires when clock-out is recorded before scheduled end time ({shiftEnd}). Explicitly alerts recipient they are marked as Early Logout.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setActiveSimTrigger('early')}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer ${
-                        activeSimTrigger === 'early'
-                          ? 'border border-emerald-500 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40'
-                          : 'text-slate-600 dark:text-slate-300 bg-white dark:bg-white/5 border border-slate-200/80 dark:border-white/10 hover:border-emerald-500 hover:text-emerald-600'
-                      }`}
+                  return (
+                    <div
+                      key={item.key}
+                      className="p-4 rounded-2xl transition flex flex-col sm:flex-row sm:items-center justify-between gap-3.5"
+                      style={{
+                        background: isPreviewing ? '#FEF2F2' : '#FFFBFB',
+                        border: isPreviewing ? '1.5px solid #DC2626' : '1px solid #FECACA'
+                      }}
                     >
-                      <i className="fa-solid fa-eye text-[9px]"></i>
-                      <span>Preview</span>
-                    </button>
-                    <div className="flex items-center gap-2 pl-1 border-l border-slate-200 dark:border-white/10">
-                      <label className="relative inline-flex items-center cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={!!cfg.triggers?.early}
-                          onChange={() => toggleTrigger('early')}
-                          className="sr-only"
-                        />
-                        <div className={`w-8 h-4 rounded-full transition-colors relative flex items-center px-0.5 ${cfg.triggers?.early ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`}>
-                          <div className={`w-3 h-3 bg-white rounded-full shadow-xs transition-transform transform ${cfg.triggers?.early ? 'translate-x-4' : 'translate-x-0'}`}></div>
+                      <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                        <div
+                          className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold shrink-0"
+                          style={{
+                            background: isEnabled ? '#FEF2F2' : '#F8FAFC',
+                            color: isEnabled ? '#DC2626' : '#94A3B8',
+                            border: isEnabled ? '1px solid #FECACA' : '1px solid #E2E8F0'
+                          }}
+                        >
+                          <i className={`fa-solid ${item.icon}`}></i>
                         </div>
-                      </label>
-                      <span className={`text-[9.5px] font-mono font-bold ${cfg.triggers?.early ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
-                        {cfg.triggers?.early ? 'ACTIVE' : 'PAUSED'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <strong className="text-xs font-extrabold text-slate-900">{item.title}</strong>
+                            <span
+                              className="px-2 py-0.5 rounded-md text-[9.5px] font-mono font-bold"
+                              style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                            >
+                              {item.badge}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                            {item.desc}
+                          </p>
+                        </div>
+                      </div>
 
-              {/* Trigger Item 3: Absent Notification */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 space-y-2.5 transition hover:border-emerald-300">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center text-sm font-bold shrink-0">
-                      <i className="fa-solid fa-user-xmark"></i>
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <strong className="text-xs font-bold text-slate-900 dark:text-white">Absent Notification</strong>
-                        <span className="px-2 py-0.2 rounded-md text-[9.5px] font-mono font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
-                          &lt; {absentCeil.toFixed(1)}h Worked
-                        </span>
-                        <span className="px-1.5 py-0.2 rounded text-[8.5px] font-mono uppercase bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-400 font-bold">
-                          UTILITY
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        Notifies staff when worked duration is below minimum threshold (&lt; {absentCeil.toFixed(1)}h).
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setActiveSimTrigger('absent')}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer ${
-                        activeSimTrigger === 'absent'
-                          ? 'border border-emerald-500 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40'
-                          : 'text-slate-600 dark:text-slate-300 bg-white dark:bg-white/5 border border-slate-200/80 dark:border-white/10 hover:border-emerald-500 hover:text-emerald-600'
-                      }`}
-                    >
-                      <i className="fa-solid fa-eye text-[9px]"></i>
-                      <span>Preview</span>
-                    </button>
-                    <div className="flex items-center gap-2 pl-1 border-l border-slate-200 dark:border-white/10">
-                      <label className="relative inline-flex items-center cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={!!cfg.triggers?.absent}
-                          onChange={() => toggleTrigger('absent')}
-                          className="sr-only"
-                        />
-                        <div className={`w-8 h-4 rounded-full transition-colors relative flex items-center px-0.5 ${cfg.triggers?.absent ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`}>
-                          <div className={`w-3 h-3 bg-white rounded-full shadow-xs transition-transform transform ${cfg.triggers?.absent ? 'translate-x-4' : 'translate-x-0'}`}></div>
-                        </div>
-                      </label>
-                      <span className={`text-[9.5px] font-mono font-bold ${cfg.triggers?.absent ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
-                        {cfg.triggers?.absent ? 'ACTIVE' : 'PAUSED'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+                      <div className="flex items-center justify-end gap-3 shrink-0 self-end sm:self-center">
+                        <button
+                          type="button"
+                          onClick={() => setActiveSimTrigger(item.key)}
+                          className="px-3 py-1.5 rounded-lg text-[10.5px] font-bold transition flex items-center gap-1.5 cursor-pointer"
+                          style={
+                            isPreviewing
+                              ? { background: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
+                              : { background: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }
+                          }
+                        >
+                          <i className="fa-solid fa-eye text-[9px]"></i>
+                          <span>Preview</span>
+                        </button>
 
-              {/* Trigger Item 4: Salary Slip Generated Notification */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 space-y-2.5 transition hover:border-emerald-300">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center text-sm font-bold shrink-0">
-                      <i className="fa-solid fa-file-invoice-dollar"></i>
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <strong className="text-xs font-bold text-slate-900 dark:text-white">Salary Slip Ready</strong>
-                        <span className="px-2 py-0.2 rounded-md text-[9.5px] font-mono font-bold bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300">
-                          Monthly Cycle
-                        </span>
-                        <span className="px-1.5 py-0.2 rounded text-[8.5px] font-mono uppercase bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-400 font-bold">
-                          UTILITY
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        Dispatches personalized secure link to download PDF bank statement payslip.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setActiveSimTrigger('payslip')}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer ${
-                        activeSimTrigger === 'payslip'
-                          ? 'border border-emerald-500 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40'
-                          : 'text-slate-600 dark:text-slate-300 bg-white dark:bg-white/5 border border-slate-200/80 dark:border-white/10 hover:border-emerald-500 hover:text-emerald-600'
-                      }`}
-                    >
-                      <i className="fa-solid fa-eye text-[9px]"></i>
-                      <span>Preview</span>
-                    </button>
-                    <div className="flex items-center gap-2 pl-1 border-l border-slate-200 dark:border-white/10">
-                      <label className="relative inline-flex items-center cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={!!cfg.triggers?.payslip}
-                          onChange={() => toggleTrigger('payslip')}
-                          className="sr-only"
-                        />
-                        <div className={`w-8 h-4 rounded-full transition-colors relative flex items-center px-0.5 ${cfg.triggers?.payslip ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'}`}>
-                          <div className={`w-3 h-3 bg-white rounded-full shadow-xs transition-transform transform ${cfg.triggers?.payslip ? 'translate-x-4' : 'translate-x-0'}`}></div>
+                        <div className="flex items-center gap-2 pl-3" style={{ borderLeft: '1px solid #FECACA' }}>
+                          <label className="relative inline-flex items-center cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={isEnabled}
+                              onChange={() => toggleTrigger(item.key)}
+                              className="sr-only"
+                            />
+                            <div
+                              className="w-9 h-5 rounded-full transition-colors relative flex items-center px-0.5"
+                              style={{ background: isEnabled ? '#DC2626' : '#CBD5E1' }}
+                            >
+                              <div
+                                className="w-4 h-4 rounded-full shadow-xs transition-transform"
+                                style={{ background: '#FFFFFF', transform: isEnabled ? 'translateX(16px)' : 'translateX(0)' }}
+                              ></div>
+                            </div>
+                          </label>
+                          <span
+                            className="text-[9.5px] font-mono font-bold w-11 text-right"
+                            style={{ color: isEnabled ? '#DC2626' : '#94A3B8' }}
+                          >
+                            {isEnabled ? 'ACTIVE' : 'PAUSED'}
+                          </span>
                         </div>
-                      </label>
-                      <span className={`text-[9.5px] font-mono font-bold ${cfg.triggers?.payslip ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
-                        {cfg.triggers?.payslip ? 'ACTIVE' : 'PAUSED'}
-                      </span>
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  );
+                })}
               </div>
 
               {/* Trigger Item 5: Custom Dealership Broadcast Composer */}
-              <div className="p-4 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/40 space-y-3">
-                <div className="flex items-center justify-between">
+              <div className="p-4 rounded-2xl space-y-3" style={{ background: '#FEF2F2', border: '1.5px solid #FECACA' }}>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-xs shadow-2xs font-bold">
+                    <span
+                      className="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold shrink-0"
+                      style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF' }}
+                    >
                       <i className="fa-solid fa-bullhorn"></i>
                     </span>
                     <div>
-                      <strong className="text-xs font-bold text-slate-900 dark:text-white">Admin Custom Dealership Broadcast</strong>
-                      <p className="text-[10.5px] text-slate-400">Send on-demand announcement via pre-approved Meta broadcast template</p>
+                      <strong className="text-xs font-bold text-slate-900">Admin Custom Dealership Broadcast</strong>
+                      <p className="text-[10.5px] text-slate-500">Send on-demand announcement via pre-approved Meta broadcast template</p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setActiveSimTrigger('broadcast')}
-                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer ${
+                    className="px-2.5 py-1 rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
+                    style={
                       activeSimTrigger === 'broadcast'
-                        ? 'border border-indigo-500 text-indigo-700 bg-indigo-100 dark:bg-indigo-950/60'
-                        : 'text-indigo-700 dark:text-indigo-300 bg-white dark:bg-white/5 border border-indigo-200/80 dark:border-indigo-800/40 hover:bg-indigo-50'
-                    }`}
+                        ? { background: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
+                        : { background: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }
+                    }
                   >
                     <i className="fa-solid fa-eye text-[9px]"></i>
                     <span>Preview</span>
@@ -942,12 +895,19 @@ export default function WhatsAppTab() {
                     value={broadcastText}
                     onChange={(e) => setBroadcastText(e.target.value)}
                     placeholder="Type dealership announcement (e.g. Workshop inventory audit tomorrow at 08:30 AM)..."
-                    className="flex-1 bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                    className="flex-1 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none"
+                    style={{ background: '#FFFFFF', border: '1px solid #FECACA' }}
                   />
                   <button
                     type="button"
                     onClick={handleBroadcast}
-                    className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-sm shrink-0"
+                    className="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                    style={{
+                      background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
+                      color: '#FFFFFF',
+                      border: '1px solid #B91C1C',
+                      boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                    }}
                   >
                     <i className="fa-solid fa-paper-plane text-xs"></i>
                     <span>Broadcast Now</span>
@@ -958,18 +918,27 @@ export default function WhatsAppTab() {
             </div>
 
             {/* Card 3: Recent Dispatch Audit Trail Table */}
-            <div className="p-5 md:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm space-y-3">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-white/10">
+            <div
+              className="p-5 md:p-6 rounded-3xl space-y-3"
+              style={{
+                background: '#FFFFFF',
+                border: '1.5px solid #FECACA',
+                borderTop: '4px solid #DC2626',
+                boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
+              }}
+            >
+              <div className="flex items-center justify-between pb-2" style={{ borderBottom: '1px solid #FEE2E2' }}>
                 <div className="flex items-center gap-2">
-                  <i className="fa-solid fa-clock-rotate-left text-slate-400 text-xs"></i>
-                  <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
+                  <i className="fa-solid fa-clock-rotate-left text-xs" style={{ color: '#DC2626' }}></i>
+                  <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
                     Live WhatsApp Dispatch Log
                   </h4>
                 </div>
                 <button
                   type="button"
                   onClick={handleClearLog}
-                  className="text-[10.5px] font-bold text-slate-400 hover:text-rose-600 transition cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition cursor-pointer"
+                  style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
                 >
                   Clear Log
                 </button>
@@ -1027,76 +996,103 @@ export default function WhatsAppTab() {
           {/* RIGHT COLUMN (5 Cols): Interactive Smartphone Simulator */}
           <div className="lg:col-span-5 sticky top-24 space-y-4">
 
-            <div className="rounded-3xl bg-slate-900 text-white shadow-2xl border-4 border-slate-800 overflow-hidden flex flex-col">
+            <div
+              className="rounded-3xl overflow-hidden flex flex-col"
+              style={{
+                background: '#FFFFFF',
+                border: '2px solid #FECACA',
+                boxShadow: '0 14px 34px rgba(220, 38, 38, 0.10)'
+              }}
+            >
 
               {/* Smartphone Status Bar */}
-              <div className="bg-emerald-950 px-4 py-2 flex items-center justify-between text-[11px] text-slate-300 border-b border-emerald-900/60">
+              <div
+                className="px-4 py-2 flex items-center justify-between text-[11px]"
+                style={{ background: '#991B1B', color: '#FEE2E2', borderBottom: '1px solid rgba(255,255,255,0.12)' }}
+              >
                 <span className="font-bold font-mono">09:41</span>
-                <div className="flex items-center gap-1.5 text-xs text-slate-300">
+                <div className="flex items-center gap-1.5 text-xs">
                   <i className="fa-solid fa-signal text-[10px]"></i>
                   <i className="fa-solid fa-wifi text-[10px]"></i>
-                  <i className="fa-solid fa-battery-full text-emerald-400"></i>
+                  <i className="fa-solid fa-battery-full" style={{ color: '#FFFFFF' }}></i>
                 </div>
               </div>
 
-              {/* WhatsApp App Header (Seamlessly fused, no floating gap) */}
-              <div className="px-4 py-3 bg-emerald-800 text-white flex items-center justify-between shadow-xs">
+              {/* WhatsApp App Header */}
+              <div
+                className="px-4 py-3 text-white flex items-center justify-between"
+                style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)' }}
+              >
                 <div className="flex items-center gap-2.5">
-                  <i className="fa-solid fa-arrow-left text-xs opacity-80 cursor-pointer"></i>
-                  <div className="w-8 h-8 rounded-full bg-white text-emerald-700 flex items-center justify-center font-bold text-xs shadow-xs">
+                  <i className="fa-solid fa-arrow-left text-xs cursor-pointer" style={{ color: '#FEE2E2' }}></i>
+                  <div
+                    className="w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-xs"
+                    style={{ background: '#FFFFFF', color: '#DC2626' }}
+                  >
                     YH
                   </div>
                   <div className="leading-tight">
-                    <div className="text-xs font-bold flex items-center gap-1">
+                    <div className="text-xs font-bold flex items-center gap-1 text-white">
                       <span>Yash Honda Alerts</span>
-                      <i className="fa-solid fa-circle-check text-emerald-300 text-[10px]" title="Meta Verified Business"></i>
+                      <i className="fa-solid fa-circle-check text-[10px]" style={{ color: '#FECACA' }} title="Meta Verified Business"></i>
                     </div>
-                    <span className="text-[9.5px] text-emerald-100/80 font-mono">Official Business Account</span>
+                    <span className="text-[9.5px] font-mono" style={{ color: '#FEE2E2' }}>Official Business Account</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5 text-xs opacity-80">
+                <div className="flex items-center gap-2.5 text-xs" style={{ color: '#FEE2E2' }}>
                   <i className="fa-solid fa-phone cursor-pointer"></i>
                   <i className="fa-solid fa-ellipsis-vertical cursor-pointer"></i>
                 </div>
               </div>
 
               {/* Smartphone Chat Viewport */}
-              <div className="p-4 bg-[#EFEAE2] dark:bg-[#0B141A] min-h-[360px] flex flex-col justify-start space-y-3 relative overflow-hidden">
+              <div
+                className="p-4 min-h-[360px] flex flex-col justify-start space-y-3 relative overflow-hidden"
+                style={{ background: '#FFF5F5' }}
+              >
                 {/* Date Pill */}
                 <div className="text-center my-0.5">
-                  <span className="px-2.5 py-0.5 rounded-md bg-white/90 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 text-[10px] font-mono font-bold shadow-2xs border border-black/5">
+                  <span
+                    className="px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold"
+                    style={{ background: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }}
+                  >
                     TODAY
                   </span>
                 </div>
 
-                {/* Speech Bubble (Official WhatsApp Green / White Message) */}
-                <div className="self-start w-full max-w-[95%] bg-white dark:bg-[#1F2C34] text-slate-900 dark:text-white rounded-2xl rounded-tl-xs p-3.5 shadow-sm text-xs space-y-2 border border-black/5">
-                  <div className="flex items-center gap-1.5 pb-1 border-b border-slate-100 dark:border-white/10 text-[10px] font-mono text-emerald-700 dark:text-emerald-400 font-bold uppercase tracking-wider">
+                {/* Speech Bubble */}
+                <div
+                  className="self-start w-full max-w-[95%] rounded-2xl rounded-tl-xs p-3.5 text-xs space-y-2"
+                  style={{ background: '#FFFFFF', color: '#0F172A', border: '1px solid #FECACA', boxShadow: '0 2px 10px rgba(220, 38, 38, 0.06)' }}
+                >
+                  <div className="flex items-center gap-1.5 pb-1 text-[10px] font-mono font-bold uppercase tracking-wider" style={{ borderBottom: '1px solid #FEE2E2', color: '#DC2626' }}>
                     <i className="fa-solid fa-shield-halved"></i>
                     <span>{simContent.category}</span>
                   </div>
-                  <p className="text-xs leading-relaxed font-sans text-slate-800 dark:text-slate-200">
+                  <p className="text-xs leading-relaxed font-sans text-slate-800">
                     {simContent.body}
                   </p>
-                  <div className="pt-1 text-[9px] font-mono text-slate-400 dark:text-slate-500 flex items-center justify-between border-t border-slate-100 dark:border-white/[0.05]">
+                  <div className="pt-1 text-[9px] font-mono text-slate-400 flex items-center justify-between" style={{ borderTop: '1px solid #FEE2E2' }}>
                     <span>{simContent.footer}</span>
                     <div className="flex items-center gap-1 text-slate-400">
                       <span>{simContent.time}</span>
-                      <i className="fa-solid fa-check-double text-sky-500 text-[10px]"></i>
+                      <i className="fa-solid fa-check-double text-[10px]" style={{ color: '#DC2626' }}></i>
                     </div>
                   </div>
                   {/* Quick Interactive Action Buttons */}
-                  <div className="pt-1.5 space-y-1">
+                  <div className="pt-1.5 space-y-1.5">
                     <button
                       type="button"
-                      className="w-full py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10.5px] font-bold text-center border border-emerald-200/80 dark:border-emerald-800/40 hover:bg-emerald-100 transition cursor-pointer"
+                      className="w-full py-1.5 rounded-lg text-[10.5px] font-bold text-center transition cursor-pointer"
+                      style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
                     >
                       <i className="fa-solid fa-arrow-up-right-from-square text-[9px] mr-1"></i>
                       <span>{simContent.btn1}</span>
                     </button>
                     <button
                       type="button"
-                      className="w-full py-1 rounded-lg text-slate-500 dark:text-slate-400 text-[10px] font-medium text-center hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer"
+                      className="w-full py-1.5 rounded-lg text-[10px] font-semibold text-center transition cursor-pointer"
+                      style={{ background: '#FFFFFF', color: '#475569', border: '1px solid #E2E8F0' }}
                     >
                       <span>{simContent.btn2}</span>
                     </button>
@@ -1106,10 +1102,12 @@ export default function WhatsAppTab() {
               </div>
 
               {/* Test Dispatcher Toolbar */}
-              <div className="p-3 rounded-2xl bg-slate-800/80 border border-white/10 space-y-2">
-                <div className="text-[10.5px] font-bold text-slate-300 flex items-center justify-between">
+              <div className="p-3.5 space-y-2" style={{ background: '#FFFFFF', borderTop: '1.5px solid #FECACA' }}>
+                <div className="text-[10.5px] font-bold text-slate-800 flex items-center justify-between">
                   <span>Send Real Test to Your Mobile</span>
-                  <span className="text-[9px] font-mono text-emerald-400">Sandbox / Live</span>
+                  <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full" style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}>
+                    Sandbox / Live
+                  </span>
                 </div>
                 <div className="flex gap-2">
                   <input
@@ -1117,13 +1115,20 @@ export default function WhatsAppTab() {
                     value={testPhone}
                     onChange={(e) => setTestPhone(e.target.value)}
                     placeholder="+91 XXXXX XXXXX"
-                    className="flex-1 bg-black/40 border border-white/10 rounded-xl px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:ring-1 focus:ring-emerald-400"
+                    className="flex-1 rounded-xl px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:outline-none"
+                    style={{ background: '#FFFBFB', border: '1px solid #FECACA' }}
                   />
                   <button
                     type="button"
                     disabled={isSendingTest}
                     onClick={handleSendTest}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm shrink-0 disabled:opacity-50"
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
+                    style={{
+                      background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
+                      color: '#FFFFFF',
+                      border: '1px solid #B91C1C',
+                      boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                    }}
                   >
                     {isSendingTest ? (
                       <>

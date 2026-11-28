@@ -12,11 +12,18 @@ import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 
 export default function PortalTab() {
-  const { allRosterEmployees, switchView } = useOrgStore();
-  const { setCurrentUser } = useAuth();
+  const {
+    allRosterEmployees,
+    switchView,
+    portalSearchQuery,
+    setPortalSearchQuery,
+    portalNavOrigin,
+    openEmployeeFromPortal
+  } = useOrgStore();
   const { openModal, toast } = useModal();
 
-  const [searchQuery, setSearchQuery] = useState('');
+  const searchQuery = portalSearchQuery || '';
+  const setSearchQuery = setPortalSearchQuery;
 
   const employees = useMemo(() => {
     return allRosterEmployees || [];
@@ -39,23 +46,8 @@ export default function PortalTab() {
 
   const handleLaunchEmployeePortal = (emp = null) => {
     if (emp) {
-      const empKey = `punc_${emp.punc || emp.sl || ''}`;
-      try {
-        sessionStorage.setItem('yash_logged_in_emp', empKey);
-      } catch (e) {}
-
-      if (setCurrentUser) {
-        setCurrentUser(prev => ({
-          ...prev,
-          name: emp.name,
-          punch: emp.punc || emp.sl || '—',
-          dept: emp._deptName || emp.dept || 'Staff',
-          role: 'Employee'
-        }));
-      }
-
-      toast(`Logged in as ${emp.name} (#${emp.punc || emp.sl || '—'})`, 'success');
-      switchView('employee-portal');
+      toast(`Opening Employee Portal for ${emp.name} (#${emp.punc || emp.sl || '—'})`, 'info');
+      openEmployeeFromPortal(emp, searchQuery);
     } else {
       if (openModal) {
         openModal('employeeLoginModal');
@@ -66,20 +58,30 @@ export default function PortalTab() {
   };
 
   return (
-    <div id="admin-pane-portal" className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative p-4 sm:p-6 bg-slate-50 dark:bg-[#0B0F19]">
+    <div id="admin-pane-portal" style={{ backgroundColor: '#FFFBFB' }} className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative p-4 sm:p-6">
       <div className="max-w-4xl mx-auto w-full space-y-6">
 
         {/* TOP ESS PORTAL LAUNCHER CARD */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div
+          style={{
+            backgroundColor: '#FFFFFF',
+            border: '1.5px solid #FECACA',
+            borderTop: '4px solid #DC2626'
+          }}
+          className="p-6 pr-12 rounded-2xl shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4"
+        >
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-center justify-center text-xl shrink-0">
+            <div
+              style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626' }}
+              className="w-12 h-12 rounded-2xl flex items-center justify-center text-xl shrink-0"
+            >
               <i className="fa-solid fa-id-badge"></i>
             </div>
             <div>
-              <h2 className="text-base font-black text-slate-900 dark:text-white">
+              <h2 className="text-base font-black text-slate-900">
                 Employee Self-Service (ESS) Portal
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500">
                 Search and log in as any employee to inspect personalized 31-day biometric attendance, punch timings, overtime, and generate official bank-grade payslips.
               </p>
             </div>
@@ -87,18 +89,29 @@ export default function PortalTab() {
           <button
             type="button"
             onClick={() => handleLaunchEmployeePortal(null)}
-            className="px-4 py-2 rounded-xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 text-xs font-bold transition hover:opacity-90 flex items-center gap-2 cursor-pointer shadow-md shrink-0"
+            style={{
+              background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+              color: '#FFFFFF',
+              boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+            }}
+            className="px-4 py-2.5 rounded-xl text-xs font-extrabold transition flex items-center gap-2 cursor-pointer hover:opacity-95 active:scale-95 shrink-0"
           >
-            <i className="fa-solid fa-arrow-right-to-bracket text-rose-500"></i>
+            <i className="fa-solid fa-arrow-right-to-bracket text-white"></i>
             <span>Launch ESS Login</span>
           </button>
         </div>
 
         {/* QUICK ACCESS ROSTER SEARCH GRID */}
-        <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm space-y-4">
+        <div
+          style={{
+            backgroundColor: '#FFFFFF',
+            border: '1.5px solid #FECACA'
+          }}
+          className="p-6 rounded-2xl shadow-sm space-y-4"
+        >
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-              <i className="fa-solid fa-users text-indigo-500"></i>
+            <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+              <i className="fa-solid fa-users text-red-600"></i>
               <span>Select Employee to Open View</span>
             </h3>
             <span className="text-[11px] font-mono text-slate-400">
@@ -107,14 +120,15 @@ export default function PortalTab() {
           </div>
 
           <div className="relative">
-            <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
             <input
               type="text"
               id="setup-portal-search-input"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search employee by name, Punch ID or Serial No..."
-              className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-rose-500/40"
+              placeholder="Search employee by name, Punch ID, Serial No or department..."
+              style={{ paddingLeft: '2.5rem' }}
+              className="w-full pl-8 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-xs font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500/40"
             />
           </div>
 

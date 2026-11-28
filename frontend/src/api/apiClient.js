@@ -62,10 +62,24 @@ export function notifyUnauthorized() {
 /**
  * Authenticated API Fetch Wrapper
  * - Attaches RFC 7519 Bearer token when available
+ * - Enforces request timeout via AbortController (default 25s)
  * - Automatically dispatches 401 unauthorized session expiration
- * - Gracefully handles 403 forbidden responses without clearing valid sessions
+ * - Standardizes 403/404/409/429/5xx, offline, and timeout errors without leaking internals
  */
 export async function apiFetch(endpoint, options = {}) {
+  const method = String(options.method || 'GET').toUpperCase();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false && method !== 'GET') {
+    const msg = 'No internet connection. Please check your network and try again.';
+    return {
+      ok: false,
+      success: false,
+      offline: true,
+      code: 'OFFLINE',
+      error: msg,
+      message: msg
+    };
+  }
+
   const token = getAuthToken();
   const headers = {
     'Content-Type': 'application/json',
@@ -76,52 +90,100 @@ export async function apiFetch(endpoint, options = {}) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
+  const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 25000;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+
   try {
-    const res = await fetch(endpoint, {
+    const fetchOpts = {
       ...options,
-      headers
-    });
+      headers,
+      signal: options.signal || (controller ? controller.signal : undefined)
+    };
+    delete fetchOpts.timeoutMs;
+
+    const res = await fetch(endpoint, fetchOpts);
+    if (timer) clearTimeout(timer);
 
     // 401 Unauthorized -> Token expired, missing, or invalid
     if (res.status === 401) {
       const errData = await res.json().catch(() => ({}));
       notifyUnauthorized();
+      const msg = errData.message || errData.error || 'Your session has expired. Please sign in again.';
       return {
         ok: false,
+        success: false,
         status: 401,
         unauthorized: true,
-        error: errData.error || 'Authentication required or session expired. Please sign in again.'
+        code: errData.code || 'SESSION_EXPIRED',
+        error: msg,
+        message: msg
       };
     }
 
     // 403 Forbidden -> Role restriction or mustChangePassword lock
     if (res.status === 403) {
       const errData = await res.json().catch(() => ({}));
+      const msg = errData.message || errData.error || 'Access denied: You do not have permission for this action.';
       return {
         ok: false,
+        success: false,
         status: 403,
         forbidden: true,
         mustChangePassword: Boolean(errData.mustChangePassword),
-        error: errData.error || 'Access denied: You do not have permission for this resource.'
+        code: errData.code || (errData.mustChangePassword ? 'PASSWORD_CHANGE_REQUIRED' : 'FORBIDDEN'),
+        error: msg,
+        message: msg
       };
     }
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      let fallback = `Request failed (${res.status}). Please try again.`;
+      if (res.status === 404) fallback = 'Record not found. It may have been removed by another administrator.';
+      else if (res.status === 409) fallback = 'This record already exists or conflicts with an existing entry.';
+      else if (res.status === 429) fallback = 'Too many requests. Please wait a moment and try again.';
+      else if (res.status >= 500) fallback = 'Server or database is temporarily unavailable. Please try again.';
+
+      const msg = data.message || data.error || fallback;
       return {
+        ...data,
         ok: false,
+        success: false,
         status: res.status,
-        error: data.error || `HTTP error ${res.status}`,
-        ...data
+        code: data.code || (res.status >= 500 ? 'SERVER_ERROR' : 'REQUEST_FAILED'),
+        error: msg,
+        message: msg
       };
     }
 
     return data;
   } catch (err) {
+    if (timer) clearTimeout(timer);
+    if (err && err.name === 'AbortError') {
+      const msg = 'Request timed out. The server took too long to respond—please try again.';
+      return {
+        ok: false,
+        success: false,
+        timeout: true,
+        code: 'REQUEST_TIMEOUT',
+        error: msg,
+        message: msg
+      };
+    }
     console.warn(`[apiClient] Network error on ${endpoint}:`, err);
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const msg = isOffline
+      ? 'No internet connection. Please check your network and try again.'
+      : 'Unable to reach the backend server. Please verify connectivity and try again.';
     return {
       ok: false,
-      error: err.message || 'Network error occurred. Please verify your connection.'
+      success: false,
+      offline: isOffline,
+      networkError: true,
+      code: isOffline ? 'OFFLINE' : 'NETWORK_ERROR',
+      error: msg,
+      message: msg
     };
   }
 }
@@ -130,20 +192,40 @@ export async function apiFetch(endpoint, options = {}) {
  * Authenticate with backend using phone number and password.
  * POST /api/auth/login
  */
-export async function login(phone, password) {
+export async function login(phone, password, mfaCode) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      ok: false,
+      success: false,
+      offline: true,
+      code: 'OFFLINE',
+      error: 'No internet connection. Please check your network and try again.'
+    };
+  }
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 20000) : null;
   try {
+    const payload = { phone, password };
+    if (mfaCode) payload.mfaCode = String(mfaCode).trim();
     const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, password })
+      body: JSON.stringify(payload),
+      signal: controller ? controller.signal : undefined
     });
+    if (timer) clearTimeout(timer);
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) {
+      const msg = data.message || data.error || 'Authentication failed. Please check phone number and password.';
       return {
         ok: false,
+        success: false,
         status: res.status,
-        error: data.error || 'Authentication failed. Please check phone number and password.'
+        code: data.code || (res.status === 429 ? 'RATE_LIMITED' : 'AUTH_FAILED'),
+        mfaRequired: Boolean(data.mfaRequired),
+        error: msg,
+        message: msg
       };
     }
 
@@ -153,10 +235,19 @@ export async function login(phone, password) {
 
     return data;
   } catch (err) {
+    if (timer) clearTimeout(timer);
     console.warn('[apiClient] Login error:', err);
+    const isTimeout = err && err.name === 'AbortError';
+    const msg = isTimeout
+      ? 'Login request timed out. Please try again.'
+      : 'Unable to connect to authentication server. Please try again.';
     return {
       ok: false,
-      error: err.message || 'Unable to connect to authentication server.'
+      success: false,
+      timeout: isTimeout,
+      code: isTimeout ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
+      error: msg,
+      message: msg
     };
   }
 }
@@ -356,5 +447,327 @@ export async function updateEmployee(payload) {
 export async function deleteEmployee(empKey, orgKey = 'yashhonda') {
   return await apiFetch(`/api/employees?empKey=${encodeURIComponent(empKey)}&orgKey=${encodeURIComponent(orgKey)}`, {
     method: 'DELETE'
+  });
+}
+
+/**
+ * Fetch organization shifts.
+ * GET /api/shifts
+ */
+export async function fetchShifts(orgKey = 'yashhonda') {
+  const url = orgKey ? `/api/shifts?orgKey=${encodeURIComponent(orgKey)}` : '/api/shifts';
+  return await apiFetch(url);
+}
+
+/**
+ * Create a new shift in organization.
+ * POST /api/shifts
+ */
+export async function createShift(shiftData) {
+  return await apiFetch('/api/shifts', {
+    method: 'POST',
+    body: JSON.stringify(shiftData)
+  });
+}
+
+/**
+ * Update an existing shift.
+ * PUT /api/shifts
+ */
+export async function updateShift(shiftData) {
+  return await apiFetch('/api/shifts', {
+    method: 'PUT',
+    body: JSON.stringify(shiftData)
+  });
+}
+
+/**
+ * Delete a shift from organization registry.
+ * DELETE /api/shifts
+ */
+export async function deleteShift(shiftId, orgKey = 'yashhonda') {
+  return await apiFetch(`/api/shifts?shiftId=${encodeURIComponent(shiftId)}&orgKey=${encodeURIComponent(orgKey)}`, {
+    method: 'DELETE',
+    body: JSON.stringify({ shiftId, orgKey })
+  });
+}
+
+/**
+ * Assign a shift to employee(s).
+ * POST /api/shifts/assign
+ */
+export async function assignShift(payload) {
+  return await apiFetch('/api/shifts/assign', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Fetch date-specific shift schedules.
+ * GET /api/shifts/schedule
+ */
+export async function fetchShiftSchedules(orgKey = 'yashhonda', empKey = null) {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  if (empKey) params.set('empKey', empKey);
+  return await apiFetch(`/api/shifts/schedule?${params.toString()}`);
+}
+
+/**
+ * Save a date-specific shift schedule override.
+ * POST /api/shifts/schedule
+ */
+export async function saveShiftSchedule(payload) {
+  return await apiFetch('/api/shifts/schedule', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Delete a date-specific shift schedule override.
+ * DELETE /api/shifts/schedule
+ */
+export async function deleteShiftSchedule(payload) {
+  return await apiFetch('/api/shifts/schedule', {
+    method: 'DELETE',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Fetch branches with live employee counts.
+ * GET /api/branches
+ */
+export async function fetchBranches(orgKey = 'yashhonda') {
+  return await apiFetch(`/api/branches?orgKey=${encodeURIComponent(orgKey)}`);
+}
+
+/**
+ * Create a new branch.
+ * POST /api/branches
+ */
+export async function createBranch(payload) {
+  return await apiFetch('/api/branches', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Rename an existing branch.
+ * PUT /api/branches
+ */
+export async function renameBranch(payload) {
+  return await apiFetch('/api/branches', {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Safe-delete an empty branch.
+ * DELETE /api/branches
+ */
+export async function deleteBranch(name, orgKey = 'yashhonda') {
+  return await apiFetch(`/api/branches?name=${encodeURIComponent(name)}&orgKey=${encodeURIComponent(orgKey)}`, {
+    method: 'DELETE',
+    body: JSON.stringify({ name, orgKey })
+  });
+}
+
+/**
+ * Fetch device status notes.
+ * GET /api/biometrics/notes
+ */
+export async function fetchDeviceNotes(orgKey = 'yashhonda') {
+  return await apiFetch(`/api/biometrics/notes?orgKey=${encodeURIComponent(orgKey)}`);
+}
+
+/**
+ * Create a device status note.
+ * POST /api/biometrics/notes
+ */
+export async function createDeviceNote(payload) {
+  return await apiFetch('/api/biometrics/notes', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Update a device status note.
+ * PUT /api/biometrics/notes
+ */
+export async function updateDeviceNote(payload) {
+  return await apiFetch('/api/biometrics/notes', {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Delete a device status note.
+ * DELETE /api/biometrics/notes
+ */
+export async function deleteDeviceNote(id, orgKey = 'yashhonda') {
+  return await apiFetch(`/api/biometrics/notes?id=${encodeURIComponent(id)}&orgKey=${encodeURIComponent(orgKey)}`, {
+    method: 'DELETE',
+    body: JSON.stringify({ id, orgKey })
+  });
+}
+
+/**
+ * Fetch public holidays & exception days.
+ * GET /api/holidays
+ */
+export async function fetchHolidays(orgKey = 'yashhonda', params = {}) {
+  const qs = new URLSearchParams();
+  if (orgKey) qs.set('orgKey', orgKey);
+  if (params.year) qs.set('year', params.year);
+  if (params.branch) qs.set('branch', params.branch);
+  if (params.date) qs.set('date', params.date);
+  return await apiFetch(`/api/holidays?${qs.toString()}`);
+}
+
+/**
+ * Create a public holiday or exception day.
+ * POST /api/holidays
+ */
+export async function createHolidayOrException(payload) {
+  return await apiFetch('/api/holidays', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Update a public holiday or exception day.
+ * PUT /api/holidays
+ */
+export async function updateHolidayOrException(payload) {
+  return await apiFetch('/api/holidays', {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Delete a public holiday or exception day.
+ * DELETE /api/holidays
+ */
+export async function deleteHolidayOrException(id, kind = 'holiday', orgKey = 'yashhonda') {
+  return await apiFetch(`/api/holidays?id=${encodeURIComponent(id)}&kind=${encodeURIComponent(kind)}&orgKey=${encodeURIComponent(orgKey)}`, {
+    method: 'DELETE',
+    body: JSON.stringify({ id, kind, orgKey })
+  });
+}
+
+/**
+ * Fetch users grouped into Admin, HR, and Employee groups.
+ * GET /api/users/groups
+ */
+export async function fetchUserGroups(orgKey = 'yashhonda') {
+  return await apiFetch(`/api/users/groups?orgKey=${encodeURIComponent(orgKey)}`);
+}
+
+/**
+ * Change a user's group (admin | hr | employee).
+ * PUT /api/users/groups
+ */
+export async function updateUserGroup(payload) {
+  return await apiFetch('/api/users/groups', {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Fetch Platform Super Admin overview (SUPER_ADMIN only).
+ * GET /api/super-admin
+ */
+export async function fetchSuperAdminOverview() {
+  return await apiFetch('/api/super-admin');
+}
+
+/**
+ * Toggle Super Admin TOTP MFA.
+ * POST /api/super-admin
+ */
+export async function toggleSuperAdminMfa(enable) {
+  return await apiFetch('/api/super-admin', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'toggle_mfa', enable })
+  });
+}
+
+/**
+ * Fetch organization leave requests.
+ * GET /api/leaves
+ */
+export async function fetchLeaves(orgKey = 'yashhonda', empKey = null, status = null) {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  if (empKey) params.set('empKey', empKey);
+  if (status && status !== 'ALL') params.set('status', status);
+  const qs = params.toString();
+  return await apiFetch(`/api/leaves${qs ? `?${qs}` : ''}`);
+}
+
+/**
+ * Create a new leave request.
+ * POST /api/leaves
+ */
+export async function createLeaveRequest(leaveData) {
+  return await apiFetch('/api/leaves', {
+    method: 'POST',
+    body: JSON.stringify(leaveData)
+  });
+}
+
+/**
+ * Approve or Reject a leave request.
+ * POST /api/leaves/action
+ */
+export async function actionLeaveRequest(actionData) {
+  return await apiFetch('/api/leaves/action', {
+    method: 'POST',
+    body: JSON.stringify(actionData)
+  });
+}
+
+/**
+ * Fetch organization punch regularization requests.
+ * GET /api/regularizations
+ */
+export async function fetchRegularizations(orgKey = 'yashhonda', empKey = null, status = null) {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  if (empKey) params.set('empKey', empKey);
+  if (status && status !== 'ALL') params.set('status', status);
+  const qs = params.toString();
+  return await apiFetch(`/api/regularizations${qs ? `?${qs}` : ''}`);
+}
+
+/**
+ * Create a new punch regularization request.
+ * POST /api/regularizations
+ */
+export async function createRegularizationRequest(regData) {
+  return await apiFetch('/api/regularizations', {
+    method: 'POST',
+    body: JSON.stringify(regData)
+  });
+}
+
+/**
+ * Approve or Reject a punch regularization request.
+ * POST /api/regularizations/action
+ */
+export async function actionRegularizationRequest(actionData) {
+  return await apiFetch('/api/regularizations/action', {
+    method: 'POST',
+    body: JSON.stringify(actionData)
   });
 }

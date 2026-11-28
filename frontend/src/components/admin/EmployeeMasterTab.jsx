@@ -40,7 +40,7 @@ export default function EmployeeMasterTab() {
   const [selectedDept, setSelectedDept] = useState('ALL');
   const [selectedBranch, setSelectedBranch] = useState('ALL');
   const [newJoinerOnly, setNewJoinerOnly] = useState(false);
-  const [viewMode, setViewMode] = useState('9row'); // '9row' (8-Row Detail) or 'compact'
+  const viewMode = '9row'; // Default and fixed 8-Row Detail view
   const [exporting, setExporting] = useState(false);
 
   const searchInputRef = useRef(null);
@@ -161,7 +161,7 @@ export default function EmployeeMasterTab() {
     <div id="admin-pane-master" className="flex-1 flex flex-col overflow-hidden relative rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm">
       <div id="module-master-biometric" className="flex-1 flex flex-col overflow-hidden relative">
         {/* ================= STAGE TIER 1: VIEW TITLE & REAL-TIME TELEMETRY DECK ================= */}
-        <div className="px-6 py-3.5 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-white/10 shrink-0 flex flex-col md:flex-row md:items-center md:justify-between gap-3 shadow-2xs">
+        <div className="px-3 md:px-6 pr-14 md:pr-16 py-3 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-white/10 shrink-0 flex flex-col md:flex-row md:items-center md:justify-between gap-3 shadow-2xs">
           {/* Left: Title & Subtitle */}
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shadow-2xs shrink-0">
@@ -172,20 +172,11 @@ export default function EmployeeMasterTab() {
                 <h1 className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
                   Master Employee Biometric Database
                 </h1>
-                <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/70 dark:border-indigo-800/40 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold font-mono uppercase tracking-wider">
-                  Single Source of Truth
-                </span>
                 <span
                   id="master-month-label"
                   className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 text-[10px] font-bold font-mono"
                 >
                   {monthName} {yearToUse}
-                </span>
-                <span
-                  id="admin-master-overrides-count"
-                  className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20"
-                >
-                  {totalActiveOverrides} Overrides Active
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
@@ -193,63 +184,14 @@ export default function EmployeeMasterTab() {
               </p>
             </div>
           </div>
-
-          {/* Right: Real-time Telemetry Capsules */}
-          <div className="flex items-center gap-2.5 flex-wrap overflow-x-auto">
-            {/* Stat 1: Total Staff */}
-            <div className="px-3.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200/90 dark:border-white/10 flex items-center gap-2.5 shadow-2xs">
-              <span className="w-2 h-2 rounded-full bg-slate-400"></span>
-              <div className="flex flex-col">
-                <span className="text-[9.5px] uppercase font-bold tracking-wider text-slate-400">Staff Roster</span>
-                <strong id="master-stat-total" className="text-sm font-extrabold font-mono text-slate-900 dark:text-white leading-none">
-                  {filteredEmployees.length}
-                </strong>
-              </div>
-            </div>
-
-            {/* Stat 2: New Joiners */}
-            <div className="px-3.5 py-1.5 rounded-xl bg-cyan-50/80 dark:bg-cyan-950/40 border border-cyan-200/90 dark:border-cyan-800/40 flex items-center gap-2.5 shadow-2xs">
-              <i className="fa-solid fa-sparkles text-cyan-600 dark:text-cyan-400 text-xs"></i>
-              <div className="flex flex-col">
-                <span id="lbl-master-newjoiners-sub" className="text-[9.5px] uppercase font-bold tracking-wider text-cyan-700 dark:text-cyan-300">
-                  New Joiners (&le;{maxNjDays}d)
-                </span>
-                <strong id="master-stat-newjoiners" className="text-sm font-extrabold font-mono text-cyan-900 dark:text-cyan-100 leading-none">
-                  {totalNewJoiners}
-                </strong>
-              </div>
-            </div>
-
-            {/* Stat 3: Late Events */}
-            <div className="px-3.5 py-1.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800/40 flex items-center gap-2.5 shadow-2xs">
-              <i className="fa-solid fa-clock text-amber-600 dark:text-amber-400 text-xs"></i>
-              <div className="flex flex-col">
-                <span className="text-[9.5px] uppercase font-bold tracking-wider text-amber-700 dark:text-amber-300">Late Events</span>
-                <strong id="master-stat-late" className="text-sm font-extrabold font-mono text-amber-900 dark:text-amber-100 leading-none">
-                  {totalLateEvents}
-                </strong>
-              </div>
-            </div>
-
-            {/* Stat 4: Total OT */}
-            <div className="px-3.5 py-1.5 rounded-xl bg-purple-50/80 dark:bg-purple-950/40 border border-purple-200/90 dark:border-purple-800/40 flex items-center gap-2.5 shadow-2xs">
-              <i className="fa-solid fa-business-time text-purple-600 dark:text-purple-400 text-xs"></i>
-              <div className="flex flex-col">
-                <span className="text-[9.5px] uppercase font-bold tracking-wider text-purple-700 dark:text-purple-300">Total OT</span>
-                <strong id="master-stat-ot" className="text-sm font-extrabold font-mono text-purple-900 dark:text-purple-100 leading-none">
-                  {Math.round(totalOtMinutes / 60)}h
-                </strong>
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* ================= STAGE TIER 2: DEDICATED CONTROL & FILTER TOOLBAR ================= */}
-        <div className="px-6 py-2.5 bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200/80 dark:border-white/10 shrink-0 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="px-3 md:px-6 py-2.5 bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200/80 dark:border-white/10 shrink-0 flex flex-wrap items-center justify-between gap-2.5 text-xs">
           {/* Left: Search & Filter Controls */}
-          <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
             {/* Search input */}
-            <div className="relative w-64 sm:w-72">
+            <div className="relative w-full sm:w-72">
               <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
               <input
                 ref={searchInputRef}
@@ -306,78 +248,49 @@ export default function EmployeeMasterTab() {
               id="master-btn-newjoiners"
               type="button"
               onClick={() => setNewJoinerOnly(!newJoinerOnly)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold shadow-2xs transition cursor-pointer ${
-                newJoinerOnly
-                  ? 'border-cyan-500 bg-cyan-50 dark:bg-cyan-950/60 text-cyan-800 dark:text-cyan-200 ring-2 ring-cyan-500/20'
-                  : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
-              }`}
+              style={{
+                backgroundColor: newJoinerOnly ? '#FEF2F2' : '#FFFFFF',
+                color: '#DC2626',
+                border: '1.5px solid #DC2626'
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-2xs transition cursor-pointer hover:bg-red-50/70"
               title={`Filter New Joiners joined within ≤${maxNjDays} days`}
             >
-              <i className="fa-solid fa-sparkles text-cyan-600 text-[10px]"></i>
+              <i style={{ color: '#DC2626' }} className="fa-solid fa-sparkles text-[10px]"></i>
               <span>New Joiners</span>
               <span
                 id="master-newjoiner-count-pill"
-                className="ml-0.5 px-1.5 py-0.2 rounded font-mono text-[9.5px] bg-cyan-100 dark:bg-cyan-900/60 text-cyan-800 dark:text-cyan-200 font-bold"
+                style={{
+                  backgroundColor: newJoinerOnly ? '#DC2626' : '#FEF2F2',
+                  color: newJoinerOnly ? '#FFFFFF' : '#DC2626',
+                  border: '1px solid #FECACA'
+                }}
+                className="ml-0.5 px-1.5 py-0.2 rounded font-mono text-[9.5px] font-bold"
               >
                 {totalNewJoiners}
               </span>
             </button>
           </div>
 
-          {/* Right: View Mode Toggle & Primary Actions */}
-          <div className="flex items-center gap-3">
-            {/* View Mode segmented toggle */}
-            <div className="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-xs font-bold shadow-inner">
-              <button
-                id="master-mode-btn-9row"
-                type="button"
-                onClick={() => setViewMode('9row')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  viewMode === '9row'
-                    ? 'bg-white dark:bg-slate-950 text-indigo-700 dark:text-indigo-300 shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                8-Row Detail
-              </button>
-              <button
-                id="master-mode-btn-compact"
-                type="button"
-                onClick={() => setViewMode('compact')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  viewMode === 'compact'
-                    ? 'bg-white dark:bg-slate-950 text-indigo-700 dark:text-indigo-300 shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                Compact
-              </button>
-            </div>
-
+          {/* Right: Primary Actions */}
+          <div className="flex items-center gap-2.5 ml-auto shrink-0">
             {/* + Add Employee button */}
             {canAddEmployee && (
               <button
                 type="button"
                 onClick={() => openModal('addEmployeeModal')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-2xs transition cursor-pointer"
+                style={{
+                  backgroundColor: '#DC2626',
+                  color: '#FFFFFF',
+                  height: '34px'
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold hover:opacity-95 shadow-2xs transition cursor-pointer whitespace-nowrap"
                 title="Add New Employee to Roster"
               >
                 <i className="fa-solid fa-user-plus text-[10px]"></i>
                 <span>Add Employee</span>
               </button>
             )}
-
-            {/* Export Excel button */}
-            <button
-              type="button"
-              onClick={handleExport}
-              disabled={exporting}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-2xs transition cursor-pointer disabled:opacity-60"
-              title="Export Master Biometric Table to Excel"
-            >
-              <i className={`fa-solid ${exporting ? 'fa-spinner fa-spin' : 'fa-file-excel'} text-xs`}></i>
-              <span>{exporting ? 'Exporting…' : 'Export Excel'}</span>
-            </button>
           </div>
         </div>
 
@@ -450,24 +363,22 @@ export default function EmployeeMasterTab() {
                     const thBg = isToday
                       ? 'bg-indigo-100 dark:bg-indigo-950/60 ring-1 ring-indigo-500/40'
                       : isSun
-                      ? 'bg-rose-50/70 dark:bg-rose-950/30'
-                      : '';
+                        ? 'bg-rose-50/70 dark:bg-rose-950/30'
+                        : '';
                     return (
                       <th
                         key={d}
                         className={`mb-th-sticky py-1.5 px-1 text-center min-w-[58px] ${thBg}`}
                       >
                         <div
-                          className={`font-bold text-[11px] ${
-                            isToday ? 'text-indigo-700 dark:text-indigo-300 font-extrabold' : ''
-                          }`}
+                          className={`font-bold text-[11px] ${isToday ? 'text-indigo-700 dark:text-indigo-300 font-extrabold' : ''
+                            }`}
                         >
                           {d}
                         </div>
                         <div
-                          className={`text-[9px] font-semibold uppercase ${
-                            isSun ? 'text-rose-500 font-bold' : 'text-slate-400'
-                          }`}
+                          className={`text-[9px] font-semibold uppercase ${isSun ? 'text-rose-500 font-bold' : 'text-slate-400'
+                            }`}
                         >
                           {dow}
                         </div>
@@ -743,18 +654,30 @@ export default function EmployeeMasterTab() {
                                 </span>
                               </div>
 
-                              {/* Master Fields Row 2: Shift Timing & Source */}
+                              {/* Master Fields Row 2: Shift Timing, Duration & Dynamic Shift Status */}
                               <div className="flex items-center gap-1.5 flex-wrap mt-1">
                                 <span
                                   className="inline-flex items-center px-2 py-0.5 rounded font-mono text-[9.5px] font-semibold bg-amber-50/90 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500/25"
-                                  title={`Assigned Shift Timing: ${emp.shift || 'Standard'}`}
+                                  title={`Assigned Shift: ${emp.shift || '09:30 - 18:30'} (9.0h Required Duration)`}
                                 >
                                   <i className="fa-solid fa-clock text-[8.5px] mr-1 text-amber-600 dark:text-amber-400"></i>
                                   Shift:{' '}
                                   <span className="ml-0.5 font-medium uppercase tracking-tight">
-                                    {emp.shift || '10 TO 8'}
+                                    {emp.shift || '09:30 - 18:30'}
                                   </span>
+                                  <span className="ml-1 text-[8.5px] text-amber-600 dark:text-amber-400 font-bold">&bull; 9h</span>
                                 </span>
+
+                                <span
+                                  className={`inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[8.5px] font-bold ${emp.isDynamicShift
+                                    ? 'bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-300 ring-1 ring-purple-500/30'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                                    }`}
+                                  title={emp.isDynamicShift ? 'Assigned to individual dynamic shift' : 'Follows organization default shift policy'}
+                                >
+                                  {emp.isDynamicShift ? 'Dynamic: YES' : 'Dynamic: NO (Default)'}
+                                </span>
+
                                 {emp.source && (
                                   <span
                                     className="inline-flex items-center px-1.5 py-0.5 rounded text-[8.5px] font-medium bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-400"
@@ -796,9 +719,8 @@ export default function EmployeeMasterTab() {
 
                           {/* Metric Column */}
                           <td
-                            className={`mb-freeze-metric py-1 px-2 text-center align-middle whitespace-nowrap ${rowBg} ${
-                              isLast ? 'mb-row-group-end' : ''
-                            }`}
+                            className={`mb-freeze-metric py-1 px-2 text-center align-middle whitespace-nowrap ${rowBg} ${isLast ? 'mb-row-group-end' : ''
+                              }`}
                             style={{ left: 320, minWidth: 115, width: 115, maxWidth: 115 }}
                           >
                             <span
@@ -816,8 +738,8 @@ export default function EmployeeMasterTab() {
                             const dayBg = isToday
                               ? 'bg-indigo-50/50 dark:bg-indigo-950/20'
                               : isSun
-                              ? 'bg-slate-50/60 dark:bg-white/[0.01]'
-                              : '';
+                                ? 'bg-slate-50/60 dark:bg-white/[0.01]'
+                                : '';
                             const p = punches[d] || {};
                             const val = p[m.key] || '';
 
@@ -873,9 +795,8 @@ export default function EmployeeMasterTab() {
                             return (
                               <td
                                 key={d}
-                                className={`py-1 px-1 text-center font-mono text-[10px] align-middle ${dayBg} ${
-                                  isLast ? 'mb-row-group-end' : ''
-                                }`}
+                                className={`py-1 px-1 text-center font-mono text-[10px] align-middle ${dayBg} ${isLast ? 'mb-row-group-end' : ''
+                                  }`}
                               >
                                 {content}
                               </td>
@@ -996,10 +917,13 @@ export default function EmployeeMasterTab() {
                             </span>
                             <span
                               className="px-1.5 py-0.2 rounded font-medium bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500/20"
-                              title="Shift"
+                              title={`Shift: ${emp.shift || '09:30 - 18:30'} (${emp.isDynamicShift ? 'Dynamic' : 'Default'})`}
                             >
                               <i className="fa-solid fa-clock text-[7.5px] mr-0.5"></i>
-                              {emp.shift || '10 TO 8'}
+                              {emp.shift || '09:30 - 18:30'}
+                              {emp.isDynamicShift && (
+                                <span className="ml-1 text-[7px] font-bold text-purple-600 dark:text-purple-400 uppercase">Dyn</span>
+                              )}
                             </span>
                             {emp.phone && (
                               <span className="text-slate-500 dark:text-slate-400 font-semibold">
@@ -1018,8 +942,8 @@ export default function EmployeeMasterTab() {
                           const dayBg = isToday
                             ? 'bg-indigo-50/60 dark:bg-indigo-950/30'
                             : isSun
-                            ? 'bg-slate-50/70 dark:bg-white/[0.01]'
-                            : '';
+                              ? 'bg-slate-50/70 dark:bg-white/[0.01]'
+                              : '';
                           const p = punches[d] || {};
                           const st = p.status || '-';
                           const sUpper = String(st).toUpperCase();
@@ -1039,9 +963,8 @@ export default function EmployeeMasterTab() {
                             pillCls = 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 font-semibold';
                           }
 
-                          const tipTitle = `Day ${d}: ${st}${p.inTime ? ` | In: ${p.inTime}` : ''}${
-                            p.outTime ? ` | Out: ${p.outTime}` : ''
-                          }${p.duration ? ` | Dur: ${p.duration}` : ''}`;
+                          const tipTitle = `Day ${d}: ${st}${p.inTime ? ` | In: ${p.inTime}` : ''}${p.outTime ? ` | Out: ${p.outTime}` : ''
+                            }${p.duration ? ` | Dur: ${p.duration}` : ''}`;
 
                           return (
                             <td

@@ -34,14 +34,17 @@ function computeEmpKeyServer(emp) {
   return 'name_' + String(emp.name || '').trim().toLowerCase();
 }
 
-function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], lockRows = [] }) {
+function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], lockRows = [], shiftRows = [], empShiftRows = [], shiftScheduleRows = [], holidayRows = [], exceptionRows = [] }) {
   const store = {};
   DEFAULT_ORG_KEYS.forEach(k => {
     store[k] = {
       label: getOrgLabel(k),
       departments: [],
       locations: null,
-      companyProfile: {}
+      companyProfile: {},
+      shifts: [],
+      holidays: [],
+      exceptions: []
     };
   });
 
@@ -52,12 +55,36 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
         label: row.label || getOrgLabel(key),
         departments: [],
         locations: null,
-        companyProfile: {}
+        companyProfile: {},
+        shifts: []
       };
     }
     store[key].label = row.label || store[key].label;
     store[key].locations = row.locations || null;
     store[key].companyProfile = row.company_profile || {};
+  }
+
+  // Populate shifts per organization
+  for (const s of shiftRows || []) {
+    const sOrg = s.org_key;
+    if (store[sOrg]) {
+      if (!Array.isArray(store[sOrg].shifts)) store[sOrg].shifts = [];
+      store[sOrg].shifts.push(s);
+    }
+  }
+
+  // Populate holidays and exceptions per organization
+  for (const h of holidayRows || []) {
+    if (store[h.org_key]) {
+      if (!Array.isArray(store[h.org_key].holidays)) store[h.org_key].holidays = [];
+      store[h.org_key].holidays.push(h);
+    }
+  }
+  for (const ex of exceptionRows || []) {
+    if (store[ex.org_key]) {
+      if (!Array.isArray(store[ex.org_key].exceptions)) store[ex.org_key].exceptions = [];
+      store[ex.org_key].exceptions.push(ex);
+    }
   }
 
   // Group monthly attendance by orgKey + empKey
@@ -66,6 +93,27 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
     const k = `${att.org_key}::${att.emp_key}`;
     if (!attMap.has(k)) attMap.set(k, []);
     attMap.get(k).push(att);
+  }
+
+  // Group multi-shift assignments by orgKey + empKey
+  const empShiftsMap = new Map();
+  for (const es of empShiftRows || []) {
+    const k = `${es.org_key}::${es.emp_key}`;
+    if (!empShiftsMap.has(k)) empShiftsMap.set(k, []);
+    empShiftsMap.get(k).push({
+      shiftId: es.shift_id,
+      slotOrder: Number(es.slot_order || 1),
+      isPrimary: Boolean(es.is_primary),
+      applicableDays: Array.isArray(es.applicable_days) ? es.applicable_days : [0, 1, 2, 3, 4, 5, 6]
+    });
+  }
+
+  // Group date-specific shift schedules by orgKey + empKey
+  const empSchedMap = new Map();
+  for (const sc of shiftScheduleRows || []) {
+    const k = `${sc.org_key}::${sc.emp_key}`;
+    if (!empSchedMap.has(k)) empSchedMap.set(k, {});
+    empSchedMap.get(k)[sc.schedule_date] = sc.shift_id;
   }
 
   // Group departments per org
@@ -106,6 +154,8 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
     }
 
     const extra = emp.extra_meta || {};
+    const assignedShifts = empShiftsMap.get(`${orgKey}::${emp.emp_key}`) || [];
+    const shiftSchedules = empSchedMap.get(`${orgKey}::${emp.emp_key}`) || {};
     const empObj = {
       empKey: emp.emp_key || '',
       id: emp.emp_key || '',
@@ -120,6 +170,17 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
       dob: emp.dob || '',
       dobMonth: emp.dob_month || '',
       shift: emp.shift || '',
+      isDynamicShift: Boolean(emp.is_dynamic_shift),
+      assignedShiftId: emp.assigned_shift_id || 'shift_general',
+      assignedShifts: assignedShifts.length > 0
+        ? assignedShifts
+        : [{
+            shiftId: emp.assigned_shift_id || 'shift_general',
+            slotOrder: 1,
+            isPrimary: true,
+            applicableDays: [0, 1, 2, 3, 4, 5, 6]
+          }],
+      shiftSchedules,
       source: emp.source || '',
       emePerson: emp.eme_person || '',
       emeContact: emp.eme_contact || '',
@@ -236,6 +297,8 @@ async function persistOrgMonthBatchPostgres({
         dob: String(emp.dob || ''),
         dob_month: String(emp.dobMonth || ''),
         shift: String(emp.shift || ''),
+        is_dynamic_shift: Boolean(emp.isDynamicShift),
+        assigned_shift_id: String(emp.assignedShiftId || 'shift_general'),
         source: String(emp.source || fileName || ''),
         eme_person: String(emp.emePerson || ''),
         eme_contact: String(emp.emeContact || ''),
@@ -366,9 +429,11 @@ async function persistOrgMonthBatchPostgres({
         `INSERT INTO org_employees (
            org_key, emp_key, sl, punc, name, dept_id, dept_name, badge_color,
            desig, loc, phone, email, doj, dob, dob_month, shift, source,
-           eme_person, eme_contact, salary, new_joiner, master_overrides, extra_meta, updated_at
+           eme_person, eme_contact, salary, new_joiner,
+           is_dynamic_shift, assigned_shift_id,
+           master_overrides, extra_meta, updated_at
          ) VALUES (
-           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22::jsonb, $23::jsonb, $24
+           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24::jsonb, $25::jsonb, $26
          ) ON CONFLICT (org_key, emp_key) DO UPDATE SET
            sl = EXCLUDED.sl,
            punc = EXCLUDED.punc,
@@ -389,6 +454,8 @@ async function persistOrgMonthBatchPostgres({
            eme_contact = EXCLUDED.eme_contact,
            salary = EXCLUDED.salary,
            new_joiner = EXCLUDED.new_joiner,
+           is_dynamic_shift = COALESCE(EXCLUDED.is_dynamic_shift, org_employees.is_dynamic_shift),
+           assigned_shift_id = COALESCE(EXCLUDED.assigned_shift_id, org_employees.assigned_shift_id),
            master_overrides = CASE WHEN EXCLUDED.master_overrides = '{}'::jsonb THEN org_employees.master_overrides ELSE EXCLUDED.master_overrides END,
            extra_meta = CASE WHEN EXCLUDED.extra_meta = '{}'::jsonb THEN org_employees.extra_meta ELSE EXCLUDED.extra_meta END,
            updated_at = EXCLUDED.updated_at`,
@@ -396,6 +463,7 @@ async function persistOrgMonthBatchPostgres({
           emp.org_key, emp.emp_key, emp.sl, emp.punc, emp.name, emp.dept_id, emp.dept_name, emp.badge_color,
           emp.desig, emp.loc, emp.phone, emp.email, emp.doj, emp.dob, emp.dob_month, emp.shift, emp.source,
           emp.eme_person, emp.eme_contact, emp.salary, emp.new_joiner,
+          emp.is_dynamic_shift, emp.assigned_shift_id,
           JSON.stringify(emp.master_overrides || {}), JSON.stringify(emp.extra_meta || {}), emp.updated_at
         ]
       );
@@ -541,6 +609,8 @@ async function persistOrgMonthBatchSupabase({
         dob: String(emp.dob || ''),
         dob_month: String(emp.dobMonth || ''),
         shift: String(emp.shift || ''),
+        is_dynamic_shift: Boolean(emp.isDynamicShift),
+        assigned_shift_id: String(emp.assignedShiftId || 'shift_general'),
         source: String(emp.source || fileName || ''),
         eme_person: String(emp.emePerson || ''),
         eme_contact: String(emp.emeContact || ''),

@@ -44,34 +44,54 @@ export default function MobileLoginModal() {
   return (
     <div
       id="modal-mobile-login"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4"
+      style={{ zIndex: 9999 }}
+      className="fixed inset-0 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4"
     >
-      <div className="relative w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 pb-3">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-xs">
+      <div
+        style={{
+          backgroundColor: '#FFFFFF',
+          border: '1.5px solid #FECACA',
+          borderTop: '4px solid #DC2626'
+        }}
+        className="relative w-full max-w-sm rounded-3xl shadow-2xl p-6 space-y-4"
+      >
+        <div className="flex items-center justify-between border-b border-red-100 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div
+              style={{
+                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                color: '#FFFFFF'
+              }}
+              className="w-8 h-8 rounded-xl flex items-center justify-center text-xs shadow-sm"
+            >
               <i className="fa-solid fa-users"></i>
             </div>
-            <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+            <h3 className="text-sm font-extrabold text-slate-900">
               Switch Staff Account
             </h3>
           </div>
           <button
             type="button"
             onClick={closeModal}
-            className="w-7 h-7 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-center text-slate-400"
+            style={{
+              backgroundColor: '#FEF2F2',
+              color: '#DC2626',
+              border: '1px solid #FECACA'
+            }}
+            className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer hover:opacity-80"
+            title="Close"
           >
-            ✕
+            <i className="fa-solid fa-xmark text-sm"></i>
           </button>
         </div>
 
         <div className="space-y-3 text-xs">
           <div>
-            <label className="text-slate-600 dark:text-slate-400 font-semibold block mb-1">Select Employee Account</label>
+            <label className="text-slate-700 font-bold block mb-1.5">Select Employee Account</label>
             <select
               value={selectedPunch}
               onChange={(e) => setSelectedPunch(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-slate-900 dark:text-white"
+              className="w-full bg-slate-50 border border-red-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/30"
             >
               <option value="">-- Choose Staff Account --</option>
               {allRosterEmployees.slice(0, 100).map((e, idx) => (
@@ -83,18 +103,28 @@ export default function MobileLoginModal() {
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
+        <div className="flex justify-end gap-2.5 pt-3 border-t border-red-100">
           <button
             type="button"
             onClick={closeModal}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400"
+            style={{
+              backgroundColor: '#FFFFFF',
+              color: '#475569',
+              border: '1px solid #CBD5E1'
+            }}
+            className="px-4 py-2 rounded-xl text-xs font-bold hover:bg-slate-50 cursor-pointer transition"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleSwitch}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs"
+            style={{
+              background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+              color: '#FFFFFF',
+              boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+            }}
+            className="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer hover:opacity-95 transition"
           >
             Switch Account
           </button>

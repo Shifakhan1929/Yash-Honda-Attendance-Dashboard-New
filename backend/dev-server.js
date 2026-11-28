@@ -37,14 +37,26 @@ const routes = {
   '/api/ingest': require('./api/ingest'),
   '/api/cron/lock-periods': require('./api/cron/lock-periods'),
   '/api/users/reset-password': require('./api/users/reset-password'),
+  '/api/users/groups': require('./api/users/groups'),
+  '/api/super-admin': require('./api/super-admin/index'),
   '/api/auth/login': require('./api/auth/login'),
   '/api/auth/change-password': require('./api/auth/change-password'),
   '/api/biometrics/import-dat': require('./api/biometrics/import-dat'),
   '/api/biometrics/devices': require('./api/biometrics/devices'),
   '/api/biometrics/devices/heartbeat': require('./api/biometrics/devices').heartbeatHandler,
   '/api/employees': require('./api/employees'),
+  '/api/branches': require('./api/branches'),
+  '/api/holidays': require('./api/holidays'),
+  '/api/shifts': require('./api/shifts'),
+  '/api/leaves': require('./api/leaves'),
+  '/api/leaves/action': require('./api/leaves'),
+  '/api/regularizations': require('./api/regularizations'),
+  '/api/regularizations/action': require('./api/regularizations'),
+  '/api/shifts/assign': require('./api/shifts'),
+  '/api/shifts/schedule': require('./api/shifts'),
   '/api/rules': require('./api/rules'),
   '/api/biometrics/reconcile': require('./api/biometrics/reconcile'),
+  '/api/biometrics/notes': require('./api/biometrics/notes'),
   '/api/biometrics/simulate-punch': require('./api/biometrics/simulate-punch'),
   '/api/biometrics/push': require('./api/biometrics/push'),
   '/iclock/cdata': require('./api/biometrics/push'),
@@ -98,11 +110,17 @@ const server = http.createServer(async (req, res) => {
     try {
       await handler(req, res);
     } catch (err) {
-      console.error(`[backend-dev-server] Handler error on ${pathname}:`, err);
+      console.error(`[backend-dev-server] Unhandled error on ${pathname}:`, err);
       if (!res.headersSent) {
-        res.statusCode = 500;
-        res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify({ ok: false, error: err.message }));
+        res.statusCode = err.statusCode || 500;
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.end(JSON.stringify({
+          ok: false,
+          success: false,
+          code: err.code || 'INTERNAL_SERVER_ERROR',
+          error: 'An unexpected server error occurred. Please try again.',
+          message: 'An unexpected server error occurred. Please try again.'
+        }));
       }
     }
   } else {

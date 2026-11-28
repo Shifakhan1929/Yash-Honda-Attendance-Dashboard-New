@@ -13,7 +13,8 @@ const REAL_LOCATIONS = [
   'Saswad',
   'Urlikanchan',
   'BT Gowde',
-  'Sasangenagar'
+  'Sasangenagar',
+  'Hairport'
 ];
 
 // 1. Verify constants.js
@@ -22,7 +23,7 @@ const constantsContent = fs.readFileSync(path.resolve('frontend/src/utils/consta
 REAL_LOCATIONS.forEach(loc => {
   assert(constantsContent.includes(`'${loc}'`), `constants.js must contain '${loc}'`);
 });
-console.log('✔ PASS: constants.js exports all 8 real locations.\n');
+console.log('✔ PASS: constants.js exports all 9 real locations.\n');
 
 // 2. Verify AddEmployeeModal.jsx
 console.log('Test 2: Location options in AddEmployeeModal.jsx...');
@@ -32,7 +33,7 @@ REAL_LOCATIONS.forEach(loc => {
 });
 assert(!addEmpContent.includes('value="Pune Main"'), 'Should not have legacy "Pune Main" option');
 assert(!addEmpContent.includes('value="Service Workshop"'), 'Should not have legacy "Service Workshop" option');
-console.log('✔ PASS: AddEmployeeModal.jsx uses only the 8 real locations.\n');
+console.log('✔ PASS: AddEmployeeModal.jsx uses all 9 real locations.\n');
 
 // 3. Verify StaffOverrideEditModal.jsx
 console.log('Test 3: Location options in StaffOverrideEditModal.jsx...');
@@ -42,7 +43,7 @@ REAL_LOCATIONS.forEach(loc => {
 });
 assert(!staffOverrideContent.includes('value="Pune Main"'), 'Should not have legacy "Pune Main" option');
 assert(!staffOverrideContent.includes('value="Sangvi"'), 'Should not have legacy "Sangvi" option');
-console.log('✔ PASS: StaffOverrideEditModal.jsx uses only the 8 real locations.\n');
+console.log('✔ PASS: StaffOverrideEditModal.jsx uses all 9 real locations.\n');
 
 // 4. Verify DeviceStatusTab.jsx
 console.log('Test 4: Location options in DeviceStatusTab.jsx...');
@@ -50,7 +51,7 @@ const deviceStatusContent = fs.readFileSync(path.resolve('frontend/src/component
 REAL_LOCATIONS.forEach(loc => {
   assert(deviceStatusContent.includes(`value="${loc}"`), `DeviceStatusTab.jsx must have option for "${loc}"`);
 });
-console.log('✔ PASS: DeviceStatusTab.jsx uses only the 8 real locations in Add/Edit dropdowns.\n');
+console.log('✔ PASS: DeviceStatusTab.jsx uses all 9 real locations in Add/Edit dropdowns.\n');
 
 // 5. Verify AccessTab.jsx
 console.log('Test 5: Location options in AccessTab.jsx...');
@@ -58,7 +59,7 @@ const accessTabContent = fs.readFileSync(path.resolve('frontend/src/components/a
 REAL_LOCATIONS.forEach(loc => {
   assert(accessTabContent.includes(`'${loc}'`), `AccessTab.jsx must include '${loc}' in locationOptions`);
 });
-console.log('✔ PASS: AccessTab.jsx manager scoping includes all 8 real locations.\n');
+console.log('✔ PASS: AccessTab.jsx manager scoping includes all 9 real locations.\n');
 
 // 6. Verify ProfileTab.jsx
 console.log('Test 6: Operating facilities in ProfileTab.jsx...');
@@ -66,7 +67,7 @@ const profileTabContent = fs.readFileSync(path.resolve('frontend/src/components/
 REAL_LOCATIONS.forEach(loc => {
   assert(profileTabContent.includes(loc), `ProfileTab.jsx must feature facility "${loc}"`);
 });
-console.log('✔ PASS: ProfileTab.jsx features all 8 real dealership facilities.\n');
+console.log('✔ PASS: ProfileTab.jsx features all 9 real dealership facilities.\n');
 
 // 7. Verify ExecutiveMusterPage.jsx
 console.log('Test 7: Location labels & badges in ExecutiveMusterPage.jsx...');
@@ -74,8 +75,8 @@ const execMusterContent = fs.readFileSync(path.resolve('frontend/src/pages/Execu
 REAL_LOCATIONS.forEach(loc => {
   assert(execMusterContent.includes(`'${loc}': '${loc}'`), `ExecutiveMusterPage.jsx must map '${loc}'`);
 });
-console.log('✔ PASS: ExecutiveMusterPage.jsx maps all 8 real locations.\n');
+console.log('✔ PASS: ExecutiveMusterPage.jsx maps all 9 real locations.\n');
 
 console.log('====================================================');
-console.log('ALL 8 REAL LOCATIONS VERIFIED WITH 100% SUCCESS');
+console.log('ALL 9 REAL LOCATIONS VERIFIED WITH 100% SUCCESS');
 console.log('====================================================');

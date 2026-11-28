@@ -688,54 +688,41 @@ export default function IngestionTab() {
   };
 
   return (
-    <div id="admin-pane-ingest" className="flex-1 flex-col overflow-y-auto custom-scrollbar relative">
+    <div id="admin-pane-ingest" style={{ backgroundColor: '#FFFBFB' }} className="flex-1 flex-col overflow-y-auto custom-scrollbar relative">
       <div id="module-ingestion" className="flex-1 flex-col overflow-visible relative">
-        <div className="max-w-5xl w-full mx-auto px-6 py-10">
+        <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
           {/* Header Banner */}
-          <div className="mb-8">
-            <span className="inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-[10px] uppercase tracking-[0.22em] font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 ring-1 ring-emerald-500/15 mb-4">
-              <i className="fa-solid fa-file-import"></i> Data Ingestion
-            </span>
-            <h2 className="font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Import a muster into <span id="ing-org-title" className="text-emerald-600">{orgLabel}</span>
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1.5px solid #FECACA',
+              borderTop: '4px solid #DC2626',
+              boxShadow: '0 10px 28px -12px rgba(220, 38, 38, 0.14)'
+            }}
+            className="rounded-2xl p-5 sm:p-6"
+          >
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+              Import a muster into <span id="ing-org-title" className="text-red-600">{orgLabel}</span>
             </h2>
-            <p className="text-[14px] text-slate-500 dark:text-slate-400 mt-2 leading-relaxed max-w-2xl">
+            <p className="text-[13.5px] text-slate-600 mt-1.5 leading-relaxed max-w-2xl">
               Upload Excel (.xlsx/.xls), CSV, PDF or any tabular roster. Columns are auto-detected and mapped, duplicates are skipped by Punch / Employee ID, and the dashboards rebuild from the new data.
             </p>
           </div>
 
-          {/* Step 1: Choose organization */}
-          <section className="rounded-2xl bg-white dark:bg-honda-cardDark ring-1 ring-slate-200/80 dark:ring-white/10 p-5 mb-5 shadow-soft">
-            <div className="flex items-center gap-2 mb-3">
-              <span className="w-6 h-6 rounded-full bg-rose-500 text-white text-xs font-bold flex items-center justify-center">
+          {/* Step 1: Upload file */}
+          <section
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1.5px solid #FECACA',
+              boxShadow: '0 8px 24px -12px rgba(220, 38, 38, 0.1)'
+            }}
+            className="rounded-2xl p-5 sm:p-6"
+          >
+            <div className="flex items-center gap-2.5 mb-4">
+              <span className="w-7 h-7 rounded-full bg-red-600 text-white text-xs font-extrabold flex items-center justify-center shadow-sm shadow-red-600/25">
                 1
               </span>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Choose organization</h3>
-            </div>
-            <label className="text-[11px] text-slate-500 font-semibold uppercase tracking-wide block mb-1.5">
-              This data belongs to
-            </label>
-            <select
-              id="ing-org-select"
-              value={currentOrgKey}
-              onChange={(e) => switchOrg(e.target.value)}
-              className="w-full sm:w-72 appearance-none bg-slate-50 dark:bg-black/20 ring-1 ring-slate-200/80 dark:ring-white/10 rounded-lg px-3.5 py-2.5 text-sm font-bold text-slate-800 dark:text-slate-100 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-            >
-              {ORG_OPTIONS.map(o => (
-                <option key={o.key} value={o.key}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </section>
-
-          {/* Step 2: Upload file */}
-          <section className="rounded-2xl bg-white dark:bg-honda-cardDark ring-1 ring-slate-200/80 dark:ring-white/10 p-5 mb-5 shadow-soft">
-            <div className="flex items-center gap-2 mb-3">
-              <span className="w-6 h-6 rounded-full bg-rose-500 text-white text-xs font-bold flex items-center justify-center">
-                2
-              </span>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Upload file</h3>
+              <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">Upload file</h3>
             </div>
 
             {/* Dropzone */}
@@ -756,16 +743,18 @@ export default function IngestionTab() {
               }}
               className={`border-2 border-dashed rounded-2xl px-6 py-10 text-center cursor-pointer transition-all ${
                 isDragOver
-                  ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30'
-                  : 'border-slate-300 dark:border-white/15 hover:border-emerald-500/60 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20'
+                  ? 'border-red-600 bg-red-50'
+                  : 'border-red-200 bg-red-50/25 hover:border-red-500 hover:bg-red-50/60'
               }`}
             >
-              <i className="fa-solid fa-cloud-arrow-up text-3xl text-emerald-500 mb-3"></i>
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+              <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shadow-2xs">
+                <i className="fa-solid fa-cloud-arrow-up text-xl"></i>
+              </div>
+              <p className="text-sm font-bold text-slate-800">
                 Click to browse or drag a file here
               </p>
-              <p className="text-[12px] text-slate-400 mt-1">
-                .xlsx &middot; .xls &middot; .csv &middot; <strong className="text-emerald-600 dark:text-emerald-400 font-bold">.pdf</strong> &middot; <strong className="text-indigo-600 dark:text-indigo-400 font-bold">.dat</strong>
+              <p className="text-[12px] text-slate-500 mt-1">
+                .xlsx &middot; .xls &middot; .csv &middot; <strong className="text-red-600 font-bold">.pdf</strong> &middot; <strong className="text-red-700 font-bold">.dat</strong>
               </p>
               <input
                 type="file"
@@ -813,16 +802,16 @@ export default function IngestionTab() {
             )}
 
             {/* Biometric Terminal & PostgreSQL Punch Engine Card */}
-            <div className="mt-4 p-4 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-800/40 flex items-center justify-between flex-wrap gap-3">
+            <div className="mt-4 p-4 rounded-xl bg-red-50/60 border border-red-200 flex items-center justify-between flex-wrap gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-sm shadow-xs">
+                <div className="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center text-sm shadow-sm shadow-red-600/25">
                   <i className="fa-solid fa-fingerprint"></i>
                 </div>
                 <div>
-                  <strong className="text-xs font-bold text-slate-900 dark:text-white block">
+                  <strong className="text-xs font-extrabold text-slate-900 block">
                     PostgreSQL Biometric Punch Engine
                   </strong>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-[11px] text-slate-600">
                     Import hardware attendance ledger (.dat/.txt) and run reconciliation
                   </span>
                 </div>
@@ -839,7 +828,12 @@ export default function IngestionTab() {
                   type="button"
                   onClick={() => datFileInputRef.current?.click()}
                   disabled={datUploading}
-                  className="px-3 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-800 hover:bg-indigo-50 text-indigo-700 dark:text-indigo-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    color: '#B91C1C',
+                    border: '1px solid #FECACA'
+                  }}
+                  className="px-3.5 py-2 rounded-xl hover:bg-red-50 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
                   title="Upload eSSL / BioMax raw .dat attendance ledger"
                 >
                   <i className={`fa-solid ${datUploading ? 'fa-spinner fa-spin' : 'fa-upload'} text-xs`}></i>
@@ -849,7 +843,12 @@ export default function IngestionTab() {
                   type="button"
                   onClick={handleReconcile}
                   disabled={reconciling}
-                  className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  style={{
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+                  }}
+                  className="px-4 py-2 rounded-xl disabled:opacity-60 text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer hover:opacity-95"
                   title="Reconcile unmapped & pending punches into monthly muster"
                 >
                   <i className={`fa-solid ${reconciling ? 'fa-spinner fa-spin' : 'fa-arrows-rotate'} text-xs`}></i>
@@ -860,12 +859,12 @@ export default function IngestionTab() {
 
             {/* Reconciliation Feedback Details */}
             {reconcileResult && (
-              <div className="mt-3 p-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-100 dark:border-white/10 text-xs font-mono space-y-1">
-                <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 font-bold">
+              <div className="mt-3 p-3.5 rounded-xl bg-white border border-red-200 text-xs font-mono space-y-1">
+                <div className="flex items-center justify-between text-emerald-700 font-bold">
                   <span>Reconciliation Status: SUCCESS</span>
-                  <span className="text-[10px] text-slate-400 font-normal">Org: {reconcileResult.orgKey || currentOrgKey}</span>
+                  <span className="text-[10px] text-slate-500 font-normal">Org: {reconcileResult.orgKey || currentOrgKey}</span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-1 text-slate-600 dark:text-slate-300">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-1 text-slate-700">
                   <div>Punches: <strong>{reconcileResult.reconciledPunches || 0}</strong></div>
                   <div>Employees: <strong>{reconcileResult.employeesUpdated || 0}</strong></div>
                   <div>Days Locked: <strong>{reconcileResult.lockedDaysSkipped || 0}</strong></div>
@@ -875,16 +874,16 @@ export default function IngestionTab() {
             )}
 
             {/* Standard Sample Muster Download Card */}
-            <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between flex-wrap gap-2.5">
+            <div className="mt-4 pt-4 border-t border-red-100 flex items-center justify-between flex-wrap gap-2.5">
               <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center text-sm">
+                <span className="w-9 h-9 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center text-sm">
                   <i className="fa-solid fa-file-excel"></i>
                 </span>
                 <div>
-                  <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <p className="text-xs font-extrabold text-slate-900">
                     Standard Muster Spreadsheet Template
                   </p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-500">
                     Pre-formatted with Punch No, Employee Name, Dept, Branch, and 31 Days
                   </p>
                 </div>
@@ -900,7 +899,12 @@ export default function IngestionTab() {
                     toast('Download failed: ' + err.message, 'error');
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition-all duration-300 cursor-pointer"
+                style={{
+                  background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                  color: '#FFFFFF',
+                  boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer hover:opacity-95"
               >
                 <i className="fa-solid fa-download text-[11px]"></i>
                 <span>Download Sample (.xlsx)</span>
@@ -908,15 +912,23 @@ export default function IngestionTab() {
             </div>
           </section>
 
-          {/* Step 3: Mapping + mode + preview */}
+          {/* Step 2: Mapping + mode + preview */}
           {rawAoa.length > 0 && (
-            <section id="ing-review" className="rounded-2xl bg-white dark:bg-honda-cardDark ring-1 ring-slate-200/80 dark:ring-white/10 p-5 mb-5 shadow-soft">
-              <div className="flex items-center gap-2 mb-4">
-                <span className="w-6 h-6 rounded-full bg-rose-500 text-white text-xs font-bold flex items-center justify-center">
-                  3
+            <section
+              id="ing-review"
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1.5px solid #FECACA',
+                boxShadow: '0 8px 24px -12px rgba(220, 38, 38, 0.1)'
+              }}
+              className="rounded-2xl p-5 sm:p-6"
+            >
+              <div className="flex items-center gap-2.5 mb-4">
+                <span className="w-7 h-7 rounded-full bg-red-600 text-white text-xs font-extrabold flex items-center justify-center shadow-sm shadow-red-600/25">
+                  2
                 </span>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Review mapping &amp; preview</h3>
-                <span id="ing-skip-count" className="ml-auto text-[11px] font-mono text-slate-400">
+                <h3 className="text-sm font-extrabold text-slate-900">Review mapping &amp; preview</h3>
+                <span id="ing-skip-count" className="ml-auto text-[11px] font-mono font-bold text-red-700 bg-red-50 border border-red-200 px-2.5 py-0.5 rounded-full">
                   {previewRecords.length} records parsed
                 </span>
               </div>
@@ -1149,10 +1161,10 @@ export default function IngestionTab() {
               </div>
 
               {/* Preview table */}
-              <div className="overflow-x-auto rounded-xl ring-1 ring-slate-200 dark:ring-white/10 max-h-[360px] overflow-y-auto custom-scrollbar">
+              <div className="overflow-x-auto rounded-xl border border-red-200 max-h-[360px] overflow-y-auto custom-scrollbar">
                 <table className="w-full text-left border-collapse text-[12px]" id="ing-preview-table">
-                  <thead className="bg-slate-50 dark:bg-black/30 sticky top-0 z-10">
-                    <tr className="text-[10px] uppercase tracking-wide text-slate-500">
+                  <thead className="bg-red-50 border-b border-red-200 sticky top-0 z-10">
+                    <tr className="text-[10px] uppercase tracking-wide text-red-800">
                       <th className="px-3 py-2 text-left">Name</th>
                       <th className="px-2 py-2 text-left">Punch/ID</th>
                       <th className="px-2 py-2 text-left">Dept</th>
@@ -1215,12 +1227,17 @@ export default function IngestionTab() {
               </p>
 
               {/* Commit actions */}
-              <div className="flex flex-wrap items-center gap-3 mt-5 pt-4 border-t border-slate-100 dark:border-white/[0.06]">
+              <div className="flex flex-wrap items-center gap-3 mt-5 pt-4 border-t border-red-100">
                 <button
                   type="button"
                   onClick={handleCommitIngest}
                   disabled={committing}
-                  className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 active:scale-[0.98] text-white text-sm font-bold px-5 py-2.5 rounded-full transition-all duration-300 shadow-soft cursor-pointer"
+                  style={{
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+                  }}
+                  className="inline-flex items-center gap-2 disabled:opacity-60 active:scale-[0.98] text-sm font-extrabold px-5 py-2.5 rounded-xl transition-all duration-200 cursor-pointer hover:opacity-95"
                 >
                   <i className={`fa-solid ${committing ? 'fa-spinner fa-spin' : 'fa-database'}`}></i>
                   <span>{committing ? 'Importing…' : 'Import into dashboard'}</span>
@@ -1233,7 +1250,12 @@ export default function IngestionTab() {
                     setRawAoa([]);
                     setPdfText('');
                   }}
-                  className="inline-flex items-center gap-2 text-slate-500 hover:text-slate-800 dark:hover:text-white text-sm font-semibold px-4 py-2.5 rounded-full transition cursor-pointer"
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    color: '#B91C1C',
+                    border: '1px solid #FECACA'
+                  }}
+                  className="inline-flex items-center gap-2 hover:bg-red-50 text-sm font-bold px-4 py-2.5 rounded-xl transition cursor-pointer"
                 >
                   <i className="fa-solid fa-rotate-left"></i> Discard
                 </button>
@@ -1241,24 +1263,45 @@ export default function IngestionTab() {
             </section>
           )}
 
-          {/* Step 4: Backup & transfer */}
-          <section className="rounded-2xl bg-white/60 dark:bg-white/[0.03] ring-1 ring-slate-200/80 dark:ring-white/10 p-5 shadow-soft">
-            <div className="flex items-center gap-2 mb-3">
-              <i className="fa-solid fa-arrows-rotate text-slate-400"></i>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Backup &amp; transfer</h3>
+          {/* Backup & transfer */}
+          <section
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1.5px solid #FECACA',
+              boxShadow: '0 8px 24px -12px rgba(220, 38, 38, 0.08)'
+            }}
+            className="rounded-2xl p-5 sm:p-6"
+          >
+            <div className="flex items-center gap-2.5 mb-2.5">
+              <span className="w-8 h-8 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center text-xs">
+                <i className="fa-solid fa-arrows-rotate"></i>
+              </span>
+              <h3 className="text-sm font-extrabold text-slate-900">Backup &amp; transfer</h3>
             </div>
-            <p className="text-[12.5px] text-slate-500 dark:text-slate-400 mb-4">
+            <p className="text-[12.5px] text-slate-600 mb-4">
               Export all organization datasets to a JSON file, or restore them on another device.
             </p>
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={handleExportJson}
-                className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-900 dark:bg-white/10 text-white text-[13px] font-bold px-4 py-2 rounded-full transition cursor-pointer"
+                style={{
+                  background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                  color: '#FFFFFF',
+                  boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                }}
+                className="inline-flex items-center gap-2 text-[13px] font-extrabold px-4 py-2 rounded-xl transition cursor-pointer hover:opacity-95"
               >
                 <i className="fa-solid fa-file-export"></i> Export JSON
               </button>
-              <label className="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 text-[13px] font-bold px-4 py-2 rounded-full cursor-pointer transition">
+              <label
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  color: '#B91C1C',
+                  border: '1px solid #FECACA'
+                }}
+                className="inline-flex items-center gap-2 hover:bg-red-50 text-[13px] font-bold px-4 py-2 rounded-xl cursor-pointer transition"
+              >
                 <i className="fa-solid fa-file-import"></i> Import JSON
                 <input
                   type="file"
@@ -1274,7 +1317,12 @@ export default function IngestionTab() {
               <button
                 type="button"
                 onClick={handleClearOrg}
-                className="inline-flex items-center gap-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-[13px] font-bold px-4 py-2 rounded-full transition cursor-pointer"
+                style={{
+                  backgroundColor: '#FEF2F2',
+                  color: '#B91C1C',
+                  border: '1px solid #FECACA'
+                }}
+                className="inline-flex items-center gap-2 hover:bg-red-100 text-[13px] font-bold px-4 py-2 rounded-xl transition cursor-pointer"
               >
                 <i className="fa-solid fa-trash-can"></i> Delete <span id="clear-org-name">{orgLabel}</span> data
               </button>

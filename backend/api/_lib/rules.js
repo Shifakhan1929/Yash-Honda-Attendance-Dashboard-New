@@ -34,6 +34,9 @@ const DEFAULT_ATTENDANCE_RULES = {
   enableAbsentToWo: false,
   absentToWoCount: 4,
   newJoinerDays: 60,
+  singlePunchPolicy: 'MP', // 'P' | 'HD' | 'A' | 'MP'
+  singlePunchPolicyByBranch: {},
+  singlePunchPolicyByShift: {},
   departmentShifts: {}
 };
 

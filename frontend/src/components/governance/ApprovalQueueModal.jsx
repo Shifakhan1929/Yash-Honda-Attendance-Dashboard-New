@@ -4,28 +4,22 @@ import React, { useState, useEffect } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
-import { YASH_DEPT_MATRIX_REQUESTS_KEY } from '../../utils/constants';
 
 export default function ApprovalQueueModal() {
   const { activeModal, closeModal, toast } = useModal();
-  const { updateCellPunch } = useOrgStore();
+  const { regularizations, regularizationsLoading, reloadRegularizations, reviewRegularization } = useOrgStore();
   const { currentUser } = useAuth();
 
-  const [requests, setRequests] = useState([]);
   const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'archive'
+  const [actioningId, setActioningId] = useState(null);
 
   const isOpen = activeModal?.id === 'approvalModal';
 
   useEffect(() => {
-    try {
-      const stored =
-        localStorage.getItem(YASH_DEPT_MATRIX_REQUESTS_KEY) ||
-        localStorage.getItem('YASH_DEPT_MATRIX_REQUESTS_V1');
-      if (stored) {
-        setRequests(JSON.parse(stored));
-      }
-    } catch {}
-  }, [activeModal]);
+    if (isOpen) {
+      reloadRegularizations();
+    }
+  }, [isOpen, reloadRegularizations]);
 
   // Handle Escape key to close modal
   useEffect(() => {
@@ -42,47 +36,41 @@ export default function ApprovalQueueModal() {
 
   if (!isOpen) return null;
 
+  const requests = Array.isArray(regularizations) ? regularizations : [];
   const rawRole = currentUser?.role || 'Admin';
   const userRole = rawRole.charAt(0).toUpperCase() + rawRole.slice(1).toLowerCase();
-  const isExecutive = ['ceo', 'owner', 'superadmin'].includes(String(rawRole).toLowerCase());
+  const isExecutive = ['ceo', 'owner', 'superadmin', 'admin', 'hr', 'manager'].includes(String(rawRole).toLowerCase());
 
-  const saveRequests = (newList) => {
-    setRequests(newList);
+  const handleApprove = async (req) => {
+    setActioningId(req.id);
     try {
-      localStorage.setItem(YASH_DEPT_MATRIX_REQUESTS_KEY, JSON.stringify(newList));
-      localStorage.setItem('YASH_DEPT_MATRIX_REQUESTS_V1', JSON.stringify(newList));
-    } catch {}
+      const res = await reviewRegularization({ requestId: req.id, action: 'APPROVE' });
+      if (res && res.ok) {
+        toast(`Approved Request #${req.id} for ${req.employee_name || req.candidateName || 'Employee'}`, 'success');
+      } else {
+        toast(res?.error || 'Failed to approve request', 'error');
+      }
+    } catch (err) {
+      toast(err?.message || 'Failed to approve request', 'error');
+    } finally {
+      setActioningId(null);
+    }
   };
 
-  const handleApprove = (req) => {
-    updateCellPunch(req.empKey, req.dayNum || req.day, req.requestedCode || req.newStatus);
-    const updated = requests.map(r =>
-      r.id === req.id
-        ? {
-            ...r,
-            status: 'approved',
-            approvedBy: currentUser?.name || 'Admin',
-            resolvedAt: new Date().toISOString()
-          }
-        : r
-    );
-    saveRequests(updated);
-    toast(`Approved Change Request #${req.id} for ${req.candidateName || req.empName}`, 'success');
-  };
-
-  const handleReject = (req) => {
-    const updated = requests.map(r =>
-      r.id === req.id
-        ? {
-            ...r,
-            status: 'rejected',
-            rejectedBy: currentUser?.name || 'Admin',
-            resolvedAt: new Date().toISOString()
-          }
-        : r
-    );
-    saveRequests(updated);
-    toast(`Rejected Change Request #${req.id}`, 'info');
+  const handleReject = async (req) => {
+    setActioningId(req.id);
+    try {
+      const res = await reviewRegularization({ requestId: req.id, action: 'REJECT' });
+      if (res && res.ok) {
+        toast(`Rejected Request #${req.id}`, 'info');
+      } else {
+        toast(res?.error || 'Failed to reject request', 'error');
+      }
+    } catch (err) {
+      toast(err?.message || 'Failed to reject request', 'error');
+    } finally {
+      setActioningId(null);
+    }
   };
 
   const isPending = (r) => String(r.status || '').toLowerCase() === 'pending';
@@ -97,74 +85,95 @@ export default function ApprovalQueueModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-4xl bg-white dark:bg-[#0E131F] rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col max-h-[90vh] animate-popover"
+        className="relative w-full max-w-4xl bg-white dark:bg-[#0E131F] rounded-3xl shadow-2xl border border-red-200 border-t-4 border-t-red-600 dark:border-white/10 overflow-hidden flex flex-col max-h-[90vh] animate-popover"
       >
         {/* Top Header Bar */}
-        <div className="px-6 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between shrink-0 bg-white dark:bg-[#0E131F]">
+        <div className="px-6 py-4 border-b border-red-100 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 bg-white dark:bg-[#0E131F]">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300/60 dark:border-amber-700/50 text-amber-600 dark:text-amber-400 flex items-center justify-center text-base font-bold shadow-2xs shrink-0">
+            <span className="w-10 h-10 rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800/50 text-red-600 dark:text-red-400 flex items-center justify-center text-base font-bold shadow-2xs shrink-0">
               <i className="fa-solid fa-clipboard-check"></i>
             </span>
             <div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                 <span>Attendance Approvals</span>
                 <span
                   id="modal-approval-active-role-badge"
-                  className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10"
+                  className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800/40"
                 >
                   Role: {userRole}
                 </span>
               </h3>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 font-medium mt-0.5">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
                 Approvals &amp; 60-day archive
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 self-end sm:self-auto">
             {/* Tab Switcher (Approval Queue vs 2-Month Archive) */}
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-2xl border border-slate-200/80 dark:border-white/10">
+            <div
+              style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECACA' }}
+              className="flex items-center gap-1 p-1 rounded-2xl"
+            >
               <button
                 type="button"
                 id="tab-btn-queue"
                 onClick={() => setActiveTab('queue')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                style={
                   activeTab === 'queue'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
+                    ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
+                    : { backgroundColor: 'transparent', color: '#0F172A' }
+                }
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
               >
-                <i className="fa-solid fa-inbox text-amber-500 text-[11px]"></i>
+                <i
+                  style={{ color: activeTab === 'queue' ? '#FFFFFF' : '#DC2626' }}
+                  className="fa-solid fa-inbox text-[11px]"
+                ></i>
                 <span>Approval Queue</span>
-                <span
-                  id="tab-queue-count-badge"
-                  className={`px-1.5 py-0.2 rounded-full font-mono text-[9.5px] font-bold ${
-                    activeTab === 'queue'
-                      ? 'bg-amber-500 text-slate-950'
-                      : 'bg-slate-200 dark:bg-white/15 text-slate-700 dark:text-slate-300'
-                  }`}
-                >
-                  {pendingList.length}
-                </span>
+                {pendingList.length > 0 && (
+                  <span
+                    id="tab-queue-count-badge"
+                    style={
+                      activeTab === 'queue'
+                        ? { backgroundColor: '#FFFFFF', color: '#991B1B' }
+                        : { backgroundColor: '#DC2626', color: '#FFFFFF' }
+                    }
+                    className="px-1.5 py-0.2 rounded-full font-mono text-[9.5px] font-bold"
+                  >
+                    {pendingList.length}
+                  </span>
+                )}
               </button>
               <button
                 type="button"
                 id="tab-btn-archive"
                 onClick={() => setActiveTab('archive')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                style={
                   activeTab === 'archive'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
+                    ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
+                    : { backgroundColor: 'transparent', color: '#0F172A' }
+                }
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
               >
-                <i className="fa-solid fa-box-archive text-indigo-500 text-[11px]"></i>
+                <i
+                  style={{ color: activeTab === 'archive' ? '#FFFFFF' : '#DC2626' }}
+                  className="fa-solid fa-box-archive text-[11px]"
+                ></i>
                 <span>2-Month Archive</span>
-                <span
-                  id="tab-archive-count-badge"
-                  className="px-1.5 py-0.2 rounded-full font-mono text-[9.5px] bg-slate-200 dark:bg-white/15 text-slate-700 dark:text-slate-300 font-bold"
-                >
-                  {archiveList.length}
-                </span>
+                {archiveList.length > 0 && (
+                  <span
+                    id="tab-archive-count-badge"
+                    style={
+                      activeTab === 'archive'
+                        ? { backgroundColor: '#FFFFFF', color: '#991B1B' }
+                        : { backgroundColor: '#FEE2E2', color: '#991B1B' }
+                    }
+                    className="px-1.5 py-0.2 rounded-full font-mono text-[9.5px] font-bold"
+                  >
+                    {archiveList.length}
+                  </span>
+                )}
               </button>
             </div>
 
@@ -172,7 +181,7 @@ export default function ApprovalQueueModal() {
             <button
               type="button"
               onClick={closeModal}
-              className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition cursor-pointer ml-1"
+              className="w-8 h-8 rounded-full hover:bg-red-50 dark:hover:bg-white/10 text-slate-400 hover:text-red-600 dark:hover:text-white flex items-center justify-center transition cursor-pointer ml-1"
               title="Close (Esc)"
             >
               <i className="fa-solid fa-xmark text-sm"></i>
@@ -183,10 +192,10 @@ export default function ApprovalQueueModal() {
         {/* Active Persona Authority Notice Ribbon */}
         <div
           id="modal-authority-ribbon"
-          className="px-6 py-2.5 bg-indigo-50/70 dark:bg-indigo-950/30 border-b border-indigo-100/80 dark:border-indigo-900/40 flex items-center justify-between text-[11px] text-indigo-900 dark:text-indigo-200"
+          className="px-6 py-2.5 bg-red-50/70 dark:bg-red-950/30 border-b border-red-100 dark:border-red-900/40 flex items-center justify-between flex-wrap gap-2 text-[11px] text-red-900 dark:text-red-200"
         >
           <div className="flex items-center gap-2">
-            <i className="fa-solid fa-shield-halved text-indigo-600 dark:text-indigo-400 text-xs"></i>
+            <i className="fa-solid fa-shield-halved text-red-600 dark:text-red-400 text-xs"></i>
             <span id="modal-authority-message">
               {isExecutive
                 ? 'Executive authority active: Direct Approval, Rejection & Ledger Override permitted.'
@@ -195,7 +204,7 @@ export default function ApprovalQueueModal() {
           </div>
           <span
             id="modal-reopen-status-tag"
-            className="text-[10px] font-mono text-indigo-600 dark:text-indigo-400 font-semibold"
+            className="text-[10px] font-mono text-red-700 dark:text-red-300 font-semibold"
           >
             {isExecutive ? 'CEO / Owner exclusive' : 'Reopen: CEO/Owner Exclusive (Locked)'}
           </span>
@@ -223,8 +232,9 @@ export default function ApprovalQueueModal() {
                 /* Pending Request Cards List */
                 <div className="space-y-3">
                   {pendingList.map((req) => {
-                    const reqDateStr = req.requestedAt
-                      ? new Date(req.requestedAt).toLocaleTimeString([], {
+                    const reqTimestamp = req.created_at || req.requestedAt;
+                    const reqDateStr = reqTimestamp
+                      ? new Date(reqTimestamp).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit',
                           month: 'short',
@@ -232,25 +242,31 @@ export default function ApprovalQueueModal() {
                         })
                       : 'Just now';
                     const isReopened = !!req.reopened;
+                    const dayNum = req.day_num || req.day || req.dayNum || 1;
+                    const empName = req.employee_name || req.candidateName || req.empName || 'Employee';
+                    const punchId = req.punch_code || req.punc || req.punchId || req.emp_key || req.empKey || '—';
+                    const proposedCode = req.requested_status || req.newStatus || req.requestedCode || 'P';
+                    const inTime = req.in_time || req.inTime;
+                    const outTime = req.out_time || req.outTime;
 
                     return (
                       <div
                         key={req.id}
-                        className="p-4 rounded-2xl bg-white dark:bg-[#151D2A] border border-slate-200/90 dark:border-white/10 shadow-xs space-y-3.5 transition hover:border-amber-400"
+                        className="p-4 rounded-2xl bg-white dark:bg-[#151D2A] border border-red-200/80 dark:border-white/10 shadow-xs space-y-3.5 transition hover:border-red-400"
                       >
                         {/* Header Row */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-white/[0.06] pb-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-red-100 dark:border-white/[0.06] pb-3">
                           <div className="flex items-center gap-2.5">
-                            <span className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 border border-amber-300/60 flex items-center justify-center font-bold text-xs">
-                              {req.day || req.dayNum || 1}
+                            <span className="w-8 h-8 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 border border-red-200 flex items-center justify-center font-bold text-xs">
+                              {dayNum}
                             </span>
                             <div>
                               <div className="flex items-center gap-2">
                                 <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                                  {req.candidateName || req.empName}
+                                  {empName}
                                 </h4>
                                 <span className="px-2 py-0.2 rounded-md font-mono text-[10px] font-bold bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300">
-                                  Punc #{req.punc || req.punchId || req.empKey || '—'}
+                                  Punc #{punchId}
                                 </span>
                               </div>
                               <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
@@ -259,8 +275,16 @@ export default function ApprovalQueueModal() {
                                 <span>{req.location || req.loc || 'HQ'}</span>
                                 <span>&bull;</span>
                                 <span className="font-bold text-slate-700 dark:text-slate-300">
-                                  {req.dateFormatted || `Day ${req.day || req.dayNum || 1}`}
+                                  {req.dateFormatted || `Day ${dayNum}`}
                                 </span>
+                                {(inTime || outTime) && (
+                                  <>
+                                    <span>&bull;</span>
+                                    <span className="font-mono text-slate-600 dark:text-slate-300">
+                                      {inTime || '—'} – {outTime || '—'}
+                                    </span>
+                                  </>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -272,8 +296,8 @@ export default function ApprovalQueueModal() {
                                 {req.reopenedBy || 'CEO'}
                               </span>
                             )}
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300 flex items-center gap-1 font-mono">
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>{' '}
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border border-red-200 flex items-center gap-1 font-mono">
+                              <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-pulse"></span>{' '}
                               PENDING REVIEW
                             </span>
                           </div>
@@ -293,21 +317,21 @@ export default function ApprovalQueueModal() {
                             </div>
                             <i className="fa-solid fa-arrow-right text-slate-400 text-xs"></i>
                             <div className="text-center">
-                              <span className="text-[9.5px] uppercase font-bold text-indigo-500 block mb-0.5">
+                              <span className="text-[9.5px] uppercase font-bold text-red-600 block mb-0.5">
                                 Proposed
                               </span>
-                              <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-emerald-600 text-white shadow-2xs">
-                                {req.newStatus || req.requestedCode || '—'}
+                              <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-red-600 text-white shadow-2xs">
+                                {proposedCode}
                               </span>
                             </div>
                           </div>
 
                           {/* Right: Reason for Change */}
-                          <div className="md:col-span-8 p-2.5 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/40 text-xs">
-                            <div className="flex items-center justify-between text-[10px] text-amber-800 dark:text-amber-300 font-bold uppercase tracking-wider mb-1">
-                              <span>Reason for Change:</span>
+                          <div className="md:col-span-8 p-2.5 rounded-xl bg-red-50/50 dark:bg-red-950/20 border border-red-200/70 dark:border-red-800/40 text-xs">
+                            <div className="flex items-center justify-between text-[10px] text-red-800 dark:text-red-300 font-bold uppercase tracking-wider mb-1">
+                              <span>{req.reason_category || 'Reason for Change:'}</span>
                               <span className="font-normal font-sans text-slate-400">
-                                By {req.requestedBy || 'Staff'} &bull; {reqDateStr}
+                                By {req.employee_name || req.requestedBy || 'Staff'} &bull; {reqDateStr}
                               </span>
                             </div>
                             <p className="text-slate-800 dark:text-slate-200 font-medium leading-relaxed italic">
@@ -324,19 +348,21 @@ export default function ApprovalQueueModal() {
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
+                              disabled={actioningId === req.id}
                               onClick={() => handleReject(req)}
-                              className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 transition flex items-center gap-1 cursor-pointer"
+                              className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
                               <i className="fa-solid fa-xmark text-[11px]"></i>
                               <span>Reject</span>
                             </button>
                             <button
                               type="button"
+                              disabled={actioningId === req.id}
                               onClick={() => handleApprove(req)}
-                              className="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition flex items-center gap-1 cursor-pointer"
+                              className="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700 shadow-xs transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
-                              <i className="fa-solid fa-check text-[11px]"></i>
-                              <span>Approve</span>
+                              <i className={`fa-solid ${actioningId === req.id ? 'fa-spinner fa-spin' : 'fa-check'} text-[11px]`}></i>
+                              <span>{actioningId === req.id ? 'Saving...' : 'Approve'}</span>
                             </button>
                           </div>
                         </div>
@@ -372,10 +398,10 @@ export default function ApprovalQueueModal() {
                     <div>
                       <div className="flex items-center gap-2">
                         <strong className="text-slate-900 dark:text-white">
-                          {req.candidateName || req.empName}
+                          {req.employee_name || req.candidateName || req.empName}
                         </strong>
                         <span className="text-slate-400">
-                          &bull; Day {req.day || req.dayNum} ({req.newStatus || req.requestedCode})
+                          &bull; Day {req.day_num || req.day || req.dayNum} ({req.requested_status || req.newStatus || req.requestedCode})
                         </span>
                       </div>
                       <div className="text-[11px] text-slate-400 italic mt-0.5">
@@ -385,7 +411,7 @@ export default function ApprovalQueueModal() {
                     <div className="text-right flex items-center gap-2">
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
-                          req.status === 'approved'
+                          String(req.status).toLowerCase() === 'approved'
                             ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
                             : 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300'
                         }`}
@@ -401,17 +427,18 @@ export default function ApprovalQueueModal() {
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-3 border-t border-slate-100 dark:border-white/[0.06] bg-slate-50/70 dark:bg-white/[0.02] flex items-center justify-between text-xs text-slate-400">
+        <div className="px-6 py-3 border-t border-red-100 dark:border-white/[0.06] bg-red-50/40 dark:bg-white/[0.02] flex items-center justify-between text-xs text-slate-500">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 live-dot"></span>
+            <span className="w-2 h-2 rounded-full bg-red-600 live-dot"></span>
             <span>
-              Storage: <strong className="text-slate-600 dark:text-slate-300 font-mono">YASH_DEPT_MATRIX_REQUESTS_V1</strong>
+              Storage: <strong className="text-slate-700 dark:text-slate-300 font-mono">PostgreSQL (org_regularization_requests)</strong>
+              {regularizationsLoading ? ' • Syncing...' : ''}
             </span>
           </div>
           <button
             type="button"
             onClick={closeModal}
-            className="px-5 py-1.5 rounded-xl bg-slate-900 hover:bg-black dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold text-xs transition cursor-pointer shadow-xs active:scale-95"
+            className="px-5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs transition cursor-pointer shadow-xs active:scale-95"
           >
             Done
           </button>

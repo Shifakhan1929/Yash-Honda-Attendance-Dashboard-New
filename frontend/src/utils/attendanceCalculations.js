@@ -41,14 +41,17 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
     let earlyM = detail.earlyMin || 0;
     const otM = detail.otMin || 0;
 
+    const effectiveLateGrace = detail.shiftInfo?.graceMinutes ?? rules.lateGraceMinutes ?? 5;
+    const effectiveEarlyGrace = detail.shiftInfo?.earlyGraceMinutes ?? detail.shiftInfo?.graceMinutes ?? rules.earlyGraceMinutes ?? 5;
+
     let isLateWaived = false;
-    if (lateM > 0 && lateM <= (rules.lateGraceMinutes || 5) && rules.waiveGraceUnderThreshold) {
+    if (lateM > 0 && lateM <= effectiveLateGrace && rules.waiveGraceUnderThreshold !== false) {
       lateM = 0;
       isLateWaived = true;
     }
 
     let isEarlyWaived = false;
-    if (earlyM > 0 && earlyM <= (rules.earlyGraceMinutes || 5) && rules.waiveGraceUnderThreshold) {
+    if (earlyM > 0 && earlyM <= effectiveEarlyGrace && rules.waiveGraceUnderThreshold !== false) {
       earlyM = 0;
       isEarlyWaived = true;
     }
@@ -58,18 +61,40 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
     else if (isLateWaived && (/LT/i.test(status))) status = earlyM > 0 ? `EG-${earlyM}` : 'P';
     else if (isEarlyWaived && (/EG/i.test(status))) status = lateM > 0 ? `LT-${lateM}` : 'P';
 
+    // Compute duration in minutes if string formatted
+    let durMinutes = 0;
+    const durStr = detail.duration || detail.totDuration || '';
+    if (durStr && durStr.includes(':')) {
+      const parts = durStr.split(':').map(Number);
+      durMinutes = (parts[0] || 0) * 60 + (parts[1] || 0);
+    }
+    const requiredMin = detail.requiredMinutes || 540; // 9.0h default
+    const computedShortfall = detail.shortfallMin !== undefined
+      ? detail.shortfallMin
+      : (inT && outT && durMinutes > 0 ? Math.max(0, requiredMin - durMinutes) : 0);
+
     return {
       inTime: inT,
       outTime: outT,
-      duration: detail.duration || detail.totDuration || '',
-      totDuration: detail.totDuration || detail.duration || '',
+      inLocation: detail.inLocation || emp?.loc || 'HQ',
+      outLocation: detail.outLocation || emp?.loc || 'HQ',
+      isCrossLocation: Boolean(detail.isCrossLocation),
+      punchLocations: detail.punchLocations || [],
+      duration: durStr,
+      totDuration: durStr,
+      shortfallMin: computedShortfall,
+      requiredMinutes: requiredMin,
       status: status,
       lateMin: lateM,
       earlyMin: earlyM,
       otMin: otM,
       isLateWaived,
       isEarlyWaived,
-      isSynthesized: false
+      isSynthesized: false,
+      shiftInfo: detail.shiftInfo || {
+        name: emp?.shift || 'General Shift',
+        requiredHours: (requiredMin / 60)
+      }
     };
   }
 
@@ -207,9 +232,12 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
       emp.days[dStr] = curCode;
     }
 
-    if (/(?:^|[\/\s])(P\b|LT\b|EG\b|NJ\b|FILD|FLEX)/i.test(curCode)) presentCount++;
-    if (/(?:^|[\/\s])(SE\b|SHORT)/i.test(curCode)) seCount++;
-    if (/(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP)/i.test(curCode)) abCount++;
+    const isLeave = /(?:^|[\/\s])(PL\b|CL\b|SL\b|EL\b|L\b|LEAVE\b)/i.test(curCode);
+    const isHalfDayLeave = /(?:^|[\/\s])(HDL\b)/i.test(curCode);
+
+    if (/(?:^|[\/\s])(P\b|LT\b|EG\b|NJ\b|FILD|FLEX)/i.test(curCode) || isLeave) presentCount++;
+    if (/(?:^|[\/\s])(SE\b|SHORT|HD\b)/i.test(curCode) || isHalfDayLeave) seCount++;
+    if (/(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP)/i.test(curCode) && !isLeave && !isHalfDayLeave) abCount++;
     if (/(?:^|[\/\s])(WO\b|SWO\b|SUN\b|OFF\b)/i.test(curCode)) woCount++;
     if (/MP|MISS/i.test(curCode)) missingCount++;
   }

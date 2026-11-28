@@ -72,6 +72,13 @@ export async function downloadSampleTemplate(totalDays = 31) {
 }
 
 // Full Department Matrix Export to Excel (.xlsx) matching dashboard-v1.html lines 11907-12290
+function resolveEmployeeForMonth(emp, monthIdx) {
+  if (!emp) return emp;
+  const mDays = (emp.monthlyDays && emp.monthlyDays[monthIdx]) ? emp.monthlyDays[monthIdx] : (emp.days || {});
+  const mDetails = (emp.monthlyDayDetails && emp.monthlyDayDetails[monthIdx]) ? emp.monthlyDayDetails[monthIdx] : (emp.dayDetails || {});
+  return { ...emp, days: mDays, dayDetails: mDetails };
+}
+
 export async function exportDepartmentMatrixToExcel({
   activeDepartments = [],
   selectedMonthIdx = 9,
@@ -98,11 +105,12 @@ export async function exportDepartmentMatrixToExcel({
     const rows = [headerRow];
 
     (activeDepartments || []).forEach(dept => {
-      (dept.employees || []).forEach(emp => {
+      (dept.employees || []).forEach(rawEmp => {
+        const emp = resolveEmployeeForMonth(rawEmp, selectedMonthIdx);
         const row = [dept.name, emp.sl || '', emp.punc || '', emp.name || '', emp.desig || '', emp.loc || 'HQ', emp.doj || ''];
         for (let d = 1; d <= daysInMonth; d++) {
           const isFut = isFutureDate(curMonth.year, selectedMonthIdx, d);
-          row.push(isFut ? '' : ((emp.days && emp.days[String(d)]) ? String(emp.days[String(d)]).trim() : 'P'));
+          row.push(isFut ? '' : ((emp.days && emp.days[String(d)]) ? String(emp.days[String(d)]).trim() : '-'));
         }
         row.push(emp.late || 0, emp.latCut || 0, emp.se || 0, emp.ab || 0, emp.ot || 0, emp.tot || (emp.tpd || 0));
         rows.push(row);
@@ -226,7 +234,8 @@ export async function exportDepartmentMatrixToExcel({
   // Populate rows
   let rowCursor = 5;
   activeDepartments.forEach(dept => {
-    (dept.employees || []).forEach(emp => {
+    (dept.employees || []).forEach(rawEmp => {
+      const emp = resolveEmployeeForMonth(rawEmp, selectedMonthIdx);
       const r = ws.getRow(rowCursor);
       r.height = 20;
 
@@ -331,7 +340,8 @@ export async function exportMasterBiometricToExcel({
     { key: 'totDuration', label: 'Tot Duration' }
   ];
 
-  allEmps.forEach((emp, empIdx) => {
+  allEmps.forEach((rawEmp, empIdx) => {
+    const emp = resolveEmployeeForMonth(rawEmp, selectedMonthIdx);
     let pDays = 0, woDays = 0, aDays = 0, hdDays = 0;
     let lateDays = 0, lateMins = 0, earlyDays = 0, earlyMins = 0;
     let otMins = 0, totWorkMins = 0;
@@ -341,10 +351,10 @@ export async function exportMasterBiometricToExcel({
       const p = getEmployeeDayBiometric(emp, d, rules);
       punches[d] = p;
       const st = String(p.status || '').toUpperCase();
-      if (/\b(P|PRESENT|LT|EG|NJ|FLEX|FILD)\b/i.test(st)) pDays++;
+      if (/\b(P|PRESENT|LT|EG|NJ|FLEX|FILD|PL|CL|SL|EL|L|LEAVE)\b/i.test(st)) pDays++;
       if (/\b(WO|SWO|SUN|OFF)\b/i.test(st)) woDays++;
       if (/\b(A|ABSENT|LOP|DA)\b/i.test(st)) aDays++;
-      if (/\b(HD|HALF|H\b|SE)\b/i.test(st)) hdDays++;
+      if (/\b(HD|HALF|H\b|SE|HDL)\b/i.test(st)) hdDays++;
       if (p.lateMin > 0) { lateDays++; lateMins += p.lateMin; }
       if (p.earlyMin > 0) { earlyDays++; earlyMins += p.earlyMin; }
       if (p.otMin > 0) { otMins += p.otMin; }
@@ -469,15 +479,18 @@ export async function exportDateRangeReportToExcel({
 
       dateList.forEach(dt => {
         const dayNum = dt.getDate();
-        const p = getEmployeeDayBiometric(emp, dayNum, rules);
-        const status = (emp.days && emp.days[String(dayNum)]) ? String(emp.days[String(dayNum)]).trim() : (p.status || 'P');
+        const dtMonthIdx = dt.getMonth();
+        const empForDt = resolveEmployeeForMonth(emp, dtMonthIdx);
+        const p = getEmployeeDayBiometric(empForDt, dayNum, rules);
+        const rawCode = (empForDt.days && empForDt.days[String(dayNum)]) ? String(empForDt.days[String(dayNum)]).trim() : '';
+        const status = rawCode || p.status || '-';
         row.push(status);
 
         const st = status.toUpperCase();
-        if (/\b(P|PRESENT|LT|EG|NJ|FLEX|FILD)\b/i.test(st)) pCount++;
+        if (/\b(P|PRESENT|LT|EG|NJ|FLEX|FILD|PL|CL|SL|EL|L|LEAVE)\b/i.test(st)) pCount++;
         else if (/\b(WO|SWO|SUN|OFF)\b/i.test(st)) woCount++;
         else if (/\b(A|ABSENT|LOP|DA)\b/i.test(st)) aCount++;
-        else if (/\b(HD|HALF|H\b|SE)\b/i.test(st)) hdCount++;
+        else if (/\b(HD|HALF|H\b|SE|HDL)\b/i.test(st)) hdCount++;
 
         if (p.lateMin > 0) { lateDays++; lateMins += p.lateMin; }
         if (p.otMin > 0) { otMins += p.otMin; }

@@ -1,0 +1,248 @@
+/**
+ * User Group Management API (/api/users/groups)
+ *
+ * Organizes provisioned system users into three groups:
+ *  - admin    (Admin, CEO, Owner)
+ *  - hr       (HR)
+ *  - employee (Employee and all other non-Admin/non-HR roles)
+ *
+ * Security:
+ *  - Only Sovereign Admins (Admin, CEO, Owner) may list/modify user groups.
+ *  - Prevents removing or demoting the last active administrator.
+ *  - Writes audit_logs for every group/role change.
+ */
+
+const { sendJson, parseRequestBody } = require('../_lib/supabase');
+const { query: pgQuery, transaction: pgTransaction, getDatabaseMode } = require('../_lib/db');
+const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES } = require('../_lib/auth');
+
+const ADMIN_ROLES = new Set(['admin', 'ceo', 'owner']);
+
+function classifyGroup(role) {
+  const r = String(role || '').trim().toLowerCase();
+  if (ADMIN_ROLES.has(r)) return 'admin';
+  if (r === 'hr') return 'hr';
+  return 'employee';
+}
+
+function groupToCanonicalRole(group) {
+  switch (String(group || '').trim().toLowerCase()) {
+    case 'admin': return 'Admin';
+    case 'hr': return 'HR';
+    case 'employee': return 'Employee';
+    default: return null;
+  }
+}
+
+module.exports = async function handler(req, res) {
+  const authUser = await authenticateToken(req, res);
+  if (!authUser) return;
+
+  const requesterRoleLower = String(authUser.role || '').trim().toLowerCase();
+  if (!SOVEREIGN_ROLES.has(requesterRoleLower) && requesterRoleLower !== 'owner') {
+    return sendJson(res, 403, {
+      ok: false,
+      error: 'Forbidden: Only authorized Administrators may manage User Groups.'
+    });
+  }
+
+  if (getDatabaseMode() === 'mock') {
+    return sendJson(res, 200, {
+      ok: true,
+      mock: true,
+      groups: { admin: [], hr: [], employee: [] },
+      counts: { admin: 0, hr: 0, employee: 0, total: 0 }
+    });
+  }
+
+  if (req.method === 'GET') {
+    const orgKey = String(req.query.orgKey || authUser.orgKey || 'yashhonda').toLowerCase().trim();
+    if (!enforceOrgAccess(req, res, orgKey)) return;
+
+    try {
+      const sql = `
+        SELECT
+          u.user_key,
+          u.org_key,
+          u.emp_key,
+          u.name,
+          u.phone,
+          u.punch,
+          u.role,
+          u.role_key,
+          u.location,
+          u.dept,
+          u.desig,
+          u.updated_at,
+          e.email,
+          e.extra_meta
+        FROM provisioned_users u
+        LEFT JOIN org_employees e
+          ON e.org_key = u.org_key
+         AND (e.emp_key = u.emp_key OR (u.phone <> '' AND e.phone = u.phone))
+        WHERE u.org_key = $1
+          AND LOWER(COALESCE(u.role_key, u.role, '')) <> 'super_admin'
+          AND COALESCE(u.is_platform_super_admin, FALSE) = FALSE
+        ORDER BY u.name ASC
+      `;
+      const result = await pgQuery(sql, [orgKey]);
+      const groups = { admin: [], hr: [], employee: [] };
+
+      for (const row of (result.rows || [])) {
+        const effectiveRole = row.role_key || row.role || 'Employee';
+        const grp = classifyGroup(effectiveRole);
+        const meta = row.extra_meta || {};
+        const isInactive = Boolean(meta.terminated) || String(meta.status || '').toLowerCase() === 'inactive';
+
+        groups[grp].push({
+          userKey: row.user_key,
+          empKey: row.emp_key || '',
+          punch: row.punch || '',
+          name: row.name || 'User',
+          phone: row.phone || '',
+          email: row.email || '',
+          desig: row.desig || 'Staff',
+          dept: row.dept || 'General',
+          location: row.location || 'HQ',
+          role: effectiveRole,
+          group: grp,
+          status: isInactive ? 'inactive' : 'active',
+          updatedAt: row.updated_at
+        });
+      }
+
+      return sendJson(res, 200, {
+        ok: true,
+        orgKey,
+        groups,
+        counts: {
+          admin: groups.admin.length,
+          hr: groups.hr.length,
+          employee: groups.employee.length,
+          total: groups.admin.length + groups.hr.length + groups.employee.length
+        }
+      });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: 'Failed to load user groups: ' + err.message });
+    }
+  }
+
+  if (req.method === 'PUT') {
+    let body;
+    try {
+      body = await parseRequestBody(req);
+    } catch {
+      return sendJson(res, 400, { ok: false, error: 'Invalid JSON payload.' });
+    }
+
+    const orgKey = String(body.orgKey || authUser.orgKey || 'yashhonda').toLowerCase().trim();
+    if (!enforceOrgAccess(req, res, orgKey)) return;
+
+    const targetUserKey = String(body.userKey || '').trim();
+    const targetGroup = String(body.targetGroup || '').trim().toLowerCase();
+    const newRole = groupToCanonicalRole(targetGroup);
+
+    if (!targetUserKey) {
+      return sendJson(res, 400, { ok: false, error: 'userKey is required.' });
+    }
+    if (!newRole) {
+      return sendJson(res, 400, { ok: false, error: 'targetGroup must be one of: admin, hr, employee.' });
+    }
+
+    try {
+      return await pgTransaction(async (tx) => {
+        const userRes = await tx.query(
+          'SELECT * FROM provisioned_users WHERE org_key = $1 AND user_key = $2 LIMIT 1 FOR UPDATE',
+          [orgKey, targetUserKey]
+        );
+        const targetUser = userRes.rows[0];
+        if (!targetUser) {
+          return sendJson(res, 404, { ok: false, error: 'Target user not found in organization.' });
+        }
+
+        const currentRole = targetUser.role_key || targetUser.role || 'Employee';
+        if (String(currentRole).trim().toUpperCase() === 'SUPER_ADMIN' || targetUser.is_platform_super_admin) {
+          return sendJson(res, 403, {
+            ok: false,
+            error: 'Forbidden: Platform Super Admin account cannot be modified or reassigned.'
+          });
+        }
+        const currentGroup = classifyGroup(currentRole);
+
+        if (currentGroup === targetGroup) {
+          return sendJson(res, 200, {
+            ok: true,
+            message: `${targetUser.name} is already in the ${targetGroup.toUpperCase()} group.`,
+            user: { userKey: targetUser.user_key, role: currentRole, group: currentGroup }
+          });
+        }
+
+        // Last Active Admin Protection
+        if (currentGroup === 'admin' && targetGroup !== 'admin') {
+          const otherAdminsRes = await tx.query(
+            `SELECT COUNT(*)::int AS cnt
+             FROM provisioned_users
+             WHERE org_key = $1
+               AND user_key <> $2
+               AND LOWER(COALESCE(role_key, role, '')) IN ('admin', 'ceo', 'owner')`,
+            [orgKey, targetUserKey]
+          );
+          const remainingAdmins = otherAdminsRes.rows[0]?.cnt || 0;
+          if (remainingAdmins < 1) {
+            return sendJson(res, 400, {
+              ok: false,
+              error: 'Cannot remove administrative access: this is the last active administrator account in the organization.'
+            });
+          }
+        }
+
+        await tx.query(
+          `UPDATE provisioned_users
+           SET role = $1,
+               role_key = $1,
+               updated_at = NOW()
+           WHERE org_key = $2 AND user_key = $3`,
+          [newRole, orgKey, targetUserKey]
+        );
+
+        const actorName = String(authUser.name || authUser.phone || 'Admin').trim().slice(0, 150);
+        await tx.query(
+          `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+           VALUES ($1, 'USER_GROUP_CHANGED', $2, $3, $4::jsonb, NOW())`,
+          [
+            orgKey,
+            actorName,
+            targetUserKey,
+            JSON.stringify({
+              adminId: authUser.userKey,
+              adminName: actorName,
+              targetUserKey,
+              targetName: targetUser.name,
+              previousGroup: currentGroup,
+              previousRole: currentRole,
+              newGroup: targetGroup,
+              newRole,
+              changedAt: new Date().toISOString()
+            })
+          ]
+        );
+
+        return sendJson(res, 200, {
+          ok: true,
+          message: `Moved ${targetUser.name} from ${currentGroup.toUpperCase()} to ${targetGroup.toUpperCase()} group.`,
+          user: {
+            userKey: targetUser.user_key,
+            name: targetUser.name,
+            role: newRole,
+            group: targetGroup
+          }
+        });
+      });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: 'Failed to update user group: ' + err.message });
+    }
+  }
+
+  res.setHeader('Allow', 'GET, PUT');
+  return sendJson(res, 405, { ok: false, error: 'Method not allowed.' });
+};

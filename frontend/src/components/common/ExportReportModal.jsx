@@ -1,6 +1,6 @@
 // Export Attendance & Payroll Reports Modal with Monthly & Custom Date-Range Options
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useRules } from '../../context/RulesContext';
@@ -29,7 +29,7 @@ export default function ExportReportModal() {
   const [activeTab, setActiveTab] = useState('monthly');
 
   // Monthly options
-  const [targetMonthIdx, setTargetMonthIdx] = useState(selectedMonthIdx || 9);
+  const [targetMonthIdx, setTargetMonthIdx] = useState(selectedMonthIdx ?? 9);
   const [targetYear, setTargetYear] = useState(selectedYear || CURRENT_YEAR);
   const [reportFormat, setReportFormat] = useState('dept-muster'); // 'dept-muster' | 'master-biometric'
 
@@ -41,6 +41,18 @@ export default function ExportReportModal() {
   const [selectedDept, setSelectedDept] = useState('ALL');
 
   const [isExporting, setIsExporting] = useState(false);
+
+  // Sync month/year with navbar selection whenever modal opens
+  useEffect(() => {
+    if (!isOpen) return;
+    const mIdx = selectedMonthIdx ?? 9;
+    const yr = selectedYear || CURRENT_YEAR;
+    const mStr = String(mIdx + 1).padStart(2, '0');
+    setTargetMonthIdx(mIdx);
+    setTargetYear(yr);
+    setStartDate(`${yr}-${mStr}-01`);
+    setEndDate(`${yr}-${mStr}-15`);
+  }, [isOpen, selectedMonthIdx, selectedYear]);
 
   // Computed properties for Monthly View
   const curMonthObj = MONTHS[targetMonthIdx] || { name: 'October', days: 31 };
@@ -158,18 +170,38 @@ export default function ExportReportModal() {
       <div onClick={closeModal} className="absolute inset-0 bg-slate-950/60 backdrop-blur-md transition-opacity"></div>
 
       {/* Modal Dialog Card */}
-      <div className="relative w-full max-w-xl bg-white dark:bg-[#151D2A] rounded-3xl shadow-2xl border border-slate-200/90 dark:border-white/10 overflow-hidden flex flex-col transform transition-all animate-popover">
+      <div
+        style={{
+          backgroundColor: '#FFFFFF',
+          border: '1.5px solid #FECACA',
+          borderTop: '4px solid #DC2626',
+          boxShadow: '0 24px 56px -12px rgba(220, 38, 38, 0.24)'
+        }}
+        className="relative w-full max-w-xl rounded-3xl overflow-hidden flex flex-col transform transition-all animate-popover"
+      >
         {/* Header */}
-        <div className="px-5 py-4 bg-slate-50 dark:bg-slate-900/90 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between shrink-0">
+        <div
+          style={{
+            background: 'linear-gradient(90deg, #FFF5F5 0%, #FFFFFF 65%)',
+            borderBottom: '1px solid #FEE2E2'
+          }}
+          className="px-5 py-4 flex items-center justify-between shrink-0"
+        >
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/25 shadow-xs shrink-0">
+            <div
+              style={{
+                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+              }}
+              className="w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0"
+            >
               <i className="fa-solid fa-file-excel text-base"></i>
             </div>
             <div>
-              <h2 className="text-sm font-extrabold text-slate-900 dark:text-white leading-tight">
-                Export Attendance &amp; Payroll Reports
+              <h2 style={{ color: '#0F172A' }} className="text-sm font-black leading-tight">
+                Export Attendance Reports
               </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              <p style={{ color: '#64748B' }} className="text-[11px] mt-0.5">
                 Generate formatted Excel (.xlsx) files for audits and management reviews
               </p>
             </div>
@@ -177,22 +209,32 @@ export default function ExportReportModal() {
           <button
             type="button"
             onClick={closeModal}
-            className="w-7 h-7 rounded-lg hover:bg-slate-200 dark:hover:bg-white/10 text-slate-400 hover:text-slate-700 dark:hover:text-white flex items-center justify-center transition cursor-pointer"
+            style={{ color: '#991B1B', border: '1px solid #FECACA', backgroundColor: '#FFFFFF' }}
+            className="w-8 h-8 rounded-xl hover:bg-red-50 flex items-center justify-center transition cursor-pointer"
+            title="Close"
           >
-            ✕
+            <i className="fa-solid fa-xmark text-xs"></i>
           </button>
         </div>
 
         {/* Tab Switcher: Monthly vs Custom Date Range */}
-        <div className="px-5 pt-3 pb-1 border-b border-slate-100 dark:border-white/5 flex items-center gap-2">
+        <div
+          style={{ backgroundColor: '#FFFBFB', borderBottom: '1px solid #FEE2E2' }}
+          className="px-5 py-2.5 flex items-center gap-2 shrink-0"
+        >
           <button
             type="button"
             onClick={() => setActiveTab('monthly')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+            style={
               activeTab === 'monthly'
-                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
-            }`}
+                ? {
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 4px 10px -2px rgba(220, 38, 38, 0.35)'
+                  }
+                : { backgroundColor: '#FFFFFF', color: '#7F1D1D', border: '1px solid #FECACA' }
+            }
+            className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer hover:opacity-95"
           >
             <i className="fa-solid fa-calendar-days text-[10px]"></i>
             <span>Monthly Register</span>
@@ -200,11 +242,16 @@ export default function ExportReportModal() {
           <button
             type="button"
             onClick={() => setActiveTab('range')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+            style={
               activeTab === 'range'
-                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
-            }`}
+                ? {
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 4px 10px -2px rgba(220, 38, 38, 0.35)'
+                  }
+                : { backgroundColor: '#FFFFFF', color: '#7F1D1D', border: '1px solid #FECACA' }
+            }
+            className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer hover:opacity-95"
           >
             <i className="fa-solid fa-calendar-week text-[10px]"></i>
             <span>Custom Date Range (From – To)</span>
@@ -212,7 +259,7 @@ export default function ExportReportModal() {
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto custom-scrollbar text-xs">
+        <div style={{ backgroundColor: '#FFFFFF' }} className="p-5 space-y-4 max-h-[70vh] overflow-y-auto custom-scrollbar text-xs">
           {/* TAB 1: MONTHLY REGISTER */}
           {activeTab === 'monthly' && (
             <div className="space-y-4">
@@ -220,13 +267,14 @@ export default function ExportReportModal() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Month Dropdown */}
                 <div>
-                  <label className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
+                  <label style={{ color: '#7F1D1D' }} className="text-[10.5px] font-extrabold uppercase tracking-wider block mb-1.5">
                     Select Month
                   </label>
                   <select
                     value={targetMonthIdx}
                     onChange={(e) => setTargetMonthIdx(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 font-bold text-slate-800 dark:text-slate-100 focus:outline-none"
+                    style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA', color: '#0F172A' }}
+                    className="w-full px-3 py-2 rounded-xl font-bold focus:outline-none focus:ring-2 focus:ring-red-500/35 cursor-pointer"
                   >
                     {MONTHS.map((m, idx) => (
                       <option key={idx} value={idx}>
@@ -238,13 +286,14 @@ export default function ExportReportModal() {
 
                 {/* Year Dropdown */}
                 <div>
-                  <label className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
+                  <label style={{ color: '#7F1D1D' }} className="text-[10.5px] font-extrabold uppercase tracking-wider block mb-1.5">
                     Select Year
                   </label>
                   <select
                     value={targetYear}
                     onChange={(e) => setTargetYear(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 font-bold text-slate-800 dark:text-slate-100 focus:outline-none"
+                    style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA', color: '#0F172A' }}
+                    className="w-full px-3 py-2 rounded-xl font-bold focus:outline-none focus:ring-2 focus:ring-red-500/35 cursor-pointer"
                   >
                     {[2024, 2025, 2026, 2027].map(y => (
                       <option key={y} value={y}>{y}</option>
@@ -255,40 +304,42 @@ export default function ExportReportModal() {
 
               {/* Format Choice */}
               <div>
-                <label className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
+                <label style={{ color: '#7F1D1D' }} className="text-[10.5px] font-extrabold uppercase tracking-wider block mb-1.5">
                   Report Format
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div
                     onClick={() => setReportFormat('dept-muster')}
-                    className={`p-3 rounded-2xl border transition cursor-pointer ${
+                    style={
                       reportFormat === 'dept-muster'
-                        ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/40 text-slate-900 dark:text-white ring-1 ring-indigo-500'
-                        : 'border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-slate-600 dark:text-slate-400'
-                    }`}
+                        ? { backgroundColor: '#FEF2F2', border: '1.5px solid #DC2626', color: '#0F172A' }
+                        : { backgroundColor: '#FFFFFF', border: '1px solid #FECACA', color: '#475569' }
+                    }
+                    className="p-3.5 rounded-2xl transition cursor-pointer hover:bg-red-50/40"
                   >
-                    <div className="flex items-center gap-2 font-bold mb-1">
-                      <i className="fa-solid fa-table-list text-indigo-500"></i>
+                    <div className="flex items-center gap-2 font-extrabold mb-1">
+                      <i style={{ color: '#DC2626' }} className="fa-solid fa-table-list"></i>
                       <span>Department Muster</span>
                     </div>
-                    <p className="text-[10.5px] text-slate-500 dark:text-slate-400 leading-snug">
+                    <p style={{ color: '#64748B' }} className="text-[10.5px] leading-snug">
                       31-day attendance grid with Total Paid Days, Late Deductions &amp; Overtime.
                     </p>
                   </div>
 
                   <div
                     onClick={() => setReportFormat('master-biometric')}
-                    className={`p-3 rounded-2xl border transition cursor-pointer ${
+                    style={
                       reportFormat === 'master-biometric'
-                        ? 'border-purple-500 bg-purple-50/50 dark:bg-purple-950/40 text-slate-900 dark:text-white ring-1 ring-purple-500'
-                        : 'border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-slate-600 dark:text-slate-400'
-                    }`}
+                        ? { backgroundColor: '#FEF2F2', border: '1.5px solid #DC2626', color: '#0F172A' }
+                        : { backgroundColor: '#FFFFFF', border: '1px solid #FECACA', color: '#475569' }
+                    }
+                    className="p-3.5 rounded-2xl transition cursor-pointer hover:bg-red-50/40"
                   >
-                    <div className="flex items-center gap-2 font-bold mb-1">
-                      <i className="fa-solid fa-fingerprint text-purple-500"></i>
+                    <div className="flex items-center gap-2 font-extrabold mb-1">
+                      <i style={{ color: '#DC2626' }} className="fa-solid fa-fingerprint"></i>
                       <span>Master Biometric Log</span>
                     </div>
-                    <p className="text-[10.5px] text-slate-500 dark:text-slate-400 leading-snug">
+                    <p style={{ color: '#64748B' }} className="text-[10.5px] leading-snug">
                       8-metric punch breakdown (In/Out, Duration, Late Mins, Early Mins, OT).
                     </p>
                   </div>
@@ -296,55 +347,35 @@ export default function ExportReportModal() {
               </div>
 
               {/* Visual Breakdown Bento Chart */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10 space-y-2.5">
-                <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300">
+              <div
+                style={{ backgroundColor: '#FFF5F5', border: '1px solid #FECACA' }}
+                className="p-4 rounded-2xl space-y-2.5"
+              >
+                <div className="flex items-center justify-between text-[11px] font-extrabold" style={{ color: '#0F172A' }}>
                   <span className="flex items-center gap-1.5">
-                    <i className="fa-solid fa-chart-pie text-indigo-500"></i>
+                    <i style={{ color: '#DC2626' }} className="fa-solid fa-chart-pie"></i>
                     <span>Scope Summary ({curMonthObj.name} {targetYear})</span>
-                  </span>
-                  <span className="font-mono text-[10px] text-slate-400 uppercase">
-                    {orgLabel}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200/60 dark:border-white/10">
-                    <div className="text-[10px] text-slate-400 font-mono">STAFF</div>
-                    <strong className="text-sm font-black font-mono text-slate-900 dark:text-white">
+                  <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }} className="p-2.5 rounded-xl">
+                    <div style={{ color: '#64748B' }} className="text-[10px] font-mono font-bold">STAFF</div>
+                    <strong style={{ color: '#0F172A' }} className="text-sm font-black font-mono">
                       {totalStaffCount}
                     </strong>
                   </div>
-                  <div className="p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200/60 dark:border-white/10">
-                    <div className="text-[10px] text-slate-400 font-mono">MONTH DAYS</div>
-                    <strong className="text-sm font-black font-mono text-indigo-600 dark:text-indigo-400">
+                  <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }} className="p-2.5 rounded-xl">
+                    <div style={{ color: '#64748B' }} className="text-[10px] font-mono font-bold">MONTH DAYS</div>
+                    <strong style={{ color: '#DC2626' }} className="text-sm font-black font-mono">
                       {daysInMonth}
                     </strong>
                   </div>
-                  <div className="p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200/60 dark:border-white/10">
-                    <div className="text-[10px] text-slate-400 font-mono">DEPTS</div>
-                    <strong className="text-sm font-black font-mono text-emerald-600 dark:text-emerald-400">
+                  <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }} className="p-2.5 rounded-xl">
+                    <div style={{ color: '#64748B' }} className="text-[10px] font-mono font-bold">DEPTS</div>
+                    <strong style={{ color: '#059669' }} className="text-sm font-black font-mono">
                       {departmentList.length}
                     </strong>
-                  </div>
-                </div>
-
-                {/* Status Color Distribution Bar */}
-                <div className="space-y-1">
-                  <div className="flex justify-between text-[10px] font-semibold text-slate-500">
-                    <span>Attendance Distribution Palette</span>
-                    <span>100% Comprehensive</span>
-                  </div>
-                  <div className="h-2 w-full rounded-full overflow-hidden flex bg-slate-200 dark:bg-slate-800">
-                    <div className="bg-emerald-500 h-full w-[65%]" title="Present ~65%"></div>
-                    <div className="bg-indigo-500 h-full w-[15%]" title="Weekly Off ~15%"></div>
-                    <div className="bg-amber-500 h-full w-[12%]" title="Late / Half Day ~12%"></div>
-                    <div className="bg-rose-500 h-full w-[8%]" title="Absent ~8%"></div>
-                  </div>
-                  <div className="flex items-center justify-between text-[9.5px] text-slate-400 pt-0.5">
-                    <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Present</span>
-                    <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>WO</span>
-                    <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Late/HD</span>
-                    <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Absent</span>
                   </div>
                 </div>
               </div>
@@ -357,33 +388,35 @@ export default function ExportReportModal() {
               {/* Date Inputs Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
+                  <label style={{ color: '#7F1D1D' }} className="text-[10.5px] font-extrabold uppercase tracking-wider block mb-1.5">
                     From Date (Start)
                   </label>
                   <input
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 font-bold text-slate-800 dark:text-slate-100 focus:outline-none"
+                    style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA', color: '#0F172A' }}
+                    className="w-full px-3 py-2 rounded-xl font-bold focus:outline-none focus:ring-2 focus:ring-red-500/35"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
+                  <label style={{ color: '#7F1D1D' }} className="text-[10.5px] font-extrabold uppercase tracking-wider block mb-1.5">
                     To Date (End)
                   </label>
                   <input
                     type="date"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 font-bold text-slate-800 dark:text-slate-100 focus:outline-none"
+                    style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA', color: '#0F172A' }}
+                    className="w-full px-3 py-2 rounded-xl font-bold focus:outline-none focus:ring-2 focus:ring-red-500/35"
                   />
                 </div>
               </div>
 
               {/* Quick Presets Ribbon */}
               <div>
-                <label className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
+                <label style={{ color: '#7F1D1D' }} className="text-[10.5px] font-extrabold uppercase tracking-wider block mb-1.5">
                   Quick Presets
                 </label>
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -397,7 +430,8 @@ export default function ExportReportModal() {
                       key={p.id}
                       type="button"
                       onClick={() => applyPreset(p.id)}
-                      className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 text-[10.5px] font-semibold border border-slate-200/80 dark:border-white/10 transition cursor-pointer"
+                      style={{ backgroundColor: '#FFF5F5', border: '1px solid #FECACA', color: '#991B1B' }}
+                      className="px-3 py-1.5 rounded-xl hover:bg-red-100/70 text-[10.5px] font-bold transition cursor-pointer"
                     >
                       {p.label}
                     </button>
@@ -407,13 +441,14 @@ export default function ExportReportModal() {
 
               {/* Department Filter */}
               <div>
-                <label className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1">
+                <label style={{ color: '#7F1D1D' }} className="text-[10.5px] font-extrabold uppercase tracking-wider block mb-1.5">
                   Department Scope
                 </label>
                 <select
                   value={selectedDept}
                   onChange={(e) => setSelectedDept(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 font-bold text-slate-800 dark:text-slate-100 focus:outline-none"
+                  style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA', color: '#0F172A' }}
+                  className="w-full px-3 py-2 rounded-xl font-bold focus:outline-none focus:ring-2 focus:ring-red-500/35 cursor-pointer"
                 >
                   <option value="ALL">All Departments (Entire Organization)</option>
                   {departmentList.map(dept => (
@@ -423,27 +458,30 @@ export default function ExportReportModal() {
               </div>
 
               {/* Range Telemetry Card */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-white/10 space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300">
+              <div
+                style={{ backgroundColor: '#FFF5F5', border: '1px solid #FECACA' }}
+                className="p-4 rounded-2xl space-y-2.5"
+              >
+                <div className="flex items-center justify-between text-[11px] font-extrabold" style={{ color: '#0F172A' }}>
                   <span className="flex items-center gap-1.5">
-                    <i className="fa-solid fa-calendar-check text-emerald-500"></i>
+                    <i style={{ color: '#DC2626' }} className="fa-solid fa-calendar-check"></i>
                     <span>Selected Date Range Breakdown</span>
                   </span>
-                  <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+                  <span style={{ color: '#DC2626' }} className="font-mono text-[10px] font-extrabold">
                     {rangeDaysCount} Days in Range
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-center">
-                  <div className="p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200/60 dark:border-white/10">
-                    <div className="text-[10px] text-slate-400 font-mono">FROM &bull; TO</div>
-                    <strong className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
+                  <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }} className="p-2.5 rounded-xl">
+                    <div style={{ color: '#64748B' }} className="text-[10px] font-mono font-bold">FROM &bull; TO</div>
+                    <strong style={{ color: '#0F172A' }} className="text-xs font-mono font-bold">
                       {startDate} → {endDate}
                     </strong>
                   </div>
-                  <div className="p-2 rounded-xl bg-white dark:bg-white/5 border border-slate-200/60 dark:border-white/10">
-                    <div className="text-[10px] text-slate-400 font-mono">STAFF FILTER</div>
-                    <strong className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
+                  <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }} className="p-2.5 rounded-xl">
+                    <div style={{ color: '#64748B' }} className="text-[10px] font-mono font-bold">STAFF FILTER</div>
+                    <strong style={{ color: '#0F172A' }} className="text-xs font-mono font-bold">
                       {selectedDept === 'ALL' ? `${totalStaffCount} Staff (All)` : selectedDept}
                     </strong>
                   </div>
@@ -454,11 +492,15 @@ export default function ExportReportModal() {
         </div>
 
         {/* Modal Footer */}
-        <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-900/90 border-t border-slate-200/80 dark:border-white/10 flex items-center justify-between shrink-0">
+        <div
+          style={{ backgroundColor: '#FFFBFB', borderTop: '1px solid #FEE2E2' }}
+          className="px-5 py-3.5 flex items-center justify-between shrink-0"
+        >
           <button
             type="button"
             onClick={closeModal}
-            className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 font-bold text-xs transition cursor-pointer"
+            style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA', color: '#991B1B' }}
+            className="px-4 py-2 rounded-xl hover:bg-red-50 font-bold text-xs transition cursor-pointer"
           >
             Cancel
           </button>
@@ -468,7 +510,12 @@ export default function ExportReportModal() {
               type="button"
               disabled={isExporting}
               onClick={handleDownloadMonthly}
-              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md shadow-emerald-600/25 transition-all flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
+              style={{
+                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
+                color: '#FFFFFF',
+                boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.4)'
+              }}
+              className="px-5 py-2 rounded-xl font-extrabold text-xs transition-all flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50 hover:opacity-95"
             >
               {isExporting ? (
                 <>
@@ -487,7 +534,12 @@ export default function ExportReportModal() {
               type="button"
               disabled={isExporting || rangeDaysCount <= 0}
               onClick={handleDownloadDateRange}
-              className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md shadow-indigo-600/25 transition-all flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
+              style={{
+                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
+                color: '#FFFFFF',
+                boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.4)'
+              }}
+              className="px-5 py-2 rounded-xl font-extrabold text-xs transition-all flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50 hover:opacity-95"
             >
               {isExporting ? (
                 <>

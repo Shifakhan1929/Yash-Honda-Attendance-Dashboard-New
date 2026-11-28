@@ -10,11 +10,15 @@ import React, { useState, useEffect } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
+import MultiShiftSelector from './MultiShiftSelector';
 
 export default function AddEmployeeModal() {
   const { activeModal, closeModal, toast } = useModal();
-  const { currentOrgKey, addEmployee } = useOrgStore();
+  const { currentOrgKey, addEmployee, shifts, orgBranches } = useOrgStore();
   const { setProvisionedUsers } = useAuth();
+
+  const defaultShift = (shifts || []).find(s => s.is_default) || (shifts || [])[0];
+  const activeShifts = (shifts || []).filter(s => s.is_active);
 
   const isOpen = activeModal?.id === 'addEmployeeModal' || activeModal?.id === 'addEmployee';
   const [submitting, setSubmitting] = useState(false);
@@ -28,39 +32,72 @@ export default function AddEmployeeModal() {
     desig: '',
     punch: '',
     doj: new Date().toISOString().slice(0, 10),
-    provisionImmediately: true
+    provisionImmediately: true,
+    isDynamicShift: false,
+    assignedShiftId: defaultShift?.shift_id || 'shift_general',
+    assignedShifts: [{ shiftId: defaultShift?.shift_id || 'shift_general', isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }]
   };
 
   const [formData, setFormData] = useState(initialForm);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState('');
 
   useEffect(() => {
     if (isOpen) {
-      setFormData(initialForm);
+      const defId = defaultShift?.shift_id || 'shift_general';
+      setFormData({
+        ...initialForm,
+        assignedShiftId: defId,
+        assignedShifts: [{ shiftId: defId, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }]
+      });
+      setFieldErrors({});
+      setFormError('');
     }
-  }, [isOpen]);
+  }, [isOpen, defaultShift]);
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+
     const cleanName = formData.name.trim();
     const cleanPhone = formData.phone.replace(/\D/g, '');
+    const cleanPunch = formData.punch.trim();
+    const errors = {};
 
-    if (!cleanName) {
-      toast('Please enter staff full name', 'error');
+    if (!cleanName || cleanName.length < 2) {
+      errors.name = 'Please enter staff full name (at least 2 characters).';
+    }
+    if (!cleanPhone || cleanPhone.length !== 10) {
+      errors.phone = 'Please enter a valid 10-digit mobile number.';
+    }
+    if (formData.doj && Number.isNaN(Date.parse(formData.doj))) {
+      errors.doj = 'Please enter a valid date of joining.';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setFormError('Please correct the highlighted fields before submitting.');
+      toast('Please complete all required fields.', 'warning');
       return;
     }
-    if (!cleanPhone || cleanPhone.length < 10) {
-      toast('Please enter a valid 10-digit mobile number', 'error');
-      return;
-    }
 
+    setFieldErrors({});
+    setFormError('');
     setSubmitting(true);
     try {
       const punchId = formData.punch.trim() || String(Math.floor(100 + Math.random() * 900));
       const cleanDept = formData.dept.trim() || 'Service Workshop';
       const cleanDesig = formData.desig.trim() || 'Staff';
       const cleanLoc = formData.loc || 'Pune Main';
+
+      const assignedList = Array.isArray(formData.assignedShifts) && formData.assignedShifts.length > 0
+        ? formData.assignedShifts
+        : [{ shiftId: defaultShift?.shift_id || 'shift_general', isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }];
+      const primaryAssign = assignedList.find(a => a.isPrimary) || assignedList[0];
+      const chosenShift = (shifts || []).find(s => s.shift_id === primaryAssign.shiftId) || defaultShift;
+      const shiftStr = chosenShift ? `${chosenShift.start_time} - ${chosenShift.end_time}` : '09:30 - 18:30';
 
       const newEmp = {
         punc: punchId,
@@ -71,7 +108,10 @@ export default function AddEmployeeModal() {
         deptName: cleanDept,
         phone: cleanPhone,
         doj: formData.doj || new Date().toISOString().slice(0, 10),
-        shift: '09:30 - 18:30',
+        shift: shiftStr,
+        isDynamicShift: true,
+        assignedShiftId: chosenShift?.shift_id || 'shift_general',
+        assignedShifts: assignedList,
         salary: 24000,
         newJoiner: true,
         days: {},
@@ -101,7 +141,9 @@ export default function AddEmployeeModal() {
       if (addEmployee) {
         const res = await addEmployee(newEmp, newUser);
         if (res && res.ok === false) {
-          toast('Failed to save employee to database: ' + (res.error || 'Unknown error'), 'error');
+          const msg = res.message || res.error || 'Failed to save employee to database.';
+          setFormError(msg);
+          toast(msg, res.status === 409 ? 'warning' : 'error');
           setSubmitting(false);
           return;
         }
@@ -111,10 +153,12 @@ export default function AddEmployeeModal() {
         setProvisionedUsers(prev => [newUser, ...(prev || [])]);
       }
 
-      toast(`Successfully created ${cleanName} (Punch #${punchId})`, 'success');
+      toast(`Employee "${cleanName}" created successfully (Punch #${punchId}).`, 'success');
       closeModal();
     } catch (err) {
-      toast('Error saving employee: ' + err.message, 'error');
+      const msg = err?.message || 'Error saving employee. Please try again.';
+      setFormError(msg);
+      toast(msg, 'error');
     } finally {
       setSubmitting(false);
     }
@@ -123,24 +167,62 @@ export default function AddEmployeeModal() {
   return (
     <div
       id="modal-add-employee"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 animate-fade-in"
+      style={{ zIndex: 9999, padding: '16px' }}
+      className="fixed inset-0 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm animate-fade-in"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) closeModal();
       }}
     >
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-white/10 shadow-2xl w-full max-w-xl max-h-[92vh] overflow-hidden flex flex-col transform transition-all animate-popover">
+      <div
+        style={{
+          width: 'min(640px, calc(100vw - 24px))',
+          maxHeight: '90dvh',
+          backgroundColor: '#FFFFFF',
+          border: '1px solid #FECACA',
+          borderTop: '4px solid #DC2626',
+          borderRadius: '20px',
+          boxShadow: '0 25px 60px -15px rgba(220, 38, 38, 0.24), 0 10px 30px -10px rgba(15, 23, 42, 0.14)',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden'
+        }}
+        className="transform transition-all animate-popover"
+      >
         {/* Header */}
-        <div className="px-6 pt-5 pb-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold shrink-0">
+        <div
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderBottom: '1px solid #FEE2E2',
+            padding: '18px 24px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexShrink: 0
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '12px',
+                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                color: '#FFFFFF',
+                boxShadow: '0 6px 16px -4px rgba(220, 38, 38, 0.38)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}
+            >
               <i className="fa-solid fa-user-plus text-base"></i>
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
+              <h3 style={{ color: '#0F172A', fontSize: '16px', fontWeight: 800, margin: 0, lineHeight: 1.25 }}>
                 Add New Employee &amp; Provision User
               </h3>
-              <p className="text-xs text-slate-400 dark:text-slate-500 font-normal mt-0.5">
-                Create staff profile &amp; login
+              <p style={{ color: '#64748B', fontSize: '12px', fontWeight: 500, margin: '3px 0 0 0' }}>
+                Create staff profile, shift schedule &amp; login access
               </p>
             </div>
           </div>
@@ -148,55 +230,130 @@ export default function AddEmployeeModal() {
             type="button"
             onClick={closeModal}
             disabled={submitting}
-            className="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white flex items-center justify-center hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer"
+            style={{
+              width: '34px',
+              height: '34px',
+              borderRadius: '10px',
+              color: '#991B1B',
+              border: '1px solid #FECACA',
+              backgroundColor: '#FFF5F5',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              flexShrink: 0
+            }}
+            aria-label="Close modal"
           >
-            <i className="fa-solid fa-xmark text-base"></i>
+            <i className="fa-solid fa-xmark text-sm"></i>
           </button>
         </div>
 
         {/* Body Form */}
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-          <div className="p-6 overflow-y-auto custom-scrollbar space-y-4 flex-1">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3.5">
+        <form
+          onSubmit={handleSubmit}
+          style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, overflow: 'hidden' }}
+        >
+          <div
+            style={{
+              backgroundColor: '#FFFBFB',
+              padding: '20px 24px',
+              overflowY: 'auto',
+              flex: '1 1 auto',
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px'
+            }}
+            className="custom-scrollbar"
+          >
+            {formError && (
+              <div
+                role="alert"
+                style={{
+                  backgroundColor: '#FEF2F2',
+                  border: '1px solid #FECACA',
+                  borderLeft: '4px solid #DC2626',
+                  color: '#991B1B',
+                  borderRadius: '10px',
+                  padding: '10px 12px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px'
+                }}
+              >
+                <i className="fa-solid fa-circle-exclamation" style={{ color: '#DC2626' }}></i>
+                <span>{formError}</span>
+              </div>
+            )}
+
+            <div
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #FEE2E2',
+                borderRadius: '16px',
+                padding: '18px',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: '14px 16px'
+              }}
+            >
             {/* ROW 1: Full Name & Mobile */}
             <div>
-              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-                Full Name *
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
+                Full Name <span style={{ color: '#DC2626' }}>*</span>
               </label>
               <input
                 type="text"
                 required
                 value={formData.name}
-                onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                onChange={(e) => {
+                  setFormData(prev => ({ ...prev, name: e.target.value }));
+                  if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }));
+                }}
                 placeholder="e.g. Ramesh Kulkarni"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/70 dark:bg-black/30 border border-slate-200/90 dark:border-white/10 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
+                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: `1.5px solid ${fieldErrors.name ? '#DC2626' : '#E2E8F0'}`, fontSize: '13px', color: '#0F172A' }}
+                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
               />
+              {fieldErrors.name && (
+                <p style={{ marginTop: '4px', fontSize: '11px', fontWeight: 600, color: '#DC2626' }}>{fieldErrors.name}</p>
+              )}
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-                Mobile Number (Login ID) *
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
+                Mobile Number (Login ID) <span style={{ color: '#DC2626' }}>*</span>
               </label>
               <input
                 type="tel"
                 required
                 maxLength={10}
                 value={formData.phone}
-                onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-                placeholder="e.g.  9822123456"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/70 dark:bg-black/30 border border-slate-200/90 dark:border-white/10 text-xs sm:text-sm text-slate-900 dark:text-white font-mono placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
+                onChange={(e) => {
+                  setFormData(prev => ({ ...prev, phone: e.target.value }));
+                  if (fieldErrors.phone) setFieldErrors(prev => ({ ...prev, phone: '' }));
+                }}
+                placeholder="e.g. 9822123456"
+                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: `1.5px solid ${fieldErrors.phone ? '#DC2626' : '#E2E8F0'}`, fontSize: '13px', color: '#0F172A', fontFamily: 'monospace' }}
+                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
               />
+              {fieldErrors.phone && (
+                <p style={{ marginTop: '4px', fontSize: '11px', fontWeight: 600, color: '#DC2626' }}>{fieldErrors.phone}</p>
+              )}
             </div>
 
             {/* ROW 2: User Role / Group & Facility / Location */}
             <div>
-              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-                User Role / Group *
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
+                User Role / Group <span style={{ color: '#DC2626' }}>*</span>
               </label>
               <select
                 value={formData.role}
                 onChange={(e) => setFormData(prev => ({ ...prev, role: e.target.value }))}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/70 dark:bg-black/30 border border-slate-200/90 dark:border-white/10 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition cursor-pointer"
+                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A', cursor: 'pointer' }}
+                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
               >
                 <option value="Employee">Employee (Staff)</option>
                 <option value="Manager">Manager</option>
@@ -210,28 +367,24 @@ export default function AddEmployeeModal() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-                Facility / Location *
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
+                Facility / Location <span style={{ color: '#DC2626' }}>*</span>
               </label>
               <select
                 value={formData.loc}
                 onChange={(e) => setFormData(prev => ({ ...prev, loc: e.target.value }))}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/70 dark:bg-black/30 border border-slate-200/90 dark:border-white/10 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition cursor-pointer"
+                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A', cursor: 'pointer' }}
+                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
               >
-                <option value="Bigwing">Bigwing</option>
-                <option value="Phursungi">Phursungi</option>
-                <option value="Redwing">Redwing</option>
-                <option value="Wadki">Wadki</option>
-                <option value="Saswad">Saswad</option>
-                <option value="Urlikanchan">Urlikanchan</option>
-                <option value="BT Gowde">BT Gowde</option>
-                <option value="Sasangenagar">Sasangenagar</option>
+                {(orgBranches || []).map(b => (
+                  <option key={b} value={b}>{b}</option>
+                ))}
               </select>
             </div>
 
             {/* ROW 3: Department & Designation */}
             <div>
-              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
                 Department
               </label>
               <input
@@ -239,12 +392,13 @@ export default function AddEmployeeModal() {
                 value={formData.dept}
                 onChange={(e) => setFormData(prev => ({ ...prev, dept: e.target.value }))}
                 placeholder="e.g. Service Workshop, Sales, Spares"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/70 dark:bg-black/30 border border-slate-200/90 dark:border-white/10 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
+                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A' }}
+                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
                 Designation
               </label>
               <input
@@ -252,13 +406,14 @@ export default function AddEmployeeModal() {
                 value={formData.desig}
                 onChange={(e) => setFormData(prev => ({ ...prev, desig: e.target.value }))}
                 placeholder="e.g. Service Advisor, Sales Exec"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/70 dark:bg-black/30 border border-slate-200/90 dark:border-white/10 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
+                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A' }}
+                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
               />
             </div>
 
             {/* ROW 4: Punch ID / Code & Date of Joining */}
             <div>
-              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
                 Punch ID / Code
               </label>
               <input
@@ -266,49 +421,94 @@ export default function AddEmployeeModal() {
                 value={formData.punch}
                 onChange={(e) => setFormData(prev => ({ ...prev, punch: e.target.value }))}
                 placeholder="e.g. 167"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/70 dark:bg-black/30 border border-slate-200/90 dark:border-white/10 text-xs sm:text-sm text-slate-900 dark:text-white font-mono placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
+                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A', fontFamily: 'monospace' }}
+                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
                 Date of Joining
               </label>
               <input
                 type="date"
                 value={formData.doj}
                 onChange={(e) => setFormData(prev => ({ ...prev, doj: e.target.value }))}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50/70 dark:bg-black/30 border border-slate-200/90 dark:border-white/10 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition cursor-pointer"
+                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A', cursor: 'pointer' }}
+                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
               />
             </div>
           </div>
 
+          {/* Shift Division Multi-Shift Assignment (Up to 3 Shifts) */}
+          <div
+            style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA', borderRadius: '16px', padding: '16px' }}
+          >
+            <MultiShiftSelector
+              value={formData.assignedShifts}
+              onChange={(nextShifts) => {
+                const primary = nextShifts.find(a => a.isPrimary) || nextShifts[0];
+                setFormData(prev => ({
+                  ...prev,
+                  isDynamicShift: true,
+                  assignedShiftId: primary?.shiftId || prev.assignedShiftId,
+                  assignedShifts: nextShifts
+                }));
+              }}
+              shifts={shifts}
+              disabled={submitting}
+            />
+          </div>
+
           {/* Provisioning Callout Card */}
-          <div className="rounded-2xl p-4 bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-300/80 dark:border-emerald-600/30 transition">
-            <label className="flex items-center gap-2.5 cursor-pointer select-none">
+          <div
+            style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '16px', padding: '14px 16px' }}
+          >
+            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }} className="select-none">
               <input
                 type="checkbox"
                 checked={formData.provisionImmediately}
                 onChange={(e) => setFormData(prev => ({ ...prev, provisionImmediately: e.target.checked }))}
-                className="w-4 h-4 text-emerald-600 bg-white dark:bg-slate-900 border-emerald-400 rounded focus:ring-emerald-500 accent-emerald-600 cursor-pointer"
+                className="w-4 h-4 accent-red-600 cursor-pointer"
               />
-              <span className="font-bold text-xs sm:text-sm text-emerald-900 dark:text-emerald-200">
+              <span style={{ color: '#991B1B', fontSize: '13px', fontWeight: 700 }}>
                 Provision Account Immediately
               </span>
             </label>
-            <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1 pl-6.5 leading-relaxed">
+            <p style={{ color: '#7F1D1D', fontSize: '12px', margin: '6px 0 0 26px', lineHeight: 1.45 }}>
               Default password is phone number. Password change enforced on first login.
             </p>
           </div>
           </div>
 
           {/* Fixed / Pinned Sticky Footer Actions */}
-          <div className="px-6 py-4 border-t border-slate-100 dark:border-white/10 bg-slate-50/90 dark:bg-slate-900/95 backdrop-blur-sm flex items-center justify-end gap-3 shrink-0">
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderTop: '1px solid #FEE2E2',
+              padding: '14px 24px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              gap: '12px',
+              flexShrink: 0
+            }}
+          >
             <button
               type="button"
               onClick={closeModal}
               disabled={submitting}
-              className="px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+              style={{
+                backgroundColor: '#FFFFFF',
+                color: '#7F1D1D',
+                border: '1.5px solid #FECACA',
+                padding: '9px 18px',
+                borderRadius: '10px',
+                fontSize: '13px',
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+              className="hover:bg-red-50 transition"
             >
               Cancel
             </button>
@@ -316,7 +516,21 @@ export default function AddEmployeeModal() {
               type="submit"
               id="btn-save-new-employee"
               disabled={submitting}
-              className="px-6 py-2.5 rounded-xl bg-[#00875a] hover:bg-[#00734c] active:bg-[#00603e] text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              style={{
+                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
+                color: '#FFFFFF',
+                border: 'none',
+                padding: '9px 22px',
+                borderRadius: '10px',
+                fontSize: '13px',
+                fontWeight: 800,
+                boxShadow: '0 8px 20px -4px rgba(220, 38, 38, 0.38)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                cursor: 'pointer'
+              }}
+              className="hover:opacity-95 active:scale-95 transition disabled:opacity-50"
             >
               {submitting ? (
                 <i className="fa-solid fa-spinner fa-spin text-xs"></i>

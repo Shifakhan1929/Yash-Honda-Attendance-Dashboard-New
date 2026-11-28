@@ -605,50 +605,50 @@ export default function RulesTab() {
   }, [clockMinute]);
 
   return (
-    <div id="admin-pane-rules" className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative">
+    <div id="admin-pane-rules" style={{ backgroundColor: '#FFFBFB' }} className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative">
       <div id="module-admin-rules" className="flex-1 flex flex-col overflow-visible relative">
         <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
 
           {/* TOP STAGE HEADER & ACTIONS */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-white/10">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/20">
-                  <i className="fa-solid fa-shield-halved text-[9px] text-amber-500"></i>
-                  Enterprise Rules Engine
-                </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  Live Sync Active
-                </span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-                <span>Attendance Policies &amp; Thresholds</span>
-                <span className="text-xs font-mono font-normal px-2 py-0.5 rounded bg-slate-100 dark:bg-white/5 text-slate-500 border border-slate-200/60 dark:border-white/10">
-                  v4 Config
-                </span>
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1.5px solid #FECACA',
+              borderTop: '4px solid #DC2626',
+              boxShadow: '0 10px 28px -12px rgba(220, 38, 38, 0.14)'
+            }}
+            className="rounded-2xl p-5 sm:p-6 pr-12 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+                Attendance Policies &amp; Thresholds
               </h2>
-              <p className="text-[13px] text-slate-500 dark:text-slate-400 max-w-2xl leading-relaxed">
-                Configure biometric rules including late coming grace periods, early out buffers, day duration
-                thresholds (Full Day / Half Day / Absent), overtime policies, and automated salary deductions. Changes
-                recalculate the entire active roster live.
-              </p>
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
               <button
                 type="button"
                 onClick={handleResetDefaults}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-white/5 border border-slate-200/90 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/10 shadow-2xs transition cursor-pointer"
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  color: '#B91C1C',
+                  border: '1px solid #FECACA'
+                }}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-red-50 shadow-2xs transition cursor-pointer"
               >
-                <i className="fa-solid fa-arrow-rotate-left text-slate-400 text-[11px]"></i>
+                <i className="fa-solid fa-arrow-rotate-left text-[11px]"></i>
                 <span>Reset Defaults</span>
               </button>
               <button
                 type="button"
                 id="btn-save-rules"
                 onClick={handleSaveRules}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-amber-600 via-rose-600 to-indigo-600 hover:from-amber-500 hover:to-indigo-500 shadow-md shadow-amber-500/20 hover:shadow-lg transition cursor-pointer"
+                style={{
+                  background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                  color: '#FFFFFF',
+                  boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold hover:opacity-95 transition cursor-pointer"
               >
                 <i className="fa-solid fa-floppy-disk text-[11px]"></i>
                 <span>Save &amp; Apply Live</span>
@@ -684,14 +684,20 @@ export default function RulesTab() {
           )}
 
           {/* ACCORDION CONTROLS BAR */}
-          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 mb-4">
+          <div
+            style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }}
+            className="flex items-center justify-between p-3.5 rounded-2xl mb-4 shadow-2xs"
+          >
             <div className="flex items-center gap-2.5">
-              <span className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center text-xs">
+              <span
+                style={{ backgroundColor: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-xs"
+              >
                 <i className="fa-solid fa-layer-group"></i>
               </span>
               <div>
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">Attendance Policy Modules (8)</span>
-                <span className="text-[11px] text-slate-400 font-normal ml-2 hidden sm:inline">
+                <span className="text-xs font-extrabold text-slate-900">Attendance Policy Modules (8)</span>
+                <span className="text-[11px] text-slate-500 font-normal ml-2 hidden sm:inline">
                   • Click any policy row to expand settings and customize thresholds
                 </span>
               </div>
@@ -700,14 +706,95 @@ export default function RulesTab() {
               type="button"
               id="btn-toggle-all-rules"
               onClick={toggleAllAccordions}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-white/10 border border-slate-200/80 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/15 transition shadow-2xs cursor-pointer"
+              style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold hover:opacity-90 transition shadow-2xs cursor-pointer"
             >
               <i
                 id="icon-toggle-all-rules"
-                className={`fa-solid fa-arrows-up-down text-[10px] text-amber-600 transition-transform ${allExpanded ? 'rotate-180' : ''}`}
+                className={`fa-solid fa-arrows-up-down text-[10px] text-red-600 transition-transform ${allExpanded ? 'rotate-180' : ''}`}
               ></i>
               <span id="text-toggle-all-rules">{allExpanded ? 'Collapse All' : 'Expand All'}</span>
             </button>
+          </div>
+
+          {/* SINGLE PUNCH POLICY CARD */}
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1.5px solid #FDE68A',
+              borderTop: '4px solid #F59E0B'
+            }}
+            className="mb-4 p-4 sm:p-5 rounded-2xl shadow-sm space-y-3.5"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span
+                    style={{ backgroundColor: '#F1F5F9', color: '#334155', border: '1px solid #E2E8F0' }}
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-xs"
+                  >
+                    <i className="fa-solid fa-fingerprint"></i>
+                  </span>
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Single Punch Policy
+                  </h3>
+                  <span
+                    style={{ backgroundColor: '#F1F5F9', color: '#334155', border: '1px solid #E2E8F0' }}
+                    className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold"
+                  >
+                    Active: {form.singlePunchPolicy === 'P' ? 'P — Present' : form.singlePunchPolicy === 'HD' ? 'HD — Half Day' : form.singlePunchPolicy === 'A' ? 'A — Absent' : 'MP — Missing Punch'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  How should the system treat an employee with only one punch in a day?
+                </p>
+              </div>
+              {canEditRules && (
+                <button
+                  type="button"
+                  onClick={() => saveRules(form)}
+                  style={{
+                    backgroundColor: '#0F172A',
+                    color: '#FFFFFF'
+                  }}
+                  className="px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer self-start sm:self-auto hover:opacity-90"
+                >
+                  Save Policy
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                { code: 'P', title: 'P — Present', desc: 'Count single valid punch as Present (1.0 day)' },
+                { code: 'HD', title: 'HD — Half Day', desc: 'Count single valid punch as Half Day (0.5 day)' },
+                { code: 'A', title: 'A — Absent', desc: 'Mark Absent until a second valid punch arrives' }
+              ].map(opt => {
+                const selected = String(form.singlePunchPolicy || '').toUpperCase() === opt.code;
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    disabled={!canEditRules}
+                    onClick={() => setForm(prev => ({ ...prev, singlePunchPolicy: opt.code }))}
+                    className={`p-3 rounded-xl border text-left transition cursor-pointer ${selected
+                      ? 'bg-slate-100 border-slate-900 ring-1 ring-slate-900/20'
+                      : 'bg-slate-50/60 border-slate-200 hover:border-slate-400'
+                      }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className={`text-xs font-extrabold ${selected ? 'text-slate-900' : 'text-slate-800'}`}>
+                        {opt.title}
+                      </span>
+                      <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${selected ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300'}`}>
+                        {selected && <i className="fa-solid fa-check text-[8px]"></i>}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{opt.desc}</p>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* ACCORDIONS LIST */}
@@ -866,11 +953,10 @@ export default function RulesTab() {
                             key={m}
                             type="button"
                             onClick={() => setForm(prev => ({ ...prev, lateGraceMinutes: m }))}
-                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold border transition ${
-                              form.lateGraceMinutes === m
-                                ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-200'
-                                : 'bg-white dark:bg-white/5 text-slate-500 border-slate-200 dark:border-white/10 hover:bg-slate-100'
-                            }`}
+                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold border transition ${form.lateGraceMinutes === m
+                              ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-200'
+                              : 'bg-white dark:bg-white/5 text-slate-500 border-slate-200 dark:border-white/10 hover:bg-slate-100'
+                              }`}
                           >
                             {m === 0 ? '0m Strict' : m === 5 ? '5m Standard' : m === 15 ? '15m Biometric V4' : `${m}m`}
                           </button>
@@ -925,11 +1011,10 @@ export default function RulesTab() {
                             key={m}
                             type="button"
                             onClick={() => setForm(prev => ({ ...prev, earlyGraceMinutes: m }))}
-                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold border transition ${
-                              form.earlyGraceMinutes === m
-                                ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-200'
-                                : 'bg-white dark:bg-white/5 text-slate-500 border-slate-200 dark:border-white/10 hover:bg-slate-100'
-                            }`}
+                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold border transition ${form.earlyGraceMinutes === m
+                              ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-200'
+                              : 'bg-white dark:bg-white/5 text-slate-500 border-slate-200 dark:border-white/10 hover:bg-slate-100'
+                              }`}
                           >
                             {m}m
                           </button>
@@ -1012,6 +1097,11 @@ export default function RulesTab() {
                           type="button"
                           onClick={handleAddDeptOverride}
                           className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition shrink-0 cursor-pointer shadow-2xs"
+                          style={{
+                            background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                            color: '#FFFFFF'
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition shrink-0 cursor-pointer shadow-2xs hover:opacity-95"
                         >
                           Set
                         </button>
@@ -1101,25 +1191,37 @@ export default function RulesTab() {
                       <span className="text-slate-400 font-mono text-[10px]">Dealership Shift Baseline (0 to 11+ Hours)</span>
                     </div>
 
-                    <div className="w-full h-8 rounded-xl overflow-hidden flex border border-slate-200/80 dark:border-white/10 text-[10.5px] font-bold text-white shadow-2xs font-mono">
+                    <div className="w-full h-8 rounded-xl overflow-hidden flex border border-slate-200/80 text-[10.5px] font-bold text-white shadow-2xs font-mono">
                       <div
                         id="bar-absent"
-                        style={{ width: spectrumWidths.absent }}
-                        className="bg-gradient-to-r from-rose-500 to-rose-600 flex items-center justify-center transition-all duration-300"
+                        style={{
+                          width: spectrumWidths.absent,
+                          background: 'linear-gradient(90deg, #F43F5E 0%, #E11D48 100%)',
+                          color: '#FFFFFF'
+                        }}
+                        className="flex items-center justify-center transition-all duration-300"
                       >
                         <span>Absent (&lt; <span id="spectrum-range-absent">{form.absentCeilingHours}h</span>)</span>
                       </div>
                       <div
                         id="bar-halfday"
-                        style={{ width: spectrumWidths.half }}
-                        className="bg-gradient-to-r from-amber-500 to-amber-600 flex items-center justify-center transition-all duration-300 border-x border-white/20"
+                        style={{
+                          width: spectrumWidths.half,
+                          background: 'linear-gradient(90deg, #F59E0B 0%, #D97706 100%)',
+                          color: '#FFFFFF'
+                        }}
+                        className="flex items-center justify-center transition-all duration-300 border-x border-white/20"
                       >
                         <span>Half Day (<span id="spectrum-range-halfday">{form.halfDayMinHours}h – {form.fullDayMinHours}h</span>)</span>
                       </div>
                       <div
                         id="bar-fullday"
-                        style={{ width: spectrumWidths.full }}
-                        className="bg-gradient-to-r from-emerald-500 to-emerald-600 flex items-center justify-center transition-all duration-300"
+                        style={{
+                          width: spectrumWidths.full,
+                          background: 'linear-gradient(90deg, #10B981 0%, #059669 100%)',
+                          color: '#FFFFFF'
+                        }}
+                        className="flex items-center justify-center transition-all duration-300"
                       >
                         <span>Full Day (≥ <span id="spectrum-range-fullday">{form.fullDayMinHours}h</span>)</span>
                       </div>
@@ -1209,6 +1311,24 @@ export default function RulesTab() {
                       <span className="text-[10px] text-slate-400 block">Net hours required for full day attendance credit.</span>
                     </div>
                   </div>
+
+                  {canEditRules && (
+                    <div className="flex items-center justify-end pt-2 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={handleSaveRules}
+                        style={{
+                          background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                          color: '#FFFFFF',
+                          boxShadow: '0 4px 10px rgba(220, 38, 38, 0.25)'
+                        }}
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold hover:opacity-95 transition cursor-pointer"
+                      >
+                        <i className="fa-solid fa-floppy-disk text-[11px]"></i>
+                        <span>Save Working Hours</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1339,7 +1459,7 @@ export default function RulesTab() {
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-400 truncate">
-                      Late coming occurrences per month before automated salary day deductions
+                      Late coming occurrences per month before automated pay deductions
                     </p>
                   </div>
                 </div>
@@ -1350,7 +1470,7 @@ export default function RulesTab() {
                   >
                     <i className="fa-solid fa-circle-check text-[9px]"></i>
                     <span id="rule-acc-sum-4-txt">
-                      {form.enableLateDeduction ? `Enabled • ${form.tier1LateCount}rd Late = ${form.tier1DeductionDays} Day` : 'Disabled'}
+                      {form.enableLateDeduction ? `Active • ${form.tier1LateCount}rd Late = ${form.tier1DeductionDays} Day` : 'Disabled'}
                     </span>
                   </span>
                   <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-400">
@@ -1363,102 +1483,144 @@ export default function RulesTab() {
               </div>
 
               {openAccordions[4] && (
-                <div id="rule-acc-body-4" className="p-5 pt-3 border-t border-slate-100 dark:border-white/[0.06] space-y-4">
-                  {/* Enable Late Cut Switch */}
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10">
+                <div id="rule-acc-body-4" className="p-5 pt-3 border-t border-slate-100 dark:border-white/[0.06] space-y-3.5">
+                  {/* Enable Late Cut Checkbox Row */}
+                  <label
+                    style={{
+                      backgroundColor: '#FFF5F5',
+                      border: '1px solid #FECACA'
+                    }}
+                    className="flex items-center justify-between p-3.5 rounded-xl cursor-pointer transition"
+                  >
                     <div>
-                      <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                        Enable Automated Lateness Salary Deduction
+                      <div style={{ color: '#991B1B' }} className="text-xs font-extrabold">
+                        Enable Automated Late Salary Cut
                       </div>
-                      <div className="text-[11px] text-slate-400">
-                        Automatically deduct half or full day wages based on monthly late punch accumulation
+                      <div style={{ color: '#B91C1C' }} className="text-[11px] mt-0.5">
+                        Deducts payable days when late tally crosses monthly thresholds
                       </div>
                     </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        id="rule-enable-latecut"
-                        checked={form.enableLateDeduction}
-                        onChange={(e) => setForm(prev => ({ ...prev, enableLateDeduction: e.target.checked }))}
-                        className="sr-only peer"
-                      />
-                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
-                    </label>
-                  </div>
+                    <input
+                      type="checkbox"
+                      id="rule-enable-latecut"
+                      checked={Boolean(form.enableLateDeduction)}
+                      onChange={(e) => setForm(prev => ({ ...prev, enableLateDeduction: e.target.checked }))}
+                      className="w-4 h-4 rounded accent-red-600 cursor-pointer shrink-0"
+                    />
+                  </label>
 
-                  {/* Late Cut Tiers */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    {/* Tier 1 */}
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          Tier 1 Penalty Trigger
-                        </span>
-                        <span className="text-[10px] text-amber-600 font-mono font-bold">First Penalty</span>
-                      </div>
-                      <div className="flex items-center gap-2">
+                  {/* Tier 1: Moderate Lates */}
+                  <div
+                    style={{
+                      backgroundColor: '#FFFFFF',
+                      border: '1px solid #E2E8F0'
+                    }}
+                    className={`p-4 rounded-xl space-y-3 transition ${!form.enableLateDeduction ? 'opacity-55' : ''}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-slate-900">
+                        Tier 1: Moderate Lates
+                      </span>
+                      <span
+                        style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }}
+                        className="px-2 py-0.5 rounded-md text-[10.5px] font-mono font-bold"
+                      >
+                        -{Number(form.tier1DeductionDays || 0).toFixed(1)} Day Cut
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Threshold (Lates)
+                        </label>
                         <input
                           type="number"
                           id="rule-tier1-count"
                           min="1"
-                          max="10"
+                          max="15"
                           value={form.tier1LateCount}
                           onChange={(e) => setForm(prev => ({ ...prev, tier1LateCount: parseInt(e.target.value, 10) || 0 }))}
-                          className="w-16 bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono font-bold text-center text-slate-800 dark:text-slate-200"
+                          className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20"
                         />
-                        <span className="text-xs text-slate-500 font-medium">Late punches =</span>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Salary Cut (Days)
+                        </label>
                         <input
                           type="number"
                           step="0.5"
                           id="rule-tier1-deduct"
-                          min="0.5"
-                          max="2"
+                          min="0"
+                          max="5"
                           value={form.tier1DeductionDays}
                           onChange={(e) => setForm(prev => ({ ...prev, tier1DeductionDays: parseFloat(e.target.value) || 0 }))}
-                          className="w-16 bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono font-bold text-center text-slate-800 dark:text-slate-200"
+                          className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20"
                         />
-                        <span className="text-xs text-slate-500 font-medium">Day Cut</span>
                       </div>
-                      <span className="text-[10px] text-slate-400 block">
-                        Example: 3 late instances in a calendar month results in 0.5 day wage deduction.
+                    </div>
+
+                    <p className="text-[11px] text-slate-500">
+                      Default Yash Honda Rule: {form.tier1LateCount || 3} to {Math.max((form.tier2LateCount || 6) - 1, form.tier1LateCount || 3)} late arrivals = {form.tier1DeductionDays || 0.5} day cut
+                    </p>
+                  </div>
+
+                  {/* Tier 2: Chronic Lates */}
+                  <div
+                    style={{
+                      backgroundColor: '#FFFFFF',
+                      border: '1px solid #E2E8F0'
+                    }}
+                    className={`p-4 rounded-xl space-y-3 transition ${!form.enableLateDeduction ? 'opacity-55' : ''}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-slate-900">
+                        Tier 2: Chronic Lates
+                      </span>
+                      <span
+                        style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }}
+                        className="px-2 py-0.5 rounded-md text-[10.5px] font-mono font-bold"
+                      >
+                        -{Number(form.tier2DeductionDays || 0).toFixed(1)} Day Cut
                       </span>
                     </div>
 
-                    {/* Tier 2 */}
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          Tier 2 Penalty Trigger
-                        </span>
-                        <span className="text-[10px] text-rose-600 font-mono font-bold">Severe Penalty</span>
-                      </div>
-                      <div className="flex items-center gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Threshold (Lates)
+                        </label>
                         <input
                           type="number"
                           id="rule-tier2-count"
                           min="2"
-                          max="20"
+                          max="30"
                           value={form.tier2LateCount}
                           onChange={(e) => setForm(prev => ({ ...prev, tier2LateCount: parseInt(e.target.value, 10) || 0 }))}
-                          className="w-16 bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono font-bold text-center text-slate-800 dark:text-slate-200"
+                          className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20"
                         />
-                        <span className="text-xs text-slate-500 font-medium">Late punches =</span>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Salary Cut (Days)
+                        </label>
                         <input
                           type="number"
                           step="0.5"
                           id="rule-tier2-deduct"
-                          min="0.5"
-                          max="3"
+                          min="0"
+                          max="10"
                           value={form.tier2DeductionDays}
                           onChange={(e) => setForm(prev => ({ ...prev, tier2DeductionDays: parseFloat(e.target.value) || 0 }))}
-                          className="w-16 bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono font-bold text-center text-slate-800 dark:text-slate-200"
+                          className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20"
                         />
-                        <span className="text-xs text-slate-500 font-medium">Day Cut</span>
                       </div>
-                      <span className="text-[10px] text-slate-400 block">
-                        Example: 6 late instances results in an additional 1.0 day wage deduction.
-                      </span>
                     </div>
+
+                    <p className="text-[11px] text-slate-500">
+                      Default Yash Honda Rule: {form.tier2LateCount || 6} or more late arrivals = {Number(form.tier2DeductionDays || 1).toFixed(1)} day cut
+                    </p>
                   </div>
                 </div>
               )}
@@ -1559,11 +1721,10 @@ export default function RulesTab() {
                           type="button"
                           id={`btn-awo-preset-${d}`}
                           onClick={() => setForm(prev => ({ ...prev, absentToWoCount: d }))}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
-                            form.absentToWoCount === d
-                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                              : 'bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:bg-slate-100'
-                          }`}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${form.absentToWoCount === d
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                            : 'bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:bg-slate-100'
+                            }`}
                         >
                           {d} Days
                         </button>
@@ -1677,11 +1838,10 @@ export default function RulesTab() {
                           type="button"
                           id={`btn-nj-preset-${d}`}
                           onClick={() => setForm(prev => ({ ...prev, newJoinerDays: d }))}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
-                            form.newJoinerDays === d
-                              ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
-                              : 'bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:bg-slate-100'
-                          }`}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${form.newJoinerDays === d
+                            ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
+                            : 'bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:bg-slate-100'
+                            }`}
                         >
                           {d} Days
                         </button>
@@ -1855,6 +2015,11 @@ export default function RulesTab() {
                         type="button"
                         onClick={handleAppointEmployee}
                         className="px-3.5 py-2 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-xl shadow transition cursor-pointer shrink-0"
+                        style={{
+                          background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                          color: '#FFFFFF'
+                        }}
+                        className="px-3.5 py-2 text-xs font-bold rounded-xl shadow transition cursor-pointer shrink-0 hover:opacity-95"
                       >
                         <i className="fa-solid fa-user-plus mr-1"></i> Appoint
                       </button>
@@ -1887,6 +2052,12 @@ export default function RulesTab() {
                               type="button"
                               onClick={() => handleRevokeEmployeeApprover(emp.empKey)}
                               className="px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
+                              style={{
+                                backgroundColor: '#FEF2F2',
+                                color: '#B91C1C',
+                                border: '1px solid #FECACA'
+                              }}
+                              className="px-2.5 py-1 text-[11px] font-bold hover:opacity-90 rounded-lg transition cursor-pointer"
                             >
                               <i className="fa-solid fa-trash-can mr-1"></i> Revoke
                             </button>
@@ -2102,11 +2273,10 @@ export default function RulesTab() {
                     type="button"
                     id="clockBtnHour"
                     onClick={() => setClockMode('hour')}
-                    className={`px-3 py-1 rounded-xl font-mono text-2xl font-black transition-all duration-200 cursor-pointer ${
-                      clockMode === 'hour'
-                        ? 'bg-slate-950 text-white shadow-md ring-2 ring-slate-900/20'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-200/60'
-                    }`}
+                    className={`px-3 py-1 rounded-xl font-mono text-2xl font-black transition-all duration-200 cursor-pointer ${clockMode === 'hour'
+                      ? 'bg-slate-950 text-white shadow-md ring-2 ring-slate-900/20'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-200/60'
+                      }`}
                     title="Click to adjust hour"
                   >
                     {String(clockHour).padStart(2, '0')}
@@ -2118,11 +2288,10 @@ export default function RulesTab() {
                     type="button"
                     id="clockBtnMinute"
                     onClick={() => setClockMode('minute')}
-                    className={`px-3 py-1 rounded-xl font-mono text-2xl font-black transition-all duration-200 cursor-pointer ${
-                      clockMode === 'minute'
-                        ? 'bg-indigo-600 text-white shadow-md ring-2 ring-indigo-500/30'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-200/60'
-                    }`}
+                    className={`px-3 py-1 rounded-xl font-mono text-2xl font-black transition-all duration-200 cursor-pointer ${clockMode === 'minute'
+                      ? 'bg-indigo-600 text-white shadow-md ring-2 ring-indigo-500/30'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-200/60'
+                      }`}
                     title="Click to adjust minute"
                   >
                     {String(clockMinute).padStart(2, '0')}
@@ -2144,11 +2313,10 @@ export default function RulesTab() {
                     type="button"
                     id="clockBtnAM"
                     onClick={() => setClockPeriod('AM')}
-                    className={`px-2.5 py-1 rounded-lg transition-all duration-200 font-bold cursor-pointer ${
-                      clockPeriod === 'AM'
-                        ? 'bg-slate-950 text-white shadow-2xs'
-                        : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                    }`}
+                    className={`px-2.5 py-1 rounded-lg transition-all duration-200 font-bold cursor-pointer ${clockPeriod === 'AM'
+                      ? 'bg-slate-950 text-white shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                      }`}
                   >
                     AM
                   </button>
@@ -2156,11 +2324,10 @@ export default function RulesTab() {
                     type="button"
                     id="clockBtnPM"
                     onClick={() => setClockPeriod('PM')}
-                    className={`px-2.5 py-1 rounded-lg transition-all duration-200 font-bold cursor-pointer ${
-                      clockPeriod === 'PM'
-                        ? 'bg-slate-950 text-white shadow-2xs'
-                        : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                    }`}
+                    className={`px-2.5 py-1 rounded-lg transition-all duration-200 font-bold cursor-pointer ${clockPeriod === 'PM'
+                      ? 'bg-slate-950 text-white shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                      }`}
                   >
                     PM
                   </button>
@@ -2218,65 +2385,63 @@ export default function RulesTab() {
                 <div id="clockDialNumbers" className="absolute inset-0 pointer-events-auto">
                   {clockMode === 'hour'
                     ? Array.from({ length: 12 }, (_, idx) => idx + 1).map((i) => {
-                        const angleDeg = i * 30;
-                        const rad = (angleDeg - 90) * (Math.PI / 180);
-                        const R = 90;
-                        const x = 125 + R * Math.cos(rad);
-                        const y = 125 + R * Math.sin(rad);
-                        const isSelected = i === clockHour;
-                        return (
-                          <button
-                            key={i}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              selectClockHour(i);
-                            }}
-                            style={{
-                              left: `${x}px`,
-                              top: `${y}px`,
-                              transform: 'translate(-50%, -50%)'
-                            }}
-                            className={`absolute w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-200 cursor-pointer ${
-                              isSelected
-                                ? 'bg-slate-950 text-white font-extrabold shadow-md ring-2 ring-slate-900/20 scale-110 z-10'
-                                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/90 dark:hover:bg-white/10 hover:text-slate-950'
+                      const angleDeg = i * 30;
+                      const rad = (angleDeg - 90) * (Math.PI / 180);
+                      const R = 90;
+                      const x = 125 + R * Math.cos(rad);
+                      const y = 125 + R * Math.sin(rad);
+                      const isSelected = i === clockHour;
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectClockHour(i);
+                          }}
+                          style={{
+                            left: `${x}px`,
+                            top: `${y}px`,
+                            transform: 'translate(-50%, -50%)'
+                          }}
+                          className={`absolute w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-200 cursor-pointer ${isSelected
+                            ? 'bg-slate-950 text-white font-extrabold shadow-md ring-2 ring-slate-900/20 scale-110 z-10'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/90 dark:hover:bg-white/10 hover:text-slate-950'
                             }`}
-                          >
-                            {i}
-                          </button>
-                        );
-                      })
+                        >
+                          {i}
+                        </button>
+                      );
+                    })
                     : Array.from({ length: 12 }, (_, idx) => idx * 5).map((i) => {
-                        const angleDeg = i * 6;
-                        const rad = (angleDeg - 90) * (Math.PI / 180);
-                        const R = 90;
-                        const x = 125 + R * Math.cos(rad);
-                        const y = 125 + R * Math.sin(rad);
-                        const isSelected = i === Math.round(clockMinute / 5) * 5;
-                        return (
-                          <button
-                            key={i}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              selectClockMinute(i);
-                            }}
-                            style={{
-                              left: `${x}px`,
-                              top: `${y}px`,
-                              transform: 'translate(-50%, -50%)'
-                            }}
-                            className={`absolute w-8 h-8 rounded-full flex items-center justify-center font-mono text-xs font-bold transition-all duration-200 cursor-pointer ${
-                              isSelected
-                                ? 'bg-indigo-600 text-white font-extrabold shadow-md ring-2 ring-indigo-500/30 scale-110 z-10'
-                                : 'text-slate-600 dark:text-slate-400 hover:bg-indigo-50 dark:hover:bg-white/10 hover:text-indigo-700'
+                      const angleDeg = i * 6;
+                      const rad = (angleDeg - 90) * (Math.PI / 180);
+                      const R = 90;
+                      const x = 125 + R * Math.cos(rad);
+                      const y = 125 + R * Math.sin(rad);
+                      const isSelected = i === Math.round(clockMinute / 5) * 5;
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectClockMinute(i);
+                          }}
+                          style={{
+                            left: `${x}px`,
+                            top: `${y}px`,
+                            transform: 'translate(-50%, -50%)'
+                          }}
+                          className={`absolute w-8 h-8 rounded-full flex items-center justify-center font-mono text-xs font-bold transition-all duration-200 cursor-pointer ${isSelected
+                            ? 'bg-indigo-600 text-white font-extrabold shadow-md ring-2 ring-indigo-500/30 scale-110 z-10'
+                            : 'text-slate-600 dark:text-slate-400 hover:bg-indigo-50 dark:hover:bg-white/10 hover:text-indigo-700'
                             }`}
-                          >
-                            {String(i).padStart(2, '0')}
-                          </button>
-                        );
-                      })}
+                        >
+                          {String(i).padStart(2, '0')}
+                        </button>
+                      );
+                    })}
                 </div>
 
                 {/* Hour Hand (Authentic Horological Baton Hand) */}

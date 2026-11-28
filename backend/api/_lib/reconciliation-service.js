@@ -20,7 +20,9 @@
 const { getDatabaseMode, getSanitizedDbInfo, transaction: pgTransaction } = require('./db');
 const { getOrgAttendanceRules } = require('./rules');
 const { mergeMonthlyAttendanceWithLocks } = require('./locks');
-const { toIstComponents, reconcileDayPunches, recomputeMonthlyStats } = require('./biometric-reconciler');
+const { toIstComponents, parseTimeToMinutes, reconcileDayPunches, recomputeMonthlyStats } = require('./biometric-reconciler');
+const { resolveEmployeeShiftForDate } = require('./shift-resolver');
+const { resolveHolidayAndExceptionForDate } = require('./holiday-resolver');
 const { broadcastToOrg } = require('./ws-server');
 
 /**
@@ -97,33 +99,36 @@ async function executeReconciliation(options = {}) {
   const runner = async (tx) => {
     // 1. Fetch pending raw punches for this org with SKIP LOCKED for high-concurrency safety
     let punchSql = `
-      SELECT id, matched_emp_key, punch_time, punch_type, device_status_code, verify_mode, import_batch_id
-      FROM raw_biometric_punches
-      WHERE org_key = $1
-        AND matched_emp_key IS NOT NULL
-        AND processing_status = 'pending'
+      SELECT r.id, r.matched_emp_key, r.punch_time, r.punch_type, r.device_status_code,
+             r.verify_mode, r.device_id, r.device_sn, r.import_batch_id,
+             COALESCE(d.location_name, 'HQ') AS location_name
+      FROM raw_biometric_punches r
+      LEFT JOIN biometric_devices d ON d.device_id = r.device_id
+      WHERE r.org_key = $1
+        AND r.matched_emp_key IS NOT NULL
+        AND r.processing_status = 'pending'
     `;
     const punchParams = [orgKey];
     let pIdx = 2;
 
     if (targetEmpKey) {
-      punchSql += ` AND matched_emp_key = $${pIdx++}`;
+      punchSql += ` AND r.matched_emp_key = $${pIdx++}`;
       punchParams.push(targetEmpKey);
     }
     if (targetBatchId) {
-      punchSql += ` AND import_batch_id = $${pIdx++}`;
+      punchSql += ` AND r.import_batch_id = $${pIdx++}`;
       punchParams.push(targetBatchId);
     }
     if (startDate) {
-      punchSql += ` AND (punch_time AT TIME ZONE 'Asia/Kolkata')::date >= $${pIdx++}::date`;
+      punchSql += ` AND (r.punch_time AT TIME ZONE 'Asia/Kolkata')::date >= $${pIdx++}::date`;
       punchParams.push(startDate);
     }
     if (endDate) {
-      punchSql += ` AND (punch_time AT TIME ZONE 'Asia/Kolkata')::date <= $${pIdx++}::date`;
+      punchSql += ` AND (r.punch_time AT TIME ZONE 'Asia/Kolkata')::date <= $${pIdx++}::date`;
       punchParams.push(endDate);
     }
 
-    punchSql += ' ORDER BY punch_time ASC FOR UPDATE SKIP LOCKED';
+    punchSql += ' ORDER BY r.punch_time ASC FOR UPDATE OF r SKIP LOCKED';
 
     const punchRes = await tx.query(punchSql, punchParams);
     const rawRows = punchRes.rows || [];
@@ -140,7 +145,72 @@ async function executeReconciliation(options = {}) {
       };
     }
 
-    // 2. Identify the employee keys and date ranges involved
+    // 2. Pre-load employee metadata, authoritative organization shifts, multi-shift assignments & date schedules
+    // (Loaded before bucketing so overnight shift punches are attributed to the intended shift attendance date)
+    const [empRowsRes, shiftsRes, empShiftsRes, schedulesRes, holidaysRes, exceptionsRes] = await Promise.all([
+      tx.query('SELECT emp_key, dept_name, loc, shift, is_dynamic_shift, assigned_shift_id FROM org_employees WHERE org_key = $1', [orgKey]),
+      tx.query('SELECT * FROM org_shifts WHERE org_key = $1', [orgKey]),
+      tx.query('SELECT emp_key, shift_id, slot_order, is_primary, applicable_days FROM employee_shifts WHERE org_key = $1 ORDER BY slot_order ASC', [orgKey]).catch(() => ({ rows: [] })),
+      tx.query("SELECT emp_key, TO_CHAR(schedule_date, 'YYYY-MM-DD') AS schedule_date, shift_id FROM employee_shift_schedules WHERE org_key = $1", [orgKey]).catch(() => ({ rows: [] })),
+      tx.query("SELECT id, name, TO_CHAR(holiday_date, 'YYYY-MM-DD') AS holiday_date, branch, is_active FROM org_holidays WHERE org_key = $1 AND is_active = TRUE", [orgKey]).catch(() => ({ rows: [] })),
+      tx.query("SELECT id, name, TO_CHAR(exception_date, 'YYYY-MM-DD') AS exception_date, branch, exception_type, custom_start_time, custom_end_time, custom_required_hours, is_active FROM org_exception_days WHERE org_key = $1 AND is_active = TRUE", [orgKey]).catch(() => ({ rows: [] }))
+    ]);
+    const orgHolidays = holidaysRes.rows || [];
+    const orgExceptions = exceptionsRes.rows || [];
+    const empMetaMap = new Map();
+    for (const er of (empRowsRes.rows || [])) {
+      empMetaMap.set(er.emp_key, er);
+    }
+    const shiftsMap = new Map();
+    let defaultShift = null;
+    for (const s of (shiftsRes.rows || [])) {
+      shiftsMap.set(s.shift_id, s);
+      if (s.is_default) defaultShift = s;
+    }
+    const empShiftsMap = new Map();
+    for (const es of (empShiftsRes.rows || [])) {
+      if (!empShiftsMap.has(es.emp_key)) empShiftsMap.set(es.emp_key, []);
+      empShiftsMap.get(es.emp_key).push(es);
+    }
+    const dateSchedulesMap = new Map();
+    for (const sc of (schedulesRes.rows || [])) {
+      dateSchedulesMap.set(`${sc.emp_key}::${sc.schedule_date}`, sc.shift_id);
+    }
+
+    // Helper: Resolve intended attendance date (handles overnight shifts where morning OUT belongs to previous day)
+    const resolveAttendanceDateForPunch = (empKey, ist) => {
+      const prevUtc = new Date(Date.UTC(ist.year, ist.monthIdx, ist.dayNum - 1));
+      const prevYear = prevUtc.getUTCFullYear();
+      const prevMonthIdx = prevUtc.getUTCMonth();
+      const prevDayNum = prevUtc.getUTCDate();
+      const prevDateStr = `${prevYear}-${String(prevMonthIdx + 1).padStart(2, '0')}-${String(prevDayNum).padStart(2, '0')}`;
+      const prevDow = prevUtc.getUTCDay();
+
+      const prevShift = resolveEmployeeShiftForDate({
+        empKey,
+        dateStr: prevDateStr,
+        dayOfWeek: prevDow,
+        empMeta: empMetaMap.get(empKey) || {},
+        empShiftsList: empShiftsMap.get(empKey) || [],
+        dateSchedulesMap,
+        shiftsMap,
+        defaultShift,
+        rules
+      });
+
+      if (prevShift && prevShift.start_time && prevShift.end_time) {
+        const sMin = parseTimeToMinutes(prevShift.start_time);
+        const eMin = parseTimeToMinutes(prevShift.end_time);
+        const pMin = ist.hours * 60 + ist.minutes;
+        // Overnight shift: end < start; morning punch within 4h after shift end and before next shift's window
+        if (eMin < sMin && pMin <= eMin + 240 && pMin < sMin - 120) {
+          return { year: prevYear, monthIdx: prevMonthIdx, dayNum: prevDayNum, dateStr: prevDateStr };
+        }
+      }
+      return { year: ist.year, monthIdx: ist.monthIdx, dayNum: ist.dayNum, dateStr: ist.dateStr };
+    };
+
+    // 3. Identify the employee keys and attendance date ranges involved
     const affectedEmpKeys = new Set();
     const affectedDates = new Set();
     const processedPunchIds = [];
@@ -150,57 +220,67 @@ async function executeReconciliation(options = {}) {
       processedPunchIds.push(row.id);
       affectedEmpKeys.add(row.matched_emp_key);
       const ist = toIstComponents(row.punch_time);
+      const attDate = resolveAttendanceDateForPunch(row.matched_emp_key, ist);
       affectedDates.add(ist.dateStr);
+      affectedDates.add(attDate.dateStr);
+      // Also include next calendar day in case an overnight shift's morning OUT was already processed
+      const nextUtc = new Date(Date.UTC(attDate.year, attDate.monthIdx, attDate.dayNum + 1));
+      const nextStr = `${nextUtc.getUTCFullYear()}-${String(nextUtc.getUTCMonth() + 1).padStart(2, '0')}-${String(nextUtc.getUTCDate()).padStart(2, '0')}`;
+      affectedDates.add(nextStr);
 
-      const groupKey = `${row.matched_emp_key}::${ist.year}::${ist.monthIdx}`;
+      const groupKey = `${row.matched_emp_key}::${attDate.year}::${attDate.monthIdx}`;
       if (!empMonthMap.has(groupKey)) {
         empMonthMap.set(groupKey, {
           empKey: row.matched_emp_key,
-          year: ist.year,
-          monthIdx: ist.monthIdx,
+          year: attDate.year,
+          monthIdx: attDate.monthIdx,
           days: new Map() // dayNum -> array of punches
         });
       }
 
       const monthBucket = empMonthMap.get(groupKey);
-      if (!monthBucket.days.has(ist.dayNum)) {
-        monthBucket.days.set(ist.dayNum, []);
+      if (!monthBucket.days.has(attDate.dayNum)) {
+        monthBucket.days.set(attDate.dayNum, []);
       }
 
-      monthBucket.days.get(ist.dayNum).push({
+      monthBucket.days.get(attDate.dayNum).push({
         id: row.id,
         punchTime: row.punch_time,
         timeStr: ist.timeStr,
         punchType: row.punch_type,
-        deviceStatusCode: row.device_status_code
+        deviceStatusCode: row.device_status_code,
+        deviceSn: row.device_sn || 'DEFAULT_DEVICE',
+        location: row.location_name || 'HQ'
       });
     }
 
-    // 3. Same-Day Multi-Punch Resolution:
+    // 4. Same-Day & Overnight Multi-Punch Resolution:
     // Gather any previously processed punches for the same employees on the affected dates.
-    // If an IN punch was processed at 09:30, an OUT punch at 18:30 will pair correctly into IN/OUT.
     const empKeysArray = Array.from(affectedEmpKeys);
     const datesArray = Array.from(affectedDates);
 
     if (empKeysArray.length > 0 && datesArray.length > 0) {
       const existingPunchesRes = await tx.query(
-        `SELECT id, matched_emp_key, punch_time, punch_type, device_status_code
-         FROM raw_biometric_punches
-         WHERE org_key = $1
-           AND matched_emp_key = ANY($2::text[])
-           AND (punch_time AT TIME ZONE 'Asia/Kolkata')::date = ANY($3::date[])
-           AND processing_status = 'processed'
-         ORDER BY punch_time ASC`,
+        `SELECT r.id, r.matched_emp_key, r.punch_time, r.punch_type, r.device_status_code,
+                r.device_sn, COALESCE(d.location_name, 'HQ') AS location_name
+         FROM raw_biometric_punches r
+         LEFT JOIN biometric_devices d ON d.device_id = r.device_id
+         WHERE r.org_key = $1
+           AND r.matched_emp_key = ANY($2::text[])
+           AND (r.punch_time AT TIME ZONE 'Asia/Kolkata')::date = ANY($3::date[])
+           AND r.processing_status = 'processed'
+         ORDER BY r.punch_time ASC`,
         [orgKey, empKeysArray, datesArray]
       );
 
       for (const row of existingPunchesRes.rows || []) {
         const ist = toIstComponents(row.punch_time);
-        const groupKey = `${row.matched_emp_key}::${ist.year}::${ist.monthIdx}`;
+        const attDate = resolveAttendanceDateForPunch(row.matched_emp_key, ist);
+        const groupKey = `${row.matched_emp_key}::${attDate.year}::${attDate.monthIdx}`;
         if (empMonthMap.has(groupKey)) {
           const monthBucket = empMonthMap.get(groupKey);
-          if (monthBucket.days.has(ist.dayNum)) {
-            const existingDayPunches = monthBucket.days.get(ist.dayNum);
+          if (monthBucket.days.has(attDate.dayNum)) {
+            const existingDayPunches = monthBucket.days.get(attDate.dayNum);
             const alreadyPresent = existingDayPunches.some(p => String(p.id) === String(row.id));
             if (!alreadyPresent) {
               existingDayPunches.push({
@@ -208,23 +288,15 @@ async function executeReconciliation(options = {}) {
                 punchTime: row.punch_time,
                 timeStr: ist.timeStr,
                 punchType: row.punch_type,
-                deviceStatusCode: row.device_status_code
+                deviceStatusCode: row.device_status_code,
+                deviceSn: row.device_sn || 'DEFAULT_DEVICE',
+                location: row.location_name || 'HQ'
               });
               existingDayPunches.sort((a, b) => new Date(a.punchTime) - new Date(b.punchTime));
             }
           }
         }
       }
-    }
-
-    // 4. Pre-load employee department names and shifts
-    const empRowsRes = await tx.query(
-      'SELECT emp_key, dept_name, shift FROM org_employees WHERE org_key = $1',
-      [orgKey]
-    );
-    const empMetaMap = new Map();
-    for (const er of (empRowsRes.rows || [])) {
-      empMetaMap.set(er.emp_key, er);
     }
 
     let totalLockedDaysSkipped = 0;
@@ -236,6 +308,7 @@ async function executeReconciliation(options = {}) {
       const { empKey, year: bYear, monthIdx: bMonthIdx, days: daysMap } = monthBucket;
       const empMeta = empMetaMap.get(empKey) || {};
       const deptName = empMeta.dept_name || '';
+      const empShiftsList = empShiftsMap.get(empKey) || [];
 
       // Lock & fetch existing attendance_monthly record
       const existingAttRes = await tx.query(
@@ -258,19 +331,45 @@ async function executeReconciliation(options = {}) {
       // Process each day with punches
       for (const [dayNum, dayPunches] of daysMap.entries()) {
         const dStr = String(dayNum);
-        const isSunday = new Date(Date.UTC(bYear, bMonthIdx, dayNum)).getUTCDay() === 0;
+        const dayOfWeek = new Date(Date.UTC(bYear, bMonthIdx, dayNum)).getUTCDay();
+        const isSunday = dayOfWeek === 0;
+        const dateStr = `${bYear}-${String(bMonthIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+
+        const baseShift = resolveEmployeeShiftForDate({
+          empKey,
+          dateStr,
+          dayOfWeek,
+          empMeta,
+          empShiftsList,
+          dateSchedulesMap,
+          shiftsMap,
+          defaultShift,
+          rules
+        });
+
+        const holEx = resolveHolidayAndExceptionForDate({
+          dateStr,
+          empBranch: empMeta.loc || '',
+          holidays: orgHolidays,
+          exceptions: orgExceptions,
+          baseShift
+        });
 
         const existingDayCode = existingDays[dStr] || '';
         const existingDetail = existingDetails[dStr] || null;
+        const effectiveExistingCode = (holEx.isSpecialWorkingDay && (existingDayCode === 'WO' || existingDayCode === 'H'))
+          ? ''
+          : existingDayCode;
 
         const result = reconcileDayPunches({
           punches: dayPunches,
           rules,
           deptName,
-          existingDayCode,
+          empShift: holEx.effectiveShift,
+          existingDayCode: effectiveExistingCode,
           existingDetail,
-          isSunday,
-          isHoliday: false
+          isSunday: holEx.isSpecialWorkingDay ? false : isSunday,
+          isHoliday: holEx.isHoliday
         });
 
         incomingDays[dStr] = result.code;

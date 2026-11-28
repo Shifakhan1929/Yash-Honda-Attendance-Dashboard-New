@@ -6,10 +6,16 @@
 
   function getYashLocId(emp, deptName) {
     const d = String(deptName || emp._deptName || emp.dept || '').toUpperCase();
-    const l = String(emp.loc || '').toUpperCase();
-    if (l === 'BW' || l === 'SM' || l === 'SDG' || d.includes('BIG WING') || d.includes('PHURSING') || d.includes('PHURSUNGI')) return 'loc4';
-    if (l === 'WS' || d.includes('WORKSHOP') || d.includes('CRE RED') || d.includes('SERVICE RED') || d.includes('FLOOR') || d.includes('TECHNICIAN') || d.includes('SERV ADVISOR') || d.includes('ADVISOR') || d.includes('WASHING') || d.includes('BODYSHOP')) return 'loc2';
-    if (l === 'RW' || d.includes('SALES RED') || d.includes('PDI')) return 'loc3';
+    const l = String(emp.loc || '').toUpperCase().trim();
+    if (l.includes('PHURSUNGI') || l.includes('FURSUNGI') || l === 'SM' || d.includes('PHURSUNGI')) return 'loc2';
+    if (l.includes('REDWING') || l.includes('RED WING') || l === 'RW' || d.includes('RED WING') || d.includes('SALES RED')) return 'loc3';
+    if (l.includes('WADKI') || l === 'WS' || l.includes('WORKSHOP') || d.includes('WORKSHOP')) return 'loc4';
+    if (l.includes('SASWAD') || l === 'SDG' || l.includes('SANGVI')) return 'loc5';
+    if (l.includes('URLIKANCHAN')) return 'loc6';
+    if (l.includes('BT GOWDE')) return 'loc7';
+    if (l.includes('SASANGENAGAR')) return 'loc8';
+    if (l.includes('HAIRPORT') || l.includes('HAIRPOT') || l === 'HP') return 'loc9';
+    if (l.includes('BIGWING') || l.includes('BIG WING') || l === 'BW' || d.includes('BIG WING')) return 'loc1';
     return 'loc1';
   }
 
@@ -310,10 +316,15 @@
     icon: 'fa-motorcycle',
     tone: 'rose',
     locations: [
-      { id: 'loc1', code: 'Accounts & HO', name: 'Accounts & HO', short: 'HO/Acc' },
-      { id: 'loc2', code: 'Workshop & Bodyshop', name: 'Workshop & Bodyshop', short: 'Workshop' },
-      { id: 'loc3', code: 'Sales Showroom (RW)', name: 'Sales Showroom (RW)', short: 'Showroom' },
-      { id: 'loc4', code: 'BigWing & Phursungi', name: 'BigWing & Phursungi', short: 'BigWing' }
+      { id: 'loc1', code: 'Bigwing', name: 'Bigwing', short: 'Bigwing' },
+      { id: 'loc2', code: 'Phursungi', name: 'Phursungi', short: 'Phursungi' },
+      { id: 'loc3', code: 'Redwing', name: 'Redwing', short: 'Redwing' },
+      { id: 'loc4', code: 'Wadki', name: 'Wadki', short: 'Wadki' },
+      { id: 'loc5', code: 'Saswad', name: 'Saswad', short: 'Saswad' },
+      { id: 'loc6', code: 'Urlikanchan', name: 'Urlikanchan', short: 'Urlikanchan' },
+      { id: 'loc7', code: 'BT Gowde', name: 'BT Gowde', short: 'BT Gowde' },
+      { id: 'loc8', code: 'Sasangenagar', name: 'Sasangenagar', short: 'Sasangenagar' },
+      { id: 'loc9', code: 'Hairport', name: 'Hairport', short: 'Hairport' }
     ],
     get dailyStats() { const d = new Date(); return computeStats('yashhonda', d.getDate(), false, d.getFullYear(), d.getMonth()); },
     get mtdStats() { const d = new Date(); return computeStats('yashhonda', d.getDate(), true, d.getFullYear(), d.getMonth()); },

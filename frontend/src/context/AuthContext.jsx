@@ -20,7 +20,7 @@ import {
 
 const AuthContext = createContext(null);
 
-const SOVEREIGN_ROLES = new Set(['admin', 'ceo', 'owner']);
+const SOVEREIGN_ROLES = new Set(['super_admin', 'admin', 'ceo', 'owner']);
 
 export function AuthProvider({ children }) {
   const [authTokenState, setAuthTokenState] = useState(() => getAuthToken());
@@ -84,6 +84,15 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const handleUnauthorized = () => {
       console.info('[AuthContext] Session expired or invalid (HTTP 401). Resetting auth state.');
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('yash:notify', {
+          detail: {
+            type: 'warning',
+            message: 'Your session has expired. Please sign in again.',
+            duration: 6000
+          }
+        }));
+      }
       logout();
     };
 
@@ -124,7 +133,7 @@ export function AuthProvider({ children }) {
    * Real Backend Authentication
    * Authenticates with POST /api/auth/login using phone number and password.
    */
-  const login = async (phone, password) => {
+  const login = async (phone, password, mfaCode) => {
     const cleanPhone = String(phone || '').trim();
     const cleanPassword = String(password || '');
 
@@ -136,11 +145,12 @@ export function AuthProvider({ children }) {
     }
 
     try {
-      const res = await apiLogin(cleanPhone, cleanPassword);
+      const res = await apiLogin(cleanPhone, cleanPassword, mfaCode);
 
       if (!res.ok) {
         return {
           success: false,
+          mfaRequired: Boolean(res.mfaRequired),
           message: res.error || 'Authentication failed. Please verify credentials.'
         };
       }

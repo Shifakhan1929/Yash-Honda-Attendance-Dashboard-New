@@ -12,6 +12,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { MONTHS } from '../../utils/constants';
+import hondaLogoImg from '../../assets/honda-logo.png';
 
 const COMPANY_PROFILES_KEY = 'yashAttSuite.companyProfiles_v1';
 
@@ -40,7 +41,8 @@ export const DEFAULT_COMPANY_PROFILES = {
       { id: "fac-5", name: "Saswad Branch & Workshop", type: "Rural Dealership & Rapid Service Hub", addr: "Pune-Saswad Highway, Saswad - 412301", phone: "+91 20 6688 0005", punches: "2 Biometric Units", hours: "09:00 AM – 06:30 PM" },
       { id: "fac-6", name: "Urlikanchan Sales & Service", type: "Solapur Highway Touchpoint & Service", addr: "Pune-Solapur Highway, Uruli Kanchan - 412202", phone: "+91 20 6688 0006", punches: "2 Biometric Units", hours: "09:00 AM – 06:30 PM" },
       { id: "fac-7", name: "BT Gowde Facility & Workshop", type: "Express Service & Delivery Station", addr: "BT Kawade Road, Ghorpadi, Pune - 411001", phone: "+91 20 6688 0007", punches: "2 Biometric Units", hours: "09:00 AM – 07:00 PM" },
-      { id: "fac-8", name: "Sasangenagar Dealership & Service", type: "Suburban Sales & Quick Service Point", addr: "Sasane Nagar, Hadapsar, Pune - 411028", phone: "+91 20 6688 0008", punches: "2 Biometric Units", hours: "09:00 AM – 07:00 PM" }
+      { id: "fac-8", name: "Sasangenagar Dealership & Service", type: "Suburban Sales & Quick Service Point", addr: "Sasane Nagar, Hadapsar, Pune - 411028", phone: "+91 20 6688 0008", punches: "2 Biometric Units", hours: "09:00 AM – 07:00 PM" },
+      { id: "fac-9", name: "Hairport Facility & Service Hub", type: "Dealership Facility & Express Service Point", addr: "Koregaon Park, Pune - 411001", phone: "+91 20 6688 0009", punches: "2 Biometric Units", hours: "09:30 AM – 06:30 PM" }
     ],
     executives: [
       { id: "exec-1", name: "Rajesh Deshmukh", role: "Dealership Owner & Managing Director", phone: "+91 98220 00001", email: "rajesh.deshmukh@yashhonda.com", badge: "Owner" },
@@ -452,21 +454,12 @@ export default function ProfileTab() {
   };
 
   return (
-    <div id="admin-pane-profile" className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative p-4 sm:p-6 bg-[#F8FAFC] dark:bg-[#07090E]">
+    <div id="admin-pane-profile" style={{ backgroundColor: '#FFFBFB' }} className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative p-4 sm:p-6">
       <div className="max-w-5xl mx-auto w-full space-y-6">
 
         {/* PROFILE HEADER & SUB-NAVIGATION */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 pr-12 border-b border-slate-200/80 dark:border-white/10">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 ring-1 ring-blue-500/20">
-                <i className="fa-solid fa-address-card text-[9px] text-blue-500"></i>
-                Identity &amp; Organization
-              </span>
-              <span id="profile-role-badge" className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-900 text-white font-mono uppercase">
-                {userRole}
-              </span>
-            </div>
             <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
               Profile &amp; Account Settings
             </h2>
@@ -476,16 +469,23 @@ export default function ProfileTab() {
           </div>
 
           {/* Sub-Navigation Pills */}
-          <div className="inline-flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/80 dark:border-white/10 self-start sm:self-auto gap-1">
+          <div
+            style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECACA' }}
+            className="inline-flex items-center p-1 rounded-xl self-start sm:self-auto gap-1"
+          >
             <button
               type="button"
               id="prof-btn-personal"
               onClick={() => setActiveSubSection('personal')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                activeSubSection === 'personal'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs ring-1 ring-black/10 dark:ring-white/10'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
+              style={activeSubSection === 'personal' ? {
+                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                color: '#FFFFFF',
+                boxShadow: '0 2px 8px rgba(220, 38, 38, 0.25)'
+              } : {
+                backgroundColor: 'transparent',
+                color: '#475569'
+              }}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"
             >
               My Profile
             </button>
@@ -495,11 +495,15 @@ export default function ProfileTab() {
                 type="button"
                 id="prof-btn-company"
                 onClick={() => setActiveSubSection('company')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  activeSubSection === 'company'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs ring-1 ring-black/10 dark:ring-white/10'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                }`}
+                style={activeSubSection === 'company' ? {
+                  background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                  color: '#FFFFFF',
+                  boxShadow: '0 2px 8px rgba(220, 38, 38, 0.25)'
+                } : {
+                  backgroundColor: 'transparent',
+                  color: '#475569'
+                }}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"
               >
                 Company Profile
               </button>
@@ -509,11 +513,15 @@ export default function ProfileTab() {
               type="button"
               id="prof-btn-password"
               onClick={() => setActiveSubSection('password')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                activeSubSection === 'password'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs ring-1 ring-black/10 dark:ring-white/10'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
+              style={activeSubSection === 'password' ? {
+                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                color: '#FFFFFF',
+                boxShadow: '0 2px 8px rgba(220, 38, 38, 0.25)'
+              } : {
+                backgroundColor: 'transparent',
+                color: '#475569'
+              }}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"
             >
               Change Password
             </button>
@@ -525,7 +533,14 @@ export default function ProfileTab() {
         {/* ------------------------------------------------------------- */}
         {activeSubSection === 'personal' && (
           <div id="prof-sec-personal" className="space-y-6 animate-fade-in">
-            <div className="rounded-2xl bg-white dark:bg-honda-cardDark border border-slate-200/80 dark:border-white/10 shadow-sm p-6 space-y-6">
+            <div
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1.5px solid #FECACA',
+                borderTop: '4px solid #DC2626'
+              }}
+              className="rounded-2xl shadow-sm p-6 space-y-6"
+            >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-white/[0.06] pb-5">
                 <div className="flex items-center gap-4">
                   <div
@@ -584,11 +599,10 @@ export default function ProfileTab() {
                     disabled={!isEditingPersonal}
                     value={personalForm.name}
                     onChange={(e) => setPersonalForm(prev => ({ ...prev, name: e.target.value }))}
-                    className={`w-full px-3 py-2 rounded-xl border font-bold text-slate-800 dark:text-slate-100 transition ${
-                      isEditingPersonal
-                        ? 'bg-white dark:bg-black/60 border-indigo-500 ring-2 ring-indigo-500/20'
-                        : 'bg-slate-50 dark:bg-black/30 border-slate-200 dark:border-white/10 opacity-90'
-                    }`}
+                    className={`w-full px-3 py-2 rounded-xl border font-bold text-slate-800 dark:text-slate-100 transition ${isEditingPersonal
+                      ? 'bg-white dark:bg-black/60 border-indigo-500 ring-2 ring-indigo-500/20'
+                      : 'bg-slate-50 dark:bg-black/30 border-slate-200 dark:border-white/10 opacity-90'
+                      }`}
                   />
                 </div>
 
@@ -644,11 +658,10 @@ export default function ProfileTab() {
                     disabled={!isEditingPersonal}
                     value={personalForm.dept}
                     onChange={(e) => setPersonalForm(prev => ({ ...prev, dept: e.target.value }))}
-                    className={`w-full px-3 py-2 rounded-xl border font-bold text-slate-800 dark:text-slate-100 transition ${
-                      isEditingPersonal
-                        ? 'bg-white dark:bg-black/60 border-indigo-500 ring-2 ring-indigo-500/20'
-                        : 'bg-slate-50 dark:bg-black/30 border-slate-200 dark:border-white/10 opacity-90'
-                    }`}
+                    className={`w-full px-3 py-2 rounded-xl border font-bold text-slate-800 dark:text-slate-100 transition ${isEditingPersonal
+                      ? 'bg-white dark:bg-black/60 border-indigo-500 ring-2 ring-indigo-500/20'
+                      : 'bg-slate-50 dark:bg-black/30 border-slate-200 dark:border-white/10 opacity-90'
+                      }`}
                   />
                 </div>
 
@@ -660,11 +673,10 @@ export default function ProfileTab() {
                     disabled={!isEditingPersonal}
                     value={personalForm.desig}
                     onChange={(e) => setPersonalForm(prev => ({ ...prev, desig: e.target.value }))}
-                    className={`w-full px-3 py-2 rounded-xl border font-bold text-slate-800 dark:text-slate-100 transition ${
-                      isEditingPersonal
-                        ? 'bg-white dark:bg-black/60 border-indigo-500 ring-2 ring-indigo-500/20'
-                        : 'bg-slate-50 dark:bg-black/30 border-slate-200 dark:border-white/10 opacity-90'
-                    }`}
+                    className={`w-full px-3 py-2 rounded-xl border font-bold text-slate-800 dark:text-slate-100 transition ${isEditingPersonal
+                      ? 'bg-white dark:bg-black/60 border-indigo-500 ring-2 ring-indigo-500/20'
+                      : 'bg-slate-50 dark:bg-black/30 border-slate-200 dark:border-white/10 opacity-90'
+                      }`}
                   />
                 </div>
 
@@ -676,11 +688,10 @@ export default function ProfileTab() {
                     disabled={!isEditingPersonal}
                     value={personalForm.location}
                     onChange={(e) => setPersonalForm(prev => ({ ...prev, location: e.target.value }))}
-                    className={`w-full px-3 py-2 rounded-xl border font-bold text-slate-800 dark:text-slate-100 transition ${
-                      isEditingPersonal
-                        ? 'bg-white dark:bg-black/60 border-indigo-500 ring-2 ring-indigo-500/20'
-                        : 'bg-slate-50 dark:bg-black/30 border-slate-200 dark:border-white/10 opacity-90'
-                    }`}
+                    className={`w-full px-3 py-2 rounded-xl border font-bold text-slate-800 dark:text-slate-100 transition ${isEditingPersonal
+                      ? 'bg-white dark:bg-black/60 border-indigo-500 ring-2 ring-indigo-500/20'
+                      : 'bg-slate-50 dark:bg-black/30 border-slate-200 dark:border-white/10 opacity-90'
+                      }`}
                   />
                 </div>
 
@@ -706,11 +717,10 @@ export default function ProfileTab() {
                       const num = parseInt(e.target.value.replace(/\D/g, ''), 10) || 0;
                       setPersonalForm(prev => ({ ...prev, salary: num }));
                     }}
-                    className={`w-full px-3 py-2 rounded-xl border font-mono font-bold text-slate-800 dark:text-slate-100 transition ${
-                      isEditingPersonal
-                        ? 'bg-white dark:bg-black/60 border-indigo-500 ring-2 ring-indigo-500/20'
-                        : 'bg-slate-50 dark:bg-black/30 border-slate-200 dark:border-white/10 opacity-90'
-                    }`}
+                    className={`w-full px-3 py-2 rounded-xl border font-mono font-bold text-slate-800 dark:text-slate-100 transition ${isEditingPersonal
+                      ? 'bg-white dark:bg-black/60 border-indigo-500 ring-2 ring-indigo-500/20'
+                      : 'bg-slate-50 dark:bg-black/30 border-slate-200 dark:border-white/10 opacity-90'
+                      }`}
                   />
                 </div>
 
@@ -726,26 +736,36 @@ export default function ProfileTab() {
                 </div>
               </div>
 
-              {/* Account Security & Status Badge */}
-              <div
-                id="prof-security-badge"
-                className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
-                  currentUser?.mustChangePassword
-                    ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-300'
-                    : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/40 text-emerald-800 dark:text-emerald-300'
-                }`}
-              >
-                {currentUser?.mustChangePassword ? (
-                  <>
-                    <i className="fa-solid fa-triangle-exclamation text-amber-600"></i>
-                    <span>Default Password Active (Must Change)</span>
-                  </>
-                ) : (
-                  <>
-                    <i className="fa-solid fa-circle-check text-emerald-600"></i>
-                    <span>Custom Password Active • Verified</span>
-                  </>
-                )}
+              {/* Account Security Status */}
+              <div className="space-y-1.5">
+                <div className="text-xs font-bold text-slate-400">
+                  Account Security Status
+                </div>
+                <div
+                  id="prof-security-badge"
+                  style={currentUser?.mustChangePassword ? {
+                    backgroundColor: '#FEF9E7',
+                    border: '1px solid #FDE68A',
+                    color: '#92400E'
+                  } : {
+                    backgroundColor: '#ECFDF5',
+                    border: '1px solid #A7F3D0',
+                    color: '#065F46'
+                  }}
+                  className="px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2"
+                >
+                  {currentUser?.mustChangePassword ? (
+                    <>
+                      <i className="fa-solid fa-triangle-exclamation text-amber-600"></i>
+                      <span>Default Password (Must Change)</span>
+                    </>
+                  ) : (
+                    <>
+                      <i className="fa-solid fa-circle-check text-emerald-600"></i>
+                      <span>Custom Password Active &bull; Verified</span>
+                    </>
+                  )}
+                </div>
               </div>
 
               {/* Edit Save / Cancel Bar */}
@@ -776,48 +796,49 @@ export default function ProfileTab() {
         {/* ------------------------------------------------------------- */}
         {activeSubSection === 'company' && isSovereign && (
           <div id="prof-sec-company" className="space-y-6 animate-fade-in">
-            <div className="rounded-3xl bg-white dark:bg-honda-cardDark border border-slate-200/80 dark:border-white/10 shadow-sm p-6 space-y-6">
+            <div
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1.5px solid #FECACA',
+                borderTop: '4px solid #DC2626'
+              }}
+              className="rounded-3xl shadow-sm p-6 space-y-6"
+            >
 
               {/* Company Top Card & Header Action Bar */}
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 border-b border-slate-100 dark:border-white/[0.06] pb-6">
-                <div className="flex items-center gap-4">
-                  <div id="company-avatar-container" className="w-16 h-16 rounded-2xl overflow-hidden shrink-0 shadow-md bg-rose-600 flex items-center justify-center text-white text-2xl font-black">
+              <div
+                style={{ gap: '1.25rem' }}
+                className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-red-100 pb-8 mb-2"
+              >
+                <div className="flex items-center gap-3.5">
+                  <div id="company-avatar-container" className="w-11 h-11 rounded-xl overflow-hidden shrink-0 shadow flex items-center justify-center" style={{ background: '#FFFFFF', border: '2px solid #FECACA' }}>
                     {activeCompany.logoImg ? (
                       <img src={activeCompany.logoImg} alt="Brand Logo" className="w-full h-full object-cover" />
                     ) : (
-                      <i className={`fa-solid ${activeCompany.logoIcon || 'fa-motorcycle'}`}></i>
+                      <img src={hondaLogoImg} alt="Honda Logo" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '3px' }} />
                     )}
                   </div>
                   <div>
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <h3 id="company-display-name" className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
-                        {activeCompany.name}
-                      </h3>
-                      <span
-                        id="company-display-tagline"
-                        className="px-2.5 py-0.5 rounded-md bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 text-[10px] font-extrabold font-mono uppercase border border-rose-200/60 dark:border-rose-800/40"
-                      >
-                        {activeCompany.tagline}
-                      </span>
-                      <span
-                        id="company-facility-count-badge"
-                        className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10"
-                      >
-                        {(activeCompany.facilities || []).length} Operating Facilities
-                      </span>
-                    </div>
-                    <p id="company-display-meta" className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      {activeCompany.legalName} • Code: {activeCompany.dealershipCode}
+                    <h3 id="company-display-name" className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+                      {activeCompany.name}
+                    </h3>
+                    <p id="company-display-meta" className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+                      {activeCompany.legalName} &bull; Code: {activeCompany.dealershipCode}
                     </p>
                   </div>
                 </div>
 
                 {/* Top Action Controls */}
-                <div className="flex items-center gap-2 flex-wrap">
+                <div style={{ gap: '0.625rem', marginTop: '0.25rem' }} className="flex items-center flex-wrap">
                   <button
                     type="button"
                     onClick={openCompanyEditModal}
-                    className="px-3.5 py-1.5 rounded-xl bg-slate-950 hover:bg-rose-600 dark:bg-white dark:hover:bg-rose-500 text-white dark:text-slate-950 dark:hover:text-white text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                    style={{
+                      background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                      color: '#FFFFFF',
+                      boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                    }}
+                    className="px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer hover:opacity-95 active:scale-95"
                   >
                     <i className="fa-solid fa-pen-to-square text-[11px]"></i>
                     <span>Edit Profile &amp; GST</span>
@@ -825,7 +846,12 @@ export default function ProfileTab() {
                   <button
                     type="button"
                     onClick={() => openFacilityModal()}
-                    className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 text-xs font-bold transition-all hover:bg-indigo-100 flex items-center gap-1.5 cursor-pointer active:scale-95"
+                    style={{
+                      backgroundColor: '#FFFFFF',
+                      color: '#B91C1C',
+                      border: '1px solid #FECACA'
+                    }}
+                    className="px-3.5 py-2 rounded-xl text-xs font-bold transition-all hover:bg-red-50 flex items-center gap-1.5 cursor-pointer active:scale-95"
                   >
                     <i className="fa-solid fa-plus text-[10px]"></i>
                     <span>Add Facility</span>
@@ -833,7 +859,12 @@ export default function ProfileTab() {
                   <button
                     type="button"
                     onClick={() => openExecutiveModal()}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-xs font-bold transition-all hover:bg-emerald-100 flex items-center gap-1.5 cursor-pointer active:scale-95"
+                    style={{
+                      backgroundColor: '#FEF2F2',
+                      color: '#B91C1C',
+                      border: '1px solid #FECACA'
+                    }}
+                    className="px-3.5 py-2 rounded-xl text-xs font-bold transition-all hover:opacity-90 flex items-center gap-1.5 cursor-pointer active:scale-95"
                   >
                     <i className="fa-solid fa-user-tie text-[10px]"></i>
                     <span>Add Executive</span>
@@ -842,7 +873,7 @@ export default function ProfileTab() {
               </div>
 
               {/* Legal, Tax & Corporate Identity Card */}
-              <div className="space-y-3">
+              <div className="space-y-3 pt-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
                   <i className="fa-solid fa-scale-balanced text-amber-500"></i>
                   <span>Legal, Tax &amp; Corporate Identity</span>
@@ -888,7 +919,7 @@ export default function ProfileTab() {
               {/* Operating Dealership Facilities Card */}
               <div className="space-y-3 pt-2">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+                  <div className="flex items-center gap-2.5 text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
                     <i className="fa-solid fa-location-dot text-rose-500"></i>
                     <span>Operating Dealership Facilities ({(activeCompany.facilities || []).length})</span>
                   </div>
@@ -951,7 +982,7 @@ export default function ProfileTab() {
               {/* Key Executive Leadership & Contacts Card */}
               <div className="space-y-3 pt-2">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+                  <div className="flex items-center gap-2.5 text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
                     <i className="fa-solid fa-user-tie text-emerald-500"></i>
                     <span>Key Executive Leadership &amp; Contacts ({(activeCompany.executives || []).length})</span>
                   </div>
@@ -1123,9 +1154,14 @@ export default function ProfileTab() {
                 <button
                   type="button"
                   onClick={handleUpdatePassword}
-                  className="w-full py-2.5 rounded-xl bg-slate-950 dark:bg-white text-white dark:text-slate-950 text-xs font-bold hover:opacity-90 transition shadow-md cursor-pointer flex items-center justify-center gap-2"
+                  style={{
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+                  }}
+                  className="w-full py-2.5 rounded-xl text-xs font-extrabold hover:opacity-95 transition cursor-pointer flex items-center justify-center gap-2"
                 >
-                  <i className="fa-solid fa-key text-[11px] text-indigo-400 dark:text-indigo-600"></i>
+                  <i className="fa-solid fa-key text-[11px] text-white"></i>
                   <span>Update Password</span>
                 </button>
               </div>
@@ -1158,11 +1194,11 @@ export default function ProfileTab() {
             <form onSubmit={handleSaveCompanyForm} className="p-6 space-y-4 overflow-y-auto custom-scrollbar text-xs">
               {/* Logo Selection Row */}
               <div className="flex items-center gap-4 p-3 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10">
-                <div className="w-14 h-14 rounded-xl bg-rose-600 text-white flex items-center justify-center text-xl overflow-hidden shrink-0 shadow">
+                <div className="w-14 h-14 rounded-xl overflow-hidden shrink-0 shadow flex items-center justify-center" style={{ background: '#FFFFFF', border: '2px solid #FECACA' }}>
                   {compEditForm.logoImg ? (
                     <img src={compEditForm.logoImg} alt="Preview" className="w-full h-full object-cover" />
                   ) : (
-                    <i className={`fa-solid ${compEditForm.logoIcon || 'fa-motorcycle'}`}></i>
+                    <img src={hondaLogoImg} alt="Honda Logo" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '4px' }} />
                   )}
                 </div>
                 <div className="space-y-1.5 flex-1">

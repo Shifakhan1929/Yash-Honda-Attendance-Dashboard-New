@@ -6,19 +6,27 @@ import { useRules } from '../context/RulesContext';
 import { useAuth } from '../context/AuthContext';
 import { useModal } from '../context/ModalContext';
 import { RBAC_ROLES, RBAC_SECTIONS, DEFAULT_RBAC, MONTHS } from '../utils/constants';
+import { ADMIN_SETUP_TABS } from '../utils/navigationRegistry';
 import EmployeeMasterTab from '../components/admin/EmployeeMasterTab';
 import IngestionTab from '../components/admin/IngestionTab';
 import RulesTab from '../components/admin/RulesTab';
 import AccessTab from '../components/admin/AccessTab';
+import UserGroupTab from '../components/admin/UserGroupTab';
+import SuperAdminTab from '../components/admin/SuperAdminTab';
 import ProfileTab from '../components/admin/ProfileTab';
 import PortalTab from '../components/admin/PortalTab';
 import WhatsAppTab from '../components/admin/WhatsAppTab';
 import DeviceStatusTab from '../components/admin/DeviceStatusTab';
+import ShiftManagementTab from '../components/admin/ShiftManagementTab';
+import HolidayManagementTab from '../components/admin/HolidayManagementTab';
+import LeaveManagementTab from '../components/admin/LeaveManagementTab';
 
 export default function AdminPanelPage() {
   const {
     currentAdminTab,
     switchAdminTab,
+    adminHubOpen,
+    setAdminHubOpen,
     allRosterEmployees,
     selectedMonthIdx,
     selectedYear,
@@ -33,6 +41,8 @@ export default function AdminPanelPage() {
 
   // Local state for RBAC expanded sections
   const [expandedSections, setExpandedSections] = useState({});
+  const showHub = adminHubOpen;
+  const setShowHub = setAdminHubOpen;
 
   const toggleSection = (key) => {
     setExpandedSections(prev => ({ ...prev, [key]: !prev[key] }));
@@ -62,7 +72,8 @@ export default function AdminPanelPage() {
   };
 
   const userRole = currentUser?.role || 'Employee';
-  const isSovereign = ['Admin', 'Owner', 'CEO'].includes(userRole);
+  const isSuperAdmin = userRole === 'SUPER_ADMIN';
+  const isSovereign = ['SUPER_ADMIN', 'Admin', 'Owner', 'CEO'].includes(userRole);
 
   const canEditRbac = isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, 'accessMgt_editRbac') : false);
   const canEditStaff = isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, 'masterBio_editStaff') : false);
@@ -70,95 +81,176 @@ export default function AdminPanelPage() {
   const canEditRules = isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, 'rules_edit') : false);
   const canEditProfile = isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, 'profile_edit') : false);
 
-  const availableAdminTabs = [
-    { id: 'master', label: 'Employee Master', icon: 'fa-solid fa-users-gear', iconColor: 'text-indigo-500', perm: 'masterBiometric' },
-    { id: 'ingest', label: 'Ingestion', icon: 'fa-solid fa-file-import', iconColor: 'text-emerald-500', perm: 'dataIngestion' },
-    { id: 'rules', label: 'Rules', icon: 'fa-solid fa-shield-halved', iconColor: 'text-amber-500', perm: 'rulesConfig' },
-    { id: 'access', label: 'Access', icon: 'fa-solid fa-user-lock', iconColor: 'text-purple-500', perm: 'accessMgt' },
-    { id: 'profile', label: 'Profile', icon: 'fa-solid fa-address-card', iconColor: 'text-blue-500', perm: 'companyProfile' },
-    { id: 'portal', label: 'Employee Portal', icon: 'fa-solid fa-id-badge', iconColor: 'text-rose-500', perm: 'essPortal' },
-    { id: 'whatsapp', label: 'WhatsApp Triggers', icon: 'fa-brands fa-whatsapp', iconColor: 'text-emerald-500', badge: 'Live', perm: 'whatsappMeta' },
-    { id: 'devices', label: 'Device Status', icon: 'fa-solid fa-server', iconColor: 'text-cyan-500', perm: 'masterBiometric' }
-  ].filter(tab => isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, tab.perm) : true));
+  const availableAdminTabs = ADMIN_SETUP_TABS.filter(tab => {
+    if (tab.superAdminOnly) return isSuperAdmin;
+    return isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, tab.perm) : true);
+  });
 
   const effectiveAdminTab = availableAdminTabs.some(t => t.id === currentAdminTab)
     ? currentAdminTab
     : (availableAdminTabs[0]?.id || 'master');
+  const activeTabObj = availableAdminTabs.find(t => t.id === effectiveAdminTab) || availableAdminTabs[0];
 
-  return (
-    <div id="module-admin-panel" className="flex-1 min-h-0 flex flex-col overflow-hidden relative z-10 w-full h-full bg-[#F8FAFC] dark:bg-[#07090E]">
-      {/* Admin Panel Top Command Ribbon with Tabs (Matching dashboard-v1 verbatim) */}
-      <div
-        id="admin-panel-ribbon"
-        className="px-4 md:px-6 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-white/10 shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-2xs z-20"
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-rose-600 text-white flex items-center justify-center shadow-xs shrink-0">
-            <i className="fa-solid fa-sliders text-xs"></i>
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xs font-black text-slate-950 dark:text-white uppercase tracking-wider">Enterprise Setup</h1>
-              <span className="px-1.5 py-0.2 rounded-full bg-indigo-600 text-white text-[8.5px] font-black tracking-wider">ADMIN</span>
+  const handleOpenSubTab = (tabId) => {
+    switchAdminTab(tabId);
+    setShowHub(false);
+  };
+
+  if (showHub) {
+    return (
+      <div id="module-admin-panel" style={{ backgroundColor: '#FFFBFB' }} className="flex-1 min-h-0 flex flex-col overflow-y-auto custom-scrollbar relative z-10 w-full h-full">
+        <div className="w-full max-w-7xl mx-auto px-4 md:px-6 py-4 space-y-4">
+          {/* Setup Hub Header Card */}
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1.5px solid #FECACA',
+              borderTop: '4px solid #DC2626',
+              boxShadow: '0 10px 28px -12px rgba(220, 38, 38, 0.14)'
+            }}
+            className="rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3">
+              <div
+                style={{
+                  background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                  boxShadow: '0 6px 16px rgba(220, 38, 38, 0.28)'
+                }}
+                className="w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0"
+              >
+                <i className="fa-solid fa-sliders text-sm"></i>
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 style={{ color: '#0F172A' }} className="text-base md:text-lg font-black tracking-tight">
+                    Enterprise Setup
+                  </h1>
+                </div>
+                <p style={{ color: '#64748B' }} className="text-xs mt-0.5">
+                  Select a section below to open and manage its settings
+                </p>
+              </div>
             </div>
-            <p className="text-[10px] md:text-[11px] text-slate-500 dark:text-slate-400">
-              Employee Master &bull; Ingestion &bull; Rules &bull; Access &amp; RBAC &bull; Profile &bull; ESS Portal
-            </p>
+
+            {canAddEmployee && (
+              <button
+                type="button"
+                onClick={() => openModal('addEmployee')}
+                style={{
+                  background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
+                  color: '#FFFFFF',
+                  boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.38)'
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-2 cursor-pointer hover:opacity-95 active:scale-95 self-start sm:self-auto"
+              >
+                <i className="fa-solid fa-user-plus text-xs"></i>
+                <span>Add Employee</span>
+              </button>
+            )}
           </div>
-        </div>
 
-        {/* Action Button & Tabs Switcher */}
-        <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
-          {/* Add Employee / Provision User Button */}
-          {canAddEmployee && (
-            <button
-              type="button"
-              onClick={() => openModal('addEmployee')}
-              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
-              title="Add new employee and provision login access"
-            >
-              <i className="fa-solid fa-user-plus text-[11px]"></i>
-              <span>Add Employee</span>
-            </button>
-          )}
+          {/* Full-Page Sub-Tabs Grid (4 cards per row on desktop) */}
+          <div id="admin-setup-cards-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {availableAdminTabs.map(tab => (
+              <button
+                key={tab.id}
+                id={`admin-tab-btn-${tab.id}`}
+                type="button"
+                onClick={() => handleOpenSubTab(tab.id)}
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  border: '1.5px solid #FECACA',
+                  boxShadow: '0 6px 20px -10px rgba(220, 38, 38, 0.14)'
+                }}
+                className="group text-left rounded-2xl p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-red-500 cursor-pointer flex flex-col justify-between gap-2.5"
+              >
+                <div className="flex items-start justify-between gap-2.5 w-full">
+                  <div
+                    style={{
+                      backgroundColor: '#FEF2F2',
+                      border: '1px solid #FECACA',
+                      color: '#DC2626'
+                    }}
+                    className="w-9 h-9 rounded-xl flex items-center justify-center text-sm shrink-0 transition-transform duration-200 group-hover:scale-105"
+                  >
+                    <i className={tab.icon}></i>
+                  </div>
 
-          {/* Tabs Switcher: Master Biometric, Ingestion, Rules, Access, Profile, Employee Portal, WhatsApp, Devices */}
-          <div className="inline-flex items-center p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/80 dark:border-white/10 shadow-2xs flex-wrap gap-1">
-            {availableAdminTabs.map(tab => {
-              const isActive = effectiveAdminTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  id={`admin-tab-btn-${tab.id}`}
-                  type="button"
-                  onClick={() => switchAdminTab(tab.id)}
-                  className={`px-3 md:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
-                    isActive
-                      ? 'shadow-xs bg-white text-slate-900 dark:bg-slate-900 dark:text-white font-bold'
-                      : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'
-                  }`}
-                >
-                  <i className={`${tab.icon} text-[11px] ${tab.iconColor}`}></i>
-                  <span>{tab.label}</span>
-                  {tab.badge && (
+                  <div className="flex items-center gap-1.5">
+                    {tab.badge && (
+                      <span
+                        style={{ backgroundColor: '#FEE2E2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                        className="px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold"
+                      >
+                        {tab.badge}
+                      </span>
+                    )}
                     <span
-                      id="wa-header-live-badge"
-                      className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300"
+                      style={{
+                        backgroundColor: '#FFF5F5',
+                        border: '1px solid #FECACA',
+                        color: '#DC2626'
+                      }}
+                      className="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] transition-transform duration-200 group-hover:translate-x-0.5"
                     >
-                      {tab.badge}
+                      <i className="fa-solid fa-arrow-right"></i>
                     </span>
-                  )}
-                </button>
-              );
-            })}
+                  </div>
+                </div>
+
+                <div>
+                  <h2 style={{ color: '#0F172A' }} className="text-[13px] font-extrabold tracking-tight leading-snug">
+                    {tab.label}
+                  </h2>
+                  <p style={{ color: '#64748B' }} className="text-[11px] mt-0.5 leading-snug line-clamp-2">
+                    {tab.desc}
+                  </p>
+                </div>
+              </button>
+            ))}
           </div>
         </div>
       </div>
+    );
+  }
+
+  return (
+    <div id="module-admin-panel" style={{ backgroundColor: '#FFFBFB' }} className="flex-1 min-h-0 flex flex-col overflow-hidden relative z-10 w-full h-full">
+      {/* Compact Exit Icon Button back to Setup Hub */}
+      <button
+        id="btn-back-to-setup-hub"
+        type="button"
+        onClick={() => setShowHub(true)}
+        style={{
+          position: 'absolute',
+          top: '14px',
+          right: '16px',
+          zIndex: 30,
+          backgroundColor: '#FFFFFF',
+          border: '1.5px solid #FCA5A5',
+          color: '#DC2626',
+          boxShadow: '0 4px 12px -2px rgba(220, 38, 38, 0.18)'
+        }}
+        className="w-8 h-8 rounded-full hover:bg-red-50 transition cursor-pointer active:scale-95 flex items-center justify-center"
+        title="Exit to All Setup"
+        aria-label="Exit to All Setup"
+      >
+        <i className="fa-solid fa-xmark text-sm"></i>
+      </button>
 
       {/* Admin Tab Content Panes Container */}
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden relative">
         {/* SUBTAB 1: MASTER BIOMETRIC DATABASE */}
         {effectiveAdminTab === 'master' && <EmployeeMasterTab />}
+
+        {/* SUBTAB: LEAVE MANAGEMENT & APPROVALS */}
+        {effectiveAdminTab === 'leaves' && <LeaveManagementTab />}
+
+        {/* SUBTAB: SHIFT MANAGEMENT & POLICIES */}
+        {effectiveAdminTab === 'shifts' && <ShiftManagementTab />}
+
+        {/* SUBTAB: HOLIDAY & EXCEPTION DAYS */}
+        {effectiveAdminTab === 'holidays' && <HolidayManagementTab />}
 
         {/* SUBTAB 2: DATA INGESTION PANE */}
         {effectiveAdminTab === 'ingest' && <IngestionTab />}
@@ -168,6 +260,12 @@ export default function AdminPanelPage() {
 
         {/* SUBTAB 4: GOVERNANCE & RBAC MATRIX */}
         {effectiveAdminTab === 'access' && <AccessTab />}
+
+        {/* SUBTAB: USER GROUP (Admin / HR / Employee) */}
+        {effectiveAdminTab === 'user-groups' && <UserGroupTab />}
+
+        {/* DISCREET SUBTAB: PLATFORM SUPER ADMIN (SUPER_ADMIN only) */}
+        {effectiveAdminTab === 'super-admin' && isSuperAdmin && <SuperAdminTab />}
 
         {/* SUBTAB 5: COMPANY PROFILE & FACILITIES */}
         {effectiveAdminTab === 'profile' && <ProfileTab />}

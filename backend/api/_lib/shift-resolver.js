@@ -1,0 +1,282 @@
+/**
+ * Centralized Shift Division & Multi-Shift Resolution Engine
+ *
+ * Single source of truth for:
+ * - Validating up to 3 unique shift assignments per employee
+ * - Syncing employee_shifts + org_employees legacy columns atomically
+ * - Deterministically resolving which shift applies to an employee on a specific date
+ */
+
+const MAX_SHIFTS_PER_EMPLOYEE = 3;
+const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
+
+function normalizeApplicableDays(days) {
+  if (!Array.isArray(days) || days.length === 0) return [...ALL_WEEKDAYS];
+  const valid = Array.from(
+    new Set(
+      days
+        .map(d => parseInt(d, 10))
+        .filter(d => !isNaN(d) && d >= 0 && d <= 6)
+    )
+  ).sort((a, b) => a - b);
+  return valid.length > 0 ? valid : [...ALL_WEEKDAYS];
+}
+
+/**
+ * Validate and normalize an array of shift assignments for an employee.
+ * Rejects duplicates and > 3 shifts.
+ *
+ * @param {Array} rawAssignments
+ * @returns {{ ok: boolean, error?: string, items?: Array<{ shiftId: string, isPrimary: boolean, applicableDays: number[] }> }}
+ */
+function validateShiftAssignments(rawAssignments) {
+  if (!Array.isArray(rawAssignments)) {
+    return { ok: false, error: 'assignedShifts must be an array.' };
+  }
+  if (rawAssignments.length > MAX_SHIFTS_PER_EMPLOYEE) {
+    return { ok: false, error: `Maximum ${MAX_SHIFTS_PER_EMPLOYEE} shifts can be assigned to one employee.` };
+  }
+
+  const seen = new Set();
+  const items = [];
+
+  for (let i = 0; i < rawAssignments.length; i++) {
+    const raw = rawAssignments[i];
+    const shiftId = typeof raw === 'string'
+      ? raw.trim()
+      : String(raw?.shiftId || raw?.shift_id || '').trim();
+
+    if (!shiftId) {
+      return { ok: false, error: `Shift assignment at position ${i + 1} is missing shiftId.` };
+    }
+    if (seen.has(shiftId)) {
+      return { ok: false, error: `Duplicate shift assignment "${shiftId}" is not allowed.` };
+    }
+    seen.add(shiftId);
+
+    const applicableDays = typeof raw === 'object' && raw !== null
+      ? normalizeApplicableDays(raw.applicableDays || raw.applicable_days)
+      : [...ALL_WEEKDAYS];
+
+    const isPrimary = typeof raw === 'object' && raw !== null
+      ? Boolean(raw.isPrimary ?? raw.is_primary)
+      : (i === 0);
+
+    items.push({ shiftId, isPrimary, applicableDays });
+  }
+
+  // Ensure exactly one primary if items exist
+  if (items.length > 0 && !items.some(it => it.isPrimary)) {
+    items[0].isPrimary = true;
+  } else if (items.filter(it => it.isPrimary).length > 1) {
+    let foundFirst = false;
+    items.forEach(it => {
+      if (it.isPrimary) {
+        if (!foundFirst) foundFirst = true;
+        else it.isPrimary = false;
+      }
+    });
+  }
+
+  return { ok: true, items };
+}
+
+/**
+ * Atomically sync employee_shifts and org_employees.assigned_shift_id / shift / is_dynamic_shift.
+ *
+ * @param {Object} tx - PostgreSQL transaction client (or pool query wrapper)
+ * @param {Object} params
+ * @param {string} params.orgKey
+ * @param {string} params.empKey
+ * @param {Array<{ shiftId: string, isPrimary: boolean, applicableDays: number[] }>} params.items
+ * @param {boolean} [params.allowInactiveExisting=true]
+ */
+async function syncEmployeeShifts(tx, { orgKey, empKey, items, allowInactiveExisting = true }) {
+  if (!items || items.length === 0) {
+    // Revert to org default shift
+    const defRes = await tx.query(
+      'SELECT shift_id, start_time, end_time FROM org_shifts WHERE org_key = $1 AND is_default = TRUE LIMIT 1',
+      [orgKey]
+    );
+    const def = defRes.rows[0];
+    const defId = def ? def.shift_id : 'shift_general';
+    const defStr = def ? `${def.start_time} - ${def.end_time}` : '09:30 - 18:30';
+
+    await tx.query('DELETE FROM employee_shifts WHERE org_key = $1 AND emp_key = $2', [orgKey, empKey]);
+    if (def) {
+      await tx.query(
+        `INSERT INTO employee_shifts (org_key, emp_key, shift_id, slot_order, is_primary, applicable_days, created_at, updated_at)
+         VALUES ($1, $2, $3, 1, TRUE, '[0,1,2,3,4,5,6]'::jsonb, NOW(), NOW())`,
+        [orgKey, empKey, defId]
+      );
+    }
+    await tx.query(
+      `UPDATE org_employees
+       SET assigned_shift_id = $1, shift = $2, is_dynamic_shift = FALSE, updated_at = NOW()
+       WHERE org_key = $3 AND emp_key = $4`,
+      [defId, defStr, orgKey, empKey]
+    );
+    return { primaryShiftId: defId, shiftStr: defStr, count: def ? 1 : 0 };
+  }
+
+  // Fetch existing employee_shifts to know which inactive shifts were already assigned
+  const existingRes = await tx.query(
+    'SELECT shift_id FROM employee_shifts WHERE org_key = $1 AND emp_key = $2',
+    [orgKey, empKey]
+  );
+  const existingShiftIds = new Set((existingRes.rows || []).map(r => r.shift_id));
+
+  // Fetch and validate all requested shifts from org_shifts
+  const shiftIds = items.map(it => it.shiftId);
+  const shiftsRes = await tx.query(
+    'SELECT * FROM org_shifts WHERE org_key = $1 AND shift_id = ANY($2::text[])',
+    [orgKey, shiftIds]
+  );
+  const shiftMap = new Map((shiftsRes.rows || []).map(r => [r.shift_id, r]));
+
+  for (const it of items) {
+    const sRow = shiftMap.get(it.shiftId);
+    if (!sRow) {
+      const err = new Error(`Shift "${it.shiftId}" not found for organization "${orgKey}".`);
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!sRow.is_active && !(allowInactiveExisting && existingShiftIds.has(it.shiftId))) {
+      const err = new Error(`Cannot assign inactive shift "${sRow.name}".`);
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  // Replace employee_shifts rows
+  await tx.query('DELETE FROM employee_shifts WHERE org_key = $1 AND emp_key = $2', [orgKey, empKey]);
+
+  for (let idx = 0; idx < items.length; idx++) {
+    const it = items[idx];
+    await tx.query(
+      `INSERT INTO employee_shifts (
+         org_key, emp_key, shift_id, slot_order, is_primary, applicable_days, created_at, updated_at
+       ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, NOW(), NOW())`,
+      [orgKey, empKey, it.shiftId, idx + 1, it.isPrimary, JSON.stringify(it.applicableDays)]
+    );
+  }
+
+  const primaryItem = items.find(it => it.isPrimary) || items[0];
+  const primaryShift = shiftMap.get(primaryItem.shiftId);
+  const primaryStr = primaryShift ? `${primaryShift.start_time} - ${primaryShift.end_time}` : '09:30 - 18:30';
+
+  await tx.query(
+    `UPDATE org_employees
+     SET assigned_shift_id = $1,
+         shift = $2,
+         is_dynamic_shift = TRUE,
+         updated_at = NOW()
+     WHERE org_key = $3 AND emp_key = $4`,
+    [primaryItem.shiftId, primaryStr, orgKey, empKey]
+  );
+
+  return { primaryShiftId: primaryItem.shiftId, shiftStr: primaryStr, count: items.length };
+}
+
+/**
+ * Deterministically resolve which shift applies to an employee on a given date.
+ *
+ * Priority:
+ *  1. Date-specific override in employee_shift_schedules (org_key, emp_key, schedule_date)
+ *  2. Assigned shift in employee_shifts whose applicable_days includes dayOfWeek (ordered by slot_order)
+ *  3. Employee's primary assigned shift (or first assigned shift)
+ *  4. Legacy org_employees.assigned_shift_id (when is_dynamic_shift is true)
+ *  5. Department shift override in rules.departmentShifts[deptName]
+ *  6. Organization default shift (org_shifts WHERE is_default = TRUE)
+ *  7. Attendance rules fallback (09:30 - 18:30)
+ */
+function resolveEmployeeShiftForDate({
+  empKey,
+  dateStr,
+  dayOfWeek,
+  empMeta = {},
+  empShiftsList = [],
+  dateSchedulesMap = new Map(),
+  shiftsMap = new Map(),
+  defaultShift = null,
+  rules = {}
+}) {
+  // 1. Explicit date schedule override
+  if (empKey && dateStr) {
+    const schedShiftId = dateSchedulesMap.get(`${empKey}::${dateStr}`);
+    if (schedShiftId && shiftsMap.has(schedShiftId)) {
+      return shiftsMap.get(schedShiftId);
+    }
+  }
+
+  // 2. Weekday match from assigned employee_shifts (up to 3 shifts, ordered by slot_order)
+  if (Array.isArray(empShiftsList) && empShiftsList.length > 0) {
+    if (typeof dayOfWeek === 'number' && dayOfWeek >= 0 && dayOfWeek <= 6) {
+      const weekdayMatch = empShiftsList.find(es => {
+        const days = Array.isArray(es.applicable_days) ? es.applicable_days : ALL_WEEKDAYS;
+        return days.includes(dayOfWeek) && shiftsMap.has(es.shift_id);
+      });
+      if (weekdayMatch) {
+        return shiftsMap.get(weekdayMatch.shift_id);
+      }
+    }
+
+    // 3. Primary assigned shift
+    const primary = empShiftsList.find(es => es.is_primary && shiftsMap.has(es.shift_id)) ||
+                    empShiftsList.find(es => shiftsMap.has(es.shift_id));
+    if (primary) {
+      return shiftsMap.get(primary.shift_id);
+    }
+  }
+
+  // 4. Legacy single assigned_shift_id
+  if (empMeta && empMeta.is_dynamic_shift && empMeta.assigned_shift_id && shiftsMap.has(empMeta.assigned_shift_id)) {
+    return shiftsMap.get(empMeta.assigned_shift_id);
+  }
+
+  // 5. Department shift override
+  const deptName = empMeta?.dept_name || '';
+  const deptOverride = (rules && rules.departmentShifts && deptName && rules.departmentShifts[deptName])
+    ? rules.departmentShifts[deptName]
+    : null;
+  if (deptOverride && deptOverride.shiftStartTime && deptOverride.shiftEndTime) {
+    return {
+      shift_id: `dept_${deptName}`,
+      name: `${deptName} Shift`,
+      start_time: deptOverride.shiftStartTime,
+      end_time: deptOverride.shiftEndTime,
+      required_hours: rules.scheduledHours || 9.0,
+      break_minutes: rules.lunchBreakMinutes || 60,
+      break_policy: 'inclusive',
+      grace_minutes: rules.lateGraceMinutes ?? 5,
+      early_grace_minutes: rules.earlyGraceMinutes ?? 5
+    };
+  }
+
+  // 6. Org default shift
+  if (defaultShift) {
+    return defaultShift;
+  }
+
+  // 7. Rules fallback
+  return {
+    shift_id: 'shift_general',
+    name: 'General Shift',
+    start_time: rules?.shiftStartTime || '09:30',
+    end_time: rules?.shiftEndTime || '18:30',
+    required_hours: rules?.scheduledHours || 9.0,
+    break_minutes: rules?.lunchBreakMinutes || 60,
+    break_policy: 'inclusive',
+    grace_minutes: rules?.lateGraceMinutes ?? 5,
+    early_grace_minutes: rules?.earlyGraceMinutes ?? 5
+  };
+}
+
+module.exports = {
+  MAX_SHIFTS_PER_EMPLOYEE,
+  ALL_WEEKDAYS,
+  normalizeApplicableDays,
+  validateShiftAssignments,
+  syncEmployeeShifts,
+  resolveEmployeeShiftForDate
+};
