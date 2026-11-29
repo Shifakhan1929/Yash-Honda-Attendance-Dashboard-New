@@ -1,6 +1,6 @@
 // Full 31-Day Department Sheet Matrix matching dashboard-v1.html lines 2524-2710 and 11907-12290
 
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useCallback } from 'react';
 import { useOrgStore } from '../context/OrgStoreContext';
 import { useModal } from '../context/ModalContext';
 import { useAuth } from '../context/AuthContext';
@@ -15,6 +15,219 @@ import {
   resolveCellAttendanceStatus
 } from '../utils/dateHelpers';
 import { exportDepartmentMatrixToExcel } from '../utils/excelService';
+
+function getStatusBg(code) {
+  const c = String(code || '').toUpperCase().trim();
+  if (!c || c === '-') return 'text-slate-300 dark:text-slate-700 bg-white dark:bg-slate-900 border-transparent';
+  if (c === 'P') {
+    return 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 font-bold border-transparent';
+  }
+  if (c.startsWith('LT')) return 'yh-status-lt';
+  if (c.startsWith('EG')) return 'yh-status-eg';
+  if (c === 'HD' || c === 'SE') return 'bg-[#eff6ff] dark:bg-blue-950/40 text-[#1d4ed8] dark:text-blue-300 border border-blue-200/60 font-bold';
+  if (c === 'H') return 'bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/40 font-bold';
+  if (c === 'WO' || c === 'SWO') return 'bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/40 font-bold';
+  if (c === 'A' || c === 'LOP') return 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/40 font-black';
+  if (c === 'MP') return 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/40 font-bold';
+  if (c === 'PL' || c === 'CL' || c === 'SL' || c === 'EL' || c === 'L' || c === 'LEAVE') {
+    return 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/40 font-bold';
+  }
+  if (c === 'HDL') {
+    return 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200/70 dark:border-violet-800/40 font-bold';
+  }
+  return 'bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 font-bold';
+}
+
+const CELL_STYLE = { width: '95px', height: '36px' };
+const ROW_STYLE = { height: '36px' };
+const COL_SL_STYLE = { left: '0px', width: '40px' };
+const COL_ID_STYLE = { left: '40px', width: '60px' };
+const COL_NAME_STYLE = { left: '100px', width: '185px' };
+const COL_DESIG_STYLE = { left: '285px', width: '160px' };
+const COL_LOC_STYLE = { left: '445px', width: '80px' };
+
+const MusterDayCell = React.memo(function MusterDayCell({
+  emp,
+  day,
+  displayStatus,
+  isCellBlank,
+  isToday,
+  isFuture,
+  isPreDoj,
+  isLocked,
+  canInlineEdit,
+  cellTitle,
+  onSelect
+}) {
+  const handleClick = () => {
+    if (!isPreDoj && !isFuture) onSelect(emp, day);
+  };
+
+  return (
+    <td
+      onClick={handleClick}
+      title={cellTitle}
+      style={CELL_STYLE}
+      className={`p-0 text-center border-r border-slate-200/80 dark:border-white/5 transition-colors relative box-border align-middle overflow-hidden ${
+        isFuture || isPreDoj
+          ? 'bg-slate-50/30 dark:bg-white/[0.01] cursor-not-allowed select-none'
+          : isLocked || !canInlineEdit
+          ? 'opacity-90'
+          : 'cursor-pointer hover:ring-2 hover:ring-inset hover:ring-red-400/70 hover:z-10'
+      } ${
+        isCellBlank
+          ? (isToday ? 'bg-red-50/35 dark:bg-rose-950/20' : 'bg-white dark:bg-slate-900')
+          : getStatusBg(displayStatus)
+      }`}
+    >
+      {!isCellBlank && (
+        <div className="w-full h-[35px] px-1 flex items-center justify-center truncate">
+          <span className="text-[11px] font-bold leading-none font-mono whitespace-nowrap truncate">
+            {displayStatus}
+          </span>
+        </div>
+      )}
+    </td>
+  );
+}, (prev, next) => (
+  prev.emp === next.emp &&
+  prev.day === next.day &&
+  prev.displayStatus === next.displayStatus &&
+  prev.isCellBlank === next.isCellBlank &&
+  prev.isToday === next.isToday &&
+  prev.isFuture === next.isFuture &&
+  prev.isPreDoj === next.isPreDoj &&
+  prev.isLocked === next.isLocked &&
+  prev.canInlineEdit === next.canInlineEdit &&
+  prev.cellTitle === next.cellTitle &&
+  prev.onSelect === next.onSelect
+));
+
+const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
+  emp,
+  empIdx,
+  rowId,
+  isHighlighted,
+  isFlat,
+  dayMetaList,
+  yearToUse,
+  selectedMonthIdx,
+  monthYear,
+  hidePStatus,
+  canInlineEdit,
+  isCellLockedForEdit,
+  formatCellHoverTitle,
+  onSelectCell
+}) {
+  return (
+    <tr
+      data-emp-row={rowId}
+      style={ROW_STYLE}
+      className={`border-b border-slate-200/80 dark:border-white/5 transition group h-[36px] ${
+        isHighlighted
+          ? 'bg-indigo-50/90 dark:bg-indigo-950/50 ring-2 ring-inset ring-indigo-500'
+          : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.02]'
+      }`}
+    >
+      <td style={COL_SL_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1 py-0 text-center font-mono text-[11px] text-slate-400 dark:text-slate-500 border-r border-slate-200 dark:border-white/5 box-border align-middle">
+        {isFlat ? empIdx + 1 : (emp.sl || empIdx + 1)}
+      </td>
+      <td style={COL_ID_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1 py-0 text-center font-mono text-[11px] font-semibold text-slate-700 dark:text-red-400 border-r border-slate-200 dark:border-white/5 box-border align-middle truncate">
+        {emp.punc || '—'}
+      </td>
+      <td style={COL_NAME_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-3 py-0 font-bold text-slate-900 dark:text-white border-r border-slate-200 dark:border-white/5 box-border align-middle">
+        <div className="flex items-center gap-1.5 truncate">
+          <span className="truncate">{emp.name}</span>
+          {emp.newJoiner && (
+            <span className="px-1.5 py-0.2 rounded text-[8px] font-mono font-bold bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300 shrink-0">
+              NEW
+            </span>
+          )}
+        </div>
+      </td>
+      <td style={COL_DESIG_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-2.5 py-0 text-left text-slate-500 dark:text-slate-400 text-xs truncate border-r border-slate-200 dark:border-white/5 box-border align-middle">
+        {emp.desig || 'Staff'}
+      </td>
+      <td style={COL_LOC_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1.5 py-0 text-center text-slate-700 dark:text-slate-300 font-mono text-xs border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.06)] box-border align-middle truncate">
+        {emp.loc || 'HQ'}
+      </td>
+
+      {dayMetaList.map(({ day, isToday, isFuture }) => {
+        const isPreDoj = isPreJoiningDate(emp.doj, yearToUse, selectedMonthIdx, day);
+        const rawPunch = (emp.days && emp.days[String(day)]) != null ? String(emp.days[String(day)]).trim() : '';
+        const dayDetail = (emp.dayDetails && (emp.dayDetails[String(day)] || emp.dayDetails[day])) || null;
+        const isLocked = !isFuture && !isPreDoj && isCellLockedForEdit(emp, monthYear, selectedMonthIdx, day);
+
+        let displayStatus = '';
+        let isCellBlank = false;
+        if (isFuture || isPreDoj) {
+          displayStatus = '';
+          isCellBlank = true;
+        } else if (!rawPunch) {
+          displayStatus = '';
+          isCellBlank = true;
+        } else {
+          const isExactP = rawPunch.toUpperCase() === 'P';
+          if (hidePStatus && isExactP) {
+            displayStatus = '';
+            isCellBlank = true;
+          } else {
+            displayStatus = rawPunch;
+            isCellBlank = false;
+          }
+        }
+
+        const cellTitle = formatCellHoverTitle({ emp, day, isPreDoj, isFuture, isCellBlank, rawPunch, displayStatus, dayDetail, isLocked });
+
+        return (
+          <MusterDayCell
+            key={day}
+            emp={emp}
+            day={day}
+            displayStatus={displayStatus}
+            isCellBlank={isCellBlank}
+            isToday={isToday}
+            isFuture={isFuture}
+            isPreDoj={isPreDoj}
+            isLocked={isLocked}
+            canInlineEdit={canInlineEdit}
+            cellTitle={cellTitle}
+            onSelect={onSelectCell}
+          />
+        );
+      })}
+
+      <td className={`px-2 py-2 text-center font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/20 border-l-2 border-slate-200/90 dark:border-white/10 ${isFlat ? '' : 'w-14 min-w-[56px]'}`}>
+        {emp.late || 0}
+      </td>
+      <td className={`px-2 py-2 text-center font-mono font-bold text-rose-700 dark:text-rose-300 bg-rose-50/40 dark:bg-rose-950/20 border-r border-slate-200/90 dark:border-white/10 ${isFlat ? '' : 'w-16 min-w-[64px]'}`}>
+        {emp.latCut || 0}
+      </td>
+      <td className={`px-2 py-2 text-center font-mono text-slate-600 dark:text-slate-400 ${isFlat ? '' : 'w-12 min-w-[48px]'}`}>
+        {emp.se || 0}
+      </td>
+      <td className={`px-2 py-2 text-center font-mono font-bold text-rose-700 dark:text-rose-300 ${isFlat ? '' : 'w-12 min-w-[48px]'}`}>
+        {emp.ab || 0}
+      </td>
+      <td className={`px-2 py-2 text-center font-mono text-sky-700 dark:text-sky-300 ${isFlat ? '' : 'w-14 min-w-[56px]'}`}>
+        {emp.ot || 0}
+      </td>
+      <td className={`px-3 py-2 text-center font-mono font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20 text-xs ${isFlat ? '' : 'w-20 min-w-[80px]'}`}>
+        {emp.tot || emp.tpd || 0}
+      </td>
+    </tr>
+  );
+}, (prev, next) => (
+  prev.emp === next.emp &&
+  prev.empIdx === next.empIdx &&
+  prev.isHighlighted === next.isHighlighted &&
+  prev.isFlat === next.isFlat &&
+  prev.dayMetaList === next.dayMetaList &&
+  prev.hidePStatus === next.hidePStatus &&
+  prev.canInlineEdit === next.canInlineEdit &&
+  prev.onSelectCell === next.onSelectCell &&
+  prev.formatCellHoverTitle === next.formatCellHoverTitle
+));
 
 export default function MusterMatrixPage() {
   const {
@@ -187,7 +400,18 @@ export default function MusterMatrixPage() {
     [filteredDepartments]
   );
 
-  const handleCellClick = (emp, dayNum) => {
+  const dayMetaList = useMemo(() => (
+    Array.from({ length: totalDays }, (_, i) => {
+      const day = i + 1;
+      return {
+        day,
+        isToday: day === istToday.day && selectedMonthIdx === istToday.monthIdx && yearToUse === istToday.year,
+        isFuture: isFutureDate(yearToUse, selectedMonthIdx, day)
+      };
+    })
+  ), [totalDays, istToday.day, istToday.monthIdx, istToday.year, selectedMonthIdx, yearToUse]);
+
+  const handleCellClick = useCallback((emp, dayNum) => {
     if (isFutureDate(yearToUse, selectedMonthIdx, dayNum)) {
       toast('Cannot edit attendance for future dates.', 'info');
       return;
@@ -218,7 +442,7 @@ export default function MusterMatrixPage() {
 
     setEditingCell({ empKey, day: dayNum, empName: emp.name, dayDetail, currentVal, rawVal });
     setCustomLateMins(existingLate || '');
-  };
+  }, [yearToUse, selectedMonthIdx, canInlineEdit, isCellLockedForEdit, curMonth.year, toast]);
 
   const applyStatusCode = (code) => {
     if (!editingCell) return;
@@ -263,29 +487,7 @@ export default function MusterMatrixPage() {
     toast(expand ? 'Expanded all departments' : 'Collapsed all departments', 'info');
   };
 
-  const getStatusBg = (code) => {
-    const c = String(code || '').toUpperCase().trim();
-    if (!c || c === '-') return 'text-slate-300 dark:text-slate-700 bg-white dark:bg-slate-900 border-transparent';
-    if (c === 'P') {
-      return 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 font-bold border-transparent';
-    }
-    if (c.startsWith('LT')) return 'bg-[#fef9e7] dark:bg-amber-950/40 text-[#b45309] dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/40 font-bold';
-    if (c.startsWith('EG')) return 'bg-[#fff7ed] dark:bg-orange-950/40 text-[#c2410c] dark:text-orange-300 border border-orange-200/70 dark:border-orange-800/40 font-bold';
-    if (c === 'HD' || c === 'SE') return 'bg-[#eff6ff] dark:bg-blue-950/40 text-[#1d4ed8] dark:text-blue-300 border border-blue-200/60 font-bold';
-    if (c === 'H') return 'bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/40 font-bold';
-    if (c === 'WO' || c === 'SWO') return 'bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/40 font-bold';
-    if (c === 'A' || c === 'LOP') return 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/40 font-black';
-    if (c === 'MP') return 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/40 font-bold';
-    if (c === 'PL' || c === 'CL' || c === 'SL' || c === 'EL' || c === 'L' || c === 'LEAVE') {
-      return 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/40 font-bold';
-    }
-    if (c === 'HDL') {
-      return 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200/70 dark:border-violet-800/40 font-bold';
-    }
-    return 'bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 font-bold';
-  };
-
-  const formatCellHoverTitle = ({ emp, day, isPreDoj, isFuture, isCellBlank, rawPunch, displayStatus, dayDetail, isLocked }) => {
+  const formatCellHoverTitle = useCallback(({ emp, day, isPreDoj, isFuture, isCellBlank, rawPunch, displayStatus, dayDetail, isLocked }) => {
     if (isPreDoj) {
       return `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}) (Pre-Joining Date — Joined ${emp.doj})`;
     }
@@ -308,7 +510,7 @@ export default function MusterMatrixPage() {
     else if (!canInlineEdit) title += ' (Read-only)';
     else title += isCellBlank ? ' (Click to mark)' : ' (Click to edit)';
     return title;
-  };
+  }, [curMonth.short, yearToUse, hidePStatus, canInlineEdit]);
 
   return (
     <div id="module-operational" className="flex-1 min-h-0 w-full flex flex-col overflow-hidden relative z-10">
@@ -721,116 +923,23 @@ export default function MusterMatrixPage() {
                 const rowId = String(emp.punc || emp.empKey || emp.id || empIdx);
                 const isHighlighted = highlightedEmpId && rowId === highlightedEmpId;
                 return (
-                  <tr
+                  <MusterEmployeeRow
                     key={emp.empKey || emp.punc || empIdx}
-                    data-emp-row={rowId}
-                    style={{ height: '36px' }}
-                    className={`border-b border-slate-200/80 dark:border-white/5 transition group h-[36px] ${
-                      isHighlighted
-                        ? 'bg-indigo-50/90 dark:bg-indigo-950/50 ring-2 ring-inset ring-indigo-500'
-                        : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.02]'
-                    }`}
-                  >
-                    <td style={{ left: '0px', width: '40px' }} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1 py-0 text-center font-mono text-[11px] text-slate-400 dark:text-slate-500 border-r border-slate-200 dark:border-white/5 box-border align-middle">
-                      {empIdx + 1}
-                    </td>
-                    <td style={{ left: '40px', width: '60px' }} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1 py-0 text-center font-mono text-[11px] font-semibold text-slate-700 dark:text-red-400 border-r border-slate-200 dark:border-white/5 box-border align-middle truncate">
-                      {emp.punc || '—'}
-                    </td>
-                    <td style={{ left: '100px', width: '185px' }} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-3 py-0 font-bold text-slate-900 dark:text-white border-r border-slate-200 dark:border-white/5 box-border align-middle">
-                      <div className="flex items-center gap-1.5 truncate">
-                        <span className="truncate">{emp.name}</span>
-                        {emp.newJoiner && (
-                          <span className="px-1.5 py-0.2 rounded text-[8px] font-mono font-bold bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300 shrink-0">
-                            NEW
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td style={{ left: '285px', width: '160px' }} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-2.5 py-0 text-left text-slate-500 dark:text-slate-400 text-xs truncate border-r border-slate-200 dark:border-white/5 box-border align-middle">
-                      {emp.desig || 'Staff'}
-                    </td>
-                    <td style={{ left: '445px', width: '80px' }} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1.5 py-0 text-center text-slate-700 dark:text-slate-300 font-mono text-xs border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.06)] box-border align-middle truncate">
-                      {emp.loc || 'HQ'}
-                    </td>
-
-                    {Array.from({ length: totalDays }, (_, i) => i + 1).map(day => {
-                      const isToday = day === istToday.day && selectedMonthIdx === istToday.monthIdx && yearToUse === istToday.year;
-                      const isFuture = isFutureDate(yearToUse, selectedMonthIdx, day);
-                      const isPreDoj = isPreJoiningDate(emp.doj, yearToUse, selectedMonthIdx, day);
-                      const rawPunch = (emp.days && emp.days[String(day)]) != null ? String(emp.days[String(day)]).trim() : '';
-                      const dayDetail = (emp.dayDetails && (emp.dayDetails[String(day)] || emp.dayDetails[day])) || null;
-                      const isLocked = !isFuture && !isPreDoj && isCellLockedForEdit(emp, curMonth.year, selectedMonthIdx, day);
-
-                      let displayStatus = '';
-                      let isCellBlank = false;
-                      if (isFuture || isPreDoj) {
-                        displayStatus = '';
-                        isCellBlank = true;
-                      } else if (!rawPunch) {
-                        displayStatus = '';
-                        isCellBlank = true;
-                      } else {
-                        const isExactP = rawPunch.toUpperCase() === 'P';
-                        if (hidePStatus && isExactP) {
-                          displayStatus = '';
-                          isCellBlank = true;
-                        } else {
-                          displayStatus = rawPunch;
-                          isCellBlank = false;
-                        }
-                      }
-
-                      const cellTitle = formatCellHoverTitle({ emp, day, isPreDoj, isFuture, isCellBlank, rawPunch, displayStatus, dayDetail, isLocked });
-
-                      return (
-                        <td
-                          key={day}
-                          onClick={() => { if (!isPreDoj && !isFuture) handleCellClick(emp, day); }}
-                          title={cellTitle}
-                          style={{ width: '95px', height: '36px' }}
-                          className={`p-0 text-center border-r border-slate-200/80 dark:border-white/5 transition-colors relative box-border align-middle overflow-hidden ${
-                            isFuture || isPreDoj
-                              ? 'bg-slate-50/30 dark:bg-white/[0.01] cursor-not-allowed select-none'
-                              : isLocked || !canInlineEdit
-                              ? 'opacity-90'
-                              : 'cursor-pointer hover:ring-2 hover:ring-inset hover:ring-red-400/70 hover:z-10'
-                          } ${
-                            isCellBlank
-                              ? (isToday ? 'bg-red-50/35 dark:bg-rose-950/20' : 'bg-white dark:bg-slate-900')
-                              : getStatusBg(displayStatus)
-                          }`}
-                        >
-                          {!isCellBlank && (
-                            <div className="w-full h-[35px] px-1 flex items-center justify-center truncate">
-                              <span className="text-[11px] font-bold leading-none font-mono whitespace-nowrap truncate">
-                                {displayStatus}
-                              </span>
-                            </div>
-                          )}
-                        </td>
-                      );
-                    })}
-
-                    <td className="px-2 py-2 text-center font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/20 border-l-2 border-slate-200/90 dark:border-white/10">
-                      {emp.late || 0}
-                    </td>
-                    <td className="px-2 py-2 text-center font-mono font-bold text-rose-700 dark:text-rose-300 bg-rose-50/40 dark:bg-rose-950/20 border-r border-slate-200/90 dark:border-white/10">
-                      {emp.latCut || 0}
-                    </td>
-                    <td className="px-2 py-2 text-center font-mono text-slate-600 dark:text-slate-400">
-                      {emp.se || 0}
-                    </td>
-                    <td className="px-2 py-2 text-center font-mono font-bold text-rose-700 dark:text-rose-300">
-                      {emp.ab || 0}
-                    </td>
-                    <td className="px-2 py-2 text-center font-mono text-sky-700 dark:text-sky-300">
-                      {emp.ot || 0}
-                    </td>
-                    <td className="px-3 py-2 text-center font-mono font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20 text-xs">
-                      {emp.tot || emp.tpd || 0}
-                    </td>
-                  </tr>
+                    emp={emp}
+                    empIdx={empIdx}
+                    rowId={rowId}
+                    isHighlighted={isHighlighted}
+                    isFlat={true}
+                    dayMetaList={dayMetaList}
+                    yearToUse={yearToUse}
+                    selectedMonthIdx={selectedMonthIdx}
+                    monthYear={curMonth.year}
+                    hidePStatus={hidePStatus}
+                    canInlineEdit={canInlineEdit}
+                    isCellLockedForEdit={isCellLockedForEdit}
+                    formatCellHoverTitle={formatCellHoverTitle}
+                    onSelectCell={handleCellClick}
+                  />
                 );
               })
             ) : (
@@ -863,123 +972,23 @@ export default function MusterMatrixPage() {
                       const rowId = String(emp.punc || emp.empKey || emp.id || empIdx);
                       const isHighlighted = highlightedEmpId && rowId === highlightedEmpId;
                       return (
-                        <tr
-                          key={emp.punc || empIdx}
-                          data-emp-row={rowId}
-                          style={{ height: '36px' }}
-                          className={`border-b border-slate-200/80 dark:border-white/5 transition group h-[36px] ${
-                            isHighlighted
-                              ? 'bg-indigo-50/90 dark:bg-indigo-950/50 ring-2 ring-inset ring-indigo-500'
-                              : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.02]'
-                          }`}
-                        >
-                          <td style={{ left: '0px', width: '40px' }} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1 py-0 text-center font-mono text-[11px] text-slate-400 dark:text-slate-500 border-r border-slate-200 dark:border-white/5 box-border align-middle">
-                            {emp.sl || empIdx + 1}
-                          </td>
-                          <td style={{ left: '40px', width: '60px' }} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1 py-0 text-center font-mono text-[11px] font-semibold text-slate-700 dark:text-red-400 border-r border-slate-200 dark:border-white/5 box-border align-middle truncate">
-                            {emp.punc || '—'}
-                          </td>
-                          <td style={{ left: '100px', width: '185px' }} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-3 py-0 font-bold text-slate-900 dark:text-white border-r border-slate-200 dark:border-white/5 box-border align-middle">
-                            <div className="flex items-center gap-1.5 truncate">
-                              <span className="truncate">{emp.name}</span>
-                              {emp.newJoiner && (
-                                <span className="px-1.5 py-0.2 rounded text-[8px] font-mono font-bold bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300 shrink-0">
-                                  NEW
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                          <td style={{ left: '285px', width: '160px' }} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-2.5 py-0 text-left text-slate-500 dark:text-slate-400 text-xs truncate border-r border-slate-200 dark:border-white/5 box-border align-middle">
-                            {emp.desig || 'Staff'}
-                          </td>
-                          <td style={{ left: '445px', width: '80px' }} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1.5 py-0 text-center text-slate-700 dark:text-slate-300 font-mono text-xs border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.06)] box-border align-middle truncate">
-                            {emp.loc || 'HQ'}
-                          </td>
-
-                          {/* Days 1 to 31 */}
-                          {Array.from({ length: totalDays }, (_, i) => i + 1).map(day => {
-                            const isSun = sundays.includes(day);
-                            const isToday = day === istToday.day && selectedMonthIdx === istToday.monthIdx && yearToUse === istToday.year;
-                            const isFuture = isFutureDate(yearToUse, selectedMonthIdx, day);
-                            const isPreDoj = isPreJoiningDate(emp.doj, yearToUse, selectedMonthIdx, day);
-
-                            const rawPunch = (emp.days && emp.days[String(day)]) != null ? String(emp.days[String(day)]).trim() : '';
-                            const dayDetail = (emp.dayDetails && (emp.dayDetails[String(day)] || emp.dayDetails[day])) || null;
-                            const isLocked = !isFuture && !isPreDoj && isCellLockedForEdit(emp, curMonth.year, selectedMonthIdx, day);
-
-                            // Future dates, pre-joining dates, and unmarked dates remain strictly blank (no auto P).
-                            let displayStatus = '';
-                            let isCellBlank = false;
-
-                            if (isFuture || isPreDoj) {
-                              displayStatus = '';
-                              isCellBlank = true;
-                            } else if (!rawPunch) {
-                              displayStatus = '';
-                              isCellBlank = true;
-                            } else {
-                              const isExactP = rawPunch.toUpperCase() === 'P';
-
-                              if (hidePStatus && isExactP) {
-                                displayStatus = '';
-                                isCellBlank = true;
-                              } else {
-                                displayStatus = rawPunch;
-                                isCellBlank = false;
-                              }
-                            }
-
-                            const cellTitle = formatCellHoverTitle({ emp, day, isPreDoj, isFuture, isCellBlank, rawPunch, displayStatus, dayDetail, isLocked });
-
-                            return (
-                              <td
-                                key={day}
-                                onClick={() => { if (!isPreDoj && !isFuture) handleCellClick(emp, day); }}
-                                title={cellTitle}
-                                style={{ width: '95px', height: '36px' }}
-                                className={`p-0 text-center border-r border-slate-200/80 dark:border-white/5 transition-colors relative box-border align-middle overflow-hidden ${
-                                  isFuture || isPreDoj
-                                    ? 'bg-slate-50/30 dark:bg-white/[0.01] cursor-not-allowed select-none'
-                                    : isLocked || !canInlineEdit
-                                    ? 'opacity-90'
-                                    : 'cursor-pointer hover:ring-2 hover:ring-inset hover:ring-red-400/70 hover:z-10'
-                                } ${
-                                  isCellBlank
-                                    ? (isToday ? 'bg-red-50/35 dark:bg-rose-950/20' : 'bg-white dark:bg-slate-900')
-                                    : getStatusBg(displayStatus)
-                                }`}
-                              >
-                                {!isCellBlank && (
-                                  <div className="w-full h-[35px] px-1 flex items-center justify-center truncate">
-                                    <span className="text-[11px] font-bold leading-none font-mono whitespace-nowrap truncate">
-                                      {displayStatus}
-                                    </span>
-                                  </div>
-                                )}
-                              </td>
-                            );
-                          })}
-
-                          {/* Summary Columns */}
-                          <td className="px-2 py-2 text-center font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/20 border-l-2 border-slate-200/90 dark:border-white/10 w-14 min-w-[56px]">
-                            {emp.late || 0}
-                          </td>
-                          <td className="px-2 py-2 text-center font-mono font-bold text-rose-700 dark:text-rose-300 bg-rose-50/40 dark:bg-rose-950/20 border-r border-slate-200/90 dark:border-white/10 w-16 min-w-[64px]">
-                            {emp.latCut || 0}
-                          </td>
-                          <td className="px-2 py-2 text-center font-mono text-slate-600 dark:text-slate-400 w-12 min-w-[48px]">
-                            {emp.se || 0}
-                          </td>
-                          <td className="px-2 py-2 text-center font-mono font-bold text-rose-700 dark:text-rose-300 w-12 min-w-[48px]">
-                            {emp.ab || 0}
-                          </td>
-                          <td className="px-2 py-2 text-center font-mono text-sky-700 dark:text-sky-300 w-14 min-w-[56px]">
-                            {emp.ot || 0}
-                          </td>
-                          <td className="px-3 py-2 text-center font-mono font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20 text-xs w-20 min-w-[80px]">
-                            {emp.tot || emp.tpd || 0}
-                          </td>
-                        </tr>
+                        <MusterEmployeeRow
+                          key={emp.empKey || emp.punc || empIdx}
+                          emp={emp}
+                          empIdx={empIdx}
+                          rowId={rowId}
+                          isHighlighted={isHighlighted}
+                          isFlat={false}
+                          dayMetaList={dayMetaList}
+                          yearToUse={yearToUse}
+                          selectedMonthIdx={selectedMonthIdx}
+                          monthYear={curMonth.year}
+                          hidePStatus={hidePStatus}
+                          canInlineEdit={canInlineEdit}
+                          isCellLockedForEdit={isCellLockedForEdit}
+                          formatCellHoverTitle={formatCellHoverTitle}
+                          onSelectCell={handleCellClick}
+                        />
                       );
                     })}
                   </React.Fragment>

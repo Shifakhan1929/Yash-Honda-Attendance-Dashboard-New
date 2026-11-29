@@ -218,13 +218,16 @@ export function OrgStoreProvider({ children }) {
     }
   }, [orgStore]);
 
-  // Persist orgStore to localStorage
+  // Persist orgStore to localStorage (deferred so JSON.stringify never blocks main-thread interactions)
   useEffect(() => {
-    try {
-      localStorage.setItem(ORG_STORE_KEY, JSON.stringify(orgStore));
-    } catch (e) {
-      console.warn('LocalStorage save warning:', e);
-    }
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(ORG_STORE_KEY, JSON.stringify(orgStore));
+      } catch (e) {
+        console.warn('LocalStorage save warning:', e);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
   }, [orgStore]);
 
   // Persist active org key
@@ -247,46 +250,77 @@ export function OrgStoreProvider({ children }) {
     } catch { }
   }, [selectedYear]);
 
-  // Cloud state hydration triggered on authentication & when session is active
-  const reloadFromCloud = useCallback(async () => {
-    try {
-      const data = await fetchState();
-      if (!data || !data.ok) return null;
-      setCloudSyncState(prev => ({
-        ...prev,
-        dbConfigured: Boolean(data.dbConfigured),
-        lockPolicyDays: data.lockPolicyDays || 14,
-        lockCutoffDate: data.lockCutoffDate || '',
-        locksByOrg: data.locksByOrg || {},
-        hydrated: true
-      }));
+  // In-memory + sessionStorage state cache for instantaneous tab switching / hydration
+  const stateCacheRef = useRef({});
 
-      if (data.dbConfigured && data.orgStore) {
-        // PostgreSQL is the authoritative source for production employee records
-        setOrgStore(prev => {
-          const updated = { ...prev };
-          Object.keys(data.orgStore).forEach(k => {
-            if (data.orgStore[k] && Array.isArray(data.orgStore[k].departments)) {
-              updated[k] = {
-                ...updated[k],
-                ...data.orgStore[k],
-                departments: data.orgStore[k].departments
-              };
-            }
-          });
-          return updated;
+  const applyHydratedState = useCallback((data, targetOrgKey = currentOrgKey) => {
+    if (!data || !data.ok) return;
+    setCloudSyncState(prev => ({
+      ...prev,
+      dbConfigured: Boolean(data.dbConfigured),
+      lockPolicyDays: data.lockPolicyDays || 14,
+      lockCutoffDate: data.lockCutoffDate || '',
+      locksByOrg: data.locksByOrg || {},
+      hydrated: true
+    }));
+
+    if (data.dbConfigured && data.orgStore) {
+      // PostgreSQL is the authoritative source for production employee records
+      setOrgStore(prev => {
+        const updated = { ...prev };
+        Object.keys(data.orgStore).forEach(k => {
+          if (data.orgStore[k] && Array.isArray(data.orgStore[k].departments)) {
+            updated[k] = {
+              ...updated[k],
+              ...data.orgStore[k],
+              departments: data.orgStore[k].departments
+            };
+          }
         });
-        const currentShifts = data.orgStore[currentOrgKey]?.shifts;
-        if (Array.isArray(currentShifts) && currentShifts.length > 0) {
-          setShifts(currentShifts);
-        }
+        return updated;
+      });
+      const currentShifts = data.orgStore[targetOrgKey]?.shifts;
+      if (Array.isArray(currentShifts) && currentShifts.length > 0) {
+        setShifts(currentShifts);
       }
+    }
+  }, [currentOrgKey]);
+
+  // Cloud state hydration triggered on authentication & when session is active
+  const reloadFromCloud = useCallback(async (orgOverride = currentOrgKey) => {
+    const activeOrg = orgOverride || 'yashhonda';
+    const cacheKey = `yash_state_cache_${activeOrg}`;
+
+    // Instantaneously hydrate from in-memory or sessionStorage cache if not yet hydrated
+    if (!stateCacheRef.current[activeOrg]) {
+      try {
+        const cachedRaw = sessionStorage.getItem(cacheKey);
+        if (cachedRaw) {
+          const cachedData = JSON.parse(cachedRaw);
+          if (cachedData && cachedData.ok) {
+            stateCacheRef.current[activeOrg] = cachedData;
+            applyHydratedState(cachedData, activeOrg);
+          }
+        }
+      } catch { }
+    } else if (!cloudSyncState.hydrated) {
+      applyHydratedState(stateCacheRef.current[activeOrg], activeOrg);
+    }
+
+    try {
+      const data = await fetchState(activeOrg);
+      if (!data || !data.ok) return null;
+      stateCacheRef.current[activeOrg] = data;
+      try {
+        sessionStorage.setItem(cacheKey, JSON.stringify(data));
+      } catch { }
+      applyHydratedState(data, activeOrg);
       return data;
     } catch (e) {
       console.warn('reloadFromCloud failed:', e);
       return null;
     }
-  }, [currentOrgKey]);
+  }, [currentOrgKey, applyHydratedState, cloudSyncState.hydrated]);
 
   const reloadShifts = useCallback(async (orgKey = currentOrgKey) => {
     setShiftsLoading(true);
@@ -351,32 +385,45 @@ export function OrgStoreProvider({ children }) {
   }, [isAuth, mustChangePassword, reloadFromCloud, reloadShifts, reloadLeaves, reloadRegularizations]);
 
   // Real-Time Attendance Synchronization via WebSocket (Master Step 5.9)
+  // 1000ms debounce prevents full /api/state refetch storms on burst biometric punches
   const isReloadingRef = useRef(false);
   const pendingReloadRef = useRef(false);
+  const wsDebounceTimerRef = useRef(null);
 
-  const handleSocketAttendanceUpdated = useCallback(async (event) => {
+  useEffect(() => {
+    return () => {
+      if (wsDebounceTimerRef.current) clearTimeout(wsDebounceTimerRef.current);
+    };
+  }, []);
+
+  const handleSocketAttendanceUpdated = useCallback((event) => {
     // Filter out events for other organizations
     if (event && event.orgKey && currentOrgKey && event.orgKey.toLowerCase() !== currentOrgKey.toLowerCase()) {
       return;
     }
 
-    // In-flight guard: prevent excessive overlapping fetches
-    if (isReloadingRef.current) {
-      pendingReloadRef.current = true;
-      return;
+    if (wsDebounceTimerRef.current) {
+      clearTimeout(wsDebounceTimerRef.current);
     }
 
-    isReloadingRef.current = true;
-    try {
-      await reloadFromCloud();
-    } finally {
-      isReloadingRef.current = false;
-      // If another update event arrived while fetch was in-flight, trigger a single follow-up
-      if (pendingReloadRef.current) {
-        pendingReloadRef.current = false;
-        reloadFromCloud().catch(() => { });
+    wsDebounceTimerRef.current = setTimeout(async () => {
+      wsDebounceTimerRef.current = null;
+      if (isReloadingRef.current) {
+        pendingReloadRef.current = true;
+        return;
       }
-    }
+
+      isReloadingRef.current = true;
+      try {
+        await reloadFromCloud(currentOrgKey);
+      } finally {
+        isReloadingRef.current = false;
+        if (pendingReloadRef.current) {
+          pendingReloadRef.current = false;
+          reloadFromCloud(currentOrgKey).catch(() => { });
+        }
+      }
+    }, 1000);
   }, [currentOrgKey, reloadFromCloud]);
 
   const { isConnected: socketConnected } = useAttendanceSocket({

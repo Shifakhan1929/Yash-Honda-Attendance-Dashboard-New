@@ -287,7 +287,9 @@ export async function fetchHealth() {
  * GET /api/state or /api/state?org=...
  */
 export async function fetchState(orgKey) {
-  const url = orgKey ? `/api/state?org=${encodeURIComponent(orgKey)}` : '/api/state';
+  const url = orgKey
+    ? `/api/state?org=${encodeURIComponent(orgKey)}&orgKey=${encodeURIComponent(orgKey)}`
+    : '/api/state';
   return await apiFetch(url);
 }
 

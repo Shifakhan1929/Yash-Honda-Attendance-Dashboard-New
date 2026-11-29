@@ -46,6 +46,20 @@ const METRIC_TEMPLATES = [
     dotColor: 'bg-orange-500'
   },
   {
+    key: 'HALF_DAY',
+    label: 'Half Day',
+    color: 'text-blue-700 dark:text-blue-300',
+    badgeBg: 'bg-blue-50 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-800/40',
+    dotColor: 'bg-blue-500'
+  },
+  {
+    key: 'LEAVE',
+    label: 'Leave',
+    color: 'text-purple-700 dark:text-purple-300',
+    badgeBg: 'bg-purple-50 dark:bg-purple-950/40 border border-purple-200/60 dark:border-purple-800/40',
+    dotColor: 'bg-purple-500'
+  },
+  {
     key: 'NEWLY',
     label: 'Newly Joined',
     color: 'text-cyan-700 dark:text-cyan-300',
@@ -259,10 +273,15 @@ export default function ExecutiveMusterPage() {
     if (/^WO\b/.test(code) || code === 'SWO') return res;
     if (/^LEFT/.test(code)) return res;
     // Approved full-day & half-day leaves are distinct from physical attendance and unapproved absence
-    if (/^(PL|CL|SL|EL|L|LEAVE|HDL)\b/.test(code)) return res;
+    if (/^(PL|CL|SL|EL|L|LEAVE|HDL)\b/.test(code)) {
+      res.add('LEAVE');
+      if (/^HDL\b/.test(code)) res.add('HALF_DAY');
+      return res;
+    }
     if (/^A\b|^\d{1,2}A\b|^DA\b|LOP/.test(code)) { res.add('ABSENT'); return res; }
     if (/MP|MISS/.test(code)) { res.add('MISSING'); return res; }
     if (/^H\b|^HMS/.test(code)) return res;
+    if (/^(HD|SE)\b/.test(code)) res.add('HALF_DAY');
 
     const lateGrace = rawDetail?.shiftInfo?.graceMinutes ?? ((rules && typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5);
     const earlyGrace = rawDetail?.shiftInfo?.earlyGraceMinutes ?? rawDetail?.shiftInfo?.graceMinutes ?? ((rules && typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5);
@@ -363,11 +382,27 @@ export default function ExecutiveMusterPage() {
     });
   };
 
-  const handleCellDrilldown = (emps, title, subtitle) => {
+  const handleCellDrilldown = (emps, title, subtitle, meta = {}) => {
+    const dayNum = meta.dayNum ?? null;
+    const fullWeekday = dayNum
+      ? new Date(yearToUse, selectedMonthIdx, dayNum).toLocaleDateString('en-US', { weekday: 'long' })
+      : null;
+    const dateLabel = dayNum
+      ? `${String(dayNum).padStart(2, '0')} ${curMonth.short || curMonth.name} ${yearToUse}`
+      : `${curMonth.name} ${yearToUse}`;
+    const orgLabel = currentOrgKey === 'yashhonda' ? 'Yash Honda' : (currentOrgKey || 'Organization');
     openModal('drilldownModal', {
       title,
       subtitle: `${emps.length} Staff Records (${subtitle})`,
-      employees: emps
+      employees: emps,
+      orgName: orgLabel,
+      branchName: meta.branchName || 'All Branches',
+      categoryKey: meta.categoryKey || 'ALL',
+      categoryLabel: meta.categoryLabel || title,
+      dayNum,
+      dateLabel,
+      weekday: fullWeekday,
+      isMtd: !dayNum
     });
   };
 
@@ -433,10 +468,17 @@ export default function ExecutiveMusterPage() {
       _incidentCount: x.n
     }));
     const totalHits = ranked.reduce((s, x) => s + x.n, 0);
+    const orgLabel = currentOrgKey === 'yashhonda' ? 'Yash Honda' : (currentOrgKey || 'Organization');
     openModal('drilldownModal', {
       title: `${metric.label} · ${locName}`,
       subtitle: `${ranked.length} Unique Staff · ${totalHits} Total ${metric.reason} MTD (Ranked by occurrences)`,
-      employees: emps
+      employees: emps,
+      orgName: orgLabel,
+      branchName: locName,
+      categoryKey: metric.key,
+      categoryLabel: metric.label,
+      dateLabel: `${curMonth.name} ${yearToUse}`,
+      isMtd: true
     });
   };
 
@@ -604,9 +646,9 @@ export default function ExecutiveMusterPage() {
                   <td
                     key={d}
                     className={`w-16 px-0.5 py-0.5 text-center${todayCls} cursor-pointer`}
-                    onClick={() => handleCellDrilldown(scopeEmps, `${scopeTitle} - Total Employees`, `Day ${d}`)}
+                    onClick={() => handleCellDrilldown(scopeEmps, `${scopeTitle} - Total Employees`, `Day ${d}`, { dayNum: d, branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees' })}
                   >
-                    <span className="inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded bg-white dark:bg-black/40 ring-1 ring-slate-300/60 dark:ring-white/15 text-slate-800 dark:text-slate-100 font-mono font-black text-[11.5px]">
+                    <span className="inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded bg-white dark:bg-black/40 ring-1 ring-slate-300/60 dark:ring-white/15 text-slate-800 dark:text-slate-100 font-mono font-black text-[11.5px] hover:ring-red-400 transition">
                       {totHead}
                     </span>
                   </td>
@@ -615,7 +657,7 @@ export default function ExecutiveMusterPage() {
 
               <td
                 className="w-16 sticky right-14 z-10 bg-slate-50 dark:bg-[#111725] text-right px-2 font-black text-slate-900 dark:text-white border-l border-slate-200 dark:border-white/10 text-[11px] font-mono cursor-pointer hover:bg-white dark:hover:bg-white/5"
-                onClick={() => handleCellDrilldown(scopeEmps, `${scopeTitle} - Total Employees`, 'MTD')}
+                onClick={() => handleCellDrilldown(scopeEmps, `${scopeTitle} - Total Employees`, 'MTD', { branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees' })}
               >
                 {totHead.toLocaleString()}
               </td>
@@ -680,10 +722,10 @@ export default function ExecutiveMusterPage() {
                       <td
                         key={d}
                         className={`w-16 px-0.5 py-0.5 text-center cursor-pointer${todayCellClass}`}
-                        onClick={() => handleCellDrilldown(getDayEmployees(scopeEmps, m.key, d), `${scopeTitle} - ${m.label}`, `Day ${d}`)}
+                        onClick={() => handleCellDrilldown(getDayEmployees(scopeEmps, m.key, d), `${scopeTitle} - ${m.label}`, `Day ${d}`, { dayNum: d, branchName: scopeTitle, categoryKey: m.key, categoryLabel: m.label })}
                       >
                         <div
-                          className={`inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded ${m.badgeBg} ${m.color} font-mono font-bold text-[11.5px]${isToday ? ' ring-1.5 ring-purple-500 shadow-xs' : ''}`}
+                          className={`inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded ${m.badgeBg} ${m.color} font-mono font-bold text-[11.5px] hover:ring-1 hover:ring-red-400 transition${isToday ? ' ring-1.5 ring-purple-500 shadow-xs' : ''}`}
                         >
                           {val}
                         </div>
@@ -693,7 +735,7 @@ export default function ExecutiveMusterPage() {
 
                   <td
                     className="w-16 sticky right-14 z-10 bg-white dark:bg-slate-900 text-right px-2 font-bold text-slate-900 dark:text-white border-l border-slate-200 dark:border-white/10 text-[11px] font-mono cursor-pointer hover:bg-slate-50 dark:hover:bg-white/5"
-                    onClick={() => handleCellDrilldown(mtdEmps, `${scopeTitle} - ${m.label}`, 'MTD')}
+                    onClick={() => handleCellDrilldown(mtdEmps, `${scopeTitle} - ${m.label}`, 'MTD', { branchName: scopeTitle, categoryKey: m.key, categoryLabel: m.label })}
                   >
                     {mtdDistinct}
                   </td>
@@ -966,7 +1008,7 @@ export default function ExecutiveMusterPage() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {/* 1. Presenteeism */}
                 <div
-                  onClick={() => handleCellDrilldown(scopeEmps.filter(e => { for (let d = 1; d <= currentActiveDay; d++) if (getDayMetrics(e, d).has('PRESENT')) return true; return false; }), `${scopeName} - Present Staff`, 'MTD')}
+                  onClick={() => handleCellDrilldown(scopeEmps.filter(e => { for (let d = 1; d <= currentActiveDay; d++) if (getDayMetrics(e, d).has('PRESENT')) return true; return false; }), `${scopeName} - Present Staff`, 'MTD', { branchName: scopeName, categoryKey: 'PRESENT', categoryLabel: 'Present Staff (MTD)' })}
                   title={`${scopeName} Presenteeism: ${kpi.presRate.toFixed(1)}% (${kpi.totalPresentShifts} present shifts out of ${kpi.totalEligibleShifts} scheduled shifts) · Click to view present staff`}
                   style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA' }}
                   className="group p-2.5 rounded-xl hover:border-red-500 hover:shadow-sm transition cursor-pointer"
@@ -1026,7 +1068,7 @@ export default function ExecutiveMusterPage() {
 
                 {/* 4. Headcount */}
                 <div
-                  onClick={() => handleCellDrilldown(scopeEmps, `Workforce · ${scopeName}`, `Active Staff Roster (${kpi.totalStaff} staff)`)}
+                  onClick={() => handleCellDrilldown(scopeEmps, `Workforce · ${scopeName}`, `Active Staff Roster (${kpi.totalStaff} staff)`, { branchName: scopeName, categoryKey: 'TOTAL', categoryLabel: 'Total Headcount' })}
                   title={`${scopeName} Headcount: ${kpi.totalStaff} total on-roll staff members (${kpi.newJoinersCount} new joiners) · Click to view active roster`}
                   style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA' }}
                   className="group p-2.5 rounded-xl hover:border-red-500 hover:shadow-sm transition cursor-pointer"
