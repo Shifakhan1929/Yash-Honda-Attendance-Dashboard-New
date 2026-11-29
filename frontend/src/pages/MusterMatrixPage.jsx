@@ -216,7 +216,7 @@ export default function MusterMatrixPage() {
       existingLate = lateMatch[1];
     }
 
-    setEditingCell({ empKey, day: dayNum, empName: emp.name, dayDetail, currentVal });
+    setEditingCell({ empKey, day: dayNum, empName: emp.name, dayDetail, currentVal, rawVal });
     setCustomLateMins(existingLate || '');
   };
 
@@ -283,6 +283,31 @@ export default function MusterMatrixPage() {
       return 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200/70 dark:border-violet-800/40 font-bold';
     }
     return 'bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 font-bold';
+  };
+
+  const formatCellHoverTitle = ({ emp, day, isPreDoj, isFuture, isCellBlank, rawPunch, displayStatus, dayDetail, isLocked }) => {
+    if (isPreDoj) {
+      return `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}) (Pre-Joining Date — Joined ${emp.doj})`;
+    }
+    if (isFuture) {
+      return `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}): Future Date`;
+    }
+    const statusText = isCellBlank
+      ? (hidePStatus && rawPunch.toUpperCase() === 'P' ? 'Present (P hidden)' : 'No attendance marked')
+      : displayStatus;
+    let title = `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}) • Status: ${statusText}`;
+    if (dayDetail && (dayDetail.inTime || dayDetail.outTime || dayDetail.duration || dayDetail.totDuration)) {
+      const inVal = dayDetail.inTime || '--';
+      const outVal = dayDetail.outTime || '--';
+      const durVal = dayDetail.duration || dayDetail.totDuration || '';
+      title += ` | In: ${inVal} | Out: ${outVal}`;
+      if (durVal) title += ` | Duration: ${durVal}`;
+      if (dayDetail.shiftInfo?.name) title += ` | Shift: ${dayDetail.shiftInfo.name}`;
+    }
+    if (isLocked) title += ' (Protected by 14-day lock)';
+    else if (!canInlineEdit) title += ' (Read-only)';
+    else title += isCellBlank ? ' (Click to mark)' : ' (Click to edit)';
+    return title;
   };
 
   return (
@@ -734,6 +759,7 @@ export default function MusterMatrixPage() {
                       const isFuture = isFutureDate(yearToUse, selectedMonthIdx, day);
                       const isPreDoj = isPreJoiningDate(emp.doj, yearToUse, selectedMonthIdx, day);
                       const rawPunch = (emp.days && emp.days[String(day)]) != null ? String(emp.days[String(day)]).trim() : '';
+                      const dayDetail = (emp.dayDetails && (emp.dayDetails[String(day)] || emp.dayDetails[day])) || null;
                       const isLocked = !isFuture && !isPreDoj && isCellLockedForEdit(emp, curMonth.year, selectedMonthIdx, day);
 
                       let displayStatus = '';
@@ -755,11 +781,7 @@ export default function MusterMatrixPage() {
                         }
                       }
 
-                      const cellTitle = isPreDoj
-                        ? `${emp.name} • Day ${day} (${curMonth.short}) (Pre-Joining Date — Joined ${emp.doj})`
-                        : isFuture
-                        ? `${emp.name} • Day ${day} (${curMonth.short}): Future Date`
-                        : `${emp.name} • Day ${day} (${curMonth.short}): ${displayStatus || (hidePStatus && rawPunch.toUpperCase() === 'P' ? 'Present (P hidden)' : 'No attendance marked')}`;
+                      const cellTitle = formatCellHoverTitle({ emp, day, isPreDoj, isFuture, isCellBlank, rawPunch, displayStatus, dayDetail, isLocked });
 
                       return (
                         <td
@@ -907,32 +929,7 @@ export default function MusterMatrixPage() {
                               }
                             }
 
-                            let cellTitle = `${emp.name} • Day ${day} (${curMonth.short})`;
-                            if (isPreDoj) {
-                              cellTitle += ` (Pre-Joining Date — Joined ${emp.doj})`;
-                            } else if (isFuture) {
-                              cellTitle += ' (Future Date - No Data)';
-                            } else if (isCellBlank && hidePStatus && rawPunch.toUpperCase() === 'P') {
-                              cellTitle += ': Present (P hidden)';
-                            } else if (isCellBlank) {
-                              cellTitle += ': No attendance marked';
-                              if (isLocked) cellTitle += ' (Protected by 14-day lock)';
-                              else if (!canInlineEdit) cellTitle += ' (Read-only)';
-                              else cellTitle += ' (Click to mark)';
-                            } else {
-                              cellTitle += `: ${displayStatus}`;
-                              if (dayDetail && (dayDetail.inTime || dayDetail.outTime)) {
-                                const parts = [];
-                                if (dayDetail.inTime) parts.push(`IN: ${dayDetail.inTime}`);
-                                if (dayDetail.outTime) parts.push(`OUT: ${dayDetail.outTime}`);
-                                if (dayDetail.duration) parts.push(`Dur: ${dayDetail.duration}`);
-                                if (dayDetail.shiftInfo?.name) parts.push(`Shift: ${dayDetail.shiftInfo.name} (${dayDetail.shiftInfo.start}-${dayDetail.shiftInfo.end})`);
-                                cellTitle += ` [${parts.join(' | ')}]`;
-                              }
-                              if (isLocked) cellTitle += ' (Protected by 14-day lock)';
-                              else if (!canInlineEdit) cellTitle += ' (Read-only)';
-                              else cellTitle += ' (Click to edit)';
-                            }
+                            const cellTitle = formatCellHoverTitle({ emp, day, isPreDoj, isFuture, isCellBlank, rawPunch, displayStatus, dayDetail, isLocked });
 
                             return (
                               <td
@@ -992,88 +989,147 @@ export default function MusterMatrixPage() {
         </table>
       </div>
 
-      {/* ================= ATTENDANCE STATUS CARD (MATCHING REFERENCE UI) ================= */}
+      {/* ================= ATTENDANCE STATUS CARD (RED & WHITE SQUARE REFERENCE UI) ================= */}
       {editingCell && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-xs select-none"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/40 backdrop-blur-xs select-none"
           onClick={() => setEditingCell(null)}
         >
           <div
-            className="bg-white dark:bg-slate-900 rounded-2xl border border-red-200/80 dark:border-white/10 shadow-2xl p-4 sm:p-5 max-w-[420px] w-full space-y-3.5 animate-popover"
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-red-200/80 dark:border-red-900/50 shadow-2xl p-3 w-[340px] max-w-[92vw] space-y-1.5 animate-popover max-h-[92vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between pb-1">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200/80 dark:border-red-800/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0 shadow-2xs">
-                  <i className="fa-regular fa-calendar-check text-sm"></i>
+            <div className="flex items-center justify-between gap-2 pb-1 border-b border-red-100 dark:border-white/10">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-7 h-7 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200/80 dark:border-red-800/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                  <i className="fa-regular fa-calendar-check text-xs"></i>
                 </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white leading-tight">
+                <div className="min-w-0">
+                  <h3 className="text-xs font-extrabold text-slate-900 dark:text-white leading-tight truncate">
                     {editingCell.empName}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                    Day {editingCell.day} ({curMonth.name} {curMonth.year || yearToUse}) &bull; Yash Honda Muster
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium leading-tight truncate">
+                    Day {editingCell.day} ({curMonth.short || curMonth.name} {curMonth.year || yearToUse}) &bull; Yash Honda Muster
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingCell(null)}
-                className="w-7 h-7 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
+                className="w-6 h-6 rounded-lg hover:bg-red-50 dark:hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-slate-200 transition cursor-pointer shrink-0"
                 title="Close"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <i className="fa-solid fa-xmark text-xs"></i>
               </button>
             </div>
 
+            {/* Biometric Punch Summary Bar (when day_details has punch data) */}
+            {editingCell.dayDetail && (editingCell.dayDetail.inTime || editingCell.dayDetail.outTime || editingCell.dayDetail.duration || editingCell.dayDetail.totDuration || (Array.isArray(editingCell.dayDetail.punchLocations) && editingCell.dayDetail.punchLocations.length > 0)) && (
+              <div className="px-2.5 py-1.5 rounded-xl bg-red-50/70 dark:bg-red-950/25 border border-red-200/80 dark:border-red-800/40 space-y-1">
+                <div className="grid grid-cols-3 gap-1 text-center">
+                  <div className="bg-white dark:bg-slate-900/80 rounded-lg py-1 px-1 border border-red-100 dark:border-white/5">
+                    <div className="text-[8px] font-bold uppercase tracking-wider text-slate-400">Punch In</div>
+                    <div className="text-[11px] font-black font-mono text-slate-800 dark:text-slate-100">{editingCell.dayDetail.inTime || '--'}</div>
+                  </div>
+                  <div className="bg-white dark:bg-slate-900/80 rounded-lg py-1 px-1 border border-red-100 dark:border-white/5">
+                    <div className="text-[8px] font-bold uppercase tracking-wider text-slate-400">Punch Out</div>
+                    <div className="text-[11px] font-black font-mono text-slate-800 dark:text-slate-100">{editingCell.dayDetail.outTime || '--'}</div>
+                  </div>
+                  <div className="bg-white dark:bg-slate-900/80 rounded-lg py-1 px-1 border border-red-100 dark:border-white/5">
+                    <div className="text-[8px] font-bold uppercase tracking-wider text-slate-400">Duration</div>
+                    <div className="text-[11px] font-black font-mono text-red-700 dark:text-red-300">{editingCell.dayDetail.duration || editingCell.dayDetail.totDuration || '--'}</div>
+                  </div>
+                </div>
+                {((Array.isArray(editingCell.dayDetail.punchLocations) && editingCell.dayDetail.punchLocations.length > 0) || editingCell.dayDetail.inLocation || editingCell.dayDetail.outLocation || editingCell.dayDetail.lateMin > 0 || editingCell.dayDetail.earlyMin > 0) && (
+                  <div className="flex items-center justify-between gap-2 text-[9.5px] text-slate-600 dark:text-slate-300 px-0.5">
+                    <span className="truncate">
+                      <i className="fa-solid fa-location-dot text-red-500 mr-1"></i>
+                      {(Array.isArray(editingCell.dayDetail.punchLocations) && editingCell.dayDetail.punchLocations.length > 0)
+                        ? editingCell.dayDetail.punchLocations.join(', ')
+                        : (editingCell.dayDetail.inLocation || editingCell.dayDetail.outLocation || 'Biometric')}
+                    </span>
+                    <span className="shrink-0 font-mono font-bold text-red-600 dark:text-red-400">
+                      {editingCell.dayDetail.lateMin > 0 ? `L:${editingCell.dayDetail.lateMin}m` : ''}
+                      {editingCell.dayDetail.lateMin > 0 && editingCell.dayDetail.earlyMin > 0 ? ' ' : ''}
+                      {editingCell.dayDetail.earlyMin > 0 ? `E:${editingCell.dayDetail.earlyMin}m` : ''}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Current MP (Missing Punch) Notice when tapped cell is MP */}
+            {/^(MP|MISS)/i.test(editingCell.rawVal || '') && (
+              <div className="px-2 py-1 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 flex items-center gap-1.5 text-[10px] text-red-800 dark:text-red-200 leading-tight">
+                <i className="fa-solid fa-triangle-exclamation text-red-600 shrink-0"></i>
+                <span className="truncate">
+                  <strong className="font-extrabold">MP = Missing Punch</strong> (1 punch recorded)
+                  {(editingCell.dayDetail?.inTime || editingCell.dayDetail?.outTime) && (
+                    <span className="ml-1 font-mono font-bold">
+                      ({editingCell.dayDetail?.inTime ? `IN ${editingCell.dayDetail.inTime}` : `OUT ${editingCell.dayDetail.outTime}`})
+                    </span>
+                  )}
+                </span>
+              </div>
+            )}
+
             {/* SECTION 1: ATTENDANCE STATUS */}
             <div>
-              <h4 className="text-[11px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase mb-2">
+              <h4 className="text-[9px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase mb-1">
                 ATTENDANCE STATUS
               </h4>
-              <div className="grid grid-cols-3 gap-2">
-                {/* Present (P) */}
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   onClick={() => applyStatusCode('P')}
-                  className="py-2.5 px-2 rounded-xl bg-[#e8f7f0] dark:bg-emerald-950/40 text-[#0f766e] dark:text-emerald-400 border border-[#a7f3d0] dark:border-emerald-800/60 text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-95 active:scale-98 transition shadow-2xs cursor-pointer"
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
+                    editingCell.rawVal === 'P'
+                      ? 'yh-active-pill border-red-600'
+                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                  }`}
                 >
-                  <i className="fa-solid fa-check text-xs"></i>
+                  <i className="fa-solid fa-check text-[10px]"></i>
                   <span>Present (P)</span>
                 </button>
 
-                {/* Late (LT) */}
                 <button
                   type="button"
                   onClick={() => handleSetLate(customLateMins || '15')}
-                  className="py-2.5 px-2 rounded-xl bg-[#fef9c3] dark:bg-amber-950/40 text-[#854d0e] dark:text-amber-400 border border-[#fde047] dark:border-amber-800/60 text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-95 active:scale-98 transition shadow-2xs cursor-pointer"
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
+                    (editingCell.rawVal || '').startsWith('LT')
+                      ? 'yh-active-pill border-red-600'
+                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                  }`}
                 >
-                  <i className="fa-solid fa-clock text-xs text-[#b45309]"></i>
+                  <i className="fa-solid fa-clock text-[10px]"></i>
                   <span>Late (LT)</span>
                 </button>
 
-                {/* Half Day (H) */}
                 <button
                   type="button"
                   onClick={() => applyStatusCode('HD')}
-                  className="py-2.5 px-2 rounded-xl bg-[#eff6ff] dark:bg-blue-950/40 text-[#1e40af] dark:text-blue-400 border border-[#bfdbfe] dark:border-blue-800/60 text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-95 active:scale-98 transition shadow-2xs cursor-pointer"
+                  title="HD stands for Half Day (H = Holiday)"
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
+                    editingCell.rawVal === 'HD'
+                      ? 'yh-active-pill border-red-600'
+                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                  }`}
                 >
-                  <i className="fa-solid fa-hourglass-half text-xs"></i>
-                  <span>Half Day (H)</span>
+                  <i className="fa-solid fa-hourglass-half text-[10px]"></i>
+                  <span>Half Day (HD)</span>
                 </button>
               </div>
             </div>
 
-            {/* SECTION 2: LATE MINUTES (Card) */}
-            <div className="p-3 rounded-xl bg-[#fffbeb] dark:bg-amber-950/20 border border-[#fde68a] dark:border-amber-800/50 space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-black text-[#92400e] dark:text-amber-400 uppercase tracking-wide">
-                <i className="fa-solid fa-clock text-xs text-[#92400e]"></i>
+            {/* SECTION 2: LATE MINUTES */}
+            <div className="p-2 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800/40 space-y-1.5">
+              <div className="flex items-center gap-1 text-[9px] font-black text-red-700 dark:text-red-400 uppercase tracking-wider">
+                <i className="fa-solid fa-clock text-[10px]"></i>
                 <span>LATE MINUTES</span>
               </div>
 
-              {/* Preset minute buttons */}
-              <div className="grid grid-cols-5 gap-1.5">
+              <div className="grid grid-cols-5 gap-1">
                 {[15, 20, 30, 45, 60].map((mins) => (
                   <button
                     key={mins}
@@ -1082,10 +1138,10 @@ export default function MusterMatrixPage() {
                       setCustomLateMins(String(mins));
                       handleSetLate(mins);
                     }}
-                    className={`py-1.5 rounded-lg border text-xs font-bold transition active:scale-95 shadow-2xs text-center cursor-pointer ${
+                    className={`py-1 rounded-md border text-[10.5px] font-bold transition active:scale-95 text-center cursor-pointer ${
                       String(customLateMins) === String(mins)
-                        ? 'bg-amber-500 text-white border-amber-600'
-                        : 'bg-white dark:bg-slate-900 border-[#fde047] dark:border-amber-800/60 text-[#78350f] dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                        ? 'yh-active-pill border-red-600'
+                        : 'bg-white dark:bg-slate-900 border-red-200 dark:border-red-800/50 text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:border-red-300 hover:text-red-700'
                     }`}
                   >
                     {mins}m
@@ -1093,22 +1149,21 @@ export default function MusterMatrixPage() {
                 ))}
               </div>
 
-              {/* Custom mins input & Set Late button */}
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
+              <div className="flex items-center gap-1.5">
+                <div className="relative flex-1 min-w-0">
                   <input
                     type="number"
                     min="1"
                     max="360"
                     value={customLateMins}
                     onChange={(e) => setCustomLateMins(e.target.value)}
-                    placeholder="Custom mins (e.g. 20)"
+                    placeholder="Custom (e.g. 20)"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleSetLate();
                     }}
-                    className="w-full py-1.5 px-3 pr-11 bg-white dark:bg-slate-900 border border-[#fde047] dark:border-amber-800/60 rounded-lg text-xs font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500 font-mono"
+                    className="w-full py-1 px-2 pr-9 bg-white dark:bg-slate-900 border border-red-200 dark:border-red-800/50 rounded-md text-[11px] font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-red-500 font-mono"
                   />
-                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400 pointer-events-none">
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-slate-400 pointer-events-none">
                     mins
                   </span>
                 </div>
@@ -1116,7 +1171,7 @@ export default function MusterMatrixPage() {
                 <button
                   type="button"
                   onClick={() => handleSetLate()}
-                  className="px-4 py-1.5 bg-[#b45309] hover:bg-[#92400e] active:scale-95 text-white font-extrabold text-xs rounded-lg transition shadow-2xs cursor-pointer shrink-0"
+                  className="yh-btn-primary px-3 py-1 active:scale-95 font-extrabold text-[10.5px] rounded-md transition cursor-pointer shrink-0"
                 >
                   Set Late
                 </button>
@@ -1125,93 +1180,132 @@ export default function MusterMatrixPage() {
 
             {/* SECTION 3: ABSENCE & LEAVE CODES */}
             <div>
-              <h4 className="text-[11px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase mb-2">
+              <h4 className="text-[9px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase mb-1">
                 ABSENCE & LEAVE CODES
               </h4>
-              <div className="grid grid-cols-3 gap-2">
-                {/* Absent (A) */}
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   onClick={() => applyStatusCode('A')}
-                  className="py-2.5 px-2 rounded-xl bg-[#fff1f2] dark:bg-rose-950/40 text-[#be123c] dark:text-rose-400 border border-[#fecdd3] dark:border-rose-800/60 text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-95 active:scale-98 transition shadow-2xs cursor-pointer"
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
+                    editingCell.rawVal === 'A'
+                      ? 'yh-active-pill border-red-600'
+                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                  }`}
                 >
-                  <i className="fa-solid fa-xmark text-xs text-[#e11d48]"></i>
+                  <i className="fa-solid fa-xmark text-[10px]"></i>
                   <span>Absent (A)</span>
                 </button>
 
-                {/* Leave (L) */}
                 <button
                   type="button"
                   onClick={() => applyStatusCode('L')}
-                  className="py-2.5 px-2 rounded-xl bg-[#faf5ff] dark:bg-purple-950/40 text-[#7e22ce] dark:text-purple-400 border border-[#e9d5ff] dark:border-purple-800/60 text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-95 active:scale-98 transition shadow-2xs cursor-pointer"
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
+                    editingCell.rawVal === 'L' || editingCell.rawVal === 'CL' || editingCell.rawVal === 'SL' || editingCell.rawVal === 'PL'
+                      ? 'yh-active-pill border-red-600'
+                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                  }`}
                 >
-                  <i className="fa-solid fa-calendar-days text-xs text-[#9333ea]"></i>
+                  <i className="fa-solid fa-calendar-days text-[10px]"></i>
                   <span>Leave (L)</span>
                 </button>
 
-                {/* Sunday (swo) */}
                 <button
                   type="button"
                   onClick={() => applyStatusCode('SWO')}
-                  className="py-2.5 px-2 rounded-xl bg-[#f1f5f9] dark:bg-slate-800/60 text-[#334155] dark:text-slate-300 border border-[#cbd5e1] dark:border-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-95 active:scale-98 transition shadow-2xs cursor-pointer"
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
+                    editingCell.rawVal === 'SWO' || editingCell.rawVal === 'WO'
+                      ? 'yh-active-pill border-red-600'
+                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                  }`}
                 >
-                  <i className="fa-solid fa-bed text-xs text-[#475569]"></i>
-                  <span>Sunday (swo)</span>
+                  <i className="fa-solid fa-bed text-[10px]"></i>
+                  <span>Sunday (SWO)</span>
                 </button>
               </div>
             </div>
 
             {/* SECTION 4: FIELD, FLEX & MEDICAL */}
             <div>
-              <h4 className="text-[11px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase mb-2">
+              <h4 className="text-[9px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase mb-1">
                 FIELD, FLEX & MEDICAL
               </h4>
-              <div className="grid grid-cols-3 gap-2">
-                {/* Field (FILD) */}
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   onClick={() => applyStatusCode('FIL')}
-                  className="py-2.5 px-2 rounded-xl bg-[#ecfeff] dark:bg-cyan-950/40 text-[#0e7490] dark:text-cyan-400 border border-[#a5f3fc] dark:border-cyan-800/60 text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-95 active:scale-98 transition shadow-2xs cursor-pointer"
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
+                    editingCell.rawVal === 'FIL' || editingCell.rawVal === 'FILD'
+                      ? 'yh-active-pill border-red-600'
+                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                  }`}
                 >
-                  <i className="fa-solid fa-location-dot text-xs text-[#0891b2]"></i>
+                  <i className="fa-solid fa-location-dot text-[10px]"></i>
                   <span>Field (FILD)</span>
                 </button>
 
-                {/* Flexi (FLEX) */}
                 <button
                   type="button"
                   onClick={() => applyStatusCode('FLEX')}
-                  className="py-2.5 px-2 rounded-xl bg-[#eef2ff] dark:bg-indigo-950/40 text-[#4338ca] dark:text-indigo-400 border border-[#c7d2fe] dark:border-indigo-800/60 text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-95 active:scale-98 transition shadow-2xs cursor-pointer"
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
+                    editingCell.rawVal === 'FLEX'
+                      ? 'yh-active-pill border-red-600'
+                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                  }`}
                 >
-                  <i className="fa-solid fa-shuffle text-xs text-[#6366f1]"></i>
+                  <i className="fa-solid fa-shuffle text-[10px]"></i>
                   <span>Flexi (FLEX)</span>
                 </button>
 
-                {/* Hospital (HOSP) */}
                 <button
                   type="button"
                   onClick={() => applyStatusCode('HOSP')}
-                  className="py-2.5 px-2 rounded-xl bg-[#fef2f2] dark:bg-red-950/40 text-[#b91c1c] dark:text-red-400 border border-[#fecaca] dark:border-red-800/60 text-xs font-bold flex items-center justify-center gap-1.5 hover:brightness-95 active:scale-98 transition shadow-2xs cursor-pointer"
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
+                    editingCell.rawVal === 'HOSP'
+                      ? 'yh-active-pill border-red-600'
+                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                  }`}
                 >
-                  <i className="fa-solid fa-hospital text-xs text-[#dc2626]"></i>
+                  <i className="fa-solid fa-hospital text-[10px]"></i>
                   <span>Hospital (HOSP)</span>
                 </button>
               </div>
             </div>
 
+            {/* SECTION 5: MISSING PUNCH & SHORTCUT KEY */}
+            <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800/40">
+              <div className="text-[9.5px] text-slate-600 dark:text-slate-300 leading-tight">
+                <strong className="text-red-600 dark:text-red-400">HD</strong> = Half Day &bull;{' '}
+                <strong className="text-red-600 dark:text-red-400">H</strong> = Holiday &bull;{' '}
+                <strong className="text-red-600 dark:text-red-400">MP</strong> = Missing Punch
+              </div>
+              <button
+                type="button"
+                onClick={() => applyStatusCode('MP')}
+                className={`py-1 px-2 rounded-md border text-[10px] font-bold flex items-center gap-1 whitespace-nowrap transition active:scale-95 shrink-0 cursor-pointer ${
+                  editingCell.rawVal === 'MP'
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800/50 hover:bg-red-50'
+                }`}
+              >
+                <i className="fa-solid fa-fingerprint text-[10px]"></i>
+                <span>Miss Punch (MP)</span>
+              </button>
+            </div>
+
             {/* FOOTER: CLEAR STATUS & AUTO-RECALCULATED */}
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/5">
+            <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-white/5">
               <button
                 type="button"
                 onClick={handleClearStatus}
-                className="text-xs font-semibold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 transition flex items-center gap-1.5 cursor-pointer py-1"
+                className="text-[11px] font-semibold text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 transition flex items-center gap-1 cursor-pointer"
               >
-                <i className="fa-regular fa-trash-can text-xs"></i>
+                <i className="fa-regular fa-trash-can text-[10px]"></i>
                 <span>Clear Status</span>
               </button>
 
-              <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400">
-                <i className="fa-solid fa-bolt text-amber-500 text-xs"></i>
+              <div className="flex items-center gap-1 text-[10px] font-medium text-slate-400">
+                <i className="fa-solid fa-bolt text-red-500 text-[10px]"></i>
                 <span>Auto-recalculated</span>
               </div>
             </div>

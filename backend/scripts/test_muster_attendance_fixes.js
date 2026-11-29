@@ -24,6 +24,7 @@ const { signToken } = require('../api/_lib/jwt');
 const { reconcileDayPunches } = require('../api/_lib/biometric-reconciler');
 const { executeReconciliation, isDateBeforeDoj } = require('../api/_lib/reconciliation-service');
 const { getOrgAttendanceRules, saveOrgAttendanceRules } = require('../api/_lib/rules');
+const { getIstToday, formatDateIso } = require('../api/_lib/locks');
 
 const BASE_URL = 'http://127.0.0.1:3001';
 const ORG_KEY = 'yashhonda';
@@ -217,14 +218,19 @@ async function run() {
       [ORG_KEY, empKey]
     );
 
+    const istTodayDate = getIstToday();
+    const todayIso = formatDateIso(istTodayDate);
+    const todayYear = istTodayDate.getUTCFullYear();
+    const todayMonthIdx = istTodayDate.getUTCMonth();
+    const todayDay = istTodayDate.getUTCDate();
+
     // 11. Test punches:
     // - 2026-11-04 (pre-DOJ) -> must be ignored/blank!
     // - 2026-11-19 (protected CL) & 2026-11-20 (manual FILD) -> must be preserved!
     // - 2026-11-22 (Sunday -> shift_early 08:00-17:00) punch 08:03 - 17:05 -> P!
     // - 2026-11-21 (Saturday -> shift_morning 09:00-18:00) punch 09:20 - 18:05 -> LT-20!
     // - 2026-11-23 (Monday -> shift_general 09:30-18:30) punch 09:30 - 18:30 -> P!
-    // - 2026-11-28 (Today, Saturday -> shift_morning 09:00-18:00) punch 09:30 - 18:30 -> LT-30!
-    //   Then bulk assign shift_showroom (10:00-19:00) -> today's 2026-11-28 recalculates to EG-30!
+    // - todayIso (Current IST date) punch 09:30 - 18:30 -> after bulk assign to shift_showroom (10:00-19:00), recalculates to EG-30!
     await query(
       `INSERT INTO raw_biometric_punches (org_key, device_sn, enroll_number, matched_emp_key, punch_time, punch_type, processing_status)
        VALUES
@@ -240,9 +246,9 @@ async function run() {
          ($1, 'AUDIT_DEV', $2, $3, '2026-11-21T18:05:00+05:30', 'OUT', 'pending'),
          ($1, 'AUDIT_DEV', $2, $3, '2026-11-23T09:30:00+05:30', 'IN', 'pending'),
          ($1, 'AUDIT_DEV', $2, $3, '2026-11-23T18:30:00+05:30', 'OUT', 'pending'),
-         ($1, 'AUDIT_DEV', $2, $3, '2026-11-28T09:30:00+05:30', 'IN', 'pending'),
-         ($1, 'AUDIT_DEV', $2, $3, '2026-11-28T18:30:00+05:30', 'OUT', 'pending')`,
-      [ORG_KEY, punch, empKey]
+         ($1, 'AUDIT_DEV', $2, $3, $4, 'IN', 'pending'),
+         ($1, 'AUDIT_DEV', $2, $3, $5, 'OUT', 'pending')`,
+      [ORG_KEY, punch, empKey, `${todayIso}T09:30:00+05:30`, `${todayIso}T18:30:00+05:30`]
     );
     await executeReconciliation({ orgKey: ORG_KEY, empKey, actor: 'MusterAuditTest' });
 
@@ -268,12 +274,15 @@ async function run() {
     const slotsAfterBulk = await query('SELECT shift_id, slot_order, is_primary FROM employee_shifts WHERE org_key = $1 AND emp_key = $2 ORDER BY slot_order ASC', [ORG_KEY, empKey]);
     check('15b. Bulk assign preserves secondary shifts (3 slots retained)', slotsAfterBulk.rows.length === 3 && slotsAfterBulk.rows[0].shift_id === 'shift_showroom');
 
-    // 16. Shift change safely recalculated today (2026-11-28 -> EG-30), did NOT duplicate raw punches, and preserved CL/FILD/history!
+    // 16. Shift change safely recalculated today (todayIso -> EG-30), did NOT duplicate raw punches, and preserved CL/FILD/history!
     const punchCountAfter = await queryOne('SELECT COUNT(*)::int AS cnt FROM raw_biometric_punches WHERE org_key = $1 AND matched_emp_key = $2', [ORG_KEY, empKey]);
     check('16a. includeProcessed re-reconciliation did NOT duplicate raw punches', punchCountBefore.cnt === punchCountAfter.cnt);
     att = await queryOne('SELECT days FROM attendance_monthly WHERE org_key = $1 AND emp_key = $2 AND year = 2026 AND month_idx = 10', [ORG_KEY, empKey]);
-    check('16b. Shift change safely recalculated today (28 -> EG-30) & preserved history/protected codes (19=CL, 20=FILD, 23=P)',
-      att?.days?.['28'] === 'EG-30' && att?.days?.['23'] === 'P' && att?.days?.['19'] === 'CL' && att?.days?.['20'] === 'FILD'
+    const todayAtt = (todayYear === 2026 && todayMonthIdx === 10)
+      ? att
+      : await queryOne('SELECT days FROM attendance_monthly WHERE org_key = $1 AND emp_key = $2 AND year = $3 AND month_idx = $4', [ORG_KEY, empKey, todayYear, todayMonthIdx]);
+    check(`16b. Shift change safely recalculated today (${todayIso} -> EG-30) & preserved history/protected codes (19=CL, 20=FILD, 23=P)`,
+      todayAtt?.days?.[String(todayDay)] === 'EG-30' && att?.days?.['23'] === 'P' && att?.days?.['19'] === 'CL' && att?.days?.['20'] === 'FILD'
     );
 
     // 12. Date-specific shift override on 2026-11-23 back to shift_general -> recalculates 23 back to P!
@@ -301,7 +310,7 @@ async function run() {
       method: 'POST',
       body: {
         serialNumber: 'NON_EXISTENT_SN_CHECK',
-        punches: [{ enrollNumber: punch, punchTime: '2026-11-28 09:30:00' }]
+        punches: [{ enrollNumber: punch, punchTime: `${todayIso} 09:30:00` }]
       }
     });
     check('17. Biometric endpoint rejects unregistered device cleanly (403)', dupRes.status === 403);
