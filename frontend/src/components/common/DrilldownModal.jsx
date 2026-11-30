@@ -36,7 +36,17 @@ function statusTip(code) {
   return 'Attendance code as imported from the biometric device or the roster upload.';
 }
 
-// "09:28" or "10:08 am" -> "9:28am". The card reads a 12-hour clock and keeps the
+// "+495m" reads like noise beside "+8m": anything past an hour collapses to h/m.
+// The tooltip keeps the raw minute count, the chip stays two characters wide.
+const fmtVar = (minutes) => {
+  const m = num(minutes);
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  return rest ? `${h}h${rest}m` : `${h}h`;
+};
+
+// "09" or "10:08 am" -> "9:28am". The card reads a 12-hour clock and keeps the
 // meridiem tight against the time, so both import formats land the same way.
 const fmtClock = (value) => {
   const s = String(value || '').trim();
@@ -734,7 +744,7 @@ export default function DrilldownModal() {
                                         data-tip-label={`Late by ${lateM} min`}
                                         data-tip={`Punched in ${lateM} min after the shift start${shiftWindow ? ` (${shiftWindow})` : ''}. The ${graceM} min grace ${lateM <= graceM ? 'is applied' : 'was already used up'}.`}
                                       >
-                                        +{lateM}m
+                                        +{fmtVar(lateM)}
                                       </span>
                                     ) : null}
                                     {earlyM > 0 ? (
@@ -743,7 +753,7 @@ export default function DrilldownModal() {
                                         data-tip-label={`Early departure by ${earlyM} min`}
                                         data-tip={`Punched out ${earlyM} min before the shift end${shiftWindow ? ` (${shiftWindow})` : ''}.`}
                                       >
-                                        -{earlyM}m
+                                        -{fmtVar(earlyM)}
                                       </span>
                                     ) : null}
                                     {otM > 0 ? (
@@ -752,7 +762,7 @@ export default function DrilldownModal() {
                                         data-tip-label={`Overtime ${otM} min`}
                                         data-tip="Time beyond the shift end, counted once the overtime threshold in Rules is crossed."
                                       >
-                                        +{otM}m OT
+                                        +{fmtVar(otM)} OT
                                       </span>
                                     ) : null}
                                     {lateM === 0 && earlyM === 0 && otM === 0 && shortM > 0 ? (
@@ -761,7 +771,7 @@ export default function DrilldownModal() {
                                         data-tip-label={`${shortM} min short`}
                                         data-tip={`Worked less than the ${requiredH}h this shift requires, with no late or early flag.`}
                                       >
-                                        -{shortM}m
+                                        -{fmtVar(shortM)}
                                       </span>
                                     ) : null}
                                   </span>
