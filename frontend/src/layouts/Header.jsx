@@ -25,7 +25,7 @@ export default function Header() {
 
   const { currentUser, canSwitchOrganization } = useAuth();
   const isOrgSwitchAllowed = canSwitchOrganization ? canSwitchOrganization(currentUser?.role) : true;
-  const { readabilityMode, setReadabilityMode, isDarkMode, toggleTheme } = usePreferences();
+  const { readabilityMode, setReadabilityMode } = usePreferences();
   const { openModal, toast } = useModal();
 
   const overridesCount = allRosterEmployees.filter(

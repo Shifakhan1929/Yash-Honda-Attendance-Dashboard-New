@@ -1,10 +1,4 @@
-const {
-  getSupabaseConfig,
-  sendJson,
-  parseRequestBody,
-  sbInsert,
-  sbUpsert
-} = require('./_lib/supabase');
+const { sendJson, parseRequestBody } = require('./_lib/http');
 const {
   LOCK_AGE_DAYS,
   getLockCutoffDate,
@@ -41,6 +35,19 @@ function resolveRoleKey(rawRole) {
     if (r.toLowerCase() === lower) return r;
   }
   return null;
+}
+
+// The roster batch commits before provisioned users are written, so a user row that
+// cannot belong to this org would leave a half-applied month behind. Reject first.
+function rejectsMismatchedUsers(res, body, orgKey) {
+  const users = Array.isArray(body.provisionedUsers) ? body.provisionedUsers : [];
+  const bad = users.find((u) => String((u && u.orgKey) || orgKey) !== orgKey);
+  if (!bad) return false;
+  sendJson(res, 400, {
+    ok: false,
+    error: 'provisionedUsers[].orgKey must match the request orgKey.'
+  });
+  return true;
 }
 
 async function toDbUserRow(u, defaultOrgKey = 'yashhonda') {
@@ -143,6 +150,10 @@ module.exports = async function handler(req, res) {
 
       if (!Number.isInteger(monthIdx) || monthIdx < 0 || monthIdx > 11) {
         return sendJson(res, 400, { ok: false, error: 'Invalid monthIdx (expected 0..11)' });
+      }
+
+      if (rejectsMismatchedUsers(res, body, orgKey)) {
+        return;
       }
 
       // Persist attendance, employees, period locks, and ingest_batch via persistOrgMonthBatch
@@ -258,10 +269,8 @@ module.exports = async function handler(req, res) {
       });
     }
   }
-
-  // 2. Legacy Supabase & Mock Fallback (Preserved verbatim when PostgreSQL mode is inactive)
-  const cfg = getSupabaseConfig();
-  if (!cfg.configured || dbMode === 'mock') {
+  // 2. No database configured: offline contract, served from local seed data.
+  if (dbMode === 'mock') {
     return sendJson(res, 200, {
       ok: true,
       dbConfigured: false,
@@ -271,83 +280,9 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  try {
-    const body = await parseRequestBody(req);
-    const orgKey = String(body.orgKey || 'yashhonda').trim();
-    const year = Number(body.year || DEFAULT_YEAR);
-    const monthIdx = Number(body.monthIdx);
-    const mode = String(body.mode || 'append');
-    const fileName = String(body.fileName || 'Manual Upload');
-    const actor = String(body.actor || 'Admin');
-    const departments = Array.isArray(body.departments) ? body.departments : [];
-
-    if (!Number.isInteger(monthIdx) || monthIdx < 0 || monthIdx > 11) {
-      return sendJson(res, 400, { ok: false, error: 'Invalid monthIdx (expected 0..11)' });
-    }
-
-    // Even if UI mode is "replace", backend mergeMonthlyAttendanceWithLocks preserves locked historical DB records
-    const result = await persistOrgMonthBatch({
-      orgKey,
-      year,
-      monthIdx,
-      departments,
-      locations: body.locations || null,
-      companyProfile: body.companyProfile || null,
-      fileName,
-      mode,
-      actor
-    });
-
-    if (Array.isArray(body.provisionedUsers) && body.provisionedUsers.length > 0) {
-      const userRows = body.provisionedUsers.map(u => {
-        const phone = String(u.phone || '').trim();
-        const id = String(u.id || u.empKey || u.name || '').trim();
-        return {
-          user_key: phone ? `phone_${phone}` : `id_${id.toLowerCase().replace(/[^a-z0-9_-]+/g, '_')}`,
-          org_key: String(u.orgKey || orgKey),
-          emp_key: String(u.empKey || u.id || ''),
-          name: String(u.name || 'Employee'),
-          phone,
-          punch: String(u.punch || ''),
-          role: String(u.role || 'Employee'),
-          location: String(u.location || 'HQ'),
-          dept: String(u.dept || 'General'),
-          desig: String(u.desig || 'Staff'),
-          doj: String(u.doj || ''),
-          salary: Number(u.salary || 0) || 0,
-          password_value: String(u.password || phone || 'Password@1'),
-          must_change_password: u.mustChangePassword !== undefined ? Boolean(u.mustChangePassword) : true,
-          updated_at: new Date().toISOString()
-        };
-      });
-      const dedupUsers = Array.from(new Map(userRows.map(r => [r.user_key, r])).values());
-      await sbUpsert('provisioned_users', dedupUsers, 'user_key');
-    }
-
-    await sbInsert('audit_logs', [{
-      org_key: orgKey,
-      action: 'ingest_commit',
-      actor,
-      target_key: `${orgKey}:${year}:${monthIdx}`,
-      details: {
-        fileName,
-        mode,
-        ...result
-      }
-    }]);
-
-    return sendJson(res, 200, {
-      ok: true,
-      dbConfigured: true,
-      lockPolicyDays: LOCK_AGE_DAYS,
-      lockCutoffDate: cutoffIso,
-      ...result
-    });
-  } catch (err) {
-    return sendJson(res, 500, {
-      ok: false,
-      dbConfigured: true,
-      error: err.message
-    });
-  }
+  return sendJson(res, 503, {
+    ok: false,
+    code: 'DB_NOT_CONFIGURED',
+    error: 'No database is configured. Set DB_MODE=postgres and DATABASE_URL.'
+  });
 };

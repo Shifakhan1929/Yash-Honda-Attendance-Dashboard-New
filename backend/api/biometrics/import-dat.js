@@ -13,10 +13,7 @@
  */
 
 const crypto = require('crypto');
-const {
-  sendJson,
-  parseRequestBody
-} = require('../_lib/supabase');
+const { sendJson, parseRequestBody } = require('../_lib/http');
 const {
   getDatabaseMode,
   getSanitizedDbInfo,

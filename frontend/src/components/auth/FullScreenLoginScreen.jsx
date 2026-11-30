@@ -425,7 +425,10 @@ export default function FullScreenLoginScreen() {
           <PwaInstallButton variant="login" />
         </div>
 
-        {/* Demo Fast Fill Section - ONLY Admin, Manager, Employee */}
+        {/* Demo Fast Fill — DEV ONLY.
+            Vite statically replaces `import.meta.env.DEV` with `false` in production builds,
+            so this entire block (credentials included) is dropped from the shipped bundle. */}
+        {import.meta.env.DEV && (
         <div style={{ paddingTop: '1rem', borderTop: '1px solid #F1F5F9' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.65rem' }}>
             <span
@@ -630,6 +633,7 @@ export default function FullScreenLoginScreen() {
             </button>
           </div>
         </div>
+        )}
 
         {/* Footer Security Badge */}
         <div style={{ marginTop: '1.25rem', textAlign: 'center', borderTop: '1px solid #F1F5F9', paddingTop: '0.75rem' }}>

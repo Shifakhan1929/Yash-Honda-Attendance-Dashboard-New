@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { useOrgStore } from '../context/OrgStoreContext';
 import { useAuth } from '../context/AuthContext';
 import { useModal } from '../context/ModalContext';
-import { usePreferences } from '../context/PreferencesContext';
 import MonthPickerPopover from '../components/common/MonthPickerPopover';
 import PwaInstallButton from '../components/common/PwaInstallButton';
 
@@ -12,7 +11,6 @@ export default function MobileTopBar() {
   const { currentSuiteView, switchView } = useOrgStore();
   const { currentUser, logout } = useAuth();
   const { openModal } = useModal();
-  const { isDarkMode, toggleTheme } = usePreferences();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -257,15 +255,6 @@ export default function MobileTopBar() {
                 >
                   <i className="fa-solid fa-magnifying-glass w-4 text-center"></i>
                   <span>Quick Search</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  style={{ backgroundColor: '#F8FAFC', color: '#1E293B', border: '1px solid #E2E8F0' }}
-                  className="w-full px-3 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2.5 cursor-pointer"
-                >
-                  <i className={`fa-solid ${isDarkMode ? 'fa-sun' : 'fa-moon'} w-4 text-center`}></i>
-                  <span>{isDarkMode ? 'Light Theme' : 'Dark Theme'}</span>
                 </button>
                 <PwaInstallButton variant="drawer" />
               </div>

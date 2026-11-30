@@ -9,7 +9,7 @@
  * - DELETE /api/branches  - Safe-delete a branch (blocks with 409 if employees or devices are assigned)
  */
 
-const { sendJson, parseRequestBody } = require('./_lib/supabase');
+const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode } = require('./_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES } = require('./_lib/auth');
 

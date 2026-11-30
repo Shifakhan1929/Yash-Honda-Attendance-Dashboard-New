@@ -1,11 +1,4 @@
-const {
-  getSupabaseConfig,
-  sendJson,
-  parseRequestBody,
-  sbSelect,
-  sbUpsert,
-  sbInsert
-} = require('./_lib/supabase');
+const { sendJson, parseRequestBody } = require('./_lib/http');
 const {
   LOCK_AGE_DAYS,
   getLockCutoffDate,
@@ -377,10 +370,8 @@ module.exports = async function handler(req, res) {
       });
     }
   }
-
-  // 2. Legacy Supabase & Mock Fallback (Preserved verbatim when PostgreSQL mode is inactive)
-  const cfg = getSupabaseConfig();
-  if (!cfg.configured || dbMode === 'mock') {
+  // 2. No database configured: offline contract, served from local seed data.
+  if (dbMode === 'mock') {
     return sendJson(res, 200, {
       ok: true,
       dbConfigured: false,
@@ -392,96 +383,9 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  try {
-    if (req.method === 'GET') {
-      const orgFilter = req.query && req.query.org ? `org_key=eq.${encodeURIComponent(req.query.org)}&` : '';
-      const [orgRows, empRows, attRows, lockRows, userRows] = await Promise.all([
-        sbSelect('organizations', `${orgFilter}select=*`),
-        sbSelect('org_employees', `${orgFilter}select=*`),
-        sbSelect('attendance_monthly', `${orgFilter}select=*`),
-        sbSelect('period_locks', `${orgFilter}select=*`),
-        sbSelect('provisioned_users', 'select=*&order=name.asc')
-      ]);
-
-      const { orgStore, locksByOrg } = buildOrgStoreFromDbRows({ orgRows, empRows, attRows, lockRows });
-      const provisionedUsers = (userRows || []).map(fromDbUserRow);
-
-      return sendJson(res, 200, {
-        ok: true,
-        dbConfigured: true,
-        lockPolicyDays: LOCK_AGE_DAYS,
-        lockCutoffDate: cutoffIso,
-        orgStore,
-        locksByOrg,
-        provisionedUsers,
-        hasAnyRecords: (empRows && empRows.length > 0) || (attRows && attRows.length > 0)
-      });
-    }
-
-    if (req.method === 'POST') {
-      const body = await parseRequestBody(req);
-      const year = Number(body.year || DEFAULT_YEAR);
-      const actor = String(body.actor || 'Admin');
-      const results = {};
-
-      if (body.orgStore && typeof body.orgStore === 'object') {
-        for (const [orgKey, orgObj] of Object.entries(body.orgStore)) {
-          if (!orgObj) continue;
-          results[orgKey] = await persistOrgMonthBatch({
-            orgKey,
-            year,
-            monthIdx: body.monthIdx !== undefined ? body.monthIdx : null,
-            departments: orgObj.departments || [],
-            locations: orgObj.locations || null,
-            companyProfile: orgObj.companyProfile || null,
-            mode: 'sync',
-            actor
-          });
-        }
-      } else if (body.orgKey && Array.isArray(body.departments)) {
-        results[body.orgKey] = await persistOrgMonthBatch({
-          orgKey: body.orgKey,
-          year,
-          monthIdx: body.monthIdx !== undefined ? body.monthIdx : null,
-          departments: body.departments,
-          locations: body.locations || null,
-          companyProfile: body.companyProfile || null,
-          mode: 'sync',
-          actor
-        });
-      }
-
-      if (Array.isArray(body.provisionedUsers) && body.provisionedUsers.length > 0) {
-        const rows = body.provisionedUsers.map(toDbUserRow);
-        const dedup = Array.from(new Map(rows.map(r => [r.user_key, r])).values());
-        await sbUpsert('provisioned_users', dedup, 'user_key');
-      }
-
-      if (body.auditAction) {
-        await sbInsert('audit_logs', [{
-          org_key: String(body.orgKey || 'yashhonda'),
-          action: String(body.auditAction),
-          actor,
-          target_key: String(body.targetKey || ''),
-          details: body.auditDetails || {}
-        }]);
-      }
-
-      return sendJson(res, 200, {
-        ok: true,
-        dbConfigured: true,
-        lockPolicyDays: LOCK_AGE_DAYS,
-        lockCutoffDate: cutoffIso,
-        results
-      });
-    }
-
-    return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
-  } catch (err) {
-    return sendJson(res, 500, {
-      ok: false,
-      dbConfigured: true,
-      error: err.message
-    });
-  }
+  return sendJson(res, 503, {
+    ok: false,
+    code: 'DB_NOT_CONFIGURED',
+    error: 'No database is configured. Set DB_MODE=postgres and DATABASE_URL.'
+  });
 };

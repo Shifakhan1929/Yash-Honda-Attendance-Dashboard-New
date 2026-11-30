@@ -28,7 +28,6 @@
     <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   </noscript>
-  <!-- Optional offline fallback datasets (0 B downloaded on startup; never blocks mobile render): /data/seed-roster.js, /data/hairport-seed.js, /data/ceo-multi-org-data.js -->
   <script>
     (function () {
       try {
@@ -36,14 +35,10 @@
         document.documentElement.classList.remove('readability-small', 'readability-standard', 'readability-comfort', 'readability-large');
         document.documentElement.classList.add('readability-' + m);
 
-        var theme = localStorage.getItem('yash_dark_mode');
-        if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-          document.documentElement.classList.add('dark');
-          document.documentElement.classList.remove('light');
-        } else {
-          document.documentElement.classList.remove('dark');
-          document.documentElement.classList.add('light');
-        }
+        // Light theme only: dark mode is not offered in this product.
+        document.documentElement.classList.remove('dark');
+        document.documentElement.classList.add('light');
+        try { localStorage.removeItem('yash_dark_mode'); } catch (e) {}
       } catch (e) {
         document.documentElement.classList.add('readability-standard');
       }

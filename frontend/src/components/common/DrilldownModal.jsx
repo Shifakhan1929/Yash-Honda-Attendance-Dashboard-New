@@ -1,331 +1,661 @@
-// Drilldown Inspection Modal for Day-wise & MTD Employee Count Drill-down
-// Clean Red & White theme, sticky header/footer, category-aware table columns, and body scroll lock.
+// Drill-down Inspector — two-level card, ported from the client's reference dashboard.
+//
+// Level 1 : the staff list behind a clicked grid number (Day / Month-to-Date tabs).
+// Level 2 : clicking a staff row opens the 31-day biometric ledger *inside the same
+//           card*, with a breadcrumb header and a "Back to Staff List" action.
+//
+// Visual values live in global.css under the `.yh-dd-*` namespace, because the app
+// ships a precompiled Tailwind build and arbitrary utilities (text-[10px] etc.) are
+// silently absent from it.
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
+import { useRules } from '../../context/RulesContext';
+import { MONTHS, CURRENT_YEAR, friendlyLocName } from '../../utils/constants';
+import { getCalendarDaysInfo, getEmployeeKey } from '../../utils/dateHelpers';
+import { getEmployeeDayBiometric } from '../../utils/attendanceCalculations';
 
-function getStatusBadgeClass(code) {
+const DOW_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// One classifier for every badge in this modal, so a status never looks different
+// in the list versus the ledger.
+function statusClass(code) {
   const c = String(code || '').toUpperCase().trim();
-  if (!c || c === '-') return 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
-  if (c === 'P') return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/50';
-  if (c.startsWith('LT')) return 'bg-yellow-100 text-yellow-800 border-yellow-300 dark:bg-yellow-950/50 dark:text-yellow-300 dark:border-yellow-700/50';
-  if (c.startsWith('EG')) return 'bg-orange-100 text-orange-800 border-orange-300 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-700/50';
-  if (c === 'HD' || c === 'SE') return 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/50';
-  if (c === 'A' || c === 'LOP') return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/50';
-  if (c === 'MP') return 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/50';
-  if (/^(PL|CL|SL|EL|L|LEAVE|HDL)\b/.test(c)) return 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800/50';
-  if (c === 'H') return 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800/50';
-  return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
+  if (!c || c === '-') return 'yh-badge is-off';
+  if (/MP|MISS/.test(c)) return 'yh-badge is-missing';
+  if (/^WO\b|SWO|SUN|OFF/.test(c)) return 'yh-badge is-off';
+  if (/LOP|ABSENT|^A\b|^\d{1,2}A\b|^DA\b/.test(c)) return 'yh-badge is-absent';
+  if (/^(PL|CL|SL|EL|L|LEAVE|HDL)\b/.test(c)) return 'yh-badge is-leave';
+  if (/LT|LATE/.test(c)) return 'yh-badge is-late';
+  if (/EG|EARLY/.test(c)) return 'yh-badge is-early';
+  if (/^P\b|PRESENT|^HD\b|^SE\b|^H\b|NJ|FLEX/.test(c)) return 'yh-badge is-present';
+  return 'yh-badge';
+}
+
+const initialsOf = (name) => String(name || 'Staff')
+  .split(/\s+/)
+  .filter(Boolean)
+  .slice(0, 2)
+  .map((part) => part[0].toUpperCase())
+  .join('');
+
+const num = (value) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+};
+
+function downloadCsv(filename, rows) {
+  const csv = rows
+    .map((row) => row.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+    .join('\r\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 export default function DrilldownModal() {
   const { activeModal, closeModal, openModal } = useModal();
-  const { allRosterEmployees, currentActiveDay, currentOrgKey } = useOrgStore();
+  const { allRosterEmployees, currentActiveDay, currentOrgKey, selectedMonthIdx, selectedYear } = useOrgStore();
+  const { rules } = useRules();
+
+  const [level, setLevel] = useState(1);
+  const [employeeKey, setEmployeeKey] = useState(null);
   const [filterText, setFilterText] = useState('');
+  const [activeTab, setActiveTab] = useState(0);
+  const [toast, setToast] = useState('');
 
   const isOpen = activeModal?.id === 'drilldownModal';
   const payload = activeModal?.payload || {};
-  const {
-    title = 'Staff Drilldown',
-    subtitle,
-    status,
-    label,
-    orgName,
-    branchName,
-    categoryKey,
-    categoryLabel,
-    dayNum,
-    dateLabel,
-    weekday,
-    isMtd
-  } = payload;
 
-  const activeCategory = String(categoryKey || status || 'ALL').toUpperCase();
-  const targetDay = dayNum != null ? String(dayNum) : (isMtd ? null : String(currentActiveDay));
+  const year = Number(selectedYear || CURRENT_YEAR);
+  const monthMeta = MONTHS[selectedMonthIdx] || { name: 'November', short: 'Nov', days: 30 };
+  const dayNum = payload.dayNum != null ? Number(payload.dayNum) : null;
 
-  // Lock background scroll while modal is open & reset search on open
+  // Reset to level 1 every time a new grid cell is opened.
   useEffect(() => {
     if (!isOpen) return;
+    setLevel(1);
+    setEmployeeKey(null);
     setFilterText('');
+    setActiveTab(0);
+    setToast('');
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
+    return () => { document.body.style.overflow = prevOverflow; };
   }, [isOpen, activeModal?.payload]);
 
-  // Use exact passed employees from the clicked count, or fall back to OrgStore filter by status
-  const employees = useMemo(() => {
-    if (!isOpen) return [];
-    if (Array.isArray(payload.employees)) {
-      return payload.employees;
-    }
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(''), 1800);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
-    if (!status || status === 'ALL') {
-      return allRosterEmployees;
-    }
+  const { daysOfWeek, sundays, totalDays: daysInMonth } = useMemo(
+    () => getCalendarDaysInfo(selectedMonthIdx, year),
+    [selectedMonthIdx, year]
+  );
 
-    const d = String(currentActiveDay);
-    return allRosterEmployees.filter((emp) => {
-      const code = emp.days && emp.days[d] ? String(emp.days[d]).toUpperCase().trim() : '';
-      switch (status) {
-        case 'PRESENT':
-          return code === 'P' || code.startsWith('LT') || code.startsWith('EG') || code === 'NJ' || code === 'FLEX' || code === 'HD';
-        case 'LATE':
-          return code.startsWith('LT') || (emp.late && emp.late > 0);
-        case 'ABSENT':
-          return code === 'A' || code === 'LOP' || (emp.ab && emp.ab > 0);
-        case 'MISSING':
-          return code === 'MP' || (emp.missing && emp.missing > 0);
-        case 'EARLY':
-          return code.startsWith('EG') || (emp.se && emp.se > 0);
-        case 'HALF_DAY':
-          return code === 'HD' || code === 'SE' || code === 'HDL';
-        case 'LEAVE':
-          return /^(PL|CL|SL|EL|L|LEAVE|HDL)\b/.test(code);
-        case 'NEWLY':
-          return Boolean(emp.newJoiner);
-        case 'OT':
-          return (emp.ot && emp.ot > 0) || (emp.otMin && emp.otMin > 0);
-        case 'TERMINATED':
-          return Boolean(emp.terminated);
-        default:
-          return true;
-      }
-    });
-  }, [isOpen, payload.employees, status, allRosterEmployees, currentActiveDay]);
+  // Tabs mirror the reference: the clicked day, plus the month-to-date equivalent.
+  const tabs = useMemo(() => {
+    const dayList = Array.isArray(payload.employees) ? payload.employees : [];
+    if (!dayNum) return [{ id: 'mtd', label: 'Month-to-Date', list: dayList }];
+    const dow = DOW_SHORT[new Date(year, selectedMonthIdx, dayNum).getDay()];
+    const mtdList = Array.isArray(payload.mtdEmployees) ? payload.mtdEmployees : [];
+    if (!mtdList.length) return [{ id: 'day', label: `Day ${dayNum} (${dow})`, list: dayList }];
+    return [
+      { id: 'day', label: `Day ${dayNum} (${dow})`, list: dayList },
+      { id: 'mtd', label: 'Month-to-Date', list: mtdList }
+    ];
+  }, [payload.employees, payload.mtdEmployees, dayNum, year, selectedMonthIdx]);
+
+  const activeList = tabs[Math.min(activeTab, tabs.length - 1)] || tabs[0];
+  const isDayView = activeList?.id === 'day';
 
   const filtered = useMemo(() => {
-    const t = filterText.trim().toLowerCase();
-    if (!t) return employees;
-    return employees.filter((e) => (
-      (e.name && e.name.toLowerCase().includes(t)) ||
-      (e.punc && String(e.punc).toLowerCase().includes(t)) ||
-      (e.enroll && String(e.enroll).toLowerCase().includes(t)) ||
-      (e.desig && e.desig.toLowerCase().includes(t)) ||
-      (e.loc && e.loc.toLowerCase().includes(t)) ||
-      ((e._deptName || e.dept || e.department || '').toLowerCase().includes(t))
+    const list = activeList?.list || [];
+    const needle = filterText.trim().toLowerCase();
+    if (!needle) return list;
+    return list.filter((emp) => (
+      String(emp.name || '').toLowerCase().includes(needle)
+      || String(emp.punc || '').toLowerCase().includes(needle)
+      || String(emp.desig || '').toLowerCase().includes(needle)
+      || String(emp.loc || '').toLowerCase().includes(needle)
+      || String(emp._deptName || emp.dept || '').toLowerCase().includes(needle)
     ));
-  }, [employees, filterText]);
+  }, [activeList, filterText]);
+
+  // Resolve the level-2 employee from the active tab first, then the whole roster.
+  const employee = useMemo(() => {
+    if (level !== 2 || !employeeKey) return null;
+    const inTab = (tabs.flatMap((tab) => tab.list) || []).find((e) => getEmployeeKey(e) === employeeKey);
+    if (inTab) return inTab;
+    return (allRosterEmployees || []).find((e) => getEmployeeKey(e) === employeeKey) || null;
+  }, [level, employeeKey, tabs, allRosterEmployees]);
+
+  // The 31-day ledger is computed once per employee/month change, never per row render.
+  const ledger = useMemo(() => {
+    if (!employee) return null;
+    const rows = [];
+    const totals = { present: 0, absent: 0, late: 0, early: 0, missing: 0, leave: 0, half: 0, wo: 0, lateMin: 0, earlyMin: 0, otMin: 0 };
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const rawCode = String((employee.days || {})[String(d)] ?? '').trim();
+      const bio = getEmployeeDayBiometric(employee, d, rules, { monthIdx: selectedMonthIdx, year });
+      const status = bio.status || rawCode || (bio.inTime || bio.outTime ? 'P' : '-');
+      const upper = status.toUpperCase();
+
+      if (/^WO\b|SWO|SUN|OFF/.test(upper)) totals.wo++;
+      else if (/MP|MISS/.test(upper)) totals.missing++;
+      else if (/LOP|ABSENT|^A\b|^\d{1,2}A\b/.test(upper)) totals.absent++;
+      else if (/^(PL|CL|SL|EL|L|LEAVE)\b/.test(upper) && !/^HDL/.test(upper)) totals.leave++;
+      else if (/^HDL\b|^HD\b|^SE\b/.test(upper)) { totals.half++; totals.present++; }
+      else if (/^P\b|PRESENT|^LT|^EG|NJ|FLEX|^H\b/.test(upper)) totals.present++;
+
+      totals.lateMin += num(bio.lateMin);
+      totals.earlyMin += num(bio.earlyMin);
+      totals.otMin += num(bio.otMin);
+      if (num(bio.lateMin) > 0) totals.late++;
+      if (num(bio.earlyMin) > 0) totals.early++;
+
+      const remarks = [];
+      if (num(bio.lateMin) > 0) remarks.push(`${bio.lateMin}m late`);
+      else if (bio.isLateWaived) remarks.push('late waived');
+      if (num(bio.earlyMin) > 0) remarks.push(`${bio.earlyMin}m early out`);
+      else if (bio.isEarlyWaived) remarks.push('early waived');
+      if (num(bio.otMin) > 0) remarks.push(`${bio.otMin}m OT`);
+      if (num(bio.shortfallMin) > 0 && bio.inTime && bio.outTime) remarks.push(`${bio.shortfallMin}m short of shift`);
+      if (bio.isCrossLocation) remarks.push(`cross-site ${bio.inLocation || ''} → ${bio.outLocation || ''}`.trim());
+      if (bio.isSynthesized && rawCode && !bio.inTime) remarks.push('code only, no punch timings');
+
+      rows.push({
+        day: d,
+        padDay: String(d).padStart(2, '0'),
+        dayName: daysOfWeek ? daysOfWeek[(d - 1) % 7] : DOW_SHORT[new Date(year, selectedMonthIdx, d).getDay()],
+        isSunday: sundays ? sundays.includes(d) : new Date(year, selectedMonthIdx, d).getDay() === 0,
+        isActiveDay: dayNum === d,
+        status,
+        inTime: bio.inTime || '',
+        outTime: bio.outTime || '',
+        duration: bio.duration || bio.totDuration || '',
+        remarks: remarks.join(' · ')
+      });
+    }
+
+    return { rows, totals };
+  }, [employee, rules, selectedMonthIdx, year, daysInMonth, dayNum, daysOfWeek, sundays]);
 
   if (!isOpen) return null;
 
-  const resolvedOrg = orgName || (currentOrgKey === 'yashhonda' ? 'Yash Honda' : currentOrgKey || 'Yash Honda');
-  const resolvedBranch = branchName || 'All Branches';
-  const resolvedCategory = categoryLabel || label || title;
-  const resolvedDate = dateLabel
-    ? (weekday ? `${dateLabel} (${weekday})` : dateLabel)
-    : (targetDay ? `Day ${targetDay}` : 'Month-to-Date');
+  const orgLabel = payload.orgName
+    || (currentOrgKey === 'yashhonda' ? 'Yash Honda' : (currentOrgKey || 'Organization'));
+  const categoryLabel = payload.categoryLabel || payload.label || payload.title || 'Staff';
+  const branchLabel = payload.branchName || 'All Branches';
+  const scopeNote = dayNum
+    ? `${branchLabel} · ${String(dayNum).padStart(2, '0')} ${monthMeta.short} ${year}`
+    : `${branchLabel} · ${monthMeta.name} ${year} (MTD)`;
 
-  // Show only columns relevant to the selected category & day
-  const isDayScoped = Boolean(targetDay);
-  const showPunchCols = isDayScoped && !['ABSENT', 'LEAVE', 'TERMINATED'].includes(activeCategory);
-  const showLateCol = isDayScoped && activeCategory === 'LATE';
-  const showEarlyCol = isDayScoped && activeCategory === 'EARLY';
-  const showMtdCountCol = employees.some((e) => e._incidentCount !== undefined);
+  const closeAll = () => closeModal();
+
+  const copyRows = async (rows, label) => {
+    const text = rows.map((row) => row.join('\t')).join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setToast(`${label} copied`);
+    } catch {
+      setToast('Copy blocked by the browser');
+    }
+  };
+
+  const listRowsForExport = filtered.map((emp, idx) => {
+    const bio = isDayView && dayNum
+      ? getEmployeeDayBiometric(emp, dayNum, rules, { monthIdx: selectedMonthIdx, year })
+      : null;
+    return [
+      idx + 1,
+      emp.name || '',
+      emp.punc || emp.sl || '',
+      emp._deptName || emp.dept || '',
+      emp.desig || '',
+      friendlyLocName(emp.loc),
+      bio ? (bio.status || (emp.days || {})[String(dayNum)] || '') : '',
+      bio ? bio.inTime : '',
+      bio ? bio.outTime : '',
+      bio ? (bio.duration || bio.totDuration) : '',
+      num(emp.tpd),
+      num(emp.late),
+      num(emp.ab),
+      num(emp.early),
+      num(emp.latCut),
+      num(emp.tot)
+    ];
+  });
+
+  const ledgerRowsForExport = ledger
+    ? ledger.rows.map((row) => [
+      `${row.padDay} ${row.dayName}`,
+      row.status,
+      row.inTime,
+      row.outTime,
+      row.duration,
+      row.remarks
+    ])
+    : [];
+
+  const exportFileName = (() => {
+    const who = employee ? String(employee.name || 'staff').replace(/[^\w]+/g, '_') : categoryLabel.replace(/[^\w]+/g, '_');
+    const when = dayNum ? `${String(dayNum).padStart(2, '0')}_${monthMeta.short}_${year}` : `${monthMeta.short}_${year}_MTD`;
+    return `YashHonda_${who}_${when}.csv`;
+  })();
 
   return (
-    <div
-      id="drilldown-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-3 sm:p-4 select-none"
-      onClick={closeModal}
-    >
-      <div
-        className="relative w-full max-w-4xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-red-200 dark:border-red-900/50 overflow-hidden flex flex-col max-h-[88vh] animate-popover"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Sticky Header */}
-        <div className="px-4 sm:px-5 py-3.5 bg-white dark:bg-slate-900 border-b border-red-100 dark:border-white/10 flex items-start justify-between gap-3 shrink-0">
-          <div className="flex items-start gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
-              <i className="fa-solid fa-users-viewfinder text-sm"></i>
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight truncate">
-                  {resolvedCategory}
+    <div className="yh-dd-overlay" onClick={closeAll}>
+      <div className="yh-dd-card animate-popover" onClick={(e) => e.stopPropagation()}>
+
+        {/* ---------------- Header (shared by both levels) ---------------- */}
+        <div className="yh-dd-head">
+          <div style={{ minWidth: 0 }}>
+            {level === 1 ? (
+              <>
+                <div className="yh-dd-eyebrow">{orgLabel} · {scopeNote}</div>
+                <h3 className="yh-dd-title">
+                  {categoryLabel}
+                  <span style={{ fontWeight: 600, fontSize: 13, color: '#64748B' }}> &nbsp;(Count: {activeList?.list?.length || 0})</span>
                 </h3>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-extrabold font-mono bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800/60">
-                  {employees.length} {employees.length === 1 ? 'Employee' : 'Employees'}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1">
-                <span><strong className="text-slate-700 dark:text-slate-200">{resolvedOrg}</strong> &bull; {resolvedBranch}</span>
-                <span>&bull;</span>
-                <span className="font-mono font-semibold text-red-700 dark:text-red-400">{resolvedDate}</span>
-                {subtitle && !dateLabel && (
-                  <>
-                    <span>&bull;</span>
-                    <span>{subtitle}</span>
-                  </>
-                )}
-              </div>
-            </div>
+              </>
+            ) : (
+              <>
+                <div className="yh-dd-eyebrow">
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setLevel(1)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') setLevel(1); }}
+                  >
+                    Executive Master
+                  </span>
+                  <span style={{ color: '#CBD5E1' }}> / </span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    style={{ cursor: 'pointer', color: '#64748B' }}
+                    onClick={() => setLevel(1)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') setLevel(1); }}
+                  >
+                    {categoryLabel}
+                  </span>
+                  <span style={{ color: '#CBD5E1' }}> / </span>
+                  <span style={{ color: '#4F46E5' }}>2nd-Level Biometric Ledger</span>
+                </div>
+                <h3 className="yh-dd-title">
+                  <span style={{ color: '#4F46E5', marginRight: 6 }}><i className="fa-solid fa-user-check" /></span>
+                  {employee?.name || 'Employee'}
+                  <span style={{ fontSize: 12, fontWeight: 400, color: '#94A3B8', marginLeft: 6 }}>
+                    #{employee?.punc || employee?.sl || '—'}
+                  </span>
+                </h3>
+              </>
+            )}
           </div>
 
-          <button
-            type="button"
-            onClick={closeModal}
-            className="w-8 h-8 rounded-xl hover:bg-red-50 dark:hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-red-600 dark:hover:text-white transition cursor-pointer shrink-0"
-            title="Close"
-          >
-            <i className="fa-solid fa-xmark text-sm"></i>
-          </button>
-        </div>
-
-        {/* Sticky Search Bar */}
-        <div className="px-4 sm:px-5 py-2.5 bg-red-50/40 dark:bg-white/[0.02] border-b border-red-100/80 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="relative flex-1 min-w-[200px]">
-            <i className="fa-solid fa-magnifying-glass text-[11px] text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-            <input
-              type="text"
-              placeholder="Search by name, enroll ID, department, designation, branch..."
-              value={filterText}
-              onChange={(e) => setFilterText(e.target.value)}
-              className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-red-500 focus:border-red-400"
-            />
-          </div>
-          {filterText && (
-            <button
-              type="button"
-              onClick={() => setFilterText('')}
-              className="text-[11px] font-semibold text-red-600 hover:text-red-700 px-2 py-1 rounded-lg hover:bg-red-50 cursor-pointer"
-            >
-              Clear Filter
+          <div className="yh-dd-actions">
+            {level === 2 && (
+              <button type="button" className="yh-dd-back" onClick={() => setLevel(1)}>
+                <i className="fa-solid fa-arrow-left" />
+                <span>Back to Staff List</span>
+              </button>
+            )}
+            <button type="button" className="yh-dd-close" onClick={closeAll} title="Close">
+              <i className="fa-solid fa-xmark" />
             </button>
-          )}
+          </div>
         </div>
 
-        {/* Vertically Scrollable Compact Employee Table */}
-        <div className="flex-1 overflow-y-auto overflow-x-auto custom-scrollbar">
-          {filtered.length === 0 ? (
-            <div className="py-12 px-4 text-center">
-              <div className="w-10 h-10 rounded-full bg-red-50 text-red-500 flex items-center justify-center mx-auto mb-2">
-                <i className="fa-solid fa-user-slash text-sm"></i>
-              </div>
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                {employees.length === 0 ? `No employees found for ${resolvedCategory} on ${resolvedDate}.` : 'No matching employees for your search.'}
-              </p>
-            </div>
-          ) : (
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-800/95 border-b border-slate-200 dark:border-white/10 text-[10px] uppercase tracking-wider font-extrabold text-slate-500 dark:text-slate-400">
-                <tr>
-                  <th className="py-2.5 pl-4 pr-2 w-12">#</th>
-                  <th className="py-2.5 px-2">Employee</th>
-                  <th className="py-2.5 px-2">Enroll ID</th>
-                  <th className="py-2.5 px-2 hidden sm:table-cell">Department</th>
-                  <th className="py-2.5 px-2 hidden md:table-cell">Branch</th>
-                  {isDayScoped && <th className="py-2.5 px-2 text-center">Status</th>}
-                  {showPunchCols && (
-                    <>
-                      <th className="py-2.5 px-2 text-center font-mono">Punch In</th>
-                      <th className="py-2.5 px-2 text-center font-mono">Punch Out</th>
-                      <th className="py-2.5 px-2 text-center font-mono">Hours</th>
-                    </>
-                  )}
-                  {showLateCol && <th className="py-2.5 px-2 text-center font-mono">Late</th>}
-                  {showEarlyCol && <th className="py-2.5 px-2 text-center font-mono">Early</th>}
-                  {showMtdCountCol && <th className="py-2.5 pr-4 pl-2 text-right font-mono">MTD Hits</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                {filtered.map((emp, idx) => {
-                  const enrollId = emp.punc || emp.enroll || emp.sl || idx + 1;
-                  const deptName = emp._deptName || emp.deptName || emp.dept || emp.department || 'Staff';
-                  const branch = emp.loc || emp.location || 'HQ';
-                  const dayCode = targetDay && emp.days ? (emp.days[targetDay] || emp.days[Number(targetDay)] || '') : '';
-                  const detail = targetDay && emp.dayDetails ? (emp.dayDetails[targetDay] || emp.dayDetails[Number(targetDay)] || null) : null;
-                  const inTime = detail?.inTime || '--';
-                  const outTime = detail?.outTime || '--';
-                  const workHours = detail?.duration || detail?.totDuration || '--';
-                  const lateMin = detail?.lateMin ?? (String(dayCode).match(/LT[^\d]*(\d+)/i)?.[1] || null);
-                  const earlyMin = detail?.earlyMin ?? (String(dayCode).match(/EG[^\d]*(\d+)/i)?.[1] || null);
-
-                  return (
-                    <tr
-                      key={emp.empKey || emp.id || `${enrollId}-${idx}`}
-                      onClick={() => {
-                        closeModal();
-                        openModal('staffOverrideEditModal', { employee: emp });
-                      }}
-                      className="hover:bg-red-50/50 dark:hover:bg-red-950/20 transition cursor-pointer"
+        {/* ---------------- LEVEL 1 : staff list ---------------- */}
+        {level === 1 && (
+          <>
+            <div className="yh-dd-tabs" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+              {tabs.length > 1 && (
+                <div className="yh-dd-tabbar">
+                  {tabs.map((tab, idx) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      className={`yh-dd-tab${idx === activeTab ? ' is-active' : ''}`}
+                      onClick={() => setActiveTab(idx)}
                     >
-                      <td className="py-2 pl-4 pr-2 font-mono text-[11px] text-slate-400">{idx + 1}</td>
-                      <td className="py-2 px-2">
-                        <div className="font-bold text-slate-900 dark:text-white leading-tight">{emp.name}</div>
-                        <div className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                          {emp.desig || 'Staff'}
-                          <span className="sm:hidden"> &bull; {deptName} &bull; {branch}</span>
-                        </div>
-                      </td>
-                      <td className="py-2 px-2 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                        #{enrollId}
-                      </td>
-                      <td className="py-2 px-2 hidden sm:table-cell text-slate-700 dark:text-slate-300">
-                        {deptName}
-                      </td>
-                      <td className="py-2 px-2 hidden md:table-cell text-slate-600 dark:text-slate-400">
-                        {branch}
-                      </td>
-                      {isDayScoped && (
-                        <td className="py-2 px-2 text-center">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10.5px] font-extrabold font-mono ${getStatusBadgeClass(dayCode)}`}>
-                            {dayCode || '--'}
-                          </span>
-                        </td>
+                      <i className={`fa-solid ${tab.id === 'mtd' ? 'fa-chart-pie' : 'fa-calendar-day'}`} />
+                      <span>{tab.label}</span>
+                      <span className="yh-dd-tab-count">{tab.list.length}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div style={{ position: 'relative', flex: 1, minWidth: 180 }}>
+                <i
+                  className="fa-solid fa-magnifying-glass"
+                  style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 11, color: '#94A3B8' }}
+                />
+                <input
+                  type="text"
+                  value={filterText}
+                  onChange={(e) => setFilterText(e.target.value)}
+                  placeholder="Search staff…"
+                  className="w-full bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none"
+                  style={{ paddingLeft: 30, paddingRight: 10, paddingTop: 7, paddingBottom: 7 }}
+                />
+              </div>
+            </div>
+
+            <div className="yh-dd-body custom-scrollbar">
+              {filtered.length === 0 ? (
+                <div className="yh-dd-empty">
+                  <i className="fa-solid fa-user-slash" style={{ marginRight: 8, color: '#CBD5E1' }} />
+                  {filterText ? 'No staff match this search.' : `No staff in ${categoryLabel} for this ${isDayView ? 'day' : 'month'}.`}
+                </div>
+              ) : (
+                <table className="yh-dd-table">
+                  <thead>
+                    <tr>
+                      <th rowSpan={2} style={{ textAlign: 'left', paddingLeft: 20 }}>Staff Profile</th>
+                      {isDayView && dayNum && (
+                        <th className="dd-group-day" colSpan={4} style={{ textAlign: 'center' }}>
+                          {String(dayNum).padStart(2, '0')} {monthMeta.short} · {DOW_SHORT[new Date(year, selectedMonthIdx, dayNum).getDay()]}
+                        </th>
                       )}
-                      {showPunchCols && (
+                      <th className="dd-group-mtd" colSpan={6} style={{ textAlign: 'center' }}>Month to Date</th>
+                    </tr>
+                    <tr>
+                      {isDayView && dayNum && (
                         <>
-                          <td className="py-2 px-2 text-center font-mono text-[11px] text-slate-700 dark:text-slate-200">
-                            {inTime}
-                          </td>
-                          <td className="py-2 px-2 text-center font-mono text-[11px] text-slate-700 dark:text-slate-200">
-                            {outTime}
-                          </td>
-                          <td className="py-2 px-2 text-center font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-100">
-                            {workHours}
-                          </td>
+                          <th className="dd-group-day" style={{ textAlign: 'center' }}>Status</th>
+                          <th className="dd-group-day" style={{ textAlign: 'center' }}>In</th>
+                          <th className="dd-group-day" style={{ textAlign: 'center' }}>Out</th>
+                          <th className="dd-group-day" style={{ textAlign: 'center' }}>Hours</th>
                         </>
                       )}
-                      {showLateCol && (
-                        <td className="py-2 px-2 text-center font-mono text-[11px] font-bold text-amber-700 dark:text-amber-300">
-                          {lateMin ? `${lateMin}m` : '--'}
-                        </td>
-                      )}
-                      {showEarlyCol && (
-                        <td className="py-2 px-2 text-center font-mono text-[11px] font-bold text-orange-700 dark:text-orange-300">
-                          {earlyMin ? `${earlyMin}m` : '--'}
-                        </td>
-                      )}
-                      {showMtdCountCol && (
-                        <td className="py-2 pr-4 pl-2 text-right font-mono font-bold text-red-700 dark:text-red-300">
-                          {emp._incidentCount} MTD
-                        </td>
-                      )}
+                      <th className="dd-group-mtd" style={{ textAlign: 'center' }}>TPD</th>
+                      <th className="dd-group-mtd" style={{ textAlign: 'center' }}>Late</th>
+                      <th className="dd-group-mtd" style={{ textAlign: 'center' }}>Abs</th>
+                      <th className="dd-group-mtd" style={{ textAlign: 'center' }}>Early</th>
+                      <th className="dd-group-mtd" style={{ textAlign: 'center' }}>Cut</th>
+                      <th className="dd-group-mtd" style={{ textAlign: 'center' }}>Total</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
+                  </thead>
+                  <tbody>
+                    {filtered.map((emp) => {
+                      const key = getEmployeeKey(emp);
+                      const bio = isDayView && dayNum
+                        ? getEmployeeDayBiometric(emp, dayNum, rules, { monthIdx: selectedMonthIdx, year })
+                        : null;
+                      const dayCode = bio
+                        ? (bio.status || (emp.days || {})[String(dayNum)] || '')
+                        : '';
+                      return (
+                        <tr key={key} onClick={() => { setEmployeeKey(key); setLevel(2); }}>
+                          <td style={{ paddingLeft: 20 }}>
+                            <div className="yh-dd-empname">
+                              <i className="fa-solid fa-user" style={{ fontSize: 11, color: '#6366F1' }} />
+                              <span>{emp.name || 'Unnamed'}</span>
+                              <span className="yh-dd-ledger-chip">
+                                <span>31-Day Ledger</span>
+                                <i className="fa-solid fa-arrow-right" style={{ fontSize: 7.5 }} />
+                              </span>
+                            </div>
+                            <div className="yh-dd-empsub">
+                              <span style={{ fontFamily: 'var(--font-mono)', color: '#94A3B8' }}>#{emp.punc || emp.sl || '—'}</span>
+                              <span>•</span>
+                              <span>{emp._deptName || emp.dept || 'General'}</span>
+                              <span>•</span>
+                              <span style={{ color: '#475569', fontWeight: 600 }}>{emp.desig || 'Staff'}</span>
+                              <span className="yh-dd-pill" style={{ marginLeft: 4 }}>{friendlyLocName(emp.loc)}</span>
+                              <span className="yh-dd-pill yh-dd-pill-shift">
+                                <i className="fa-regular fa-clock" style={{ fontSize: 8, marginRight: 4 }} />
+                                Shift: {emp.shift || '10:00 - 20:00'}
+                              </span>
+                              {emp.newJoiner ? <span className="yh-dd-pill" style={{ background: '#ECFEFF', color: '#0E7490' }}>NEW JOINER</span> : null}
+                            </div>
+                          </td>
+                          {isDayView && dayNum && (
+                            <>
+                              <td className="yh-dd-daycell">
+                                <span className={statusClass(dayCode)}>{dayCode || '—'}</span>
+                              </td>
+                              <td className="yh-dd-daycell" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>{bio?.inTime || '—'}</td>
+                              <td className="yh-dd-daycell" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>{bio?.outTime || '—'}</td>
+                              <td className="yh-dd-daycell" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+                                {bio?.duration || bio?.totDuration || '—'}
+                              </td>
+                            </>
+                          )}
+                          <td className="yh-dd-mtdcell" style={{ color: '#047857' }}>{num(emp.tpd)}</td>
+                          <td className="yh-dd-mtdcell" style={{ color: num(emp.late) > 0 ? '#B45309' : '#94A3B8' }}>
+                            {num(emp.late)}
+                            {num(emp.lateMin) > 0 ? <span style={{ display: 'block', fontSize: 9.5, fontWeight: 400, color: '#94A3B8' }}>{emp.lateMin}m</span> : null}
+                          </td>
+                          <td className="yh-dd-mtdcell" style={{ color: num(emp.ab) > 0 ? '#BE123C' : '#94A3B8' }}>{num(emp.ab)}</td>
+                          <td className="yh-dd-mtdcell" style={{ color: num(emp.early) > 0 ? '#C2410C' : '#94A3B8' }}>
+                            {num(emp.early)}
+                            {num(emp.earlyMin) > 0 ? <span style={{ display: 'block', fontSize: 9.5, fontWeight: 400, color: '#94A3B8' }}>{emp.earlyMin}m</span> : null}
+                          </td>
+                          <td className="yh-dd-mtdcell" style={{ color: num(emp.latCut) > 0 ? '#BE123C' : '#94A3B8' }}>{num(emp.latCut)}</td>
+                          <td className="yh-dd-mtdcell" style={{ color: '#047857' }}>{emp.tot != null ? Number(emp.tot).toFixed(1).replace(/\.0$/, '') : num(emp.tpd)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </div>
 
-        {/* Sticky Footer */}
-        <div className="px-4 sm:px-5 py-2.5 bg-slate-50 dark:bg-slate-900/90 border-t border-slate-200 dark:border-white/10 flex items-center justify-between gap-2 shrink-0 text-[11px]">
-          <div className="text-slate-600 dark:text-slate-300 font-medium">
-            Showing <strong className="font-mono text-slate-900 dark:text-white">{filtered.length}</strong> of{' '}
-            <strong className="font-mono text-red-700 dark:text-red-400">{employees.length}</strong> {resolvedCategory} records
+            <div className="yh-dd-foot">
+              <span className="yh-dd-footcount">
+                Displaying {filtered.length} employee{filtered.length === 1 ? '' : 's'} · {activeList?.label}
+                {toast ? <span style={{ marginLeft: 10, color: '#4F46E5', fontWeight: 700 }}>{toast}</span> : null}
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <button
+                  type="button"
+                  className="yh-dd-btn"
+                  onClick={() => copyRows([
+                    ['#', 'Employee', 'Punch ID', 'Department', 'Designation', 'Location', 'Day Status', 'In', 'Out', 'Hours', 'TPD', 'Late', 'Absent', 'Early', 'Late Cut', 'Total'],
+                    ...listRowsForExport
+                  ], 'Staff list')}
+                >
+                  <i className="fa-regular fa-copy" style={{ color: '#64748B' }} />
+                  <span>Copy to Clipboard</span>
+                </button>
+                <button
+                  type="button"
+                  className="yh-dd-btn yh-dd-btn-primary"
+                  onClick={() => downloadCsv(exportFileName, [
+                    ['#', 'Employee', 'Punch ID', 'Department', 'Designation', 'Location', 'Day Status', 'In', 'Out', 'Hours', 'TPD', 'Late', 'Absent', 'Early', 'Late Cut', 'Total'],
+                    ...listRowsForExport
+                  ])}
+                >
+                  <i className="fa-solid fa-file-excel" />
+                  <span>Export to Excel</span>
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* ---------------- LEVEL 2 : 31-day biometric ledger ---------------- */}
+        {level === 2 && employee && ledger && (
+          <div className="yh-dd-l2 custom-scrollbar">
+            <div className="yh-dd-toolbar">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="yh-dd-btn" onClick={() => setLevel(1)}>
+                  <i className="fa-solid fa-arrow-left" style={{ color: '#6366F1' }} />
+                  <span>Back to Staff List</span>
+                </button>
+                <span className="yh-dd-chip">
+                  <i className="fa-solid fa-layer-group" style={{ fontSize: 9.5 }} />
+                  <span>Biometric Ledger</span>
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="yh-dd-btn"
+                  onClick={() => copyRows([['Date', 'Status', 'In', 'Out', 'Hours', 'Remarks'], ...ledgerRowsForExport], 'Ledger')}
+                >
+                  <i className="fa-regular fa-copy" style={{ color: '#6366F1' }} />
+                  <span>Copy Ledger</span>
+                </button>
+                <button
+                  type="button"
+                  className="yh-dd-btn yh-dd-btn-emerald"
+                  onClick={() => downloadCsv(exportFileName, [['Date', 'Status', 'In', 'Out', 'Hours', 'Remarks'], ...ledgerRowsForExport])}
+                >
+                  <i className="fa-solid fa-file-excel" />
+                  <span>Export 31-Day Ledger</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Identity card */}
+            <div className="yh-dd-identity">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div className="yh-dd-avatar">{initialsOf(employee.name)}</div>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="yh-dd-name">{employee.name || 'Unnamed'}</span>
+                    <span className="yh-dd-tag">Punch ID: #{employee.punc || employee.sl || '—'}</span>
+                    <span className="yh-dd-tag yh-dd-tag-loc">
+                      <i className="fa-solid fa-location-dot" style={{ marginRight: 4 }} />
+                      {friendlyLocName(employee.loc)}
+                    </span>
+                  </div>
+                  <div className="yh-dd-metarow">
+                    <span><strong style={{ color: '#334155' }}>Dept:</strong> {employee._deptName || employee.dept || 'General'}</span>
+                    <span>•</span>
+                    <span><strong style={{ color: '#334155' }}>Role:</strong> {employee.desig || 'Staff'}</span>
+                    {employee.shift ? (<><span>•</span><span><strong style={{ color: '#334155' }}>Shift:</strong> {employee.shift}</span></>) : null}
+                    {employee.doj ? (<><span>•</span><span><strong style={{ color: '#334155' }}>DOJ:</strong> {String(employee.doj).replace(/\s+00:00:00$/, '')}</span></>) : null}
+                  </div>
+                  {(employee.phone || employee.email) ? (
+                    <div style={{ marginTop: 4, display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11, color: '#94A3B8' }}>
+                      {employee.phone ? <span style={{ color: '#059669', fontWeight: 600 }}><i className="fa-solid fa-phone" style={{ marginRight: 4, fontSize: 10 }} />{employee.phone}</span> : null}
+                      {employee.email ? <span><i className="fa-solid fa-envelope" style={{ marginRight: 4, fontSize: 10 }} />{employee.email}</span> : null}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="yh-dd-btn"
+                style={{ borderColor: '#FCD34D', background: '#FFFBEB', color: '#92400E' }}
+                onClick={() => { closeModal(); openModal('staffOverrideEditModal', { employee }); }}
+              >
+                <i className="fa-solid fa-user-pen" style={{ fontSize: 11 }} />
+                <span>Edit Master Override</span>
+              </button>
+            </div>
+
+            {/* Month summary tiles */}
+            <div className="yh-dd-kpigate">
+              <div className="yh-dd-kpi">
+                <div className="yh-dd-kpi-lbl">Month Days</div>
+                <div className="yh-dd-kpi-num">{daysInMonth}</div>
+                <div className="yh-dd-kpi-sub">{monthMeta.short} {year}</div>
+              </div>
+              <div className="yh-dd-kpi tone-present">
+                <div className="yh-dd-kpi-lbl">Present (TPD)</div>
+                <div className="yh-dd-kpi-num">{employee.tpd != null ? num(employee.tpd) : ledger.totals.present}</div>
+                <div className="yh-dd-kpi-sub">{Math.round(((num(employee.tpd) || ledger.totals.present) / daysInMonth) * 100)}% rate</div>
+              </div>
+              <div className="yh-dd-kpi tone-late">
+                <div className="yh-dd-kpi-lbl">Late Arrivals</div>
+                <div className="yh-dd-kpi-num">{employee.late != null ? num(employee.late) : ledger.totals.late}</div>
+                <div className="yh-dd-kpi-sub">{num(employee.lateMin) || ledger.totals.lateMin} mins total</div>
+              </div>
+              <div className="yh-dd-kpi tone-missing">
+                <div className="yh-dd-kpi-lbl">Missing Punch</div>
+                <div className="yh-dd-kpi-num">{employee.missing != null ? num(employee.missing) : ledger.totals.missing}</div>
+                <div className="yh-dd-kpi-sub">biometric flags</div>
+              </div>
+              <div className="yh-dd-kpi tone-early">
+                <div className="yh-dd-kpi-lbl">Early Out</div>
+                <div className="yh-dd-kpi-num">{employee.early != null ? num(employee.early) : ledger.totals.early}</div>
+                <div className="yh-dd-kpi-sub">{num(employee.earlyMin) || ledger.totals.earlyMin} mins total</div>
+              </div>
+              <div className="yh-dd-kpi tone-absent">
+                <div className="yh-dd-kpi-lbl">Total Absents</div>
+                <div className="yh-dd-kpi-num">{employee.ab != null ? num(employee.ab) : ledger.totals.absent}</div>
+                <div className="yh-dd-kpi-sub">unpaid / LOP</div>
+              </div>
+              <div className="yh-dd-kpi tone-absent">
+                <div className="yh-dd-kpi-lbl">Late Cut Days</div>
+                <div className="yh-dd-kpi-num">{num(employee.latCut)}</div>
+                <div className="yh-dd-kpi-sub">penalty deduct</div>
+              </div>
+              <div className="yh-dd-kpi tone-net">
+                <div className="yh-dd-kpi-lbl">Net Payable</div>
+                <div className="yh-dd-kpi-num">
+                  {employee.tot != null ? Number(employee.tot).toFixed(1).replace(/\.0$/, '') : num(employee.tpd)}
+                </div>
+                <div className="yh-dd-kpi-sub">final salary days</div>
+              </div>
+            </div>
+
+            {/* 31-day ledger */}
+            <div className="yh-dd-ledgerwrap">
+              <div className="yh-dd-ledgerhead">
+                <span>
+                  <i className="fa-solid fa-calendar-days" style={{ color: '#4F46E5', marginRight: 6 }} />
+                  31-Day Biometric Attendance Ledger ({monthMeta.name} {year})
+                </span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <span className="yh-dd-legend"><i className="is-active" /> Active metric day{dayNum ? ` (${dayNum} ${monthMeta.short})` : ''}</span>
+                  <span className="yh-dd-legend"><i /> Weekly off</span>
+                  {toast ? <span style={{ color: '#4F46E5', fontWeight: 700 }}>{toast}</span> : null}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="yh-dd-ledger">
+                  <thead>
+                    <tr>
+                      <th>Date &amp; Day</th>
+                      <th>Attendance Status</th>
+                      <th>Punch In</th>
+                      <th>Punch Out</th>
+                      <th>Duration</th>
+                      <th>Variance &amp; Biometric Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ledger.rows.map((row) => (
+                      <tr
+                        key={row.day}
+                        className={row.isActiveDay ? 'is-active-day' : (row.isSunday ? 'is-sunday' : '')}
+                      >
+                        <td>{row.padDay} <span style={{ color: '#94A3B8', fontWeight: 600 }}>{row.dayName}</span></td>
+                        <td><span className={statusClass(row.status)}>{row.status || '—'}</span></td>
+                        <td>{row.inTime || '—'}</td>
+                        <td>{row.outTime || '—'}</td>
+                        <td>{row.duration || '—'}</td>
+                        <td>{row.remarks || <span style={{ color: '#CBD5E1' }}>—</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={closeModal}
-            className="yh-btn-primary px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition"
-          >
-            Close
-          </button>
-        </div>
+        )}
+
+        {level === 2 && !employee && (
+          <div className="yh-dd-empty">That employee is no longer in the roster for this month.</div>
+        )}
       </div>
     </div>
   );

@@ -270,19 +270,6 @@ export async function changePassword(currentPassword, newPassword) {
 }
 
 /**
- * Health check endpoint (public).
- */
-export async function fetchHealth() {
-  try {
-    const res = await fetch('/api/health');
-    return await res.json();
-  } catch (err) {
-    console.warn('[apiClient] Health check error:', err);
-    return { ok: false, error: err.message };
-  }
-}
-
-/**
  * Hydrate state from backend database.
  * GET /api/state or /api/state?org=...
  */
@@ -390,37 +377,6 @@ export async function deleteBiometricDevice(deviceId, orgKey = 'yashhonda') {
 }
 
 /**
- * Push automated biometric punch records directly to backend server (Step 5.4).
- * POST /api/biometrics/push
- */
-export async function pushBiometricPunch(payload) {
-  return await apiFetch('/api/biometrics/push', {
-    method: 'POST',
-    body: JSON.stringify(payload)
-  });
-}
-
-/**
- * Simulate punch events for development / local verification (Step 5.3).
- * POST /api/biometrics/simulate-punch
- */
-export async function simulatePunch(payload) {
-  return await apiFetch('/api/biometrics/simulate-punch', {
-    method: 'POST',
-    body: JSON.stringify(payload)
-  });
-}
-
-/**
- * Fetch employee records directly from PostgreSQL org_employees registry.
- * GET /api/employees
- */
-export async function fetchEmployees(orgKey = 'yashhonda') {
-  const url = orgKey ? `/api/employees?orgKey=${encodeURIComponent(orgKey)}` : '/api/employees';
-  return await apiFetch(url);
-}
-
-/**
  * Create a new employee record and persist directly to PostgreSQL org_employees & provisioned_users.
  * POST /api/employees
  */
@@ -503,17 +459,6 @@ export async function assignShift(payload) {
     method: 'POST',
     body: JSON.stringify(payload)
   });
-}
-
-/**
- * Fetch date-specific shift schedules.
- * GET /api/shifts/schedule
- */
-export async function fetchShiftSchedules(orgKey = 'yashhonda', empKey = null) {
-  const params = new URLSearchParams();
-  if (orgKey) params.set('orgKey', orgKey);
-  if (empKey) params.set('empKey', empKey);
-  return await apiFetch(`/api/shifts/schedule?${params.toString()}`);
 }
 
 /**

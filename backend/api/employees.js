@@ -18,7 +18,7 @@
  * - Complete audit logging in PostgreSQL audit_logs table.
  */
 
-const { sendJson, parseRequestBody } = require('./_lib/supabase');
+const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction } = require('./_lib/db');
 const {
   authenticateToken,

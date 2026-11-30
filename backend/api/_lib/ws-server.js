@@ -71,8 +71,9 @@ function initWebSocketServer(httpServer) {
       const parsedUrl = new URL(request.url, `http://${request.headers.host || 'localhost:3001'}`);
       const pathname = parsedUrl.pathname.replace(/\/+$/, '') || '/';
 
+      // Exact-match allow-list - no `.vercel.app` suffix wildcard.
       const allowedOrigins = [
-        'https://yash-honda-attendance-dashboard-new-lemon.vercel.app',
+        'https://yash-honda-attendance-dashboard-new.vercel.app',
         'http://localhost:3000',
         'http://localhost:5173'
       ];
@@ -81,10 +82,7 @@ function initWebSocketServer(httpServer) {
       }
 
       const origin = request.headers.origin;
-      const isAllowedOrigin = !origin || (
-        allowedOrigins.includes(origin) ||
-        origin.endsWith('.vercel.app')
-      );
+      const isAllowedOrigin = !origin || allowedOrigins.includes(origin);
 
       if (pathname === '/ws' || pathname === '/api/ws') {
         if (!isAllowedOrigin) {

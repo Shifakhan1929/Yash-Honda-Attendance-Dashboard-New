@@ -52,7 +52,13 @@ backend/scripts/check_roster_locs.js
 *.jks
 android-twa/app/build/
 android-twa/build/
+android-twa/app/release/
 android-twa/.gradle/
+android-twa/.idea/
+android-twa/local.properties
 android-twa/*.apk
 android-twa/*.aab
 android-twa/release-signing.properties
+
+# Bubblewrap-generated project is rebuilt from twa-manifest.json; only the manifest is source
+android-twa/android-project.zip

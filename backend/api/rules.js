@@ -6,7 +6,7 @@
  * - PUT /api/rules  - Update organization attendance rules (requires rules_edit / Admin / CEO / HR)
  */
 
-const { sendJson, parseRequestBody } = require('./_lib/supabase');
+const { sendJson, parseRequestBody } = require('./_lib/http');
 const { authenticateToken, checkPermission, enforceOrgAccess, hasPermission, POWER_ROLES, SOVEREIGN_ROLES } = require('./_lib/auth');
 const { getOrgAttendanceRules, saveOrgAttendanceRules } = require('./_lib/rules');
 

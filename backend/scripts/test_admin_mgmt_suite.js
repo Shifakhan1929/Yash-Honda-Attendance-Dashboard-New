@@ -441,6 +441,9 @@ async function runAllTests() {
     await pgQuery(`DELETE FROM biometric_devices WHERE device_id = $1`, [ingestDevId]);
     await pgQuery(`DELETE FROM raw_biometric_punches WHERE device_sn = $1`, [ingestSn]);
 
+    // Cleanup device-management fixtures created earlier in this run
+    await pgQuery(`DELETE FROM biometric_devices WHERE serial_number = $1`, [testSerial]);
+
   } catch (err) {
     console.error('Test execution error:', err);
     failed++;

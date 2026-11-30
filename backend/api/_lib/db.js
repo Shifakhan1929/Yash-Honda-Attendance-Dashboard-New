@@ -4,22 +4,17 @@
 const { Pool } = require('pg');
 const { URL } = require('url');
 
-// Determine database mode explicitly
-// Supported modes: 'postgres' | 'supabase' | 'mock'
+// Determine database mode explicitly.
+// PostgreSQL is the only supported backend: 'postgres' when a connection string is
+// configured, otherwise 'mock' (no persistence).
 function getDatabaseMode() {
-  const explicit = (process.env.DB_MODE || '').trim().toLowerCase();
-  if (explicit === 'postgres' || explicit === 'supabase' || explicit === 'mock') {
-    return explicit;
-  }
+  const explicit = String(process.env.DB_MODE || '').trim().toLowerCase();
+  if (explicit === 'mock') return 'mock';
+  if (explicit === 'postgres') return 'postgres';
+
+  // No explicit mode: a connection string is the only remaining signal.
   if (process.env.DATABASE_URL && process.env.DATABASE_URL.trim()) {
     return 'postgres';
-  }
-  const hasSupabase = Boolean(
-    (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL) &&
-    (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY)
-  );
-  if (hasSupabase) {
-    return 'supabase';
   }
   return 'mock';
 }

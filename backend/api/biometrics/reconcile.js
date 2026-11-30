@@ -11,7 +11,7 @@
  * - Delegates core transactional logic to shared reconciliation-service.js.
  */
 
-const { sendJson, parseRequestBody } = require('../_lib/supabase');
+const { sendJson, parseRequestBody } = require('../_lib/http');
 const { getDatabaseMode, getSanitizedDbInfo } = require('../_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES } = require('../_lib/auth');
 const { executeReconciliation } = require('../_lib/reconciliation-service');

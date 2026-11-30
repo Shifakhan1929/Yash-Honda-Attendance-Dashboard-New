@@ -8,7 +8,7 @@
  * - DELETE /api/biometrics/notes  - Delete note (Admin/authorized only)
  */
 
-const { sendJson, parseRequestBody } = require('../_lib/supabase');
+const { sendJson, parseRequestBody } = require('../_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, getDatabaseMode } = require('../_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, hasPermission, SOVEREIGN_ROLES } = require('../_lib/auth');
 

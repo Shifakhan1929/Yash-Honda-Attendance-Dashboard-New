@@ -5,7 +5,7 @@ const path = require('path');
 
 // Load environment variables with priority:
 // 1. backend/.env.local (isolated backend-specific configuration)
-// 2. root .env.local (root secrets, e.g. Supabase / Vercel)
+// 2. root .env.local (root-level overrides)
 // 3. root .env
 try {
   const envFiles = [
@@ -29,6 +29,20 @@ try {
   }
 } catch (e) {
   // ignore
+}
+
+// Fail fast when a production deployment has no database configured.
+// Without this guard getDatabaseMode() silently falls back to 'mock', the API
+// boots healthy, and every request is served from an empty in-memory store.
+const { getDatabaseMode } = require('./api/_lib/db');
+const DB_MODE = getDatabaseMode();
+if (DB_MODE !== 'postgres' && process.env.NODE_ENV === 'production') {
+  console.error(`[backend] FATAL: DB_MODE resolved to "${DB_MODE}" but a production deployment requires PostgreSQL.`);
+  console.error('[backend] Set DB_MODE=postgres and DATABASE_URL, then restart.');
+  process.exit(1);
+}
+if (DB_MODE !== 'postgres') {
+  console.warn(`[backend] WARNING: running in "${DB_MODE}" mode - data will NOT persist across restarts.`);
 }
 
 const routes = {
@@ -68,8 +82,10 @@ const routes = {
 };
 
 const server = http.createServer(async (req, res) => {
+  // Exact-match allow-list. A suffix wildcard such as `.vercel.app` would let any
+  // Vercel deployment on the internet call this API with a user's token.
   const allowedOrigins = [
-    'https://yash-honda-attendance-dashboard-new-lemon.vercel.app',
+    'https://yash-honda-attendance-dashboard-new.vercel.app',
     'http://localhost:3000',
     'http://localhost:5173'
   ];
@@ -78,20 +94,13 @@ const server = http.createServer(async (req, res) => {
   }
 
   const origin = req.headers.origin;
-  const isAllowed = origin && (
-    allowedOrigins.includes(origin) ||
-    origin.endsWith('.vercel.app')
-  );
+  const isAllowed = !origin || allowedOrigins.includes(origin);
 
   if (isAllowed) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
-  } else if (!origin) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-  } else {
-    res.setHeader('Access-Control-Allow-Origin', allowedOrigins[0]);
-    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Origin', origin || allowedOrigins[0]);
   }
+  // Unlisted origins get no CORS header at all - the browser blocks the response.
+  res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-api-key');
 
@@ -132,7 +141,7 @@ const server = http.createServer(async (req, res) => {
 
 const PORT = Number(process.env.PORT) || 3001;
 server.listen(PORT, () => {
-  console.log(`[backend-dev-server] Yash Honda Backend API listening on http://localhost:${PORT}`);
+  console.log(`[backend-dev-server] Yash Honda Backend API listening on http://localhost:${PORT} (db mode: ${DB_MODE})`);
 });
 
 const { initWebSocketServer } = require('./api/_lib/ws-server');

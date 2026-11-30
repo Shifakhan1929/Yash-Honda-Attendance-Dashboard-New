@@ -14,14 +14,10 @@
  * - JWT Token Generation: Signs RFC 7519 compliant HMAC-SHA256 (HS256) JWT containing identity claims.
  * - Zero Credential Exposure: Password hashes, password values, and raw inputs are never returned.
  * - Enterprise Audit Trail: Logs authenticated sessions and failed attempts to audit_logs.
- * - Multi-Mode Database Support: Supports PostgreSQL (primary), Mock mode, and legacy Supabase.
+ * - Multi-Mode Database Support: PostgreSQL (primary) with offline mock mode.
  */
 
-const {
-  sendJson,
-  parseRequestBody,
-  sbSelect
-} = require('../_lib/supabase');
+const { sendJson, parseRequestBody } = require('../_lib/http');
 const {
   getDatabaseMode,
   getSanitizedDbInfo,
@@ -307,51 +303,10 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  // 6. Legacy Supabase Fallback Engine
-  try {
-    const rows = await sbSelect(
-      'provisioned_users',
-      `phone=eq.${encodeURIComponent(rawPhone)}&limit=1`
-    );
-    const sbUser = (rows && rows[0]) || null;
-
-    if (!sbUser || !sbUser.password_hash) {
-      await verifyPassword(rawPassword, DUMMY_SCRYPT_HASH);
-      return sendJson(res, 401, {
-        ok: false,
-        error: 'Invalid phone number or password.'
-      });
-    }
-
-    const isPasswordValid = await verifyPassword(rawPassword, sbUser.password_hash);
-    if (!isPasswordValid) {
-      return sendJson(res, 401, {
-        ok: false,
-        error: 'Invalid phone number or password.'
-      });
-    }
-
-    const { token, expiresIn } = signToken({
-      sub: sbUser.user_key || `phone_${cleanPhone}`,
-      org: sbUser.org_key || 'yashhonda',
-      phone: sbUser.phone || rawPhone,
-      name: sbUser.name || 'Staff Member',
-      role: sbUser.role || 'Employee',
-      empKey: sbUser.emp_key || '',
-      mustChangePassword: Boolean(sbUser.must_change_password)
-    });
-
-    return sendJson(res, 200, {
-      ok: true,
-      token,
-      expiresIn,
-      mustChangePassword: Boolean(sbUser.must_change_password),
-      user: sanitizeUserForResponse(sbUser)
-    });
-  } catch (err) {
-    return sendJson(res, 500, {
-      ok: false,
-      error: sanitizeError(err).message
-    });
-  }
+  // 6. No database configured.
+  return sendJson(res, 503, {
+    ok: false,
+    code: 'DB_NOT_CONFIGURED',
+    error: 'No database is configured. Set DB_MODE=postgres and DATABASE_URL.'
+  });
 };

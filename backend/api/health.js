@@ -1,6 +1,19 @@
 const { getDatabaseMode, checkDbHealth } = require('./_lib/db');
-const { getSupabaseConfig, sendJson, sbSelect } = require('./_lib/supabase');
+const { sendJson } = require('./_lib/http');
 const { LOCK_AGE_DAYS, getLockCutoffDate, formatDateIso } = require('./_lib/locks');
+
+// /api/health is unauthenticated, so the response is limited to what an uptime monitor needs.
+// Connection details (host / port / database name), the engine version, tenant counts and raw
+// driver errors are deliberately NOT returned - anyone on the internet can read this endpoint.
+// The full detail stays in the server log for operators.
+function publicFields(dbMode, cutoffIso) {
+  return {
+    dbConfigured: true,
+    dbMode,
+    lockPolicyDays: LOCK_AGE_DAYS,
+    lockCutoffDate: cutoffIso
+  };
+}
 
 module.exports = async function handler(req, res) {
   const dbMode = getDatabaseMode();
@@ -10,61 +23,34 @@ module.exports = async function handler(req, res) {
   if (dbMode === 'postgres') {
     const health = await checkDbHealth();
     if (!health.ok) {
+      console.error('[health] PostgreSQL check failed:', health.error);
       return sendJson(res, 500, {
         ok: false,
-        dbConfigured: true,
-        dbMode: 'postgres',
-        lockPolicyDays: LOCK_AGE_DAYS,
-        lockCutoffDate: cutoffIso,
-        target: health.target,
+        ...publicFields('postgres', cutoffIso),
+        code: 'DB_UNREACHABLE',
         latencyMs: health.latencyMs,
-        error: health.error
+        error: 'Database connectivity check failed.'
       });
     }
     return sendJson(res, 200, {
       ok: true,
-      dbConfigured: true,
-      dbMode: 'postgres',
-      lockPolicyDays: LOCK_AGE_DAYS,
-      lockCutoffDate: cutoffIso,
-      target: health.target,
+      ...publicFields('postgres', cutoffIso),
       latencyMs: health.latencyMs,
-      serverTime: health.serverTime,
-      version: health.version,
-      organizationsCount: health.organizationsCount
+      serverTime: health.serverTime
     });
   }
 
-  // 2. Supabase PostgREST Mode
-  if (dbMode === 'supabase') {
-    const cfg = getSupabaseConfig();
-    try {
-      const orgs = await sbSelect('organizations', 'select=org_key,label');
-      return sendJson(res, 200, {
-        ok: true,
-        dbConfigured: true,
-        dbMode: 'supabase',
-        organizationsCount: Array.isArray(orgs) ? orgs.length : 0,
-        lockPolicyDays: LOCK_AGE_DAYS,
-        lockCutoffDate: cutoffIso
-      });
-    } catch (err) {
-      return sendJson(res, 500, {
-        ok: false,
-        dbConfigured: true,
-        dbMode: 'supabase',
-        error: err.message
-      });
-    }
-  }
-
-  // 3. Offline / Mock Demo Mode (Default when no database is configured)
-  return sendJson(res, 200, {
-    ok: true,
+  // 2. No database configured.
+  // Returning 200/ok:true here would let a misconfigured deployment look healthy
+  // while serving an empty in-memory dataset, so it is reported as a hard failure.
+  return sendJson(res, 503, {
+    ok: false,
+    code: 'DB_NOT_CONFIGURED',
     dbConfigured: false,
     dbMode: 'mock',
     lockPolicyDays: LOCK_AGE_DAYS,
     lockCutoffDate: cutoffIso,
-    message: 'Backend API running in offline demo mode. Set DATABASE_URL in .env.local to enable PostgreSQL persistence.'
+    error: 'No database is configured. Set DB_MODE=postgres and DATABASE_URL.',
+    message: 'Backend API is not connected to a database; all data would be lost on restart.'
   });
 };

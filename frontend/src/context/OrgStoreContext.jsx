@@ -82,17 +82,14 @@ import { useAttendanceSocket } from '../hooks/useAttendanceSocket';
 
 const OrgStoreContext = createContext(null);
 
+// Single-organization product: Yash Honda is the only tenant. Hairport and the other
+// names in DEALERSHIP_LOCATIONS are facility locations, not separate organizations.
+// The legacy `window.DEFAULT_*_DEPARTMENTS` globals came from the deleted
+// public/data/seed-roster.js bundle; departments now arrive from the API, so the
+// initial store starts empty.
 function getDefaultOrgStore() {
-  const yashDepts = (typeof window !== 'undefined' && window.DEFAULT_YASH_DEPARTMENTS)
-    ? JSON.parse(JSON.stringify(window.DEFAULT_YASH_DEPARTMENTS))
-    : [];
-  const hairportDepts = (typeof window !== 'undefined' && window.DEFAULT_HAIRPORT_DEPARTMENTS)
-    ? JSON.parse(JSON.stringify(window.DEFAULT_HAIRPORT_DEPARTMENTS))
-    : [];
   return {
-    yashhonda: { departments: yashDepts, locations: null, companyProfile: {} },
-    hairport: { departments: hairportDepts, locations: null, companyProfile: {} },
-    investment: { departments: [], locations: null, companyProfile: {} }
+    yashhonda: { departments: [], locations: null, companyProfile: {} }
   };
 }
 
@@ -106,12 +103,13 @@ function loadInitialOrgStore() {
       const p = JSON.parse(raw);
       if (p && typeof p === 'object') {
         const def = getDefaultOrgStore();
+        // Rebuild from the known keys only, so organisations written by an older build
+        // (the removed hairport / investment tenants) are dropped instead of lingering.
+        const clean = {};
         Object.keys(def).forEach(k => {
-          if (!p[k] || !Array.isArray(p[k].departments)) {
-            p[k] = def[k];
-          }
+          clean[k] = (p[k] && Array.isArray(p[k].departments)) ? p[k] : def[k];
         });
-        return p;
+        return clean;
       }
     }
   } catch (e) {
@@ -252,9 +250,14 @@ export function OrgStoreProvider({ children }) {
 
   // In-memory + sessionStorage state cache for instantaneous tab switching / hydration
   const stateCacheRef = useRef({});
+  // Mirrors cloudSyncState.hydrated. Kept in a ref so reloadFromCloud() does not change
+  // identity when hydration flips — otherwise the boot effect below re-runs and refetches
+  // every endpoint a second time.
+  const hydratedRef = useRef(false);
 
   const applyHydratedState = useCallback((data, targetOrgKey = currentOrgKey) => {
     if (!data || !data.ok) return;
+    hydratedRef.current = true;
     setCloudSyncState(prev => ({
       ...prev,
       dbConfigured: Boolean(data.dbConfigured),
@@ -303,7 +306,7 @@ export function OrgStoreProvider({ children }) {
           }
         }
       } catch { }
-    } else if (!cloudSyncState.hydrated) {
+    } else if (!hydratedRef.current) {
       applyHydratedState(stateCacheRef.current[activeOrg], activeOrg);
     }
 
@@ -320,7 +323,7 @@ export function OrgStoreProvider({ children }) {
       console.warn('reloadFromCloud failed:', e);
       return null;
     }
-  }, [currentOrgKey, applyHydratedState, cloudSyncState.hydrated]);
+  }, [currentOrgKey, applyHydratedState]);
 
   const reloadShifts = useCallback(async (orgKey = currentOrgKey) => {
     setShiftsLoading(true);

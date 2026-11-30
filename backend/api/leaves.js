@@ -15,7 +15,7 @@
  * - Strict multi-tenant organization isolation and RBAC
  */
 
-const { sendJson, parseRequestBody } = require('./_lib/supabase');
+const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode } = require('./_lib/db');
 const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES } = require('./_lib/auth');
 

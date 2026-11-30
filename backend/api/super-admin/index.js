@@ -5,7 +5,7 @@
  * Regular Admin, CEO, HR, and Employee roles are rejected with HTTP 403.
  */
 
-const { sendJson, parseRequestBody } = require('../_lib/supabase');
+const { sendJson, parseRequestBody } = require('../_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, getDatabaseMode } = require('../_lib/db');
 const { authenticateToken, isSuperAdmin } = require('../_lib/auth');
 const { generateTotpSecret } = require('../_lib/security');

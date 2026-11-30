@@ -11,6 +11,7 @@ import { useOrgStore } from '../context/OrgStoreContext';
 import { useModal } from '../context/ModalContext';
 import { useAuth } from '../context/AuthContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { prefetchAppChunks } from '../utils/prefetchChunks';
 
 // Lazy-loaded Primary Views (keeps initial login bundle fast on mobile networks)
 const ExecutiveMusterPage = lazy(() => import('../pages/ExecutiveMusterPage'));
@@ -82,6 +83,11 @@ export default function MainLayout() {
   const { currentUser, isAuth } = useAuth();
   const { isOnline } = usePwaInstall();
   const isEmployee = String(currentUser?.role || '').toLowerCase() === 'employee';
+
+  // Warm lazy route/modal chunks while the browser is idle (after login only).
+  useEffect(() => {
+    if (isAuth) prefetchAppChunks();
+  }, [isAuth]);
 
   // Automatically lock Employee role to Employee Self-Service Portal view only
   useEffect(() => {

@@ -282,12 +282,3 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
 
   return emp;
 }
-
-export function computeDepartmentStats(departments = [], rules = {}, selectedMonthIdx = 9, daysInMonth = 31) {
-  departments.forEach(dept => {
-    (dept.employees || []).forEach(emp => {
-      recalculateEmployeeWithRules(emp, rules, selectedMonthIdx, daysInMonth);
-    });
-  });
-  return departments;
-}

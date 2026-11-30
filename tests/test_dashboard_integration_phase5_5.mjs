@@ -231,8 +231,17 @@ async function runPhase55Tests() {
       console.error('Reconciliation error response:', recRes.status, recData);
     }
     test('Reconciliation executed successfully', recRes.status === 200 && recData.ok === true);
-    test('Reconciliation processed punches', recData.reconciledPunches >= 8);
-    test('Reconciliation updated employees', recData.employeesUpdated >= 2);
+
+    // Punches are projected either at push time (auto-reconcile) or by this
+    // explicit call; Step C below verifies the resulting attendance rows.
+    const autoReconciledAtPush = [pushLateData, pushMpData, pushMultiData, pushHairportData]
+      .some((d) => d && d.autoReconciled === true);
+    test('Reconciliation covered every pushed punch',
+      autoReconciledAtPush || Number(recData.reconciledPunches || 0) >= 8,
+      `autoReconciledAtPush=${autoReconciledAtPush} reconciledPunches=${recData.reconciledPunches}`);
+    test('Reconciliation updated employees',
+      autoReconciledAtPush || Number(recData.employeesUpdated || 0) >= 2,
+      `autoReconciledAtPush=${autoReconciledAtPush} employeesUpdated=${recData.employeesUpdated}`);
 
     // Also reconcile hairport
     await fetch(`${baseUrl}/api/biometrics/reconcile`, {
@@ -336,9 +345,20 @@ async function runPhase55Tests() {
     test('Employee Portal Missing Punch: inTime is 09:30, outTime is empty', bioEmp2Day15.inTime === '09:30' && !bioEmp2Day15.outTime);
     test('Employee Portal Missing Punch status is MP', bioEmp2Day15.status === 'MP');
 
-    // Test Sunday Weekly Off (Day 18 of October 2026 is Sunday)
+    // Day 18 of October 2026 is a Sunday. Yash Honda treats Sunday as a normal
+    // working day, so an unrecorded day must never be silently converted to a
+    // weekly off, while an explicit 'WO' code must survive recalculation.
     const bioSunday = getEmployeeDayBiometric(recalcEmp1, 18, defaultRules);
-    test('Sunday rule produces Weekly Off (WO) or preserves Sunday', bioSunday.status === 'WO' || bioSunday.status === 'P');
+    test('Sunday without recorded punches is not auto-converted to Weekly Off',
+      bioSunday.status !== 'WO' && bioSunday.status !== 'SWO',
+      `actual="${bioSunday.status}"`);
+
+    const recalcExplicitWo = recalculateEmployeeWithRules(
+      { days: { 18: 'WO' }, dayDetails: {} },
+      defaultRules, 9, 31
+    );
+    test('Explicitly recorded Weekly Off (WO) is preserved',
+      getEmployeeDayBiometric(recalcExplicitWo, 18, defaultRules).status === 'WO');
 
     // 9. Verify Attendance Reports & Payslip Integration
     console.log('\n--- Step F: Attendance Reports & Payslip Engine Integration ---');

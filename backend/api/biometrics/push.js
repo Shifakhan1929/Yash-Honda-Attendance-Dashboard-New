@@ -18,7 +18,7 @@
  * - Supports browser-based simulation and hardware-free test suites.
  */
 
-const { sendJson } = require('../_lib/supabase');
+const { sendJson } = require('../_lib/http');
 const { getDatabaseMode, getSanitizedDbInfo, queryOne: pgQueryOne, query: pgQuery } = require('../_lib/db');
 const { parseBiometricDat } = require('../_lib/biometric-parser');
 const { executeReconciliation } = require('../_lib/reconciliation-service');

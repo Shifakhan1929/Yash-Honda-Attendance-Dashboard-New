@@ -1,12 +1,6 @@
 // Shared PostgreSQL <-> Frontend OrgStore reconstruction & 14-day locked persistence helpers
 
-const {
-  getOrgLabel,
-  computeStatsFromDays,
-  sbSelect,
-  sbUpsert,
-  sbInsert
-} = require('./supabase');
+const { getOrgLabel, computeStatsFromDays } = require('./http');
 const {
   getDatabaseMode,
   select: pgSelect,
@@ -19,8 +13,16 @@ const {
   mergeMonthlyAttendanceWithLocks
 } = require('./locks');
 
-const DEFAULT_ORG_KEYS = ['yashhonda', 'hairport', 'investment'];
+// Single-organization product: Yash Honda is the only tenant. Rows left behind under any
+// other org_key (removed demo tenants, throwaway orgs created by test scripts) are ignored
+// on read so they can never reach the client dashboard.
+const DEFAULT_ORG_KEYS = ['yashhonda'];
+const KNOWN_ORG_KEYS = new Set(DEFAULT_ORG_KEYS);
 const DEFAULT_YEAR = 2026;
+
+function isKnownOrgKey(key) {
+  return KNOWN_ORG_KEYS.has(String(key || '').trim().toLowerCase());
+}
 
 function computeEmpKeyServer(emp) {
   if (!emp) return '';
@@ -50,6 +52,7 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
 
   for (const row of orgRows || []) {
     const key = row.org_key;
+    if (!isKnownOrgKey(key)) continue;
     if (!store[key]) {
       store[key] = {
         label: row.label || getOrgLabel(key),
@@ -120,6 +123,7 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
   const deptBuckets = {};
   for (const emp of empRows || []) {
     const orgKey = emp.org_key;
+    if (!isKnownOrgKey(orgKey)) continue;
     if (!store[orgKey]) {
       store[orgKey] = { label: getOrgLabel(orgKey), departments: [], locations: null, companyProfile: {} };
     }
@@ -208,6 +212,7 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
   // Summarize lock periods per org
   const locksByOrg = {};
   for (const lk of lockRows || []) {
+    if (!isKnownOrgKey(lk.org_key)) continue;
     if (!locksByOrg[lk.org_key]) locksByOrg[lk.org_key] = [];
     locksByOrg[lk.org_key].push({
       lockKey: lk.lock_key,
@@ -541,215 +546,9 @@ async function persistOrgMonthBatchPostgres({
   };
 }
 
-// Legacy Supabase PostgREST Persistence Engine (Preserved Verbatim)
-async function persistOrgMonthBatchSupabase({
-  orgKey,
-  year = DEFAULT_YEAR,
-  monthIdx,
-  departments = [],
-  locations = null,
-  companyProfile = null,
-  fileName = '',
-  mode = 'sync',
-  actor = 'Admin',
-  now = new Date()
-}) {
-  // 1. Ensure organization row exists
-  const orgRow = {
-    org_key: orgKey,
-    label: getOrgLabel(orgKey),
-    updated_at: now.toISOString()
-  };
-  if (locations !== undefined && locations !== null) orgRow.locations = locations;
-  if (companyProfile && typeof companyProfile === 'object') orgRow.company_profile = companyProfile;
-  await sbUpsert('organizations', [orgRow], 'org_key');
-
-  // 2. Load existing attendance & explicit locks for this org
-  const [existingAttRows, lockRows] = await Promise.all([
-    sbSelect('attendance_monthly', `org_key=eq.${encodeURIComponent(orgKey)}&year=eq.${Number(year)}&select=*`),
-    sbSelect('period_locks', `org_key=eq.${encodeURIComponent(orgKey)}&year=eq.${Number(year)}&select=*`)
-  ]);
-
-  const existingAttByKey = new Map();
-  for (const r of existingAttRows || []) {
-    existingAttByKey.set(`${r.emp_key}::${r.month_idx}`, r);
-  }
-  const explicitLockByPeriod = buildExplicitLockMap(lockRows);
-
-  const empUpserts = [];
-  const attUpserts = [];
-  const periodLockUpserts = [];
-  let totalLockedDaysSkipped = 0;
-  let employeesProcessed = 0;
-
-  for (const dept of departments || []) {
-    const deptId = dept.id || ('dept-' + String(dept.name || 'general').toLowerCase().replace(/[^a-z0-9]+/g, '-'));
-    const deptName = dept.name || 'GENERAL';
-    const badgeColor = dept.badgeColor || 'bg-indigo-600';
-
-    for (const emp of dept.employees || []) {
-      const empKey = computeEmpKeyServer(emp);
-      if (!empKey) continue;
-      employeesProcessed++;
-
-      empUpserts.push({
-        org_key: orgKey,
-        emp_key: empKey,
-        sl: Number(emp.sl || 1),
-        punc: String(emp.punc || ''),
-        name: String(emp.name || 'Staff'),
-        dept_id: deptId,
-        dept_name: deptName,
-        badge_color: badgeColor,
-        desig: String(emp.desig || ''),
-        loc: String(emp.loc || 'ALL'),
-        phone: String(emp.phone || ''),
-        email: String(emp.email || ''),
-        doj: String(emp.doj || ''),
-        dob: String(emp.dob || ''),
-        dob_month: String(emp.dobMonth || ''),
-        shift: String(emp.shift || ''),
-        is_dynamic_shift: Boolean(emp.isDynamicShift),
-        assigned_shift_id: String(emp.assignedShiftId || 'shift_general'),
-        source: String(emp.source || fileName || ''),
-        eme_person: String(emp.emePerson || ''),
-        eme_contact: String(emp.emeContact || ''),
-        salary: Number(emp.salary || 0) || 0,
-        new_joiner: Boolean(emp.newJoiner),
-        updated_at: now.toISOString()
-      });
-
-      // Persist either a targeted monthIdx or all populated months in emp.monthlyDays
-      const monthEntries = [];
-      if (monthIdx !== undefined && monthIdx !== null && Number.isInteger(Number(monthIdx))) {
-        const m = Number(monthIdx);
-        const days = (emp.monthlyDays && emp.monthlyDays[m]) || emp.days || {};
-        const details = (emp.monthlyDayDetails && emp.monthlyDayDetails[m]) || emp.dayDetails || {};
-        if (Object.keys(days).length > 0) {
-          monthEntries.push({ mIdx: m, days, details });
-        }
-      } else {
-        const mDaysObj = emp.monthlyDays || {};
-        for (const [mKey, days] of Object.entries(mDaysObj)) {
-          const m = Number(mKey);
-          if (!Number.isInteger(m) || m < 0 || m > 11) continue;
-          if (!days || Object.keys(days).length === 0) continue;
-          const details = (emp.monthlyDayDetails && emp.monthlyDayDetails[m]) || {};
-          monthEntries.push({ mIdx: m, days, details });
-        }
-      }
-
-      for (const entry of monthEntries) {
-        const existingRow = existingAttByKey.get(`${empKey}::${entry.mIdx}`) || null;
-        const explicitLocks = explicitLockByPeriod.get(`${year}:${entry.mIdx}`) || new Set();
-
-        const merged = mergeMonthlyAttendanceWithLocks({
-          year,
-          monthIdx: entry.mIdx,
-          incomingDays: entry.days,
-          incomingDetails: entry.details,
-          existingRow,
-          explicitDayLocks: explicitLocks,
-          now
-        });
-
-        totalLockedDaysSkipped += merged.lockedDaysSkipped;
-
-        attUpserts.push({
-          org_key: orgKey,
-          emp_key: empKey,
-          year: Number(year),
-          month_idx: entry.mIdx,
-          days: merged.days,
-          day_details: merged.dayDetails,
-          stats: computeStatsFromDays(merged.days),
-          is_locked: merged.isLocked,
-          locked_at: merged.isLocked ? (existingRow && existingRow.locked_at ? existingRow.locked_at : now.toISOString()) : null,
-          source_file: fileName || (existingRow && existingRow.source_file) || '',
-          updated_at: now.toISOString()
-        });
-
-        // Auto-lock any newly ingested/existing days older than 14 days
-        for (const dk of Object.keys(merged.days)) {
-          const dayNum = parseInt(dk, 10);
-          if (isNaN(dayNum) || dayNum < 1 || dayNum > 31) continue;
-          if (isDateOlderThanLockWindow(year, entry.mIdx, dayNum, now) && !explicitLocks.has(dayNum)) {
-            explicitLocks.add(dayNum);
-            explicitLockByPeriod.set(`${year}:${entry.mIdx}`, explicitLocks);
-            const dt = new Date(Date.UTC(year, entry.mIdx, dayNum));
-            periodLockUpserts.push({
-              lock_key: `${orgKey}:${year}:${entry.mIdx}:${dayNum}`,
-              org_key: orgKey,
-              year: Number(year),
-              month_idx: entry.mIdx,
-              day_num: dayNum,
-              lock_date: formatDateIso(dt),
-              locked_at: now.toISOString(),
-              locked_by: 'auto-14d-ingest',
-              reason: 'Automatic 14-day retention lock on historical attendance upload'
-            });
-          }
-        }
-
-        if (isMonthFullyLockedByAge(year, entry.mIdx, now)) {
-          const lastDay = new Date(Date.UTC(year, entry.mIdx + 1, 0));
-          periodLockUpserts.push({
-            lock_key: `${orgKey}:${year}:${entry.mIdx}:month`,
-            org_key: orgKey,
-            year: Number(year),
-            month_idx: entry.mIdx,
-            day_num: null,
-            lock_date: formatDateIso(lastDay),
-            locked_at: now.toISOString(),
-            locked_by: 'auto-14d-ingest',
-            reason: 'Monthly archival lock (>= 14 days elapsed)'
-          });
-        }
-      }
-    }
-  }
-
-  // Deduplicate period_locks by lock_key before upserting
-  const dedupLocks = Array.from(new Map(periodLockUpserts.map(x => [x.lock_key, x])).values());
-
-  if (empUpserts.length > 0) {
-    await sbUpsert('org_employees', empUpserts, 'org_key,emp_key');
-  }
-  if (attUpserts.length > 0) {
-    await sbUpsert('attendance_monthly', attUpserts, 'org_key,emp_key,year,month_idx');
-  }
-  if (dedupLocks.length > 0) {
-    await sbUpsert('period_locks', dedupLocks, 'lock_key');
-  }
-
-  if (fileName || mode === 'append' || mode === 'replace') {
-    await sbInsert('ingest_batches', [{
-      org_key: orgKey,
-      year: Number(year),
-      month_idx: Number.isInteger(Number(monthIdx)) ? Number(monthIdx) : 0,
-      mode: String(mode || 'sync'),
-      file_name: String(fileName || ''),
-      record_count: employeesProcessed,
-      locked_days_skipped: totalLockedDaysSkipped,
-      actor: String(actor || 'Admin')
-    }]);
-  }
-
-  return {
-    employeesProcessed,
-    attendanceRowsSaved: attUpserts.length,
-    locksCreated: dedupLocks.length,
-    lockedDaysSkipped: totalLockedDaysSkipped
-  };
-}
-
-// Unified Database Dispatcher: Automatically routes to native PostgreSQL or Supabase
+// Native PostgreSQL persistence only - Supabase is no longer a supported backend.
 async function persistOrgMonthBatch(params) {
-  const dbMode = getDatabaseMode();
-  if (dbMode === 'postgres') {
-    return await persistOrgMonthBatchPostgres(params);
-  }
-  return await persistOrgMonthBatchSupabase(params);
+  return await persistOrgMonthBatchPostgres(params);
 }
 
 module.exports = {

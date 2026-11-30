@@ -14,7 +14,7 @@
  * - Returns sanitized response with zero credential exposure.
  */
 
-const { sendJson, parseRequestBody } = require('../_lib/supabase');
+const { sendJson, parseRequestBody } = require('../_lib/http');
 const { getDatabaseMode, getSanitizedDbInfo, transaction: pgTransaction, queryOne: pgQueryOne, sanitizeError } = require('../_lib/db');
 const { hashPassword, verifyPassword, isTrustworthyPassword, isStrongSuperAdminPassword } = require('../_lib/security');
 const { authenticateToken } = require('../_lib/auth');

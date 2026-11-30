@@ -9,7 +9,7 @@
  * - Enforces organization isolation and JWT authentication.
  */
 
-const { sendJson, parseRequestBody } = require('../_lib/supabase');
+const { sendJson, parseRequestBody } = require('../_lib/http');
 const { getDatabaseMode, getSanitizedDbInfo, queryOne: pgQueryOne, query: pgQuery } = require('../_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES } = require('../_lib/auth');
 

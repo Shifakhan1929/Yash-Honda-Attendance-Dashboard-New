@@ -2,6 +2,16 @@
 
 import { CURRENT_YEAR, MONTHS, CALENDAR_WEEKDAYS } from './constants.js';
 
+// Constructing `Intl.DateTimeFormat` costs ~1-2ms in Chrome, and
+// resolveCellAttendanceStatus() runs once per attendance cell (hundreds of calls per
+// render). Build each formatter once, then reuse the converted value for one second so
+// an entire render pass pays for the conversion a single time.
+const IST_CACHE_TTL_MS = 1000;
+let istDateFormatter = null;
+let istTimeFormatter = null;
+let istDateCache = { at: 0, value: null };
+let istTimeCache = { at: 0, value: null };
+
 export function getCalendarDaysInfo(monthIdx = 9, year = CURRENT_YEAR) {
   const m = MONTHS[monthIdx] || { year, days: 30 };
   const yr = year || m.year || CURRENT_YEAR;
@@ -89,71 +99,91 @@ export function isEmployeeNewJoiner(emp, monthIdx = 9, rules = {}) {
 }
 
 export function getIstCurrentDate() {
+  const now = Date.now();
+  if (istDateCache.value && now - istDateCache.at < IST_CACHE_TTL_MS) {
+    return istDateCache.value;
+  }
+
+  let result;
   try {
-    const now = new Date();
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Kolkata',
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric'
-    });
-    const parts = formatter.formatToParts(now);
-    let year = now.getFullYear();
-    let month = now.getMonth() + 1;
-    let day = now.getDate();
+    if (!istDateFormatter) {
+      istDateFormatter = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric'
+      });
+    }
+    const date = new Date(now);
+    const parts = istDateFormatter.formatToParts(date);
+    let year = date.getFullYear();
+    let month = date.getMonth() + 1;
+    let day = date.getDate();
     for (const p of parts) {
       if (p.type === 'year') year = parseInt(p.value, 10);
       if (p.type === 'month') month = parseInt(p.value, 10);
       if (p.type === 'day') day = parseInt(p.value, 10);
     }
-    return {
+    result = Object.freeze({
       year,
       monthIdx: month - 1, // 0-indexed: 0 = Jan, 10 = Nov
       day
-    };
+    });
   } catch {
-    const istMs = Date.now() + (330 * 60 * 1000);
-    const dt = new Date(istMs);
-    return {
+    const dt = new Date(now + (330 * 60 * 1000));
+    result = Object.freeze({
       year: dt.getUTCFullYear(),
       monthIdx: dt.getUTCMonth(),
       day: dt.getUTCDate()
-    };
+    });
   }
+
+  istDateCache = { at: now, value: result };
+  return result;
 }
 
 export function getIstCurrentTime() {
+  const now = Date.now();
+  if (istTimeCache.value && now - istTimeCache.at < IST_CACHE_TTL_MS) {
+    return istTimeCache.value;
+  }
+
+  let result;
   try {
-    const now = new Date();
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Kolkata',
-      hour: 'numeric',
-      minute: 'numeric',
-      hour12: false
-    });
-    const parts = formatter.formatToParts(now);
-    let hours = now.getHours();
-    let minutes = now.getMinutes();
+    if (!istTimeFormatter) {
+      istTimeFormatter = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Kolkata',
+        hour: 'numeric',
+        minute: 'numeric',
+        hour12: false
+      });
+    }
+    const date = new Date(now);
+    const parts = istTimeFormatter.formatToParts(date);
+    let hours = date.getHours();
+    let minutes = date.getMinutes();
     for (const p of parts) {
       if (p.type === 'hour') hours = parseInt(p.value, 10);
       if (p.type === 'minute') minutes = parseInt(p.value, 10);
     }
-    return {
+    result = Object.freeze({
       hours,
       minutes,
       totalMinutes: hours * 60 + minutes
-    };
+    });
   } catch {
-    const istMs = Date.now() + (330 * 60 * 1000);
-    const dt = new Date(istMs);
+    const dt = new Date(now + (330 * 60 * 1000));
     const hours = dt.getUTCHours();
     const minutes = dt.getUTCMinutes();
-    return {
+    result = Object.freeze({
       hours,
       minutes,
       totalMinutes: hours * 60 + minutes
-    };
+    });
   }
+
+  istTimeCache = { at: now, value: result };
+  return result;
 }
 
 /**
@@ -211,36 +241,6 @@ export function resolveEmployeeShiftForDate(emp, { dayNum, monthIdx, year, shift
   return null;
 }
 
-export function resolveShiftStartMinutes(emp, rules = {}, dateCtx = null) {
-  const resolved = dateCtx ? resolveEmployeeShiftForDate(emp, { ...dateCtx, rules }) : null;
-  if (resolved && resolved.start_time) {
-    const parts = String(resolved.start_time).split(':').map(Number);
-    if (!isNaN(parts[0])) return parts[0] * 60 + (parts[1] || 0);
-  }
-
-  // Check assigned employee shift string first (e.g. "09:00 - 18:00" or "09:30 TO 18:30")
-  if (emp && emp.shift) {
-    const s = String(emp.shift);
-    const parts = s.includes('TO') ? s.split('TO') : s.split('-');
-    if (parts.length > 0) {
-      const match = parts[0].trim().match(/(\d{1,2}):(\d{2})/);
-      if (match) {
-        return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
-      }
-    }
-  }
-
-  const deptName = (emp && (emp.dept || emp.deptName || emp.department || '')) || '';
-  const deptOverride = (rules && rules.departmentShifts && deptName && rules.departmentShifts[deptName])
-    ? rules.departmentShifts[deptName]
-    : null;
-  const shiftStartStr = (deptOverride && deptOverride.shiftStartTime) || (rules && rules.shiftStartTime) || '09:30';
-  const parts = String(shiftStartStr).split(':').map(Number);
-  const h = isNaN(parts[0]) ? 9 : parts[0];
-  const m = isNaN(parts[1]) ? 30 : parts[1];
-  return h * 60 + m;
-}
-
 export function resolveShiftEndMinutes(emp, rules = {}, dateCtx = null) {
   const resolved = dateCtx ? resolveEmployeeShiftForDate(emp, { ...dateCtx, rules }) : null;
   if (resolved && resolved.end_time) {
@@ -269,52 +269,6 @@ export function resolveShiftEndMinutes(emp, rules = {}, dateCtx = null) {
   const h = isNaN(parts[0]) ? 18 : parts[0];
   const m = isNaN(parts[1]) ? 30 : parts[1];
   return h * 60 + m;
-}
-
-/**
- * Resolve Holiday or Exception Day for a specific date and employee branch.
- * Priority: Active Exception Day (branch-specific > ALL) > Active Public Holiday (branch-specific > ALL).
- */
-export function resolveDateHolidayOrException({ dateStr, empBranch = '', holidays = [], exceptions = [] }) {
-  const eb = String(empBranch || '').trim().toLowerCase();
-  const branchMatches = (b) => {
-    const nb = String(b || 'ALL').trim().toLowerCase();
-    return nb === 'all' || (eb !== '' && nb === eb);
-  };
-  const pickBest = (list) => {
-    if (!list || list.length === 0) return null;
-    return list.find(x => String(x.branch || '').trim().toLowerCase() === eb && eb !== '') ||
-           list.find(x => String(x.branch || 'ALL').trim().toLowerCase() === 'all') ||
-           null;
-  };
-
-  const exMatch = pickBest((exceptions || []).filter(
-    ex => ex.is_active !== false && String(ex.exception_date).slice(0, 10) === dateStr && branchMatches(ex.branch)
-  ));
-  if (exMatch) {
-    return {
-      isHoliday: exMatch.exception_type === 'special_holiday',
-      isSpecialWorkingDay: exMatch.exception_type === 'special_working_day',
-      isModifiedHours: exMatch.exception_type === 'modified_working_hours',
-      exception: exMatch,
-      holiday: null
-    };
-  }
-
-  const holMatch = pickBest((holidays || []).filter(
-    h => h.is_active !== false && String(h.holiday_date).slice(0, 10) === dateStr && branchMatches(h.branch)
-  ));
-  if (holMatch) {
-    return {
-      isHoliday: true,
-      isSpecialWorkingDay: false,
-      isModifiedHours: false,
-      exception: null,
-      holiday: holMatch
-    };
-  }
-
-  return { isHoliday: false, isSpecialWorkingDay: false, isModifiedHours: false, exception: null, holiday: null };
 }
 
 /**
@@ -439,29 +393,6 @@ export function isFutureDate(year, monthIdx, dayNum) {
   if (m > ist.monthIdx) return true;
   if (m < ist.monthIdx) return false;
   return d > ist.day;
-}
-
-export function isCurrentMonth(year, monthIdx) {
-  const ist = getIstCurrentDate();
-  return Number(year) === ist.year && Number(monthIdx) === ist.monthIdx;
-}
-
-export function isFutureMonth(year, monthIdx) {
-  const ist = getIstCurrentDate();
-  const y = Number(year);
-  const m = Number(monthIdx);
-  if (y > ist.year) return true;
-  if (y < ist.year) return false;
-  return m > ist.monthIdx;
-}
-
-export function isPastMonth(year, monthIdx) {
-  const ist = getIstCurrentDate();
-  const y = Number(year);
-  const m = Number(monthIdx);
-  if (y < ist.year) return true;
-  if (y > ist.year) return false;
-  return m < ist.monthIdx;
 }
 
 export function getIstCutoffUtcMs(lockDays = 14) {

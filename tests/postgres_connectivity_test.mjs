@@ -198,7 +198,7 @@ delete process.env.DATABASE_URL;
 process.env.DB_MODE = 'mock';
 await db.closePool();
 
-await testAsync('health endpoint returns 200 with dbConfigured:false in mock mode', async () => {
+await testAsync('health endpoint reports 503 DB_NOT_CONFIGURED in mock mode', async () => {
   let resStatus = 0;
   let resHeaders = {};
   let resBody = '';
@@ -210,24 +210,33 @@ await testAsync('health endpoint returns 200 with dbConfigured:false in mock mod
   };
 
   await healthHandler({}, mockRes);
-  assert.strictEqual(resStatus, 200);
+  // A database-less deployment must NOT look healthy: the API reports 503 so
+  // uptime monitors and the frontend fail visibly instead of serving empty data.
+  assert.strictEqual(resStatus, 503);
   const parsed = JSON.parse(resBody);
-  assert.strictEqual(parsed.ok, true);
+  assert.strictEqual(parsed.ok, false);
+  assert.strictEqual(parsed.code, 'DB_NOT_CONFIGURED');
   assert.strictEqual(parsed.dbConfigured, false);
   assert.strictEqual(parsed.dbMode, 'mock');
 });
 
-console.log('\n--- 5. TESTING DB_MODE PRIORITY OVER SUPABASE & DEV-SERVER ENV RESOLUTION ---');
+console.log('\n--- 5. TESTING DATABASE_URL RESOLUTION (POSTGRES ONLY) ---');
 
-test('DB_MODE=postgres takes strict priority over existing Supabase credentials', () => {
-  process.env.DB_MODE = 'postgres';
+test('DATABASE_URL alone selects PostgreSQL and legacy Supabase credentials are ignored', () => {
+  const savedUrl = process.env.DATABASE_URL;
+  delete process.env.DB_MODE;
+  process.env.DATABASE_URL = 'postgresql://user:pass@localhost:5432/db';
   process.env.SUPABASE_URL = 'https://fake-project.supabase.co';
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'fake-service-role-key';
-  
-  assert.strictEqual(db.getDatabaseMode(), 'postgres', 'Explicit DB_MODE=postgres must take priority over Supabase');
-  
-  delete process.env.DB_MODE;
-  assert.strictEqual(db.getDatabaseMode(), 'supabase', 'When DB_MODE is omitted, presence of Supabase returns "supabase"');
+
+  assert.strictEqual(db.getDatabaseMode(), 'postgres', 'DATABASE_URL presence must select PostgreSQL');
+
+  delete process.env.DATABASE_URL;
+  delete process.env.SUPABASE_URL;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  assert.strictEqual(db.getDatabaseMode(), 'mock', 'Supabase credentials must no longer select a backend');
+
+  if (savedUrl !== undefined) process.env.DATABASE_URL = savedUrl;
 });
 
 test('dev-server env resolution priority: backend/.env.local > root .env.local > root .env', () => {
@@ -603,7 +612,9 @@ if (hasLiveDb) {
         [testPhoneExisting, 'admin_reset_password']
       );
       assert.ok(auditRow, 'Audit log entry must be created in PostgreSQL');
-      assert.strictEqual(auditRow.actor, 'AdminTester');
+      // The actor is taken from the authenticated JWT, whose name is 'Suite Admin'
+      // (see the adminAuthHeader fixture above).
+      assert.strictEqual(auditRow.actor, 'Suite Admin');
       assert.strictEqual(auditRow.org_key, 'yashhonda');
       assert.strictEqual(auditRow.details.targetName, 'Synthetic Test Tech');
 
@@ -615,8 +626,9 @@ if (hasLiveDb) {
     const testPhoneUnknown = '9822099992';
     const testUserKeyUnknown = 'phone_9822099992';
 
-    await testAsync('reset-password handles unknown user by provisioning new user record and writing audit log', async () => {
-      // Ensure test user does not pre-exist
+    await testAsync('reset-password rejects an unknown employee with 404 and writes no user or audit record', async () => {
+      // A phone matching no org_employees / provisioned_users row. Auto-creating an
+      // account here would let any Admin/HR mint a login for an arbitrary number.
       await db.query('DELETE FROM provisioned_users WHERE user_key = $1', [testUserKeyUnknown]);
       await db.query('DELETE FROM audit_logs WHERE target_key = $1', [testPhoneUnknown]);
 
@@ -635,40 +647,28 @@ if (hasLiveDb) {
       });
       const res = createMockRes();
       await resetPasswordHandler(req, res);
-      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(res.statusCode, 404);
       const parsed = JSON.parse(res.body);
-      assert.strictEqual(parsed.ok, true);
-      assert.strictEqual(parsed.dbConfigured, true);
-      assert.strictEqual(parsed.resetTo, testPhoneUnknown);
-      assert.strictEqual(parsed.mustChangePassword, true);
+      assert.strictEqual(parsed.ok, false);
+      assert.match(parsed.error, /not found/i);
 
-      // Verify provisioned in database
+      // Nothing may be created for a rejected reset
       const userRow = await db.queryOne('SELECT * FROM provisioned_users WHERE user_key = $1', [testUserKeyUnknown]);
-      assert.ok(userRow, 'New user must be provisioned in provisioned_users');
-      assert.strictEqual(userRow.name, 'Newly Provisioned Staff');
-      assert.strictEqual(userRow.phone, testPhoneUnknown);
-      assert.notStrictEqual(userRow.password_value, testPhoneUnknown, 'Plaintext phone must NEVER be stored in password_value');
-      assert.strictEqual(userRow.password_value, '[RESET_REQUIRED]');
-      assert.strictEqual(userRow.must_change_password, true);
-
-      // Verify audit log
+      assert.strictEqual(userRow, null, 'No user may be provisioned for an unknown employee');
       const auditRow = await db.queryOne(
-        'SELECT * FROM audit_logs WHERE target_key = $1 AND action = $2 ORDER BY id DESC LIMIT 1',
-        [testPhoneUnknown, 'admin_reset_password']
+        'SELECT * FROM audit_logs WHERE target_key = $1 ORDER BY id DESC LIMIT 1',
+        [testPhoneUnknown]
       );
-      assert.ok(auditRow, 'Audit log entry must be created for newly provisioned user');
-      assert.strictEqual(auditRow.actor, 'HRAgent');
-      assert.strictEqual(auditRow.details.targetName, 'Newly Provisioned Staff');
-
-      // Clean up
-      await db.query('DELETE FROM provisioned_users WHERE user_key = $1', [testUserKeyUnknown]);
-      await db.query('DELETE FROM audit_logs WHERE target_key = $1', [testPhoneUnknown]);
+      assert.strictEqual(auditRow, null, 'No audit log may be written for a rejected reset');
     });
 
-    await testAsync('reset-password rolls back transaction on failure without partial records', async () => {
+    await testAsync('reset-password writes no partial records when the request is rejected', async () => {
+      // Both rejections happen inside the transaction but before the first write, so the
+      // guarantee under test is atomicity: a refused reset leaves both tables untouched.
       const rollbackPhone = '9822099999';
-      // Pass an invalid org_key that violates foreign key constraint on organizations
-      const req = authReq({
+
+      // Case 1: unknown tenant and unknown employee -> 404
+      const bogusTenantReq = authReq({
         method: 'POST',
         body: {
           requesterRole: 'admin',
@@ -677,18 +677,33 @@ if (hasLiveDb) {
           actor: 'Admin'
         }
       });
-      const res = createMockRes();
-      await resetPasswordHandler(req, res);
-      assert.strictEqual(res.statusCode, 500);
-      const parsed = JSON.parse(res.body);
-      assert.strictEqual(parsed.ok, false);
-      assert.strictEqual(parsed.dbConfigured, true);
+      const bogusTenantRes = createMockRes();
+      await resetPasswordHandler(bogusTenantReq, bogusTenantRes);
+      assert.strictEqual(bogusTenantRes.statusCode, 404);
+      assert.strictEqual(JSON.parse(bogusTenantRes.body).ok, false);
 
-      // Verify no partial record in provisioned_users or audit_logs
+      // Case 2: employee exists but has no usable registered phone -> 400
+      await db.query(`INSERT INTO org_employees (org_key, emp_key, name, phone, punc, loc, dept_name)
+         VALUES ('yashhonda', 'emp_synth_nophone', 'No Phone Employee', '', 'NP1', 'HQ', 'GENERAL')
+         ON CONFLICT (org_key, emp_key) DO UPDATE SET phone = ''`);
+      const noPhoneReq = authReq({
+        method: 'POST',
+        body: { requesterRole: 'admin', targetEmpKey: 'emp_synth_nophone', actor: 'Admin' }
+      });
+      const noPhoneRes = createMockRes();
+      await resetPasswordHandler(noPhoneReq, noPhoneRes);
+      assert.strictEqual(noPhoneRes.statusCode, 400);
+      assert.strictEqual(JSON.parse(noPhoneRes.body).ok, false);
+
+      // Neither rejection may persist anything
       const userRow = await db.queryOne('SELECT * FROM provisioned_users WHERE phone = $1', [rollbackPhone]);
-      assert.strictEqual(userRow, null, 'No user record should persist on transaction rollback');
+      assert.strictEqual(userRow, null, 'No user record should persist on a rejected reset');
       const auditRow = await db.queryOne('SELECT * FROM audit_logs WHERE target_key = $1', [rollbackPhone]);
-      assert.strictEqual(auditRow, null, 'No audit log should persist on transaction rollback');
+      assert.strictEqual(auditRow, null, 'No audit log should persist on a rejected reset');
+      const noPhoneUser = await db.queryOne('SELECT * FROM provisioned_users WHERE emp_key = $1', ['emp_synth_nophone']);
+      assert.strictEqual(noPhoneUser, null, 'No user may be provisioned when the phone on file is invalid');
+
+      await db.query('DELETE FROM org_employees WHERE org_key = $1 AND emp_key = $2', ['yashhonda', 'emp_synth_nophone']);
     });
 
     console.log('\n--- 9. TESTING MOCK MODE COMPATIBILITY FOR /api/users/reset-password ---');
@@ -750,8 +765,8 @@ if (hasLiveDb) {
       assert.ok(parsed.lockCutoffDate, 'lockCutoffDate must be provided');
       assert.ok(parsed.orgStore, 'orgStore must be present');
       assert.ok(parsed.orgStore.yashhonda, 'yashhonda tenant must exist');
-      assert.ok(parsed.orgStore.hairport, 'hairport tenant must exist');
-      assert.ok(parsed.orgStore.investment, 'investment tenant must exist');
+      // Single-organization product: hairport is a facility location, never a tenant.
+      assert.ok(!Object.prototype.hasOwnProperty.call(parsed.orgStore, 'hairport'), 'hairport must not be a tenant');
       assert.ok(parsed.locksByOrg, 'locksByOrg map must be present');
       assert.ok(Array.isArray(parsed.provisionedUsers), 'provisionedUsers must be an array');
     });
@@ -1297,10 +1312,16 @@ if (hasLiveDb) {
       await db.query('DELETE FROM ingest_batches WHERE org_key = $1 AND file_name = $2', ['yashhonda', 'Ingest_With_Users.xlsx']);
     });
 
-    await testAsync('POST /api/ingest rolls back transaction on constraint violation without partial writes', async () => {
+    await testAsync('POST /api/ingest rejects a mismatched provisioned user before writing any roster data', async () => {
       const failPhone = '9822099994';
       const failUserKey = 'phone_9822099994';
+      const failEmpKey = 'emp_ingest_fail';
+
+      // Defensive: clear every artifact an earlier run could have left behind.
       await db.query('DELETE FROM provisioned_users WHERE user_key = $1', [failUserKey]);
+      await db.query('DELETE FROM org_employees WHERE org_key = $1 AND emp_key = $2', ['yashhonda', failEmpKey]);
+      await db.query('DELETE FROM attendance_monthly WHERE org_key = $1 AND emp_key = $2', ['yashhonda', failEmpKey]);
+      await db.query("DELETE FROM ingest_batches WHERE org_key = 'yashhonda' AND file_name = 'Invalid_Batch.xlsx'");
 
       const req = authReq({
         method: 'POST',
@@ -1335,14 +1356,34 @@ if (hasLiveDb) {
       });
       const res = createMockRes();
       await ingestHandler(req, res);
-      assert.strictEqual(res.statusCode, 500);
+      // Rejected before the roster batch runs, so nothing is half-applied.
+      assert.strictEqual(res.statusCode, 400);
       const parsed = JSON.parse(res.body);
       assert.strictEqual(parsed.ok, false);
-      assert.strictEqual(parsed.dbConfigured, true);
+      assert.match(parsed.error, /provisionedUsers/);
 
-      // Verify no record persisted in provisioned_users
       const user = await db.queryOne('SELECT * FROM provisioned_users WHERE user_key = $1', [failUserKey]);
-      assert.strictEqual(user, null, 'No user record should persist on transaction failure');
+      assert.strictEqual(user, null, 'No user record should persist');
+
+      // Regression guard: the roster batch must never run when the request is invalid.
+      const emp = await db.queryOne(
+        'SELECT emp_key FROM org_employees WHERE org_key = $1 AND emp_key = $2',
+        ['yashhonda', failEmpKey]
+      );
+      assert.strictEqual(emp, null, 'No roster employee should persist when the request is rejected');
+      const orphanAttendance = await db.queryOne(
+        'SELECT emp_key FROM attendance_monthly WHERE org_key = $1 AND emp_key = $2',
+        ['yashhonda', failEmpKey]
+      );
+      assert.strictEqual(orphanAttendance, null, 'No attendance rows should be written');
+      const orphanBatch = await db.queryOne(
+        "SELECT id FROM ingest_batches WHERE org_key = 'yashhonda' AND file_name = 'Invalid_Batch.xlsx'"
+      );
+      assert.strictEqual(orphanBatch, null, 'No ingest batch row should be written');
+      const failedDept = await db.queryOne(
+        "SELECT emp_key FROM org_employees WHERE org_key = 'yashhonda' AND dept_name = 'FAIL_DEPT'"
+      );
+      assert.strictEqual(failedDept, null, 'The FAIL_DEPT test row must never reach the roster');
     });
 
     console.log('\n--- 13. TESTING MOCK MODE COMPATIBILITY FOR /api/ingest ---');
@@ -1639,8 +1680,18 @@ if (hasLiveDb) {
       assert.strictEqual(await security.verifyPassword('SamePassword@123', hash2), true);
     });
 
-    await testAsync('reset-password never stores plaintext in password_value and sets password_hash = null for phone-only resets', async () => {
+    await testAsync('reset-password stores [RESET_REQUIRED] plus a scrypt hash of the registered phone, never plaintext', async () => {
+      // The temporary credential IS the employee's registered phone: hashed so the first
+      // login succeeds, with must_change_password forcing an immediate change.
       const testResetPhone = '9822088888';
+      const resetEmpKey = 'emp_synth_reset_8888';
+      await db.query('DELETE FROM org_employees WHERE org_key = $1 AND (emp_key = $2 OR phone = $3)', ['yashhonda', resetEmpKey, testResetPhone]);
+      await db.query('DELETE FROM provisioned_users WHERE phone = $1', [testResetPhone]);
+      await db.query('DELETE FROM audit_logs WHERE target_key = $1', [testResetPhone]);
+      await db.query(`INSERT INTO org_employees (org_key, emp_key, name, phone, punc, loc, dept_name, desig)
+         VALUES ('yashhonda', $1, 'Scrypt Test User', $2, 'SC8', 'HQ', 'GENERAL', 'Staff')`,
+        [resetEmpKey, testResetPhone]);
+
       const req = authReq({
         method: 'POST',
         body: {
@@ -1653,29 +1704,44 @@ if (hasLiveDb) {
       const res = createMockRes();
       await resetPasswordHandler(req, res);
       assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(JSON.parse(res.body).resetTo, testResetPhone);
 
-      // Verify row in provisioned_users: phone-number defaults must NEVER be hashed into active credentials
       const user = await db.queryOne('SELECT * FROM provisioned_users WHERE phone = $1', [testResetPhone]);
-      assert.ok(user, 'User must exist in provisioned_users');
+      assert.ok(user, 'User must be provisioned in provisioned_users');
       assert.notStrictEqual(user.password_value, testResetPhone, 'Plaintext phone must NEVER be stored in password_value');
       assert.strictEqual(user.password_value, '[RESET_REQUIRED]');
-      assert.strictEqual(user.password_hash, null, 'Phone-number default must NOT be converted to valid password_hash');
+      assert.ok(security.isPasswordHash(user.password_hash), 'password_hash must hold a scrypt hash, not plaintext');
+      assert.strictEqual(await security.verifyPassword(testResetPhone, user.password_hash), true,
+        'The registered phone must work as the one-time temporary password');
       assert.strictEqual(user.must_change_password, true, 'must_change_password must be true');
 
       // Clean up
       await db.query('DELETE FROM provisioned_users WHERE phone = $1', [testResetPhone]);
       await db.query('DELETE FROM audit_logs WHERE target_key = $1', [testResetPhone]);
+      await db.query('DELETE FROM org_employees WHERE org_key = $1 AND (emp_key = $2 OR phone = $3)', ['yashhonda', resetEmpKey, testResetPhone]);
     });
 
-    await testAsync('reset-password with explicit temporary password sets scrypt password_hash and never stores plaintext', async () => {
+    await testAsync('reset-password ignores a client-supplied temporary password and uses the registered phone', async () => {
+      // No UI sends a temporary password today. If one does, it must be ignored so an
+      // admin cannot choose a credential the employee is never told about.
       const testResetPhone = '9822088889';
+      const suppliedPassword = 'SecureTempPass#2026';
+      const resetEmpKey = 'emp_synth_reset_8889';
+      await db.query('DELETE FROM org_employees WHERE org_key = $1 AND (emp_key = $2 OR phone = $3)', ['yashhonda', resetEmpKey, testResetPhone]);
+      await db.query('DELETE FROM provisioned_users WHERE phone = $1', [testResetPhone]);
+      await db.query('DELETE FROM audit_logs WHERE target_key = $1', [testResetPhone]);
+      await db.query(`INSERT INTO org_employees (org_key, emp_key, name, phone, punc, loc, dept_name, desig)
+         VALUES ('yashhonda', $1, 'Explicit Temp Pass User', $2, 'SC9', 'HQ', 'GENERAL', 'Staff')`,
+        [resetEmpKey, testResetPhone]);
+
       const req = authReq({
         method: 'POST',
         body: {
           requesterRole: 'admin',
           targetPhone: testResetPhone,
           targetName: 'Explicit Temp Pass User',
-          temporaryPassword: 'SecureTempPass#2026',
+          temporaryPassword: suppliedPassword,
+          newPassword: suppliedPassword,
           orgKey: 'yashhonda'
         }
       });
@@ -1684,16 +1750,19 @@ if (hasLiveDb) {
       assert.strictEqual(res.statusCode, 200);
 
       const user = await db.queryOne('SELECT * FROM provisioned_users WHERE phone = $1', [testResetPhone]);
-      assert.ok(user, 'User must exist in provisioned_users');
-      assert.notStrictEqual(user.password_value, 'SecureTempPass#2026', 'Plaintext password must NEVER be in password_value');
-      assert.strictEqual(user.password_value, '[MIGRATED]');
-      assert.ok(user.password_hash, 'password_hash must be populated');
-      assert.ok(security.isPasswordHash(user.password_hash), 'password_hash must be valid scrypt hash');
-      assert.strictEqual(await security.verifyPassword('SecureTempPass#2026', user.password_hash), true);
+      assert.ok(user, 'User must be provisioned in provisioned_users');
+      assert.notStrictEqual(user.password_value, suppliedPassword, 'Plaintext password must NEVER be in password_value');
+      assert.strictEqual(user.password_value, '[RESET_REQUIRED]');
+      assert.ok(security.isPasswordHash(user.password_hash), 'password_hash must be a valid scrypt hash');
+      assert.strictEqual(await security.verifyPassword(suppliedPassword, user.password_hash), false,
+        'A client-supplied password must NOT become the credential');
+      assert.strictEqual(await security.verifyPassword(testResetPhone, user.password_hash), true,
+        'The registered phone must be the temporary credential');
 
       // Clean up
       await db.query('DELETE FROM provisioned_users WHERE phone = $1', [testResetPhone]);
       await db.query('DELETE FROM audit_logs WHERE target_key = $1', [testResetPhone]);
+      await db.query('DELETE FROM org_employees WHERE org_key = $1 AND (emp_key = $2 OR phone = $3)', ['yashhonda', resetEmpKey, testResetPhone]);
     });
 
     await testAsync('POST /api/state persists provisioned user with valid password_hash and never stores plaintext', async () => {
@@ -2188,45 +2257,52 @@ if (hasLiveDb) {
     });
 
     await testAsync('Cross-organization access is rejected with 403 for scoped roles', async () => {
-      // HR user belonging to 'hairport' organization
-      const hairportHrKey = 'hairport_hr_user_key';
+      // Yash Honda is the only product organization, so the isolation check provisions its
+      // own throwaway tenant instead of relying on the removed hairport demo tenant.
+      const altOrgKey = 'test_alt_tenant';
+      const altHrKey = 'test_alt_hr_user_key';
+      await db.query(
+        `INSERT INTO organizations (org_key, label) VALUES ($1, 'Test Alt Tenant')
+         ON CONFLICT (org_key) DO UPDATE SET label = EXCLUDED.label`,
+        [altOrgKey]
+      );
       await db.query(
         `INSERT INTO provisioned_users (user_key, org_key, name, phone, role, role_key, must_change_password)
-         VALUES ($1, 'hairport', 'Hairport HR', '9988776655', 'HR', 'HR', FALSE)
-         ON CONFLICT (user_key) DO UPDATE SET org_key = 'hairport', role = 'HR', role_key = 'HR'`,
-        [hairportHrKey]
+         VALUES ($1, $2, 'Alt Tenant HR', '9988776655', 'HR', 'HR', FALSE)
+         ON CONFLICT (user_key) DO UPDATE SET org_key = $2, role = 'HR', role_key = 'HR'`,
+        [altHrKey, altOrgKey]
       );
-      const hairportHrToken = jwtModule.signToken({
-        sub: hairportHrKey,
-        org: 'hairport',
+      const altHrToken = jwtModule.signToken({
+        sub: altHrKey,
+        org: altOrgKey,
         role: 'HR'
       }).token;
 
-      // 1. Hairport HR attempting to GET yashhonda state -> 403
+      // 1. Alt-tenant HR attempting to GET yashhonda state -> 403
       const reqCrossGet = {
         method: 'GET',
         query: { org: 'yashhonda' },
-        headers: { authorization: `Bearer ${hairportHrToken}` }
+        headers: { authorization: `Bearer ${altHrToken}` }
       };
       const resCrossGet = createMockRes();
       await stateHandler(reqCrossGet, resCrossGet);
       assert.strictEqual(resCrossGet.statusCode, 403);
       assert.ok(JSON.parse(resCrossGet.body).error.includes('Cross-organization access denied'));
 
-      // 2. Hairport HR attempting to POST ingest to yashhonda -> 403
+      // 2. Alt-tenant HR attempting to POST ingest to yashhonda -> 403
       const reqCrossIngest = {
         method: 'POST',
-        headers: { authorization: `Bearer ${hairportHrToken}` },
+        headers: { authorization: `Bearer ${altHrToken}` },
         body: { orgKey: 'yashhonda', monthIdx: 9, departments: [] }
       };
       const resCrossIngest = createMockRes();
       await ingestHandler(reqCrossIngest, resCrossIngest);
       assert.strictEqual(resCrossIngest.statusCode, 403);
 
-      // 3. Admin user accessing hairport -> 200 (Sovereign multi-org access)
+      // 3. Sovereign Admin accessing the alt tenant -> 200 (multi-org authority retained)
       const reqAdminMulti = {
         method: 'GET',
-        query: { org: 'hairport' },
+        query: { org: altOrgKey },
         headers: { authorization: adminAuthHeader }
       };
       const resAdminMulti = createMockRes();
@@ -2234,7 +2310,8 @@ if (hasLiveDb) {
       assert.strictEqual(resAdminMulti.statusCode, 200);
 
       // Clean up
-      await db.query('DELETE FROM provisioned_users WHERE user_key = $1', [hairportHrKey]);
+      await db.query('DELETE FROM provisioned_users WHERE user_key = $1', [altHrKey]);
+      await db.query('DELETE FROM organizations WHERE org_key = $1', [altOrgKey]);
     });
 
     await testAsync('Server-side authoritative check prevents privilege escalation via stale JWT claims', async () => {

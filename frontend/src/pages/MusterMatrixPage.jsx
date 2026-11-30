@@ -68,17 +68,15 @@ const MusterDayCell = React.memo(function MusterDayCell({
       onClick={handleClick}
       title={cellTitle}
       style={CELL_STYLE}
-      className={`p-0 text-center border-r border-slate-200/80 dark:border-white/5 transition-colors relative box-border align-middle overflow-hidden ${
-        isFuture || isPreDoj
-          ? 'bg-slate-50/30 dark:bg-white/[0.01] cursor-not-allowed select-none'
-          : isLocked || !canInlineEdit
+      className={`p-0 text-center border-r border-slate-200/80 dark:border-white/5 transition-colors relative box-border align-middle overflow-hidden ${isFuture || isPreDoj
+        ? 'bg-slate-50/30 dark:bg-white/[0.01] cursor-not-allowed select-none'
+        : isLocked || !canInlineEdit
           ? 'opacity-90'
           : 'cursor-pointer hover:ring-2 hover:ring-inset hover:ring-red-400/70 hover:z-10'
-      } ${
-        isCellBlank
+        } ${isCellBlank
           ? (isToday ? 'bg-red-50/35 dark:bg-rose-950/20' : 'bg-white dark:bg-slate-900')
           : getStatusBg(displayStatus)
-      }`}
+        }`}
     >
       {!isCellBlank && (
         <div className="w-full h-[35px] px-1 flex items-center justify-center truncate">
@@ -123,11 +121,10 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
     <tr
       data-emp-row={rowId}
       style={ROW_STYLE}
-      className={`border-b border-slate-200/80 dark:border-white/5 transition group h-[36px] ${
-        isHighlighted
-          ? 'bg-indigo-50/90 dark:bg-indigo-950/50 ring-2 ring-inset ring-indigo-500'
-          : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.02]'
-      }`}
+      className={`border-b border-slate-200/80 dark:border-white/5 transition group h-[36px] ${isHighlighted
+        ? 'bg-indigo-50/90 dark:bg-indigo-950/50 ring-2 ring-inset ring-indigo-500'
+        : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.02]'
+        }`}
     >
       <td style={COL_SL_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1 py-0 text-center font-mono text-[11px] text-slate-400 dark:text-slate-500 border-r border-slate-200 dark:border-white/5 box-border align-middle">
         {isFlat ? empIdx + 1 : (emp.sl || empIdx + 1)}
@@ -678,11 +675,10 @@ export default function MusterMatrixPage() {
             id="toggle-hide-p-btn"
             type="button"
             onClick={() => setHidePStatus(prev => !prev)}
-            className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 shadow-2xs transition cursor-pointer ${
-              hidePStatus
-                ? 'border-amber-300 dark:border-amber-600/50 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 ring-1 ring-amber-400/30 shadow-xs'
-                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5'
-            }`}
+            className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 shadow-2xs transition cursor-pointer ${hidePStatus
+              ? 'border-amber-300 dark:border-amber-600/50 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 ring-1 ring-amber-400/30 shadow-xs'
+              : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5'
+              }`}
             title={hidePStatus ? 'Click to show "P" (Present) attendance marks' : 'Click to hide "P" (Present) marks and highlight exceptions'}
           >
             <i className={`fa-solid ${hidePStatus ? 'fa-eye text-amber-700 dark:text-amber-400' : 'fa-eye-slash text-slate-400'} text-xs`}></i>
@@ -1092,11 +1088,10 @@ export default function MusterMatrixPage() {
                 <button
                   type="button"
                   onClick={() => applyStatusCode('P')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
-                    editingCell.rawVal === 'P'
-                      ? 'yh-active-pill border-red-600'
-                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                  }`}
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'P'
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                    }`}
                 >
                   <i className="fa-solid fa-check text-[10px]"></i>
                   <span>Present (P)</span>
@@ -1105,11 +1100,10 @@ export default function MusterMatrixPage() {
                 <button
                   type="button"
                   onClick={() => handleSetLate(customLateMins || '15')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
-                    (editingCell.rawVal || '').startsWith('LT')
-                      ? 'yh-active-pill border-red-600'
-                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                  }`}
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${(editingCell.rawVal || '').startsWith('LT')
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                    }`}
                 >
                   <i className="fa-solid fa-clock text-[10px]"></i>
                   <span>Late (LT)</span>
@@ -1119,11 +1113,10 @@ export default function MusterMatrixPage() {
                   type="button"
                   onClick={() => applyStatusCode('HD')}
                   title="HD stands for Half Day (H = Holiday)"
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
-                    editingCell.rawVal === 'HD'
-                      ? 'yh-active-pill border-red-600'
-                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                  }`}
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'HD'
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                    }`}
                 >
                   <i className="fa-solid fa-hourglass-half text-[10px]"></i>
                   <span>Half Day (HD)</span>
@@ -1147,11 +1140,10 @@ export default function MusterMatrixPage() {
                       setCustomLateMins(String(mins));
                       handleSetLate(mins);
                     }}
-                    className={`py-1 rounded-md border text-[10.5px] font-bold transition active:scale-95 text-center cursor-pointer ${
-                      String(customLateMins) === String(mins)
-                        ? 'yh-active-pill border-red-600'
-                        : 'bg-white dark:bg-slate-900 border-red-200 dark:border-red-800/50 text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:border-red-300 hover:text-red-700'
-                    }`}
+                    className={`py-1 rounded-md border text-[10.5px] font-bold transition active:scale-95 text-center cursor-pointer ${String(customLateMins) === String(mins)
+                      ? 'yh-active-pill border-red-600'
+                      : 'bg-white dark:bg-slate-900 border-red-200 dark:border-red-800/50 text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:border-red-300 hover:text-red-700'
+                      }`}
                   >
                     {mins}m
                   </button>
@@ -1196,11 +1188,10 @@ export default function MusterMatrixPage() {
                 <button
                   type="button"
                   onClick={() => applyStatusCode('A')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
-                    editingCell.rawVal === 'A'
-                      ? 'yh-active-pill border-red-600'
-                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                  }`}
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'A'
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                    }`}
                 >
                   <i className="fa-solid fa-xmark text-[10px]"></i>
                   <span>Absent (A)</span>
@@ -1209,11 +1200,10 @@ export default function MusterMatrixPage() {
                 <button
                   type="button"
                   onClick={() => applyStatusCode('L')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
-                    editingCell.rawVal === 'L' || editingCell.rawVal === 'CL' || editingCell.rawVal === 'SL' || editingCell.rawVal === 'PL'
-                      ? 'yh-active-pill border-red-600'
-                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                  }`}
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'L' || editingCell.rawVal === 'CL' || editingCell.rawVal === 'SL' || editingCell.rawVal === 'PL'
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                    }`}
                 >
                   <i className="fa-solid fa-calendar-days text-[10px]"></i>
                   <span>Leave (L)</span>
@@ -1222,11 +1212,10 @@ export default function MusterMatrixPage() {
                 <button
                   type="button"
                   onClick={() => applyStatusCode('SWO')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
-                    editingCell.rawVal === 'SWO' || editingCell.rawVal === 'WO'
-                      ? 'yh-active-pill border-red-600'
-                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                  }`}
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'SWO' || editingCell.rawVal === 'WO'
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                    }`}
                 >
                   <i className="fa-solid fa-bed text-[10px]"></i>
                   <span>Sunday (SWO)</span>
@@ -1243,11 +1232,10 @@ export default function MusterMatrixPage() {
                 <button
                   type="button"
                   onClick={() => applyStatusCode('FIL')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
-                    editingCell.rawVal === 'FIL' || editingCell.rawVal === 'FILD'
-                      ? 'yh-active-pill border-red-600'
-                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                  }`}
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'FIL' || editingCell.rawVal === 'FILD'
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                    }`}
                 >
                   <i className="fa-solid fa-location-dot text-[10px]"></i>
                   <span>Field (FILD)</span>
@@ -1256,11 +1244,10 @@ export default function MusterMatrixPage() {
                 <button
                   type="button"
                   onClick={() => applyStatusCode('FLEX')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
-                    editingCell.rawVal === 'FLEX'
-                      ? 'yh-active-pill border-red-600'
-                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                  }`}
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'FLEX'
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                    }`}
                 >
                   <i className="fa-solid fa-shuffle text-[10px]"></i>
                   <span>Flexi (FLEX)</span>
@@ -1269,11 +1256,10 @@ export default function MusterMatrixPage() {
                 <button
                   type="button"
                   onClick={() => applyStatusCode('HOSP')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${
-                    editingCell.rawVal === 'HOSP'
-                      ? 'yh-active-pill border-red-600'
-                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                  }`}
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'HOSP'
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                    }`}
                 >
                   <i className="fa-solid fa-hospital text-[10px]"></i>
                   <span>Hospital (HOSP)</span>
@@ -1291,11 +1277,10 @@ export default function MusterMatrixPage() {
               <button
                 type="button"
                 onClick={() => applyStatusCode('MP')}
-                className={`py-1 px-2 rounded-md border text-[10px] font-bold flex items-center gap-1 whitespace-nowrap transition active:scale-95 shrink-0 cursor-pointer ${
-                  editingCell.rawVal === 'MP'
-                    ? 'yh-active-pill border-red-600'
-                    : 'bg-white dark:bg-slate-800 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800/50 hover:bg-red-50'
-                }`}
+                className={`py-1 px-2 rounded-md border text-[10px] font-bold flex items-center gap-1 whitespace-nowrap transition active:scale-95 shrink-0 cursor-pointer ${editingCell.rawVal === 'MP'
+                  ? 'yh-active-pill border-red-600'
+                  : 'bg-white dark:bg-slate-800 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800/50 hover:bg-red-50'
+                  }`}
               >
                 <i className="fa-solid fa-fingerprint text-[10px]"></i>
                 <span>Miss Punch (MP)</span>

@@ -23,8 +23,7 @@ if (fs.existsSync(envPath)) {
 
 const { query, queryOne, closePool, sanitizeError } = require('../api/_lib/db');
 const { signToken } = require('../api/_lib/jwt');
-const { sendJson, sendSuccess, sendError } = require('../api/_lib/supabase');
-
+const { sendJson, sendSuccess, sendError } = require('../api/_lib/http');
 const BASE_URL = 'http://127.0.0.1:3001';
 const ORG_KEY = 'yashhonda';
 

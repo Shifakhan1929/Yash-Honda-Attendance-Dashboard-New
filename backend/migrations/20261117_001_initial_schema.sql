@@ -297,11 +297,10 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_org_action ON audit_logs (org_key, act
 -- ============================================================================
 
 -- 1. Verified Organizations
+-- Single-organization product: Yash Honda is the only tenant. 
 INSERT INTO organizations (org_key, label)
 VALUES
-  ('yashhonda', 'Yash Honda'),
-  ('hairport', 'Hairport'),
-  ('investment', 'Investment Ventures')
+  ('yashhonda', 'Yash Honda')
 ON CONFLICT (org_key) DO UPDATE SET
   label = EXCLUDED.label,
   updated_at = NOW();

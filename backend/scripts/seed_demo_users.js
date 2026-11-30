@@ -22,11 +22,26 @@ for (const envPath of envFiles) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// DEV-ONLY GUARD
+// This script writes 8 accounts that share publicly known passwords. It must never
+// run against a client or production database.
+// ---------------------------------------------------------------------------
+if (process.env.ALLOW_DEMO_SEED !== '1') {
+  console.error('');
+  console.error('[Seed] REFUSED: demo users are for local development only.');
+  console.error('[Seed] These accounts have known passwords and must never reach a client database.');
+  console.error('[Seed] Re-run with ALLOW_DEMO_SEED=1 to confirm intent.');
+  console.error('');
+  process.exit(1);
+}
+
 const { query, closePool } = require('../api/_lib/db');
 const { hashPassword } = require('../api/_lib/security');
 
 async function seed() {
-  console.log('[Seed] Seeding demo users into PostgreSQL...');
+  const dbTarget = (process.env.DATABASE_URL || '(no DATABASE_URL)').replace(/\/\/[^@]*@/, '//***@');
+  console.log(`[Seed] Seeding demo users into PostgreSQL: ${dbTarget}`);
   const demoUsers = [
     {
       user_key: 'DEMO-ADMIN',

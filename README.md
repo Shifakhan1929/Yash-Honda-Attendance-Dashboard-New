@@ -1,6 +1,6 @@
 # Yash Honda Enterprise Attendance Suite
 
-An enterprise-grade attendance intelligence, biometric audit, and payroll compliance system for Yash Honda, Hairport, and Investment Ventures.
+An enterprise-grade attendance intelligence, biometric audit, and payroll compliance system for Yash Honda.
 
 ## Repository Architecture
 
@@ -9,36 +9,37 @@ This repository is structured as an npm monorepo with clean separation between t
 ```
 ├── frontend/                     # React + Vite application
 │   ├── src/                      # React components, pages, context, layouts, utils
-│   ├── public/                   # Public assets, icons, CEO bento, demo datasets
-│   │   ├── ceo-bento-glance.html # Canonical CEO bento view
-│   │   ├── data/                 # Anonymized synthetic demo data (zero real PII)
-│   │   └── dist/                 # Tailwind CSS distribution
+│   ├── public/                   # Public assets, icons, PWA files
+│   │   ├── .well-known/          # Digital Asset Links (Android TWA)
+│   │   ├── icons/                # PWA / favicon icon set
+│   │   └── sw.js                 # Service worker (offline shell)
 │   ├── package.json              # Frontend workspace dependencies and scripts
 │   └── vite.config.mjs           # Vite configuration with API proxy (port 3001)
 │
-├── backend/                      # Backend API server & Supabase PostgreSQL logic
-│   ├── api/                      # Serverless route handlers (CommonJS)
-│   │   ├── _lib/                 # Supabase client, lock engine, attendance sync
+├── backend/                      # Node.js API server (CommonJS) + PostgreSQL
+│   ├── api/                      # Route handlers (CommonJS)
+│   │   ├── _lib/                 # HTTP helpers, DB pool, lock engine, attendance sync
 │   │   ├── cron/lock-periods.js  # Automated 14-day period lock cron job
 │   │   ├── users/reset-password.js
 │   │   ├── health.js             # API health check
 │   │   ├── state.js              # Persistence and sync endpoint
 │   │   └── ingest.js             # Biometric upload ingestion endpoint
-│   ├── supabase/                 # Supabase schema definitions (schema.sql)
+│   ├── migrations/               # Forward + rollback SQL migrations (schema source of truth)
+│   ├── scripts/                  # Seeds, migration runner, regression suites
 │   ├── dev-server.js             # Standalone local HTTP API server (port 3001)
 │   └── package.json              # Backend package configuration
 │
-├── docs/                         # Technical documentation and specifications
-│   ├── DYNAMIC_QR_ATTENDANCE_SPEC.md
-│   └── CLEANUP_REPORT.md
+├── android-twa/                 # Android Trusted Web Activity config + build guide
+│   ├── twa-manifest.json
+│   └── README.md
 │
 ├── scripts/                      # Build and development orchestration scripts
 │   ├── build.js                  # Frontend Vite build runner
-│   ├── dev-full.js               # Concurrently runs frontend (3000) & backend (3001)
-│   └── anonymize-demo-data.js    # Demo data sanitization utility
+│   └── dev-full.js               # Concurrently runs frontend (3000) & backend (3001)
 │
 ├── tests/                        # Automated regression and parity test suites
-│   └── comprehensive_parity_test.mjs  # 33/33 comprehensive test suite
+│   ├── comprehensive_parity_test.mjs   # Cross-layer parity test suite
+│   └── postgres_connectivity_test.mjs   # Database, auth, RBAC and retention tests
 │
 ├── package.json                  # Root npm monorepo workspaces definition
 ├── .env.example                  # Environment variables template

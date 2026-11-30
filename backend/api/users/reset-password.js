@@ -1,11 +1,4 @@
-const {
-  getSupabaseConfig,
-  sendJson,
-  parseRequestBody,
-  sbSelect,
-  sbUpsert,
-  sbInsert
-} = require('../_lib/supabase');
+const { sendJson, parseRequestBody } = require('../_lib/http');
 const {
   getDatabaseMode,
   getSanitizedDbInfo,
@@ -59,6 +52,9 @@ module.exports = async function handler(req, res) {
 
   const targetPhoneInput = String(body.targetPhone || '').replace(/\D/g, '').trim();
   const targetEmpKey = String(body.targetEmpKey || body.empKey || '').trim();
+  // Used only by the non-PostgreSQL fallback below; the PostgreSQL branch resolves
+  // the display name from the employee/user record instead.
+  const targetName = String(body.targetName || body.name || '').trim() || 'Employee';
   const orgKey = String(body.orgKey || authUser.orgKey || 'yashhonda').trim().toLowerCase();
   const actor = String(authUser.name || authUser.phone || 'Admin').trim();
   const requesterRole = authUser.role;
@@ -71,7 +67,7 @@ module.exports = async function handler(req, res) {
   if (!targetEmpKey && !targetPhoneInput) {
     return sendJson(res, 400, {
       ok: false,
-      error: 'Employee ID (targetEmpKey) or registered mobile number (targetPhone) is required.'
+      error: 'Employee ID (targetEmpKey) or registered mobile number is required.'
     });
   }
 
@@ -89,6 +85,7 @@ module.exports = async function handler(req, res) {
       });
     }
 
+    let resetPhone = '';
     try {
       await pgTransaction(async (tx) => {
         // Look up authoritative employee & provisioned user records in DB
@@ -151,6 +148,7 @@ module.exports = async function handler(req, res) {
 
         // Always use the employee's current registered mobile number from the database
         const registeredPhone = String((existingUser && existingUser.phone) || (empRow && empRow.phone) || '').replace(/\D/g, '');
+        resetPhone = registeredPhone;
         if (!registeredPhone || registeredPhone.length < 10) {
           const err = new Error('Employee does not have a valid 10-digit registered mobile number on file.');
           err.statusCode = 400;
@@ -219,7 +217,9 @@ module.exports = async function handler(req, res) {
           [
             targetOrgKey,
             actor,
-            resolvedEmpKey || targetUserKey,
+            // target_key is the phone the admin acted on, matching the legacy branch;
+            // the employee key is kept as a fallback when no phone is on file.
+            registeredPhone || resolvedEmpKey || targetUserKey,
             JSON.stringify({
               adminId: authUser.userKey,
               adminName: actor,
@@ -236,6 +236,7 @@ module.exports = async function handler(req, res) {
         ok: true,
         dbConfigured: true,
         mustChangePassword: true,
+        resetTo: resetPhone,
         message: 'Password has been reset to the employee\'s registered mobile number. Password change is required on next login.'
       });
     } catch (err) {
@@ -253,67 +254,19 @@ module.exports = async function handler(req, res) {
       });
     }
   }
-
-  // 2. Legacy Supabase & Mock Fallback (Preserved verbatim when PostgreSQL mode is inactive)
-  const cfg = getSupabaseConfig();
-  if (!cfg.configured || dbMode === 'mock') {
+  // 2. No database configured: offline contract, acknowledge without persisting.
+  if (dbMode === 'mock') {
     return sendJson(res, 200, {
       ok: true,
       dbConfigured: false,
-      resetTo: targetPhone,
+      resetTo: targetPhoneInput,
       mustChangePassword: true
     });
   }
 
-  try {
-    const existing = await sbSelect(
-      'provisioned_users',
-      `phone=eq.${encodeURIComponent(targetPhone)}&select=*&limit=1`
-    );
-    const existingRow = (existing && existing[0]) || null;
-    const userKey = (existingRow && existingRow.user_key) || `phone_${targetPhone}`;
-
-    await sbUpsert('provisioned_users', [{
-      user_key: userKey,
-      org_key: (existingRow && existingRow.org_key) || orgKey,
-      emp_key: (existingRow && existingRow.emp_key) || targetEmpKey,
-      name: (existingRow && existingRow.name) || targetName,
-      phone: targetPhone,
-      punch: (existingRow && existingRow.punch) || String(body.targetPunch || ''),
-      role: (existingRow && existingRow.role) || String(body.targetRole || 'Employee'),
-      location: (existingRow && existingRow.location) || String(body.targetLocation || 'HQ'),
-      dept: (existingRow && existingRow.dept) || String(body.targetDept || 'General'),
-      desig: (existingRow && existingRow.desig) || String(body.targetDesig || 'Staff'),
-      doj: (existingRow && existingRow.doj) || '',
-      salary: Number((existingRow && existingRow.salary) || 0) || 0,
-      password_value: targetPhone,
-      must_change_password: true,
-      updated_at: new Date().toISOString()
-    }], 'user_key');
-
-    await sbInsert('audit_logs', [{
-      org_key: orgKey,
-      action: 'admin_reset_password',
-      actor,
-      target_key: targetPhone,
-      details: {
-        targetName,
-        targetEmpKey,
-        requesterRole
-      }
-    }]);
-
-    return sendJson(res, 200, {
-      ok: true,
-      dbConfigured: true,
-      resetTo: targetPhone,
-      mustChangePassword: true
-    });
-  } catch (err) {
-    return sendJson(res, 500, {
-      ok: false,
-      dbConfigured: true,
-      error: err.message
-    });
-  }
+  return sendJson(res, 503, {
+    ok: false,
+    code: 'DB_NOT_CONFIGURED',
+    error: 'No database is configured. Set DB_MODE=postgres and DATABASE_URL.'
+  });
 };

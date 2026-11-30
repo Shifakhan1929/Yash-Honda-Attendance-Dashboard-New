@@ -74,7 +74,6 @@ assert(
 );
 assert('HTML body contains React root element (<div id="root">)', htmlContent && htmlContent.includes('id="root"'));
 assert('HTML links to FontAwesome and loads main.jsx', htmlContent && htmlContent.includes('font-awesome') && htmlContent.includes('/src/main.jsx'));
-assert('HTML head preloads seed-roster.js and hairport-seed.js', htmlContent && htmlContent.includes('seed-roster.js') && htmlContent.includes('hairport-seed.js'));
 
 // 2. AUTHENTICATION & RBAC PERMISSIONS TESTING
 console.log('\n--- 2. AUTHENTICATION & RBAC PERMISSIONS ---');
@@ -173,17 +172,14 @@ assert('Payslip calculates statutory Professional Tax (PT)', payslip.deductions.
 assert('Payslip calculates net take-home salary', payslip.netTakeHome > 0);
 assert('Net pay = Gross - Deductions', payslip.netTakeHome === (payslip.earnings.grossEarn - payslip.deductions.totalDeductions));
 
-// 7. MULTI-ORG INTEGRITY
-console.log('\n--- 7. MULTI-ORG DATA STRUCTURE ---');
-const seedRosterExists = fs.existsSync('./frontend/public/data/seed-roster.js') || fs.existsSync('./data/seed-roster.js');
-const hairportSeedExists = fs.existsSync('./frontend/public/data/hairport-seed.js') || fs.existsSync('./data/hairport-seed.js');
-const ceoDataExists = fs.existsSync('./frontend/public/data/ceo-multi-org-data.js') || fs.existsSync('./data/ceo-multi-org-data.js');
-assert('seed-roster.js exists in public/data/', seedRosterExists);
-assert('hairport-seed.js exists in public/data/', hairportSeedExists);
-assert('ceo-multi-org-data.js exists in public/data/', ceoDataExists);
+// 7. SINGLE-ORGANIZATION SURFACE
+console.log('\n--- 7. SINGLE-ORGANIZATION SURFACE ---');
+assert('CEO view is a React page over the live store', fs.existsSync('./frontend/src/pages/CeoBentoPage.jsx'));
+assert('CEO demo iframe page is removed', !fs.existsSync('./frontend/public/ceo-bento-glance.html'));
+assert('CEO demo iframe data is removed', !fs.existsSync('./frontend/public/data/ceo-multi-org-data.js'));
 
 // 8. BACKEND FILES INTEGRITY
-console.log('\n--- 8. BACKEND & SUPABASE INTEGRITY ---');
+console.log('\n--- 8. BACKEND INTEGRITY ---');
 const apiFiles = [
   'backend/api/health.js',
   'backend/api/state.js',
@@ -191,7 +187,7 @@ const apiFiles = [
   'backend/api/users/reset-password.js',
   'backend/api/_lib/db.js',
   'backend/dev-server.js',
-  'backend/supabase/schema.sql'
+  'backend/migrations/20261117_001_initial_schema.sql'
 ];
 apiFiles.forEach(file => {
   assert(`Backend file ${file} remains intact`, fs.existsSync(file));

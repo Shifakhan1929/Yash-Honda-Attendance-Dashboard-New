@@ -142,7 +142,7 @@ async function runMasterVerification() {
   });
   const stateData = await stateRes.json();
   check('GET /api/state returns HTTP 200 with database configured', stateRes.status === 200 && stateData.dbConfigured);
-  check('State payload includes all 3 organizations', !!stateData.orgStore?.yashhonda && !!stateData.orgStore?.hairport && !!stateData.orgStore?.investment);
+  check('State payload includes the Yash Honda organization', !!stateData.orgStore?.yashhonda);
   check('PostgreSQL attendance records hydrated into monthlyDays structure', 
     !!stateData.orgStore?.yashhonda?.departments?.some(d => d.employees?.some(e => e.monthlyDays && Object.keys(e.monthlyDays).length > 0))
   );

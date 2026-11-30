@@ -1,11 +1,4 @@
-const {
-  getSupabaseConfig,
-  sendJson,
-  sbSelect,
-  sbUpsert,
-  sbUpdate,
-  sbInsert
-} = require('../_lib/supabase');
+const { sendJson } = require('../_lib/http');
 const {
   LOCK_AGE_DAYS,
   getLockCutoffDate,
@@ -159,10 +152,8 @@ module.exports = async function handler(req, res) {
       });
     }
   }
-
-  // 2. Legacy Supabase & Mock Fallback (Preserved verbatim when PostgreSQL mode is inactive)
-  const cfg = getSupabaseConfig();
-  if (!cfg.configured || dbMode === 'mock') {
+  // 2. No database configured: offline contract, no periods to lock.
+  if (dbMode === 'mock') {
     return sendJson(res, 200, {
       ok: true,
       dbConfigured: false,
@@ -173,74 +164,9 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  try {
-    const openRows = await sbSelect('attendance_monthly', 'is_locked=eq.false&select=org_key,emp_key,year,month_idx');
-    const periodsToLock = new Map();
-
-    for (const row of openRows || []) {
-      const year = Number(row.year);
-      const monthIdx = Number(row.month_idx);
-      if (!isMonthFullyLockedByAge(year, monthIdx, now)) continue;
-      const pKey = `${row.org_key}:${year}:${monthIdx}`;
-      if (!periodsToLock.has(pKey)) {
-        periodsToLock.set(pKey, { orgKey: row.org_key, year, monthIdx });
-      }
-    }
-
-    let rowsUpdated = 0;
-    const periodLocks = [];
-    const nowIso = now.toISOString();
-
-    for (const p of periodsToLock.values()) {
-      const updated = await sbUpdate(
-        'attendance_monthly',
-        `org_key=eq.${encodeURIComponent(p.orgKey)}&year=eq.${p.year}&month_idx=eq.${p.monthIdx}&is_locked=eq.false`,
-        { is_locked: true, locked_at: nowIso, updated_at: nowIso }
-      );
-      rowsUpdated += Array.isArray(updated) ? updated.length : 0;
-
-      const lastDay = new Date(Date.UTC(p.year, p.monthIdx + 1, 0));
-      periodLocks.push({
-        lock_key: `${p.orgKey}:${p.year}:${p.monthIdx}:month`,
-        org_key: p.orgKey,
-        year: p.year,
-        month_idx: p.monthIdx,
-        day_num: null,
-        lock_date: formatDateIso(lastDay),
-        locked_at: nowIso,
-        locked_by: 'auto-14d-cron',
-        reason: `Automatic 14-day retention lock (cutoff ${cutoffIso})`
-      });
-    }
-
-    if (periodLocks.length > 0) {
-      await sbUpsert('period_locks', periodLocks, 'lock_key');
-      await sbInsert('audit_logs', [{
-        org_key: 'yashhonda',
-        action: 'cron_lock_periods',
-        actor: 'Vercel-Cron',
-        target_key: cutoffIso,
-        details: {
-          monthsLocked: periodLocks.length,
-          rowsUpdated,
-          periods: Array.from(periodsToLock.keys())
-        }
-      }]);
-    }
-
-    return sendJson(res, 200, {
-      ok: true,
-      dbConfigured: true,
-      lockPolicyDays: LOCK_AGE_DAYS,
-      lockCutoffDate: cutoffIso,
-      monthsLocked: periodLocks.length,
-      rowsUpdated
-    });
-  } catch (err) {
-    return sendJson(res, 500, {
-      ok: false,
-      dbConfigured: true,
-      error: err.message
-    });
-  }
+  return sendJson(res, 503, {
+    ok: false,
+    code: 'DB_NOT_CONFIGURED',
+    error: 'No database is configured. Set DB_MODE=postgres and DATABASE_URL.'
+  });
 };

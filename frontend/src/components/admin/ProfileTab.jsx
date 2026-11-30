@@ -12,7 +12,6 @@ import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { MONTHS } from '../../utils/constants';
-import hondaLogoImg from '../../assets/honda-logo.png';
 
 const COMPANY_PROFILES_KEY = 'yashAttSuite.companyProfiles_v1';
 
@@ -51,30 +50,6 @@ export const DEFAULT_COMPANY_PROFILES = {
       { id: "exec-4", name: "Sunita Joshi", role: "Chief HR Officer (CHRO)", phone: "+91 98220 00004", email: "sunita.joshi@yashhonda.com", badge: "HR Head" },
       { id: "exec-5", name: "Nitin Gaikwad", role: "Chief Financial Officer (CFO)", phone: "+91 98220 00005", email: "nitin.gaikwad@yashhonda.com", badge: "Finance" },
       { id: "exec-6", name: "Arvind Kulkarni", role: "Head of Quality, Internal Audit & Compliance", phone: "+91 98220 00006", email: "arvind.kulkarni@yashhonda.com", badge: "Auditor" }
-    ]
-  },
-  hairport: {
-    name: "Hairport",
-    legalName: "Hairport Salon & Spa Ventures LLP",
-    tagline: "Luxury Salon Chain",
-    dealershipCode: "HP-PUN-001",
-    gstin: "27AABCH5678K1Z2",
-    pan: "AABCH5678K",
-    cin: "AAA-1234",
-    email: "info@hairportsalon.com",
-    phone: "+91 20 6700 0000",
-    website: "https://hairportsalon.com",
-    regAddress: "Koregaon Park North Main Road, Pune - 411001, Maharashtra",
-    logoType: "icon",
-    logoIcon: "fa-scissors",
-    logoImg: "",
-    brandColor: "#9333EA",
-    facilities: [
-      { id: "fac-hp1", name: "Koregaon Park Flagship Salon", type: "Premium Hair & Spa Experience", addr: "North Main Road, Koregaon Park, Pune - 411001", phone: "+91 20 6700 0001", punches: "2 Biometric Units", hours: "10:00 AM – 09:00 PM" },
-      { id: "fac-hp2", name: "Aundh Express Studio", type: "Styling & Grooming Lounge", addr: "ITIL Square, Aundh, Pune - 411007", phone: "+91 20 6700 0002", punches: "1 Biometric Unit", hours: "10:00 AM – 08:30 PM" }
-    ],
-    executives: [
-      { id: "exec-hp1", name: "Kavita Mehra", role: "Managing Partner & Creative Director", phone: "+91 98220 11111", email: "kavita@hairportsalon.com", badge: "Owner" }
     ]
   }
 };
@@ -815,7 +790,7 @@ export default function ProfileTab() {
                     {activeCompany.logoImg ? (
                       <img src={activeCompany.logoImg} alt="Brand Logo" className="w-full h-full object-cover" />
                     ) : (
-                      <img src={hondaLogoImg} alt="Honda Logo" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '3px' }} />
+                      <img src="/honda-logo.png" alt="Honda Logo" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '3px' }} />
                     )}
                   </div>
                   <div>
@@ -1198,7 +1173,7 @@ export default function ProfileTab() {
                   {compEditForm.logoImg ? (
                     <img src={compEditForm.logoImg} alt="Preview" className="w-full h-full object-cover" />
                   ) : (
-                    <img src={hondaLogoImg} alt="Honda Logo" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '4px' }} />
+                    <img src="/honda-logo.png" alt="Honda Logo" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '4px' }} />
                   )}
                 </div>
                 <div className="space-y-1.5 flex-1">

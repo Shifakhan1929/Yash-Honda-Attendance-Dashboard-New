@@ -37,8 +37,6 @@ export const RBAC_CONFIG_KEY = 'yashAttSuite.rbacConfig';
 export const WHATSAPP_CONFIG_KEY = 'yashAttSuite.v2.whatsappConfig';
 export const ATTENDANCE_RULES_KEY = 'yash_attendance_rules';
 export const READABILITY_MODE_KEY = 'yash_readability_mode';
-export const DARK_MODE_KEY = 'yash_dark_mode';
-export const LOGGED_IN_EMP_KEY = 'yash_logged_in_emp';
 
 export const ORG_OPTIONS = [
   { key: 'yashhonda', label: 'Yash Honda', icon: 'fa-motorcycle', tone: 'rose' }
@@ -94,15 +92,18 @@ export const DEALERSHIP_LOCATIONS = [
   'Hairport'
 ];
 
+// UI fallback list only — used when no users have been fetched from the API yet.
+// Deliberately holds NO passwords: authentication always happens server-side via
+// POST /api/auth/login, so a client-side password would be pure exposure.
 export const DEFAULT_PROVISIONED_USERS = [
-  { id: 'DEMO-ADMIN', empKey: 'SYS-ADMIN', orgKey: 'yashhonda', name: 'Admin Director', phone: '9822000001', password: 'Password@1', role: 'Owner', location: 'Bigwing', dept: 'Executive', desig: 'Director & Admin', punch: '1001', doj: '2020-01-01', salary: 0, mustChangePassword: false },
-  { id: 'DEMO-CEO', empKey: 'SYS-CEO', orgKey: 'yashhonda', name: 'Dealership CEO', phone: '9822000002', password: 'Password@1', role: 'CEO', location: 'Bigwing', dept: 'Management', desig: 'Chief Executive Officer', punch: '1002', doj: '2020-01-01', salary: 0, mustChangePassword: false },
-  { id: 'DEMO-HR', empKey: 'SYS-HR', orgKey: 'yashhonda', name: 'HR Manager', phone: '9822000003', password: 'Password@1', role: 'HR', location: 'Bigwing', dept: 'Human Resources', desig: 'HR Lead', punch: '1003', doj: '2021-03-15', salary: 0, mustChangePassword: false },
-  { id: 'DEMO-EMP', empKey: 'punc_1042', orgKey: 'yashhonda', name: 'Aman Sharma', phone: '9822000004', password: 'Password@1', role: 'Employee', location: 'Wadki', dept: 'Workshop', desig: 'Master Technician', punch: '1042', doj: '2022-06-01', salary: 28000, mustChangePassword: false },
-  { id: 'DEMO-RESET', empKey: 'SYS-RESET', orgKey: 'yashhonda', name: 'Priya Verma', phone: '9822000005', password: 'TempPassword@1', role: 'Employee', location: 'Redwing', dept: 'Sales', desig: 'Sales Executive', punch: '1005', doj: '2023-01-15', salary: 22000, mustChangePassword: false },
-  { id: 'DEMO-FINANCE', empKey: 'SYS-FINANCE', orgKey: 'yashhonda', name: 'Finance Controller', phone: '9822000006', password: 'Password@1', role: 'Finance', location: 'Bigwing', dept: 'Finance', desig: 'Chief Financial Controller', punch: '1006', doj: '2021-01-01', salary: 0, mustChangePassword: false },
-  { id: 'DEMO-AUDITOR', empKey: 'SYS-AUDITOR', orgKey: 'yashhonda', name: 'Statutory Auditor', phone: '9822000007', password: 'Password@1', role: 'Auditor', location: 'Bigwing', dept: 'Audit', desig: 'External Auditor', punch: '1007', doj: '2021-01-01', salary: 0, mustChangePassword: false },
-  { id: 'DEMO-MANAGER', empKey: 'SYS-MANAGER', orgKey: 'yashhonda', name: 'Workshop Manager', phone: '9822000008', password: 'Password@1', role: 'Manager', location: 'Wadki', dept: 'Workshop', desig: 'Service Manager', punch: '1008', doj: '2021-01-01', salary: 0, mustChangePassword: false }
+  { id: 'DEMO-ADMIN', empKey: 'SYS-ADMIN', orgKey: 'yashhonda', name: 'Admin Director', phone: '9822000001', role: 'Owner', location: 'Bigwing', dept: 'Executive', desig: 'Director & Admin', punch: '1001', doj: '2020-01-01', salary: 0, mustChangePassword: false },
+  { id: 'DEMO-CEO', empKey: 'SYS-CEO', orgKey: 'yashhonda', name: 'Dealership CEO', phone: '9822000002', role: 'CEO', location: 'Bigwing', dept: 'Management', desig: 'Chief Executive Officer', punch: '1002', doj: '2020-01-01', salary: 0, mustChangePassword: false },
+  { id: 'DEMO-HR', empKey: 'SYS-HR', orgKey: 'yashhonda', name: 'HR Manager', phone: '9822000003', role: 'HR', location: 'Bigwing', dept: 'Human Resources', desig: 'HR Lead', punch: '1003', doj: '2021-03-15', salary: 0, mustChangePassword: false },
+  { id: 'DEMO-EMP', empKey: 'punc_1042', orgKey: 'yashhonda', name: 'Aman Sharma', phone: '9822000004', role: 'Employee', location: 'Wadki', dept: 'Workshop', desig: 'Master Technician', punch: '1042', doj: '2022-06-01', salary: 28000, mustChangePassword: false },
+  { id: 'DEMO-RESET', empKey: 'SYS-RESET', orgKey: 'yashhonda', name: 'Priya Verma', phone: '9822000005', role: 'Employee', location: 'Redwing', dept: 'Sales', desig: 'Sales Executive', punch: '1005', doj: '2023-01-15', salary: 22000, mustChangePassword: false },
+  { id: 'DEMO-FINANCE', empKey: 'SYS-FINANCE', orgKey: 'yashhonda', name: 'Finance Controller', phone: '9822000006', role: 'Finance', location: 'Bigwing', dept: 'Finance', desig: 'Chief Financial Controller', punch: '1006', doj: '2021-01-01', salary: 0, mustChangePassword: false },
+  { id: 'DEMO-AUDITOR', empKey: 'SYS-AUDITOR', orgKey: 'yashhonda', name: 'Statutory Auditor', phone: '9822000007', role: 'Auditor', location: 'Bigwing', dept: 'Audit', desig: 'External Auditor', punch: '1007', doj: '2021-01-01', salary: 0, mustChangePassword: false },
+  { id: 'DEMO-MANAGER', empKey: 'SYS-MANAGER', orgKey: 'yashhonda', name: 'Workshop Manager', phone: '9822000008', role: 'Manager', location: 'Wadki', dept: 'Workshop', desig: 'Service Manager', punch: '1008', doj: '2021-01-01', salary: 0, mustChangePassword: false }
 ];
 
 export const RBAC_ROLES = [
@@ -264,4 +265,37 @@ export const DEFAULT_RBAC = {
   Employee: {
     essPortal: true, ess_viewPersonalLedger: true, ess_requestRegularization: true, ess_downloadPayslip: true
   }
+};
+
+// Raw roster codes -> the dealership's display names. Used by the drill-down card and
+// the CEO view so a facility reads the same everywhere. The Day-wise grid keeps its own
+// slot-based map because it also assigns LOC 1..n codes.
+export const LOC_FRIENDLY_NAMES = {
+  RW: 'Redwing',
+  BW: 'Bigwing',
+  WS: 'Wadki',
+  SM: 'Phursungi',
+  SDG: 'Saswad',
+  ALL: 'All Locations (Corporate)',
+  'Main Facility': 'Bigwing',
+  'Service Red Wing': 'Redwing',
+  'Hadapsar Sales Showroom Red Wing': 'Redwing',
+  'Service Big Wing': 'Bigwing',
+  'Krome Mall Sales Showroom': 'Bigwing',
+  Fursungi: 'Phursungi',
+  'Red Wing': 'Redwing',
+  'Big Wing': 'Bigwing',
+  Workshop: 'Wadki',
+  'Pune Main': 'Bigwing',
+  Sangvi: 'Saswad',
+  Hairport: 'Hairport',
+  Hairpot: 'Hairport',
+  HP: 'Hairport'
+};
+
+export const friendlyLocName = (loc) => {
+  const raw = String(loc || '').trim();
+  if (!raw) return 'Main Facility';
+  if (/^(all|n\/?a|none|-)$/i.test(raw)) return 'Main Facility';
+  return LOC_FRIENDLY_NAMES[raw] || raw;
 };

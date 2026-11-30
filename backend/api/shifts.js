@@ -13,7 +13,7 @@
  * - Audited via audit_logs table
  */
 
-const { sendJson, parseRequestBody } = require('./_lib/supabase');
+const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode, getSanitizedDbInfo } = require('./_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES } = require('./_lib/auth');
 const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-resolver');

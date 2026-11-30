@@ -7,7 +7,7 @@
  * - DELETE /api/holidays  - Delete public holiday or exception day (Admin/authorized)
  */
 
-const { sendJson, parseRequestBody } = require('./_lib/supabase');
+const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, getDatabaseMode } = require('./_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES } = require('./_lib/auth');
 const { syncHolidayToAttendanceMonthly, seedStandardIndianHolidays } = require('./_lib/holiday-sync');

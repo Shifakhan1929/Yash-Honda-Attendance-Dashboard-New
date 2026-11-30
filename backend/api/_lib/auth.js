@@ -16,7 +16,7 @@
 
 const crypto = require('crypto');
 const { verifyToken } = require('./jwt');
-const { sendJson } = require('./supabase');
+const { sendJson } = require('./http');
 const { getDatabaseMode, getSanitizedDbInfo, queryOne: pgQueryOne } = require('./db');
 
 /**

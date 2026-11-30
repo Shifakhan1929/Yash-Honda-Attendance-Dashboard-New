@@ -12,7 +12,7 @@
  *  - Writes audit_logs for every group/role change.
  */
 
-const { sendJson, parseRequestBody } = require('../_lib/supabase');
+const { sendJson, parseRequestBody } = require('../_lib/http');
 const { query: pgQuery, transaction: pgTransaction, getDatabaseMode } = require('../_lib/db');
 const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES } = require('../_lib/auth');
 

@@ -1,0 +1,44 @@
+{
+  "packageId": "com.yashhonda.attendance",
+  "host": "yash-honda-attendance-dashboard-new.vercel.app",
+  "name": "Yash Honda Attendance",
+  "launcherName": "Yash Honda",
+  "display": "standalone",
+  "themeColor": "#DC2626",
+  "themeColorDark": "#991B1B",
+  "navigationColor": "#FFFFFF",
+  "navigationColorDark": "#07090E",
+  "navigationDividerColor": "#FECACA",
+  "navigationDividerColorDark": "#1E293B",
+  "backgroundColor": "#FFFFFF",
+  "enableNotifications": false,
+  "startUrl": "/?source=twa",
+  "iconUrl": "https://yash-honda-attendance-dashboard-new.vercel.app/icons/icon-512.png",
+  "maskableIconUrl": "https://yash-honda-attendance-dashboard-new.vercel.app/icons/icon-maskable-512.png",
+  "monochromeIconUrl": "",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./release.keystore",
+    "alias": "yash-honda-release"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://yash-honda-attendance-dashboard-new.vercel.app/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {
+    "locationDelegation": {
+      "enabled": false
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://yash-honda-attendance-dashboard-new.vercel.app/",
+  "minSdkVersion": 21,
+  "orientation": "default"
+}

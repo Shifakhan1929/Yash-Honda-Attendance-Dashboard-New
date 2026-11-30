@@ -20,10 +20,7 @@
  * - Synchronization telemetry: last_sync_at is updated ONLY on confirmed sync, never on heartbeat alone.
  */
 
-const {
-  sendJson,
-  parseRequestBody
-} = require('../_lib/supabase');
+const { sendJson, parseRequestBody } = require('../_lib/http');
 const {
   getDatabaseMode,
   query: pgQuery,
