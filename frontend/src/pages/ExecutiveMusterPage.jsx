@@ -694,7 +694,7 @@ export default function ExecutiveMusterPage() {
                   <td
                     key={d}
                     className={`w-16 px-0.5 py-0.5 text-center${todayCls} cursor-pointer`}
-                    onClick={() => handleCellDrilldown(scopeEmps, `${scopeTitle} - Total Employees`, `Day ${d}`, { dayNum: d, branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees' })}
+                    onClick={() => handleCellDrilldown(scopeEmps, `${scopeTitle} - Total Employees`, `Day ${d}`, { dayNum: d, branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees', mtdEmployees: scopeEmps })}
                   >
                     <span className="inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded bg-white dark:bg-black/40 ring-1 ring-slate-300/60 dark:ring-white/15 text-slate-800 dark:text-slate-100 font-mono font-black text-[11.5px] hover:ring-red-400 transition">
                       {totHead}
