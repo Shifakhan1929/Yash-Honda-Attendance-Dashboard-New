@@ -15,7 +15,9 @@ import {
   setAuthToken,
   clearAuthToken,
   login as apiLogin,
-  changePassword as apiChangePassword
+  changePassword as apiChangePassword,
+  fetchRbacConfig,
+  updateRbacConfig
 } from '../api/apiClient';
 
 const AuthContext = createContext(null);
@@ -119,6 +121,72 @@ export function AuthProvider({ children }) {
       localStorage.setItem(RBAC_CONFIG_KEY, JSON.stringify(rbacConfig));
     } catch {}
   }, [rbacConfig]);
+
+  const [managerScopes, setManagerScopes] = useState({});
+
+  // Load org-scoped RBAC matrix & manager scopes from PostgreSQL when authenticated
+  useEffect(() => {
+    if (!isAuth || mustChangePassword) return;
+    let cancelled = false;
+    const targetOrg = currentUser?.orgKey || 'yashhonda';
+
+    fetchRbacConfig(targetOrg)
+      .then((res) => {
+        if (cancelled || !res || !res.ok || !res.rbacMatrix) return;
+        const merged = {
+          ...DEFAULT_RBAC,
+          ...res.rbacMatrix,
+          Employee: { ...(DEFAULT_RBAC.Employee || {}) }
+        };
+        setRbacConfig(merged);
+        if (res.managerScopes && typeof res.managerScopes === 'object') {
+          setManagerScopes(res.managerScopes);
+        }
+      })
+      .catch(() => {
+        // Keep localStorage / DEFAULT_RBAC fallback
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuth, mustChangePassword, currentUser?.orgKey]);
+
+  const saveRbacConfig = useCallback(async (nextMatrix, nextScopes = null) => {
+    const targetOrg = currentUser?.orgKey || 'yashhonda';
+    const lockedMatrix = {
+      ...DEFAULT_RBAC,
+      ...(nextMatrix || rbacConfig),
+      Employee: { ...(DEFAULT_RBAC.Employee || {}) }
+    };
+
+    const payload = {
+      orgKey: targetOrg,
+      rbacMatrix: lockedMatrix
+    };
+    if (nextScopes && typeof nextScopes === 'object') {
+      payload.managerScopes = nextScopes;
+    }
+
+    const res = await updateRbacConfig(payload);
+    if (res && res.ok) {
+      const savedMatrix = {
+        ...DEFAULT_RBAC,
+        ...(res.rbacMatrix || lockedMatrix),
+        Employee: { ...(DEFAULT_RBAC.Employee || {}) }
+      };
+      setRbacConfig(savedMatrix);
+      if (res.managerScopes && typeof res.managerScopes === 'object') {
+        setManagerScopes(res.managerScopes);
+      } else if (nextScopes) {
+        setManagerScopes(nextScopes);
+      }
+      try {
+        localStorage.setItem(RBAC_CONFIG_KEY, JSON.stringify(savedMatrix));
+      } catch {}
+    }
+    return res;
+  }, [currentUser?.orgKey, rbacConfig]);
 
   // Persist provisioned users to localStorage
   useEffect(() => {
@@ -340,6 +408,8 @@ export function AuthProvider({ children }) {
         setCurrentUser,
         rbacConfig,
         setRbacConfig,
+        saveRbacConfig,
+        managerScopes,
         login,
         changeUserPassword,
         logout,

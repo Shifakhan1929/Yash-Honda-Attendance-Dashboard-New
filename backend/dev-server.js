@@ -69,6 +69,7 @@ const routes = {
   '/api/shifts/assign': require('./api/shifts'),
   '/api/shifts/schedule': require('./api/shifts'),
   '/api/rules': require('./api/rules'),
+  '/api/rbac': require('./api/rbac'),
   '/api/biometrics/reconcile': require('./api/biometrics/reconcile'),
   '/api/biometrics/notes': require('./api/biometrics/notes'),
   '/api/biometrics/simulate-punch': require('./api/biometrics/simulate-punch'),

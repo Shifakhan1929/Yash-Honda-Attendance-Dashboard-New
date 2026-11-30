@@ -1,15 +1,5 @@
 import React from 'react';
 
-const WEEKDAY_LABELS = [
-  { day: 1, short: 'Mon' },
-  { day: 2, short: 'Tue' },
-  { day: 3, short: 'Wed' },
-  { day: 4, short: 'Thu' },
-  { day: 5, short: 'Fri' },
-  { day: 6, short: 'Sat' },
-  { day: 0, short: 'Sun' }
-];
-
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 
 function formatTime12h(hhmm) {
@@ -27,7 +17,8 @@ export default function MultiShiftSelector({
   onChange,
   shifts = [],
   disabled = false,
-  compact = false
+  compact = false,
+  hideDays = false
 }) {
   const activeShifts = (shifts || []).filter(s => s.is_active);
   const allShiftsMap = new Map((shifts || []).map(s => [s.shift_id, s]));
@@ -73,22 +64,6 @@ export default function MultiShiftSelector({
     onChange(next);
   };
 
-  const handleToggleDay = (idx, dayNum) => {
-    if (disabled) return;
-    const current = Array.isArray(assignments[idx]?.applicableDays)
-      ? assignments[idx].applicableDays
-      : [...ALL_DAYS];
-    let updated;
-    if (current.includes(dayNum)) {
-      if (current.length <= 1) return; // At least 1 day required
-      updated = current.filter(d => d !== dayNum);
-    } else {
-      updated = [...current, dayNum].sort((a, b) => a - b);
-    }
-    const next = assignments.map((a, i) => (i === idx ? { ...a, applicableDays: updated } : a));
-    onChange(next);
-  };
-
   const canAddMore = assignments.length < 3 && activeShifts.some(s => !selectedIds.has(s.shift_id));
 
   return (
@@ -122,7 +97,6 @@ export default function MultiShiftSelector({
       <div className="space-y-2">
         {assignments.map((item, idx) => {
           const shiftObj = allShiftsMap.get(item.shiftId);
-          const days = Array.isArray(item.applicableDays) ? item.applicableDays : ALL_DAYS;
 
           return (
             <div
@@ -194,38 +168,12 @@ export default function MultiShiftSelector({
                 )}
               </div>
 
-              {/* Weekday schedule & shift meta */}
-              {!compact && (
-                <div className="mt-2 pt-2 border-t border-slate-200/60 dark:border-white/5 flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-1 flex-wrap">
-                    <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mr-1">
-                      Days:
-                    </span>
-                    {WEEKDAY_LABELS.map(wd => {
-                      const active = days.includes(wd.day);
-                      return (
-                        <button
-                          key={wd.day}
-                          type="button"
-                          disabled={disabled}
-                          onClick={() => handleToggleDay(idx, wd.day)}
-                          style={
-                            active
-                              ? { backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #DC2626' }
-                              : { backgroundColor: '#FFFFFF', color: '#64748B', border: '1px solid #E2E8F0' }
-                          }
-                          className="px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer hover:opacity-90"
-                        >
-                          {wd.short}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {shiftObj && (
-                    <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                      Grace: {shiftObj.grace_minutes ?? 5}m &bull; {shiftObj.required_hours || 9}h
-                    </span>
-                  )}
+              {/* Shift meta */}
+              {!compact && shiftObj && (
+                <div className="mt-2 pt-2 border-t border-slate-200/60 dark:border-white/5 flex items-center justify-end">
+                  <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                    Grace: {shiftObj.grace_minutes ?? 5}m &bull; {shiftObj.required_hours || 9}h
+                  </span>
                 </div>
               )}
             </div>

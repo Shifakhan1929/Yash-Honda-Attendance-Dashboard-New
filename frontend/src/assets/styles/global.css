@@ -2810,6 +2810,105 @@ body {
   flex: 0 0 auto;
 }
 
+/* CEO Mobile / Desktop Toggle Pill */
+.yh-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+.yh-view-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748B;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.yh-view-pill:hover:not(.is-active) {
+  color: #0F172A;
+  background: #F8FAFC;
+}
+.yh-view-pill.is-active {
+  background: #0F172A !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+}
+
+.yh-ceo.is-mobile-preview {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 6px 4px 24px;
+}
+.yh-ceo.is-mobile-preview .yh-ceo-scrubrow {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.yh-ceo.is-mobile-preview .yh-kpi-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+.yh-ceo.is-mobile-preview .yh-kpi-tile {
+  padding: 12px 10px !important;
+  border-radius: 16px !important;
+  text-align: center;
+}
+.yh-ceo.is-mobile-preview .yh-kpi-lbl {
+  font-size: 10px !important;
+}
+.yh-ceo.is-mobile-preview .yh-kpi-num {
+  font-size: 19px !important;
+}
+.yh-ceo.is-mobile-preview .yh-kpi-sub {
+  font-size: 10.5px !important;
+}
+.yh-ceo.is-mobile-preview .yh-loc-pills {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  gap: 8px !important;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+.yh-ceo.is-mobile-preview .yh-loc-pills::-webkit-scrollbar {
+  display: none;
+}
+.yh-ceo.is-mobile-preview .yh-loc-pill {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+  padding: 6px 14px !important;
+  font-size: 12px !important;
+}
+.yh-ceo.is-mobile-preview .yh-bento-table th,
+.yh-ceo.is-mobile-preview .yh-bento-table td {
+  padding: 10px 12px !important;
+  font-size: 12px !important;
+}
+.yh-ceo.is-mobile-preview .yh-mtd-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+.yh-ceo.is-desktop-preview .yh-kpi-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+}
+@media (min-width: 640px) {
+  .yh-ceo.is-desktop-preview .yh-mtd-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+}
+
 .yh-ceo::-webkit-scrollbar { width: 8px; }
 .yh-ceo::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
 .yh-ceo::-webkit-scrollbar-track { background: transparent; }
@@ -3129,6 +3228,37 @@ body {
   font-weight: 700;
   color: #0284C7;
   cursor: pointer;
+}
+
+/* Mobile Employee Master table: prevent stacked sticky columns from blocking horizontal scroll */
+@media (max-width: 767px) {
+  #admin-pane-master .mb-freeze-sl,
+  #admin-pane-master .mb-freeze-metric {
+    position: static !important;
+    left: auto !important;
+  }
+  #admin-pane-master .mb-freeze-name {
+    left: 0 !important;
+    max-width: 145px !important;
+  }
+}
+
+/* Setup Pages: Increase only sub-screen heading sizes while keeping body & tab font sizes normal */
+#module-admin-panel h1 {
+  font-size: 1.5rem !important;
+  line-height: 1.25 !important;
+}
+#module-admin-panel h2 {
+  font-size: 1.35rem !important;
+  line-height: 1.3 !important;
+}
+#module-admin-panel h3 {
+  font-size: 1.15rem !important;
+  line-height: 1.35 !important;
+}
+#module-admin-panel h4 {
+  font-size: 1rem !important;
+  line-height: 1.4 !important;
 }
 
 

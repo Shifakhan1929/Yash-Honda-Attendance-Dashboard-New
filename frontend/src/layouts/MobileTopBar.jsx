@@ -21,14 +21,14 @@ export default function MobileTopBar() {
   const canAddEmployee = ['ADMIN', 'OWNER', 'CEO', 'HR', 'SUPER_ADMIN'].includes(normalizedRole);
 
   const viewSubtitle = currentSuiteView === 'admin-panel'
-    ? 'Setup & Administration'
+    ? 'Enterprise Setup'
     : currentSuiteView === 'employee-portal'
       ? 'My Employee Self-Service'
       : currentSuiteView === 'muster-matrix'
-        ? 'Full Attendance Matrix'
+        ? 'Muster Matrix'
         : currentSuiteView === 'ceo-bento'
-          ? 'CEO Executive Glance'
-          : 'Executive Highlights';
+          ? 'CEO Executive View'
+          : 'Day-wise Attendance';
 
   const handleNavigate = (viewId) => {
     switchView(viewId);
@@ -105,8 +105,8 @@ export default function MobileTopBar() {
             }
             className="py-1.5 px-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-95 truncate"
           >
-            <i className="fa-solid fa-chart-pie text-[9px] shrink-0"></i>
-            <span className="truncate">Summary</span>
+            <i className="fa-solid fa-calendar-day text-[9px] shrink-0"></i>
+            <span className="truncate">Day wise</span>
           </button>
 
           <button
@@ -120,8 +120,8 @@ export default function MobileTopBar() {
             }
             className="py-1.5 px-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-95 truncate"
           >
-            <i className="fa-solid fa-table-cells text-[9px] shrink-0"></i>
-            <span className="truncate">Matrix</span>
+            <i className="fa-solid fa-table-list text-[9px] shrink-0"></i>
+            <span className="truncate">Muster</span>
           </button>
 
           <button
@@ -137,7 +137,7 @@ export default function MobileTopBar() {
             title="Open CEO View"
           >
             <i className="fa-solid fa-crown text-[9px] shrink-0"></i>
-            <span className="truncate">CEO</span>
+            <span className="truncate">CEO View</span>
           </button>
 
           {canSeeSetup && (

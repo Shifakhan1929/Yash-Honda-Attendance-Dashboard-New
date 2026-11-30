@@ -625,7 +625,10 @@ export default function RulesTab() {
   return (
     <div id="admin-pane-rules" style={{ backgroundColor: '#FFFBFB' }} className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative">
       <div id="module-admin-rules" className="flex-1 flex flex-col overflow-visible relative">
-        <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        <div
+          className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6"
+          style={{ paddingBottom: '80px' }}
+        >
 
           {/* TOP STAGE HEADER & ACTIONS */}
           <div
@@ -638,7 +641,7 @@ export default function RulesTab() {
             className="rounded-2xl p-5 sm:p-6 pr-12 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           >
             <div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+              <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">
                 Attendance Policies &amp; Thresholds
               </h2>
             </div>
@@ -786,13 +789,14 @@ export default function RulesTab() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {[
+                { code: 'MP', title: 'MP — Missing Punch', desc: 'Treat single punch as Missing Punch (MP) by default' },
                 { code: 'P', title: 'P — Present', desc: 'Count single valid punch as Present (1.0 day)' },
                 { code: 'HD', title: 'HD — Half Day', desc: 'Count single valid punch as Half Day (0.5 day)' },
                 { code: 'A', title: 'A — Absent', desc: 'Mark Absent until a second valid punch arrives' }
               ].map(opt => {
-                const selected = String(form.singlePunchPolicy || '').toUpperCase() === opt.code;
+                const selected = String(form.singlePunchPolicy || 'MP').toUpperCase() === opt.code;
                 return (
                   <button
                     key={opt.code}
@@ -837,7 +841,7 @@ export default function RulesTab() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">Shift Timings &amp; Grace Periods</h3>
+                      <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">Shift Timings &amp; Grace Periods</h3>
                       <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/40 font-mono">
                         Punctuality
                       </span>
@@ -1175,7 +1179,7 @@ export default function RulesTab() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">Working Hours &amp; Day Status Thresholds</h3>
+                      <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">Working Hours &amp; Day Status Thresholds</h3>
                       <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/40 font-mono">
                         Classification
                       </span>
@@ -1370,7 +1374,7 @@ export default function RulesTab() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">Overtime (OT) Policy</h3>
+                      <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">Overtime (OT) Policy</h3>
                       <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/40 font-mono">
                         Compensation
                       </span>
@@ -1475,7 +1479,7 @@ export default function RulesTab() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">Lateness Penalty &amp; Salary Deductions (Late Cut)</h3>
+                      <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">Lateness Penalty &amp; Salary Deductions (Late Cut)</h3>
                       <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/40 font-mono">
                         Discipline
                       </span>
@@ -1644,6 +1648,19 @@ export default function RulesTab() {
                       Default Yash Honda Rule: {form.tier2LateCount || 6} or more late arrivals = {Number(form.tier2DeductionDays || 1).toFixed(1)} day cut
                     </p>
                   </div>
+
+                  {/* Payroll Formula Info */}
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-1">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      PAYROLL FORMULA
+                    </div>
+                    <div className="text-xs font-mono font-bold text-slate-800 dark:text-slate-100">
+                      Total Paid Days = Present + (0.5 &times; SE) - LateCut
+                    </div>
+                    <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                      Where LateCut is deducted automatically based on active late count.
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -1663,7 +1680,7 @@ export default function RulesTab() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">
                         Absent to Weekly Off Conversion (Auto-WO Rule)
                       </h3>
                       <span
@@ -1712,15 +1729,36 @@ export default function RulesTab() {
                         Automatically converts isolated unauthorized absent days into sanctioned weekly offs up to the cap
                       </div>
                     </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
+                    <label className="inline-flex items-center gap-2.5 cursor-pointer select-none shrink-0">
+                      <span
+                        className={`text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md border ${form.enableAbsentToWo
+                          ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50'
+                          : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                          }`}
+                      >
+                        {form.enableAbsentToWo ? 'ON' : 'OFF'}
+                      </span>
                       <input
                         type="checkbox"
                         id="rule-enable-absent-to-wo"
-                        checked={form.enableAbsentToWo}
+                        checked={Boolean(form.enableAbsentToWo)}
                         onChange={(e) => setForm(prev => ({ ...prev, enableAbsentToWo: e.target.checked }))}
-                        className="sr-only peer"
+                        className="sr-only"
                       />
-                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
+                      <span
+                        aria-hidden="true"
+                        className={`relative inline-flex items-center w-11 h-6 rounded-full transition-colors duration-200 ${form.enableAbsentToWo
+                          ? 'bg-amber-600'
+                          : 'bg-slate-300 dark:bg-slate-700'
+                          }`}
+                      >
+                        <span
+                          className={`inline-block w-5 h-5 rounded-full bg-white shadow-sm transform transition-transform duration-200 ${form.enableAbsentToWo
+                            ? 'translate-x-[22px]'
+                            : 'translate-x-[2px]'
+                            }`}
+                        />
+                      </span>
                     </label>
                   </div>
 
@@ -1805,7 +1843,7 @@ export default function RulesTab() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">
                         New Joiner Policy &amp; Onboarding Window
                       </h3>
                       <span
@@ -1920,7 +1958,7 @@ export default function RulesTab() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">
                         Approver Delegation &amp; Governance (RBAC)
                       </h3>
                       <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/40 font-mono">
@@ -2116,7 +2154,7 @@ export default function RulesTab() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                      <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">
                         Interactive Biometric Punch Simulator &amp; Policy Sandbox
                       </h3>
                       <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/40 font-mono">

@@ -38,13 +38,12 @@ function getStatusBg(code) {
   return 'bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 font-bold';
 }
 
-const CELL_STYLE = { width: '95px', height: '36px' };
-const ROW_STYLE = { height: '36px' };
+const CELL_STYLE = { width: '95px', height: '26px' };
+const ROW_STYLE = { height: '26px' };
 const COL_SL_STYLE = { left: '0px', width: '40px' };
 const COL_ID_STYLE = { left: '40px', width: '60px' };
 const COL_NAME_STYLE = { left: '100px', width: '185px' };
 const COL_DESIG_STYLE = { left: '285px', width: '160px' };
-const COL_LOC_STYLE = { left: '445px', width: '80px' };
 
 const MusterDayCell = React.memo(function MusterDayCell({
   emp,
@@ -52,6 +51,7 @@ const MusterDayCell = React.memo(function MusterDayCell({
   displayStatus,
   isCellBlank,
   isToday,
+  isHighlightedToday,
   isFuture,
   isPreDoj,
   isLocked,
@@ -73,14 +73,14 @@ const MusterDayCell = React.memo(function MusterDayCell({
         : isLocked || !canInlineEdit
           ? 'opacity-90'
           : 'cursor-pointer hover:ring-2 hover:ring-inset hover:ring-red-400/70 hover:z-10'
-        } ${isCellBlank
+        } ${isHighlightedToday ? 'ring-2 ring-inset ring-red-600 bg-red-100/80 z-10' : ''} ${isCellBlank
           ? (isToday ? 'bg-red-50/35 dark:bg-rose-950/20' : 'bg-white dark:bg-slate-900')
           : getStatusBg(displayStatus)
         }`}
     >
       {!isCellBlank && (
-        <div className="w-full h-[35px] px-1 flex items-center justify-center truncate">
-          <span className="text-[11px] font-bold leading-none font-mono whitespace-nowrap truncate">
+        <div className="w-full h-[25px] px-1 flex items-center justify-center truncate">
+          <span className="text-[10.5px] font-bold leading-none font-mono whitespace-nowrap truncate">
             {displayStatus}
           </span>
         </div>
@@ -93,6 +93,7 @@ const MusterDayCell = React.memo(function MusterDayCell({
   prev.displayStatus === next.displayStatus &&
   prev.isCellBlank === next.isCellBlank &&
   prev.isToday === next.isToday &&
+  prev.isHighlightedToday === next.isHighlightedToday &&
   prev.isFuture === next.isFuture &&
   prev.isPreDoj === next.isPreDoj &&
   prev.isLocked === next.isLocked &&
@@ -115,13 +116,14 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
   canInlineEdit,
   isCellLockedForEdit,
   formatCellHoverTitle,
-  onSelectCell
+  onSelectCell,
+  onEditEmployee
 }) {
   return (
     <tr
       data-emp-row={rowId}
       style={ROW_STYLE}
-      className={`border-b border-slate-200/80 dark:border-white/5 transition group h-[36px] ${isHighlighted
+      className={`border-b border-slate-200/80 dark:border-white/5 transition group h-[26px] ${isHighlighted
         ? 'bg-indigo-50/90 dark:bg-indigo-950/50 ring-2 ring-inset ring-indigo-500'
         : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.02]'
         }`}
@@ -134,7 +136,14 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
       </td>
       <td style={COL_NAME_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-3 py-0 font-bold text-slate-900 dark:text-white border-r border-slate-200 dark:border-white/5 box-border align-middle">
         <div className="flex items-center gap-1.5 truncate">
-          <span className="truncate">{emp.name}</span>
+          <button
+            type="button"
+            onClick={() => onEditEmployee && onEditEmployee(emp)}
+            className="text-left font-bold text-slate-900 dark:text-white hover:text-red-600 dark:hover:text-red-400 hover:underline cursor-pointer truncate transition"
+            title="Edit Employee Details"
+          >
+            {emp.name}
+          </button>
           {emp.newJoiner && (
             <span className="px-1.5 py-0.2 rounded text-[8px] font-mono font-bold bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300 shrink-0">
               NEW
@@ -142,11 +151,8 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
           )}
         </div>
       </td>
-      <td style={COL_DESIG_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-2.5 py-0 text-left text-slate-500 dark:text-slate-400 text-xs truncate border-r border-slate-200 dark:border-white/5 box-border align-middle">
+      <td style={COL_DESIG_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-2.5 py-0 text-left text-slate-500 dark:text-slate-400 text-xs truncate border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.06)] box-border align-middle">
         {emp.desig || 'Staff'}
-      </td>
-      <td style={COL_LOC_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1.5 py-0 text-center text-slate-700 dark:text-slate-300 font-mono text-xs border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.06)] box-border align-middle truncate">
-        {emp.loc || 'HQ'}
       </td>
 
       {dayMetaList.map(({ day, isToday, isFuture }) => {
@@ -160,7 +166,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
         if (isFuture || isPreDoj) {
           displayStatus = '';
           isCellBlank = true;
-        } else if (!rawPunch) {
+        } else if (!rawPunch || /^WO\b|^SWO\b/i.test(rawPunch)) {
           displayStatus = '';
           isCellBlank = true;
         } else {
@@ -184,6 +190,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
             displayStatus={displayStatus}
             isCellBlank={isCellBlank}
             isToday={isToday}
+            isHighlightedToday={Boolean(isHighlighted && isToday)}
             isFuture={isFuture}
             isPreDoj={isPreDoj}
             isLocked={isLocked}
@@ -194,22 +201,22 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
         );
       })}
 
-      <td className={`px-2 py-2 text-center font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/20 border-l-2 border-slate-200/90 dark:border-white/10 ${isFlat ? '' : 'w-14 min-w-[56px]'}`}>
+      <td className={`px-2 py-0.5 text-center font-mono font-bold text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/20 border-l-2 border-slate-200/90 dark:border-white/10 ${isFlat ? '' : 'w-14 min-w-[56px]'}`}>
         {emp.late || 0}
       </td>
-      <td className={`px-2 py-2 text-center font-mono font-bold text-rose-700 dark:text-rose-300 bg-rose-50/40 dark:bg-rose-950/20 border-r border-slate-200/90 dark:border-white/10 ${isFlat ? '' : 'w-16 min-w-[64px]'}`}>
+      <td className={`px-2 py-0.5 text-center font-mono font-bold text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50/40 dark:bg-rose-950/20 border-r border-slate-200/90 dark:border-white/10 ${isFlat ? '' : 'w-16 min-w-[64px]'}`}>
         {emp.latCut || 0}
       </td>
-      <td className={`px-2 py-2 text-center font-mono text-slate-600 dark:text-slate-400 ${isFlat ? '' : 'w-12 min-w-[48px]'}`}>
+      <td className={`px-2 py-0.5 text-center font-mono text-[11px] text-slate-600 dark:text-slate-400 ${isFlat ? '' : 'w-12 min-w-[48px]'}`}>
         {emp.se || 0}
       </td>
-      <td className={`px-2 py-2 text-center font-mono font-bold text-rose-700 dark:text-rose-300 ${isFlat ? '' : 'w-12 min-w-[48px]'}`}>
+      <td className={`px-2 py-0.5 text-center font-mono font-bold text-[11px] text-rose-700 dark:text-rose-300 ${isFlat ? '' : 'w-12 min-w-[48px]'}`}>
         {emp.ab || 0}
       </td>
-      <td className={`px-2 py-2 text-center font-mono text-sky-700 dark:text-sky-300 ${isFlat ? '' : 'w-14 min-w-[56px]'}`}>
+      <td className={`px-2 py-0.5 text-center font-mono text-[11px] text-sky-700 dark:text-sky-300 ${isFlat ? '' : 'w-14 min-w-[56px]'}`}>
         {emp.ot || 0}
       </td>
-      <td className={`px-3 py-2 text-center font-mono font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20 text-xs ${isFlat ? '' : 'w-20 min-w-[80px]'}`}>
+      <td className={`px-3 py-0.5 text-center font-mono font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20 text-[11.5px] ${isFlat ? '' : 'w-20 min-w-[80px]'}`}>
         {emp.tot || emp.tpd || 0}
       </td>
     </tr>
@@ -249,6 +256,7 @@ export default function MusterMatrixPage() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDeptFilter, setSelectedDeptFilter] = useState('ALL');
+  const [selectedBranchFilter, setSelectedBranchFilter] = useState('ALL');
   const [hidePStatus, setHidePStatus] = useState(true);
   const [exceptionsOnly, setExceptionsOnly] = useState(false);
   const [editingCell, setEditingCell] = useState(null); // { empKey, day, empName, dayDetail, currentVal }
@@ -283,6 +291,9 @@ export default function MusterMatrixPage() {
       if (selectedDeptFilter !== 'ALL' && ownerDept && selectedDeptFilter !== ownerDept.id && selectedDeptFilter !== ownerDept.name) {
         setSelectedDeptFilter('ALL');
       }
+      if (selectedBranchFilter !== 'ALL') {
+        setSelectedBranchFilter('ALL');
+      }
       if (exceptionsOnly) {
         setExceptionsOnly(false);
       }
@@ -292,20 +303,24 @@ export default function MusterMatrixPage() {
 
       setHighlightedEmpId(targetId);
       setTimeout(() => {
+        const container = tableContainerRef.current;
         const rowEl = document.querySelector(`[data-emp-row="${CSS.escape(targetId)}"]`);
-        if (rowEl && typeof rowEl.scrollIntoView === 'function') {
+        const todayTh = document.getElementById('muster-today-col-header');
+
+        if (container) {
+          const stickyLeftOffset = window.innerWidth >= 768 ? 445 : 100;
+          const targetTop = rowEl
+            ? Math.max(0, rowEl.offsetTop - Math.round(container.clientHeight / 2) + 20)
+            : container.scrollTop;
+          const targetLeft = (jumpToToday && todayTh)
+            ? Math.max(0, todayTh.offsetLeft - stickyLeftOffset - Math.round((container.clientWidth - stickyLeftOffset) / 2) + 48)
+            : container.scrollLeft;
+
+          container.scrollTo({ top: targetTop, left: targetLeft, behavior: 'smooth' });
+        } else if (rowEl && typeof rowEl.scrollIntoView === 'function') {
           rowEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
-        if (jumpToToday && tableContainerRef.current) {
-          const todayTh = document.getElementById('muster-today-col-header');
-          if (todayTh) {
-            const container = tableContainerRef.current;
-            const stickyOffset = window.innerWidth >= 768 ? 525 : 120;
-            const targetLeft = Math.max(0, todayTh.offsetLeft - stickyOffset);
-            container.scrollTo({ left: targetLeft, behavior: 'smooth' });
-          }
-        }
-      }, 80);
+      }, 90);
 
       setTimeout(() => {
         setHighlightedEmpId((prev) => (prev === targetId ? null : prev));
@@ -366,13 +381,71 @@ export default function MusterMatrixPage() {
     return { total, present, late, absent, missing, early, newly, ot, terminated, exceptionStaffCount };
   }, [activeDepartments, currentActiveDay]);
 
-  // Filter departments based on search, dept dropdown, and exceptions-only
+  const openKpiDrilldown = useCallback((statusKey, label) => {
+    const allEmps = activeDepartments.flatMap(dept => dept.employees || []);
+    const dayStr = String(currentActiveDay);
+    const matchesCode = (emp, dStr, key) => {
+      const c = String((emp.days && emp.days[dStr]) || '').toUpperCase().trim();
+      switch (key) {
+        case 'ALL': return true;
+        case 'PRESENT': return c === 'P' || c.startsWith('LT') || c.startsWith('EG') || c === 'NJ' || c === 'FLEX';
+        case 'LATE': return c.startsWith('LT');
+        case 'ABSENT': return c === 'A' || c === 'LOP';
+        case 'MISSING': return c === 'MP';
+        case 'EARLY': return c.startsWith('EG');
+        case 'NEWLY': return Boolean(emp.newJoiner);
+        case 'OT': return Boolean(emp.ot && emp.ot > 0);
+        case 'TERMINATED': return Boolean(emp.terminated);
+        default: return true;
+      }
+    };
+
+    const dayEmployees = allEmps.filter(emp => matchesCode(emp, dayStr, statusKey));
+    const maxD = Math.min(Number(currentActiveDay || totalDays), totalDays);
+    const mtdEmployees = statusKey === 'ALL' || statusKey === 'NEWLY' || statusKey === 'OT' || statusKey === 'TERMINATED'
+      ? dayEmployees
+      : allEmps.filter(emp => {
+          for (let d = 1; d <= maxD; d++) {
+            if (matchesCode(emp, String(d), statusKey)) return true;
+          }
+          return false;
+        });
+
+    openModal('drilldownModal', {
+      title: `Department Muster - ${label}`,
+      categoryKey: statusKey,
+      categoryLabel: label,
+      branchName: selectedDeptFilter === 'ALL' ? 'All Departments' : selectedDeptFilter,
+      orgName: 'Yash Honda',
+      dayNum: currentActiveDay,
+      dayNum: Number(currentActiveDay || 1),
+      employees: dayEmployees,
+      mtdEmployees
+    });
+  }, [activeDepartments, currentActiveDay, totalDays, selectedDeptFilter, openModal]);
+
+  const branchOptions = useMemo(() => {
+    const set = new Set();
+    activeDepartments.forEach(dept => {
+      (dept.employees || []).forEach(emp => {
+        const b = String(emp.loc || emp.location || 'HQ').trim();
+        if (b) set.add(b);
+      });
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [activeDepartments]);
+
+  // Filter departments based on search, dept dropdown, branch dropdown, and exceptions-only
   const filteredDepartments = useMemo(() => {
     return activeDepartments.map(dept => {
       if (selectedDeptFilter !== 'ALL' && dept.id !== selectedDeptFilter && dept.name !== selectedDeptFilter) {
         return null;
       }
       const employees = (dept.employees || []).filter(e => {
+        if (selectedBranchFilter !== 'ALL') {
+          const empBranch = String(e.loc || e.location || 'HQ').trim();
+          if (empBranch !== selectedBranchFilter) return false;
+        }
         if (exceptionsOnly) {
           const dCode = (e.days && e.days[String(currentActiveDay)]) || '';
           const c = dCode.toUpperCase().trim();
@@ -388,9 +461,12 @@ export default function MusterMatrixPage() {
           (e.loc && e.loc.toLowerCase().includes(term))
         );
       });
+      if ((exceptionsOnly || searchTerm || selectedBranchFilter !== 'ALL') && employees.length === 0) {
+        return null;
+      }
       return { ...dept, employees };
     }).filter(Boolean);
-  }, [activeDepartments, searchTerm, selectedDeptFilter, exceptionsOnly, currentActiveDay]);
+  }, [activeDepartments, searchTerm, selectedDeptFilter, selectedBranchFilter, exceptionsOnly, currentActiveDay]);
 
   const totalFilteredEmployees = useMemo(
     () => filteredDepartments.reduce((sum, d) => sum + (d.employees || []).length, 0),
@@ -534,7 +610,7 @@ export default function MusterMatrixPage() {
         <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap md:flex-wrap overflow-x-auto no-scrollbar pb-0.5">
           <button
             type="button"
-            onClick={() => openModal('drilldownModal', { status: 'ALL', label: 'Total Roster' })}
+            onClick={() => openKpiDrilldown('ALL', 'Total Roster')}
             className="px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200/90 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
           >
             <span className="w-2 h-2 rounded-full bg-slate-400"></span>
@@ -545,7 +621,7 @@ export default function MusterMatrixPage() {
           </button>
           <button
             type="button"
-            onClick={() => openModal('drilldownModal', { status: 'PRESENT', label: 'Present' })}
+            onClick={() => openKpiDrilldown('PRESENT', 'Present')}
             className="px-3 py-1.5 rounded-xl bg-emerald-50/80 hover:bg-emerald-100 dark:bg-emerald-950/30 dark:hover:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-800/40 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
           >
             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -556,7 +632,7 @@ export default function MusterMatrixPage() {
           </button>
           <button
             type="button"
-            onClick={() => openModal('drilldownModal', { status: 'LATE', label: 'Lates' })}
+            onClick={() => openKpiDrilldown('LATE', 'Lates')}
             className="px-3 py-1.5 rounded-xl bg-amber-50/80 hover:bg-amber-100 dark:bg-amber-950/30 dark:hover:bg-amber-900/40 border border-amber-200 dark:border-amber-800/40 text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
           >
             <span className="w-2 h-2 rounded-full bg-amber-500"></span>
@@ -567,7 +643,7 @@ export default function MusterMatrixPage() {
           </button>
           <button
             type="button"
-            onClick={() => openModal('drilldownModal', { status: 'ABSENT', label: 'Absents' })}
+            onClick={() => openKpiDrilldown('ABSENT', 'Absents')}
             className="px-3 py-1.5 rounded-xl bg-rose-50/80 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 border border-rose-200 dark:border-rose-800/40 text-xs font-semibold text-rose-800 dark:text-rose-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
           >
             <span className="w-2 h-2 rounded-full bg-rose-500"></span>
@@ -578,7 +654,7 @@ export default function MusterMatrixPage() {
           </button>
           <button
             type="button"
-            onClick={() => openModal('drilldownModal', { status: 'MISSING', label: 'Missing Punch' })}
+            onClick={() => openKpiDrilldown('MISSING', 'Missing Punch')}
             className="px-3 py-1.5 rounded-xl bg-indigo-50/80 hover:bg-indigo-100 dark:bg-indigo-950/30 dark:hover:bg-indigo-900/40 border border-indigo-200 dark:border-indigo-800/40 text-xs font-semibold text-indigo-800 dark:text-indigo-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
           >
             <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
@@ -589,7 +665,7 @@ export default function MusterMatrixPage() {
           </button>
           <button
             type="button"
-            onClick={() => openModal('drilldownModal', { status: 'EARLY', label: 'Early Goers' })}
+            onClick={() => openKpiDrilldown('EARLY', 'Early Goers')}
             className="px-3 py-1.5 rounded-xl bg-orange-50/80 hover:bg-orange-100 dark:bg-orange-950/30 dark:hover:bg-orange-900/40 border border-orange-200 dark:border-orange-800/40 text-xs font-semibold text-orange-800 dark:text-orange-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
           >
             <span className="w-2 h-2 rounded-full bg-orange-500"></span>
@@ -600,7 +676,7 @@ export default function MusterMatrixPage() {
           </button>
           <button
             type="button"
-            onClick={() => openModal('drilldownModal', { status: 'NEWLY', label: 'Newly Joined' })}
+            onClick={() => openKpiDrilldown('NEWLY', 'Newly Joined')}
             className="px-3 py-1.5 rounded-xl bg-cyan-50/80 hover:bg-cyan-100 dark:bg-cyan-950/30 dark:hover:bg-cyan-900/40 border border-cyan-200 dark:border-cyan-800/40 text-xs font-semibold text-cyan-800 dark:text-cyan-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
           >
             <span className="w-2 h-2 rounded-full bg-cyan-500"></span>
@@ -611,7 +687,7 @@ export default function MusterMatrixPage() {
           </button>
           <button
             type="button"
-            onClick={() => openModal('drilldownModal', { status: 'OT', label: 'Overtime' })}
+            onClick={() => openKpiDrilldown('OT', 'Overtime')}
             className="px-3 py-1.5 rounded-xl bg-sky-50/80 hover:bg-sky-100 dark:bg-sky-950/30 dark:hover:bg-sky-900/40 border border-sky-200 dark:border-sky-800/40 text-xs font-semibold text-sky-800 dark:text-sky-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
           >
             <span className="w-2 h-2 rounded-full bg-sky-500"></span>
@@ -622,7 +698,7 @@ export default function MusterMatrixPage() {
           </button>
           <button
             type="button"
-            onClick={() => openModal('drilldownModal', { status: 'TERMINATED', label: 'Left / Terminated' })}
+            onClick={() => openKpiDrilldown('TERMINATED', 'Left / Terminated')}
             className="px-3 py-1.5 rounded-xl bg-red-50/80 hover:bg-red-100 dark:bg-red-950/30 dark:hover:bg-red-900/40 border border-red-200 dark:border-red-800/40 text-xs font-semibold text-red-800 dark:text-red-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
           >
             <span className="w-2 h-2 rounded-full bg-red-600"></span>
@@ -670,6 +746,22 @@ export default function MusterMatrixPage() {
             <i className="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-[8px] pointer-events-none"></i>
           </div>
 
+          {/* Branch filter */}
+          <div className="relative">
+            <select
+              id="branch-filter"
+              value={selectedBranchFilter}
+              onChange={(e) => setSelectedBranchFilter(e.target.value)}
+              className="appearance-none bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-white/10 rounded-lg pl-3 pr-8 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none shadow-2xs transition"
+            >
+              <option value="ALL">All Branches</option>
+              {branchOptions.map(b => (
+                <option key={b} value={b}>{b}</option>
+              ))}
+            </select>
+            <i className="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-[8px] pointer-events-none"></i>
+          </div>
+
           {/* Show / Hide "P" Status Toggle Button */}
           <button
             id="toggle-hide-p-btn"
@@ -689,9 +781,20 @@ export default function MusterMatrixPage() {
           <button
             id="toggle-exceptions-only-btn"
             type="button"
-            onClick={() => setExceptionsOnly(prev => !prev)}
+            onClick={() => {
+              const next = !exceptionsOnly;
+              setExceptionsOnly(next);
+              if (next) {
+                if (stats.exceptionStaffCount === 0) {
+                  toast(`No attendance exceptions (Late, Absent, Early, Missing Punch, or Half Day) found for Day ${currentActiveDay}.`, 'info');
+                } else {
+                  toast(`Showing ${stats.exceptionStaffCount} employee(s) with exceptions on Day ${currentActiveDay}.`, 'info');
+                }
+              }
+            }}
+            style={exceptionsOnly ? { backgroundColor: '#FEF2F2', color: '#991B1B', borderColor: '#DC2626' } : undefined}
             className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 shadow-2xs transition cursor-pointer ${exceptionsOnly
-              ? 'border-red-300 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 ring-1 ring-red-400/40'
+              ? 'ring-1 ring-red-400/40'
               : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
               }`}
             title="Show only employees with attendance exceptions (Lates, Absents, Early, or Missing Punch)"
@@ -724,7 +827,14 @@ export default function MusterMatrixPage() {
             {pendingRequestsCount > 0 && (
               <span
                 id="badge-pending-requests-count"
-                className="px-1.5 py-0.2 rounded-full font-mono text-[9px] bg-red-600 text-white font-black"
+                style={{
+                  backgroundColor: '#991B1B',
+                  color: '#FFFFFF',
+                  fontSize: '10px',
+                  lineHeight: '1.2',
+                  minWidth: '18px'
+                }}
+                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-full font-mono font-black shadow-2xs"
               >
                 {pendingRequestsCount}
               </span>
@@ -792,7 +902,7 @@ export default function MusterMatrixPage() {
         <table
           style={{
             tableLayout: 'fixed',
-            width: `${40 + 60 + 185 + 160 + 80 + totalDays * 95 + 62 + 72 + 72 + 64 + 66 + 84}px`
+            width: `${40 + 60 + 185 + 160 + totalDays * 95 + 62 + 72 + 72 + 64 + 66 + 84}px`
           }}
           className="border-collapse text-left text-xs box-border"
         >
@@ -801,7 +911,6 @@ export default function MusterMatrixPage() {
             <col style={{ width: '60px' }} />
             <col style={{ width: '185px' }} />
             <col style={{ width: '160px' }} />
-            <col style={{ width: '80px' }} />
             {Array.from({ length: totalDays }, (_, i) => (
               <col key={i + 1} style={{ width: '95px' }} />
             ))}
@@ -824,20 +933,16 @@ export default function MusterMatrixPage() {
               <th style={{ width: '185px', left: '100px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-left border-r border-slate-200 dark:border-white/10 font-bold text-slate-800 dark:text-slate-100 box-border">
                 EMPLOYEE NAME
               </th>
-              <th style={{ width: '160px', left: '285px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-left border-r border-slate-200 dark:border-white/10 font-bold text-slate-700 dark:text-slate-200 box-border">
+              <th style={{ width: '160px', left: '285px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-left border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.08)] font-bold text-slate-700 dark:text-slate-200 box-border">
                 DESIGNATION
-              </th>
-              <th style={{ width: '80px', left: '445px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-1.5 py-2 text-center border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.08)] font-bold text-slate-700 dark:text-slate-200 box-border">
-                BRANCH
               </th>
 
               {/* Day Headers 1 to 31 */}
               {Array.from({ length: totalDays }, (_, i) => i + 1).map(day => {
                 const dow = daysOfWeek[(day - 1) % 7];
-                const isSun = sundays.includes(day);
                 const isToday = day === istToday.day && selectedMonthIdx === istToday.monthIdx && yearToUse === istToday.year;
                 const isFuture = isFutureDate(yearToUse, selectedMonthIdx, day);
-                const dayLabel = isSun ? 'S(U)' : (dow ? dow.charAt(0) : '');
+                const dayLabel = dow ? dow.charAt(0) : '';
 
                 return (
                   <th
@@ -904,7 +1009,7 @@ export default function MusterMatrixPage() {
           <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
             {totalFilteredEmployees === 0 ? (
               <tr>
-                <td colSpan={totalDays + 11} className="px-4 py-16 text-center text-slate-400">
+                <td colSpan={totalDays + 10} className="px-4 py-16 text-center text-slate-400">
                   <div className="flex flex-col items-center justify-center gap-2">
                     <i className="fa-solid fa-calendar-xmark text-2xl text-slate-300 dark:text-slate-600"></i>
                     <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No attendance records found</p>
@@ -935,6 +1040,7 @@ export default function MusterMatrixPage() {
                     isCellLockedForEdit={isCellLockedForEdit}
                     formatCellHoverTitle={formatCellHoverTitle}
                     onSelectCell={handleCellClick}
+                    onEditEmployee={(targetEmp) => openModal('staffOverrideEditModal', { employee: targetEmp })}
                   />
                 );
               })
@@ -949,7 +1055,7 @@ export default function MusterMatrixPage() {
                       className="bg-red-50/85 hover:bg-red-100/75 dark:bg-slate-800/90 dark:hover:bg-slate-700/90 cursor-pointer border-y border-red-200/80 dark:border-white/10 transition group"
                     >
                       <td
-                        colSpan={totalDays + 11}
+                        colSpan={totalDays + 10}
                         className="px-4 py-2.5 font-bold text-red-950 dark:text-slate-100 text-xs select-none"
                       >
                         <div className="sticky left-4 inline-flex items-center gap-3">
@@ -984,6 +1090,7 @@ export default function MusterMatrixPage() {
                           isCellLockedForEdit={isCellLockedForEdit}
                           formatCellHoverTitle={formatCellHoverTitle}
                           onSelectCell={handleCellClick}
+                          onEditEmployee={(targetEmp) => openModal('staffOverrideEditModal', { employee: targetEmp })}
                         />
                       );
                     })}
@@ -1211,14 +1318,14 @@ export default function MusterMatrixPage() {
 
                 <button
                   type="button"
-                  onClick={() => applyStatusCode('SWO')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'SWO' || editingCell.rawVal === 'WO'
+                  onClick={() => applyStatusCode('H')}
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'H'
                     ? 'yh-active-pill border-red-600'
                     : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
                     }`}
                 >
-                  <i className="fa-solid fa-bed text-[10px]"></i>
-                  <span>Sunday (SWO)</span>
+                  <i className="fa-solid fa-umbrella-beach text-[10px]"></i>
+                  <span>Holiday (H)</span>
                 </button>
               </div>
             </div>

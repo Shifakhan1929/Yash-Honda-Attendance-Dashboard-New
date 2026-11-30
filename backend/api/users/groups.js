@@ -15,6 +15,7 @@
 const { sendJson, parseRequestBody } = require('../_lib/http');
 const { query: pgQuery, transaction: pgTransaction, getDatabaseMode } = require('../_lib/db');
 const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES } = require('../_lib/auth');
+const { hashPassword } = require('../_lib/security');
 
 const ADMIN_ROLES = new Set(['admin', 'ceo', 'owner']);
 
@@ -243,6 +244,125 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  res.setHeader('Allow', 'GET, PUT');
+  if (req.method === 'POST') {
+    try {
+      const body = await parseRequestBody(req);
+      const orgKey = enforceOrgAccess(req, res, body.orgKey || req.query?.orgKey || 'yashhonda');
+      if (!orgKey) return;
+
+      const actorRole = String(req.user?.role_key || req.user?.role || '').toUpperCase();
+      if (!SOVEREIGN_ROLES.has(actorRole)) {
+        return sendJson(res, 403, { ok: false, error: 'Only Admin / Sovereign roles can create another Admin.' });
+      }
+
+      const name = String(body.name || '').trim();
+      if (!name || name.length < 2) {
+        return sendJson(res, 400, { ok: false, error: 'Admin name must be at least 2 characters.' });
+      }
+
+      const phone = String(body.phone || '').replace(/\D/g, '');
+      if (!/^\d{10}$/.test(phone)) {
+        return sendJson(res, 400, { ok: false, error: 'Please enter a valid 10-digit mobile number.' });
+      }
+
+      const password = String(body.password || '');
+      if (password.length < 6) {
+        return sendJson(res, 400, { ok: false, error: 'Password must be at least 6 characters.' });
+      }
+
+      const location = String(body.location || body.branch || 'All Branches').trim() || 'All Branches';
+      const dept = String(body.dept || body.department || 'Management').trim() || 'Management';
+      const desig = String(body.desig || body.designation || 'Administrator').trim() || 'Administrator';
+      const mustChangePassword = Boolean(body.mustChangePassword);
+
+      const passwordHash = await hashPassword(password);
+      const userKey = `ADMIN-${phone}-${Date.now().toString().slice(-4)}`;
+
+      return await pgTransaction(async (client) => {
+        const existing = await client.query(
+          `SELECT user_key, name, role, role_key FROM provisioned_users WHERE org_key = $1 AND phone = $2 LIMIT 1`,
+          [orgKey, phone]
+        );
+
+        if (existing.rows.length > 0) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: `A user with mobile ${phone} already exists (${existing.rows[0].name}).`
+          });
+        }
+
+        await client.query(
+          `INSERT INTO provisioned_users (
+             user_key, org_key, emp_key, name, phone, punch,
+             role, role_key, location, dept, desig, doj, salary,
+             password_value, must_change_password, updated_at
+           )
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, CURRENT_TIMESTAMP)`,
+          [
+            userKey,
+            orgKey,
+            null,
+            name,
+            phone,
+            null,
+            'Admin',
+            'Admin',
+            location,
+            dept,
+            desig,
+            new Date().toISOString().slice(0, 10),
+            0,
+            passwordHash,
+            mustChangePassword
+          ]
+        );
+
+        await client.query(
+          `INSERT INTO audit_logs (
+             org_key, actor_user_key, actor_role, action_type, target_entity, details_json
+           )
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            orgKey,
+            req.user.user_key || req.user.id || 'ADMIN',
+            req.user.role || 'Admin',
+            'ADMIN_USER_CREATED',
+            userKey,
+            JSON.stringify({
+              targetUserKey: userKey,
+              targetName: name,
+              phone,
+              role: 'Admin',
+              roleKey: 'Admin',
+              location,
+              dept,
+              desig,
+              createdAt: new Date().toISOString()
+            })
+          ]
+        );
+
+        return sendJson(res, 201, {
+          ok: true,
+          message: `Created Admin account for ${name}.`,
+          user: {
+            userKey,
+            name,
+            phone,
+            role: 'Admin',
+            roleKey: 'Admin',
+            group: 'admin',
+            location,
+            dept,
+            desig
+          }
+        });
+      });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: 'Failed to create admin user: ' + err.message });
+    }
+  }
+
+  res.setHeader('Allow', 'GET, POST, PUT');
   return sendJson(res, 405, { ok: false, error: 'Method not allowed.' });
 };

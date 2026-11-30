@@ -37,6 +37,21 @@ const {
 
 const ALLOWED_DEVICE_TYPES = new Set(['essl', 'biomax', 'generic_adms', 'simulator']);
 const ALLOWED_STATUSES = new Set(['active', 'inactive', 'maintenance', 'offline']);
+const DEVICE_LIST_CACHE_TTL_MS = 10000;
+const deviceListCache = new Map();
+
+function invalidateDeviceCache(orgKey) {
+  if (!orgKey) {
+    deviceListCache.clear();
+    return;
+  }
+  const prefix = `${String(orgKey).toLowerCase()}|`;
+  for (const key of deviceListCache.keys()) {
+    if (key.startsWith(prefix)) {
+      deviceListCache.delete(key);
+    }
+  }
+}
 
 /**
  * Sanitize biometric device database row for client response.
@@ -102,20 +117,26 @@ async function handleListDevices(req, res, authUser) {
   const typeFilter = req.query && req.query.deviceType ? String(req.query.deviceType).trim().toLowerCase() : null;
   const locationFilter = req.query && req.query.location ? String(req.query.location).trim() : null;
 
+  const cacheKey = `${String(orgKey).toLowerCase()}|${statusFilter || ''}|${typeFilter || ''}|${(locationFilter || '').toLowerCase()}`;
+  const cached = deviceListCache.get(cacheKey);
+  if (cached && (Date.now() - cached.ts) < DEVICE_LIST_CACHE_TTL_MS) {
+    return sendJson(res, 200, cached.payload);
+  }
+
   let sql = 'SELECT * FROM biometric_devices WHERE org_key = $1';
   const params = [orgKey];
   let idx = 2;
 
   if (statusFilter) {
-    sql += ` AND LOWER(status) = $${idx++}`;
+    sql += ` AND LOWER(status) = ${idx++}`;
     params.push(statusFilter);
   }
   if (typeFilter) {
-    sql += ` AND LOWER(device_type) = $${idx++}`;
+    sql += ` AND LOWER(device_type) = ${idx++}`;
     params.push(typeFilter);
   }
   if (locationFilter) {
-    sql += ` AND LOWER(location_name) = $${idx++}`;
+    sql += ` AND LOWER(location_name) = ${idx++}`;
     params.push(locationFilter.toLowerCase());
   }
 
@@ -123,13 +144,19 @@ async function handleListDevices(req, res, authUser) {
 
   const result = await pgQuery(sql, params);
   const devices = (result.rows || []).map(sanitizeDevice);
-
-  return sendJson(res, 200, {
+  const payload = {
     ok: true,
     orgKey,
     count: devices.length,
     devices
-  });
+  };
+
+  if (deviceListCache.size > 100) {
+    deviceListCache.clear();
+  }
+  deviceListCache.set(cacheKey, { ts: Date.now(), payload });
+
+  return sendJson(res, 200, payload);
 }
 
 /**
@@ -700,19 +727,28 @@ async function handler(req, res) {
   if (req.method === 'POST') {
     const authUser = await authenticateToken(req, res);
     if (!authUser) return;
-    return handleRegisterDevice(req, res, authUser);
+    const out = await handleRegisterDevice(req, res, authUser);
+    invalidateDeviceCache(authUser.orgKey);
+    if (req.query && req.query.orgKey) invalidateDeviceCache(req.query.orgKey);
+    return out;
   }
 
   if (req.method === 'PUT') {
     const authUser = await authenticateToken(req, res);
     if (!authUser) return;
-    return handleUpdateDevice(req, res, authUser);
+    const out = await handleUpdateDevice(req, res, authUser);
+    invalidateDeviceCache(authUser.orgKey);
+    if (req.query && req.query.orgKey) invalidateDeviceCache(req.query.orgKey);
+    return out;
   }
 
   if (req.method === 'DELETE') {
     const authUser = await authenticateToken(req, res);
     if (!authUser) return;
-    return handleDeleteDevice(req, res, authUser);
+    const out = await handleDeleteDevice(req, res, authUser);
+    invalidateDeviceCache(authUser.orgKey);
+    if (req.query && req.query.orgKey) invalidateDeviceCache(req.query.orgKey);
+    return out;
   }
 
   res.setHeader('Allow', 'GET, POST, PUT, DELETE');

@@ -497,7 +497,7 @@ export function OrgStoreProvider({ children }) {
     }
   }, [isEmployee, portalSearchQuery, persistPortalNav]);
 
-  const openEmployeeFromPortal = useCallback((emp, searchQ = '') => {
+  const openEmployeeFromPortal = useCallback((emp, searchQ = '', initialScreen = 'today', source = 'employee-portal') => {
     if (isEmployee || !emp) return;
     const preview = {
       empKey: emp.empKey || (emp.punc ? `punc_${emp.punc}` : emp.id),
@@ -507,7 +507,7 @@ export function OrgStoreProvider({ children }) {
       loc: emp.loc || '',
       desig: emp.desig || ''
     };
-    const origin = { source: 'employee-portal', selectedEmpKey: preview.empKey };
+    const origin = { source, selectedEmpKey: preview.empKey, initialScreen };
     setPortalPreviewEmp(preview);
     setPortalNavOrigin(origin);
     setPortalSearchQuery(searchQ);
@@ -522,10 +522,11 @@ export function OrgStoreProvider({ children }) {
 
   const returnToEmployeePortal = useCallback(() => {
     if (isEmployee) return;
+    const returnTab = portalNavOrigin?.source === 'leave-management' ? 'leaves' : 'portal';
     setPortalPreviewEmp(null);
     setPortalNavOrigin(null);
     setCurrentSuiteView('admin-panel');
-    setCurrentAdminTab('portal');
+    setCurrentAdminTab(returnTab);
     setAdminHubOpen(false);
     persistPortalNav({
       suiteView: 'admin-panel',
@@ -533,7 +534,7 @@ export function OrgStoreProvider({ children }) {
       origin: null,
       searchQuery: portalSearchQuery
     });
-  }, [isEmployee, portalSearchQuery, persistPortalNav]);
+  }, [isEmployee, portalNavOrigin?.source, portalSearchQuery, persistPortalNav]);
 
   // Enforce Employee portal lock
   useEffect(() => {

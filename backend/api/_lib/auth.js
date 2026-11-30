@@ -100,15 +100,113 @@ function normalizeRoleName(role) {
 }
 
 /**
+ * Convert static RBAC_PERMISSIONS into a plain JSON object for API & DB merge.
+ */
+function getDefaultRbacObject() {
+  const obj = {};
+  for (const [roleName, perms] of Object.entries(RBAC_PERMISSIONS)) {
+    if (perms && perms.all === true) {
+      obj[roleName] = { all: true };
+    } else if (perms instanceof Set) {
+      const roleObj = {};
+      for (const k of perms) roleObj[k] = true;
+      obj[roleName] = roleObj;
+    }
+  }
+  return obj;
+}
+
+const orgRbacCache = new Map(); // orgKey -> { matrix, managerScopes, loadedAt }
+const RBAC_CACHE_TTL_MS = 15000;
+
+function invalidateOrgRbacCache(orgKey) {
+  if (!orgKey) {
+    orgRbacCache.clear();
+    return;
+  }
+  orgRbacCache.delete(String(orgKey).toLowerCase().trim());
+}
+
+/**
+ * Load org-scoped RBAC matrix & manager scopes from PostgreSQL organizations.company_profile.
+ * Always keeps Admin = { all: true } and Employee locked to default ESS-only permissions.
+ */
+async function loadOrgRbacConfig(orgKey) {
+  const cleanOrg = String(orgKey || 'yashhonda').toLowerCase().trim();
+  const cached = orgRbacCache.get(cleanOrg);
+  if (cached && Date.now() - cached.loadedAt < RBAC_CACHE_TTL_MS) {
+    return cached;
+  }
+
+  const defaults = getDefaultRbacObject();
+  let storedMatrix = null;
+  let storedScopes = null;
+
+  if (getDatabaseMode() === 'postgres') {
+    try {
+      const row = await queryOne(
+        'SELECT company_profile FROM organizations WHERE org_key = $1 LIMIT 1',
+        [cleanOrg]
+      );
+      if (row && row.company_profile && typeof row.company_profile === 'object') {
+        if (row.company_profile.rbac_matrix && typeof row.company_profile.rbac_matrix === 'object') {
+          storedMatrix = row.company_profile.rbac_matrix;
+        }
+        if (row.company_profile.manager_scopes && typeof row.company_profile.manager_scopes === 'object') {
+          storedScopes = row.company_profile.manager_scopes;
+        }
+      }
+    } catch {
+      // Fall back to defaults gracefully
+    }
+  }
+
+  const mergedMatrix = { ...defaults };
+  if (storedMatrix) {
+    for (const [roleKey, rolePerms] of Object.entries(storedMatrix)) {
+      if (roleKey === 'Admin' || roleKey === 'Owner' || roleKey === 'Employee') continue;
+      if (rolePerms && typeof rolePerms === 'object') {
+        mergedMatrix[roleKey] = { ...(defaults[roleKey] || {}), ...rolePerms };
+      }
+    }
+  }
+  // Enforce Admin immutable and Employee locked to defaults
+  mergedMatrix.Admin = { all: true };
+  mergedMatrix.Employee = { ...(defaults.Employee || {}) };
+
+  const entry = {
+    matrix: mergedMatrix,
+    managerScopes: storedScopes || {},
+    loadedAt: Date.now()
+  };
+  orgRbacCache.set(cleanOrg, entry);
+  return entry;
+}
+
+/**
  * Check if a role possesses a specific permission.
+ * Uses org-scoped PostgreSQL RBAC matrix when provided.
  *
  * @param {string} role
  * @param {string} permissionKey
+ * @param {Object|null} [orgRbacMatrix=null]
  * @returns {boolean}
  */
-function hasPermission(role, permissionKey) {
+function hasPermission(role, permissionKey, orgRbacMatrix = null) {
   if (!role) return false;
   const canonical = normalizeRoleName(role);
+  if (canonical === 'Admin') return true;
+  if (canonical === 'Employee') {
+    const empGrp = RBAC_PERMISSIONS.Employee;
+    return empGrp ? empGrp.has(permissionKey) : false;
+  }
+
+  if (orgRbacMatrix && orgRbacMatrix[canonical] && typeof orgRbacMatrix[canonical] === 'object') {
+    const customGrp = orgRbacMatrix[canonical];
+    if (customGrp.all === true) return true;
+    return Boolean(customGrp[permissionKey]);
+  }
+
   const grp = RBAC_PERMISSIONS[canonical];
   if (!grp) return false;
   if (grp.all === true) return true;
@@ -280,6 +378,11 @@ async function authenticateToken(req, res, options = {}) {
   }
 
   req.user = authoritativeUser;
+  try {
+    req.orgRbac = await loadOrgRbacConfig(authoritativeUser.orgKey);
+  } catch {
+    req.orgRbac = null;
+  }
   return authoritativeUser;
 }
 
@@ -299,7 +402,8 @@ function checkPermission(req, res, permissionKey) {
   }
 
   const role = req.user.role;
-  if (!hasPermission(role, permissionKey)) {
+  const orgMatrix = req.orgRbac ? req.orgRbac.matrix : null;
+  if (!hasPermission(role, permissionKey, orgMatrix)) {
     sendJson(res, 403, {
       ok: false,
       error: `Forbidden: Insufficient permissions for action (${permissionKey}).`
@@ -451,6 +555,9 @@ module.exports = {
   enforceOrgAccess,
   authenticateCron,
   hasPermission,
+  getDefaultRbacObject,
+  loadOrgRbacConfig,
+  invalidateOrgRbacCache,
   normalizeRoleName,
   extractBearerToken,
   RBAC_PERMISSIONS,

@@ -507,15 +507,43 @@ export default function ExecutiveMusterPage() {
       .sort((a, b) => b.n - a.n || String(a.e.name || '').localeCompare(String(b.e.name || '')));
   };
 
+  // Memoized Top Movers matrix (computed only when Top Movers card is expanded)
+  const topMoversRows = useMemo(() => {
+    if (!isTopMoversExpanded) return [];
+    return TOP_METRICS.map((m) => {
+      const totalRanked = topListFor(allRosterEmployees, m.key);
+      const totalHitsAll = totalRanked.reduce((s, x) => s + x.n, 0);
+      const byFacility = facilities.map((f) => {
+        const ranked = topListFor(f.employees, m.key);
+        const totalHits = ranked.reduce((s, x) => s + x.n, 0);
+        return {
+          code: f.code,
+          name: f.name,
+          employees: f.employees,
+          ranked,
+          count: ranked.length,
+          totalHits
+        };
+      });
+      return {
+        metric: m,
+        totalRanked,
+        totalHitsAll,
+        byFacility
+      };
+    });
+  }, [isTopMoversExpanded, metricsIndex, facilities, allRosterEmployees]);
+
   // Open ranked drilldown modal on clicking any metric number
-  const openTopMoversDrill = (scopeEmps, locName, metric) => {
-    const ranked = topListFor(scopeEmps, metric.key);
+  const openTopMoversDrill = (scopeEmps, locName, metric, precomputedRanked = null) => {
+    const ranked = precomputedRanked || topListFor(scopeEmps, metric.key);
     const emps = ranked.map(x => ({
       ...x.e,
       _incidentCount: x.n
     }));
     const totalHits = ranked.reduce((s, x) => s + x.n, 0);
     const orgLabel = currentOrgKey === 'yashhonda' ? 'Yash Honda' : (currentOrgKey || 'Organization');
+    const activeDayNum = Math.min(Math.max(1, Number(currentActiveDay || 1)), totalDays || 31);
     openModal('drilldownModal', {
       title: `${metric.label} · ${locName}`,
       subtitle: `${ranked.length} Unique Staff · ${totalHits} Total ${metric.reason} MTD (Ranked by occurrences)`,
@@ -525,6 +553,7 @@ export default function ExecutiveMusterPage() {
       categoryKey: metric.key,
       categoryLabel: metric.label,
       dateLabel: `${curMonth.name} ${yearToUse}`,
+      dayNum: activeDayNum,
       isMtd: true
     });
   };
@@ -657,7 +686,7 @@ export default function ExecutiveMusterPage() {
           {/* Table Body */}
           <tbody className="divide-y divide-slate-100 dark:divide-white/5">
             {/* ROW 1: TOTAL EMPLOYEES */}
-            <tr className="h-7 bg-slate-50/60 dark:bg-white/[0.03]">
+            <tr className="h-6 bg-slate-50/60 dark:bg-white/[0.03]">
               <td className="w-56 sticky left-0 z-10 bg-slate-50 dark:bg-[#111725] text-left px-3 font-sans text-slate-900 dark:text-slate-100 border-r border-slate-200 dark:border-white/10 text-[11.5px] whitespace-nowrap">
                 <div className="flex items-center justify-between gap-2 w-full">
                   <div className="flex items-center gap-2 min-w-0">
@@ -721,7 +750,7 @@ export default function ExecutiveMusterPage() {
               const mtdPct = ((mtdDistinct / (totHead || 1)) * 100).toFixed(1) + '%';
 
               return (
-                <tr key={m.key} className="h-7 hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition">
+                <tr key={m.key} className="h-6 hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition">
                   <td className="w-56 sticky left-0 z-10 bg-white dark:bg-slate-900 text-left px-3 font-sans font-semibold text-slate-900 dark:text-slate-100 border-r border-slate-200 dark:border-white/10 text-[11.5px] whitespace-nowrap">
                     <div className="flex items-center justify-between gap-2 w-full">
                       <div className="flex items-center gap-2 min-w-0">
@@ -908,7 +937,7 @@ export default function ExecutiveMusterPage() {
               <span>P / blank = Present</span>
               <span>LT = Late (mins)</span>
               <span>EG = Early Goer (mins)</span>
-              <span>WO = Weekly Off</span>
+              <span>H = Holiday</span>
               <span>H = Holiday</span>
               <span>A = Absent</span>
               <span>MP = Missing Punch</span>
@@ -1254,7 +1283,7 @@ export default function ExecutiveMusterPage() {
 
                       {/* Total Enterprise Summary Row */}
                       <tr className="bg-slate-50/80 dark:bg-black/20 font-bold border-t-2 border-slate-200 dark:border-white/10">
-                        <td className="py-2.5 px-2 text-[11px] text-slate-900 dark:text-white whitespace-nowrap flex items-center gap-1.5">
+                        <td className="py-1.5 px-2 text-[11px] text-slate-900 dark:text-white whitespace-nowrap flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full bg-indigo-600"></span>
                           <span>All Facilities ({facilities.length} Locations)</span>
                         </td>
@@ -1377,71 +1406,60 @@ export default function ExecutiveMusterPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                  {TOP_METRICS.map((m) => {
-                    const totalRanked = topListFor(allRosterEmployees, m.key);
-                    const totalHitsAll = totalRanked.reduce((s, x) => s + x.n, 0);
-
-                    return (
-                      <tr
-                        key={m.key}
-                        className="border-t border-slate-100 dark:border-white/5 hover:bg-slate-50/50 dark:hover:bg-white/[0.02] transition"
-                      >
-                        <td className="py-1 pr-3 whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1.5">
-                            <span className={`w-1.5 h-1.5 rounded-full ${m.dotColor} shrink-0`}></span>
-                            <span className="font-semibold text-slate-700 dark:text-slate-200 text-[10px] leading-tight">
-                              {m.label}
-                            </span>
+                  {topMoversRows.map(({ metric: m, totalRanked, totalHitsAll, byFacility }) => (
+                    <tr
+                      key={m.key}
+                      className="border-t border-slate-100 dark:border-white/5 hover:bg-slate-50/50 dark:hover:bg-white/[0.02] transition"
+                    >
+                      <td className="py-1 pr-3 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className={`w-1.5 h-1.5 rounded-full ${m.dotColor} shrink-0`}></span>
+                          <span className="font-semibold text-slate-700 dark:text-slate-200 text-[10px] leading-tight">
+                            {m.label}
                           </span>
-                        </td>
+                        </span>
+                      </td>
 
-                        {facilities.map((f) => {
-                          const ranked = topListFor(f.employees, m.key);
-                          const totalHits = ranked.reduce((s, x) => s + x.n, 0);
-                          const count = ranked.length;
-
-                          return (
-                            <td key={f.code} className="px-2 py-1 text-center">
-                              {count === 0 ? (
-                                <span
-                                  className="text-slate-300 dark:text-slate-600 font-mono text-[10px] inline-block text-center w-full"
-                                  title={`${f.name}: 0 unique staff, 0 total ${m.reason}`}
-                                >
-                                  0 (0)
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => openTopMoversDrill(f.employees, f.name, m)}
-                                  className={`min-w-[34px] px-2 py-0.5 rounded font-mono font-bold text-[10px] leading-tight cursor-pointer transition active:scale-95 inline-flex items-center justify-center ${m.badgeStyle}`}
-                                  title={`${f.name}: ${count} unique staff with ${m.reason} (${totalHits} total ${m.reason}) · Click to view ranked staff breakdown`}
-                                >
-                                  <span>{count} ({totalHits})</span>
-                                </button>
-                              )}
-                            </td>
-                          );
-                        })}
-
-                        <td className="px-2 py-1 text-center">
-                          {totalRanked.length === 0 ? (
-                            <span className="text-slate-300 dark:text-slate-600 font-mono text-[10px] inline-block text-center w-full">
+                      {byFacility.map((facCell) => (
+                        <td key={facCell.code} className="px-2 py-1 text-center">
+                          {facCell.count === 0 ? (
+                            <span
+                              className="text-slate-300 dark:text-slate-600 font-mono text-[10px] inline-block text-center w-full"
+                              title={`${facCell.name}: 0 unique staff, 0 total ${m.reason}`}
+                            >
                               0 (0)
                             </span>
                           ) : (
                             <button
                               type="button"
-                              onClick={() => openTopMoversDrill(allRosterEmployees, 'All Facilities', m)}
+                              onClick={() => openTopMoversDrill(facCell.employees, facCell.name, m, facCell.ranked)}
                               className={`min-w-[34px] px-2 py-0.5 rounded font-mono font-bold text-[10px] leading-tight cursor-pointer transition active:scale-95 inline-flex items-center justify-center ${m.badgeStyle}`}
-                              title={`All Facilities: ${totalRanked.length} unique staff with ${m.reason} (${totalHitsAll} total ${m.reason}) · Click to view ranked staff breakdown`}
+                              title={`${facCell.name}: ${facCell.count} unique staff with ${m.reason} (${facCell.totalHits} total ${m.reason}) · Click to view ranked staff breakdown`}
                             >
-                              <span>{totalRanked.length} ({totalHitsAll})</span>
+                              <span>{facCell.count} ({facCell.totalHits})</span>
                             </button>
                           )}
                         </td>
-                      </tr>
-                    );
-                  })}
+                      ))}
+
+                      <td className="px-2 py-1 text-center">
+                        {totalRanked.length === 0 ? (
+                          <span className="text-slate-300 dark:text-slate-600 font-mono text-[10px] inline-block text-center w-full">
+                            0 (0)
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openTopMoversDrill(allRosterEmployees, 'All Facilities', m, totalRanked)}
+                            className={`min-w-[34px] px-2 py-0.5 rounded font-mono font-bold text-[10px] leading-tight cursor-pointer transition active:scale-95 inline-flex items-center justify-center ${m.badgeStyle}`}
+                            title={`All Facilities: ${totalRanked.length} unique staff with ${m.reason} (${totalHitsAll} total ${m.reason}) · Click to view ranked staff breakdown`}
+                          >
+                            <span>{totalRanked.length} ({totalHitsAll})</span>
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

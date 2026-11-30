@@ -5,7 +5,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
-import { fetchUserGroups, updateUserGroup } from '../../api/apiClient';
+import { fetchUserGroups, updateUserGroup, createAdminUser } from '../../api/apiClient';
 
 const GROUP_META = {
   admin: { label: 'Admin Group', badge: 'bg-red-600 text-white', icon: 'fa-solid fa-shield-halved' },
@@ -35,6 +35,19 @@ export default function UserGroupTab() {
   // Confirmation modal state: { user, targetGroup } | null
   const [confirmState, setConfirmState] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Create Admin modal state
+  const [showCreateAdmin, setShowCreateAdmin] = useState(false);
+  const [creatingAdmin, setCreatingAdmin] = useState(false);
+  const [adminFormError, setAdminFormError] = useState('');
+  const [adminForm, setAdminForm] = useState({
+    name: '',
+    phone: '',
+    password: '',
+    location: 'All Branches',
+    desig: 'Administrator',
+    dept: 'Management'
+  });
 
   const loadGroups = useCallback(async () => {
     setLoading(true);
@@ -101,6 +114,62 @@ export default function UserGroupTab() {
       toast(err?.message || 'Error updating user group.', 'error');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleCreateAdmin = async (e) => {
+    e.preventDefault();
+    setAdminFormError('');
+
+    const cleanName = String(adminForm.name || '').trim();
+    const cleanPhone = String(adminForm.phone || '').replace(/\D/g, '');
+    const cleanPassword = String(adminForm.password || '');
+
+    if (cleanName.length < 2) {
+      setAdminFormError('Please enter the Admin name (at least 2 characters).');
+      return;
+    }
+    if (!/^\d{10}$/.test(cleanPhone)) {
+      setAdminFormError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    if (cleanPassword.length < 6) {
+      setAdminFormError('Password must be at least 6 characters.');
+      return;
+    }
+
+    setCreatingAdmin(true);
+    try {
+      const res = await createAdminUser({
+        orgKey: currentOrgKey,
+        name: cleanName,
+        phone: cleanPhone,
+        password: cleanPassword,
+        location: String(adminForm.location || 'All Branches').trim() || 'All Branches',
+        desig: String(adminForm.desig || 'Administrator').trim() || 'Administrator',
+        dept: String(adminForm.dept || 'Management').trim() || 'Management'
+      });
+
+      if (res && res.ok) {
+        toast(res.message || `Created Admin account for ${cleanName}.`, 'success');
+        setShowCreateAdmin(false);
+        setAdminForm({
+          name: '',
+          phone: '',
+          password: '',
+          location: 'All Branches',
+          desig: 'Administrator',
+          dept: 'Management'
+        });
+        setActiveGroup('admin');
+        await Promise.all([loadGroups(), reloadFromCloud()]);
+      } else {
+        setAdminFormError(res?.error || 'Failed to create Admin user.');
+      }
+    } catch (err) {
+      setAdminFormError(err?.message || 'Error creating Admin user.');
+    } finally {
+      setCreatingAdmin(false);
     }
   };
 
@@ -195,6 +264,24 @@ export default function UserGroupTab() {
           >
             <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i>
             <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setAdminFormError('');
+              setShowCreateAdmin(true);
+            }}
+            style={{
+              background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+              color: '#FFFFFF',
+              boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+            }}
+            className="px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-1.5 hover:opacity-95"
+            title="Create another Admin with full privileges"
+          >
+            <i className="fa-solid fa-user-plus"></i>
+            <span>+ Create Admin</span>
           </button>
         </div>
       </div>
@@ -387,6 +474,158 @@ export default function UserGroupTab() {
                 {submitting ? 'Updating...' : 'Confirm Change'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Admin Modal */}
+      {showCreateAdmin && (
+        <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
+                  <i className="fa-solid fa-user-shield text-sm"></i>
+                </div>
+                <div>
+                  <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Create New Admin
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    The new Admin will have full Administrator privileges (same power as your account).
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={creatingAdmin}
+                onClick={() => setShowCreateAdmin(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-sm cursor-pointer"
+                aria-label="Close"
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            {adminFormError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                {adminFormError}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateAdmin} className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                  Full Name <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={adminForm.name}
+                  onChange={e => setAdminForm(f => ({ ...f, name: e.target.value }))}
+                  placeholder="Enter admin full name"
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    Mobile Number (10 digits) <span className="text-red-600">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    maxLength={10}
+                    value={adminForm.phone}
+                    onChange={e => setAdminForm(f => ({ ...f, phone: e.target.value.replace(/\D/g, '').slice(0, 10) }))}
+                    placeholder="10-digit mobile"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    Password (min 6 chars) <span className="text-red-600">*</span>
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={adminForm.password}
+                    onChange={e => setAdminForm(f => ({ ...f, password: e.target.value }))}
+                    placeholder="Min 6 characters"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    Branch
+                  </label>
+                  <input
+                    type="text"
+                    value={adminForm.location}
+                    onChange={e => setAdminForm(f => ({ ...f, location: e.target.value }))}
+                    placeholder="All Branches"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    Designation
+                  </label>
+                  <input
+                    type="text"
+                    value={adminForm.desig}
+                    onChange={e => setAdminForm(f => ({ ...f, desig: e.target.value }))}
+                    placeholder="Administrator"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    Department
+                  </label>
+                  <input
+                    type="text"
+                    value={adminForm.dept}
+                    onChange={e => setAdminForm(f => ({ ...f, dept: e.target.value }))}
+                    placeholder="Management"
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={creatingAdmin}
+                  onClick={() => setShowCreateAdmin(false)}
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    color: '#475569',
+                    border: '1px solid #CBD5E1'
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingAdmin}
+                  style={{
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:opacity-50 hover:opacity-95"
+                >
+                  {creatingAdmin ? 'Creating...' : 'Create Admin'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -442,18 +442,6 @@ export default function StaffOverrideEditModal() {
                 </div>
 
                 <div>
-                  <label className={labelCls}>Monthly Benchmark Salary (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={form.salary}
-                    onChange={(e) => setForm({ ...form, salary: Number(e.target.value) })}
-                    style={inputStyle}
-                    className={`${inputCls} font-mono`}
-                  />
-                </div>
-
-                <div>
                   <label className={labelCls}>System Access Role</label>
                   <select
                     value={form.role}

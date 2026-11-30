@@ -320,7 +320,10 @@ export default function ApprovalQueueModal() {
                               <span className="text-[9.5px] uppercase font-bold text-red-600 block mb-0.5">
                                 Proposed
                               </span>
-                              <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold bg-red-600 text-white shadow-2xs">
+                              <span
+                                style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+                                className="px-2.5 py-0.5 rounded-lg text-xs font-mono font-bold shadow-2xs"
+                              >
                                 {proposedCode}
                               </span>
                             </div>
@@ -359,7 +362,7 @@ export default function ApprovalQueueModal() {
                               type="button"
                               disabled={actioningId === req.id}
                               onClick={() => handleApprove(req)}
-                              className="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700 shadow-xs transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              className="yh-btn-primary px-4 py-1.5 rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
                               <i className={`fa-solid ${actioningId === req.id ? 'fa-spinner fa-spin' : 'fa-check'} text-[11px]`}></i>
                               <span>{actioningId === req.id ? 'Saving...' : 'Approve'}</span>
@@ -438,7 +441,7 @@ export default function ApprovalQueueModal() {
           <button
             type="button"
             onClick={closeModal}
-            className="px-5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs transition cursor-pointer shadow-xs active:scale-95"
+            className="yh-btn-primary px-5 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer shadow-xs active:scale-95"
           >
             Done
           </button>

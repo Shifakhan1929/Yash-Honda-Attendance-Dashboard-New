@@ -4,9 +4,28 @@ import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 
 export default function LeaveManagementTab() {
-  const { leaves, leavesLoading, reloadLeaves, reviewLeave, currentOrgKey } = useOrgStore();
+  const { leaves, leavesLoading, reloadLeaves, reviewLeave, currentOrgKey, allRosterEmployees, openEmployeeFromPortal } = useOrgStore();
   const { currentUser } = useAuth();
   const { toast } = useModal();
+
+  const handleOpenMonthlyReport = (lv) => {
+    if (!openEmployeeFromPortal) return;
+    const punch = String(lv.punch_code || lv.punch_id || '').trim();
+    const key = String(lv.emp_key || '').trim();
+    const matched = (allRosterEmployees || []).find(e =>
+      (punch && String(e.punc) === punch) ||
+      (key && (String(e.empKey) === key || String(e.id) === key)) ||
+      (lv.employee_name && e.name && e.name.toLowerCase() === lv.employee_name.toLowerCase())
+    );
+    const targetEmp = matched || {
+      empKey: key || (punch ? `punc_${punch}` : ''),
+      punc: punch,
+      name: lv.employee_name || lv.emp_name || 'Staff Member',
+      dept: lv.department || lv.dept || '',
+      loc: lv.location || ''
+    };
+    openEmployeeFromPortal(targetEmp, '', 'report', 'leave-management');
+  };
 
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'
   const [searchQuery, setSearchQuery] = useState('');
@@ -237,7 +256,14 @@ export default function LeaveManagementTab() {
                         {/* Employee Details */}
                         <td className="py-3 px-4">
                           <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                            <span>{lv.employee_name || lv.emp_name || 'Staff Member'}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenMonthlyReport(lv)}
+                              className="text-left font-bold text-slate-900 dark:text-white hover:text-red-600 hover:underline cursor-pointer transition"
+                              title="Open Monthly Attendance Report"
+                            >
+                              {lv.employee_name || lv.emp_name || 'Staff Member'}
+                            </button>
                             <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 dark:bg-white/10 text-slate-500 font-normal">
                               #{lv.punch_code || lv.punch_id || lv.emp_key}
                             </span>

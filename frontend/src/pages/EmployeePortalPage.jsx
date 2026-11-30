@@ -1,6 +1,6 @@
 // Employee Self-Service (ESS) PWA Portal matching dashboard-v1.html lines 3195-3385 & 1069720-1070500
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useOrgStore } from '../context/OrgStoreContext';
 import { useAuth } from '../context/AuthContext';
 import { useRules } from '../context/RulesContext';
@@ -20,13 +20,30 @@ export default function EmployeePortalPage() {
     leavesLoading,
     reloadLeaves,
     applyLeave,
-    portalPreviewEmp
+    portalPreviewEmp,
+    portalNavOrigin,
+    returnToEmployeePortal
   } = useOrgStore();
   const { currentUser, isEmployee, logout } = useAuth();
   const { rules } = useRules();
   const { openModal } = useModal();
 
-  const [activeEssScreen, setActiveEssScreen] = useState('today'); // 'today' | 'report'
+  const canReturnToPortal = !isEmployee && (
+    portalNavOrigin?.source === 'employee-portal' ||
+    portalNavOrigin?.source === 'leave-management'
+  );
+
+  const [activeEssScreen, setActiveEssScreen] = useState(
+    () => (portalNavOrigin?.initialScreen === 'report' ? 'report' : 'today')
+  ); // 'today' | 'report'
+
+  useEffect(() => {
+    if (portalNavOrigin?.initialScreen === 'report') {
+      setActiveEssScreen('report');
+    } else if (portalNavOrigin?.initialScreen === 'today') {
+      setActiveEssScreen('today');
+    }
+  }, [portalNavOrigin]);
   const [essDisplayMode, setEssDisplayMode] = useState('table'); // 'table' | 'leaves'
 
   // Leave Management State
@@ -380,9 +397,21 @@ export default function EmployeePortalPage() {
       {/* SCREEN 1: MINIMALIST DYNAMIC TODAY STATUS SCREEN (FULL VIEWPORT EDGE-TO-EDGE) */}
       {activeEssScreen === 'today' && (
         <div id="ess-view-today" className="flex-1 min-h-full w-full flex flex-col justify-between p-6 md:p-8 lg:p-10 relative z-10">
-          {/* Top Bar: Big Profile on Left, Date Pill & Highlighted Logout on Right */}
+          {/* Top Bar: Back Button (Admin Preview) + Big Profile on Left, Date Pill & Highlighted Logout on Right */}
           <div className="flex items-center justify-between gap-4 flex-wrap">
-            <div className="flex items-center gap-4 min-w-0">
+            <div className="flex items-center gap-3 md:gap-4 min-w-0">
+              {canReturnToPortal && (
+                <button
+                  type="button"
+                  onClick={returnToEmployeePortal}
+                  id="ess-btn-back-to-portal"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/20 hover:bg-white/30 active:scale-95 backdrop-blur-md border border-white/35 text-white text-xs font-extrabold tracking-wide shadow-md transition-all cursor-pointer shrink-0"
+                  title="Back to Employee Portal list"
+                >
+                  <i className="fa-solid fa-arrow-left text-xs"></i>
+                  <span>Back</span>
+                </button>
+              )}
               <div
                 id="ess-hdr-avatar"
                 className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-white/15 backdrop-blur-md border border-white/35 text-white font-extrabold text-base md:text-lg flex items-center justify-center shadow-lg shrink-0"
@@ -621,6 +650,22 @@ export default function EmployeePortalPage() {
             </div>
 
             <div className="flex items-center gap-2.5 flex-wrap">
+              {canReturnToPortal && (
+                <button
+                  type="button"
+                  onClick={returnToEmployeePortal}
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    color: '#B91C1C',
+                    border: '1px solid #FECACA'
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold hover:bg-red-50 transition cursor-pointer shadow-2xs"
+                  title="Back to Employee Portal list"
+                >
+                  <i className="fa-solid fa-arrow-left text-xs"></i>
+                  <span>Back to Portal</span>
+                </button>
+              )}
               {/* Month Dropdown Selector */}
               <div className="relative">
                 <select
@@ -758,7 +803,7 @@ export default function EmployeePortalPage() {
                         badgeCls = 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300';
                       } else if (/^P\b|PRESENT/i.test(uCode)) {
                         badgeCls = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
-                      } else if (/^WO\b|SWO|SUN/.test(uCode) || r.isSun) {
+                      } else if (/^WO\b|SWO|SUN/.test(uCode)) {
                         badgeCls = 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300';
                       } else if (/^PL\b|^CL\b|^SL\b|^EL\b|^L\b|^HDL\b|LEAVE/.test(uCode)) {
                         badgeCls = 'bg-purple-100 text-purple-800';

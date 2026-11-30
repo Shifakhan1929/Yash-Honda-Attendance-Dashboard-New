@@ -13,6 +13,7 @@
 import React, { useMemo, useState } from 'react';
 import { useOrgStore } from '../context/OrgStoreContext';
 import { useRules } from '../context/RulesContext';
+import CeoDrilldownDrawer from '../components/common/CeoDrilldownDrawer';
 import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR, friendlyLocName } from '../utils/constants';
 import { getEmployeeDayBiometric } from '../utils/attendanceCalculations';
@@ -105,12 +106,14 @@ function classify(emp, { mode, dayNum, monthIdx, year, rules }) {
 }
 
 export default function CeoBentoPage() {
-  const { allRosterEmployees, selectedMonthIdx, selectedYear, currentActiveDay, setCurrentActiveDay, switchView } = useOrgStore();
+  const { allRosterEmployees, selectedMonthIdx, selectedYear, currentActiveDay, setCurrentActiveDay, switchView, updateEmployeeMaster } = useOrgStore();
   const { rules } = useRules();
-  const { openModal } = useModal();
+  const { openModal, toast } = useModal();
 
   const [mode, setMode] = useState('day');
   const [locationFilter, setLocationFilter] = useState('all');
+  const [layoutMode, setLayoutMode] = useState('desktop');
+  const [drawerDrill, setDrawerDrill] = useState(null);
 
   const year = Number(selectedYear || CURRENT_YEAR);
   const monthMeta = MONTHS[selectedMonthIdx] || { name: 'November', short: 'Nov', days: 30 };
@@ -183,17 +186,11 @@ export default function CeoBentoPage() {
   const openDrill = (label, facilityName, metricKey) => {
     const dayList = listFor(facilityName, metricKey);
     const mtdList = mtdListFor(facilityName, metricKey);
-    openModal('drilldownModal', {
-      title: `${label} · ${facilityName === 'all' ? 'All Locations' : facilityName}`,
-      subtitle: `${dayList.length} staff`,
-      employees: mode === 'day' ? dayList : mtdList,
-      mtdEmployees: mode === 'day' ? mtdList : undefined,
-      orgName: 'Yash Honda',
-      branchName: facilityName === 'all' ? 'All Locations' : facilityName,
-      categoryKey: metricKey,
-      categoryLabel: label,
-      dayNum: mode === 'day' ? dayNum : null,
-      isMtd: mode !== 'day'
+    const activeEmployees = mode === 'day' ? dayList : mtdList;
+    setDrawerDrill({
+      title: label,
+      branchLabel: facilityName === 'all' ? 'All Locations' : facilityName,
+      employees: activeEmployees
     });
   };
 
@@ -203,15 +200,10 @@ export default function CeoBentoPage() {
       .filter((row) => row.n > 0)
       .sort((a, b) => b.n - a.n)
       .map((row) => ({ ...row.emp, _incidentCount: row.n }));
-    openModal('drilldownModal', {
+    setDrawerDrill({
       title,
-      subtitle: `${ranked.length} staff ranked by occurrences`,
-      employees: ranked,
-      orgName: 'Yash Honda',
-      branchName: 'All Locations',
-      categoryKey: metricKey,
-      categoryLabel: title,
-      isMtd: true
+      branchLabel: 'All Locations (Hotspots)',
+      employees: ranked
     });
   };
 
@@ -267,7 +259,7 @@ export default function CeoBentoPage() {
   const hotspotsSub = (bucket) => (bucket.sum > 0 ? `Top: ${bucket.top.join(', ')} →` : 'No records for month');
 
   return (
-    <div id="module-ceo-bento" className="yh-ceo">
+    <div id="module-ceo-bento" className={`yh-ceo ${layoutMode === 'mobile' ? 'is-mobile-preview' : 'is-desktop-preview'}`}>
 
       {/* Ribbon */}
       <div className="yh-ceo-ribbon">
@@ -280,15 +272,71 @@ export default function CeoBentoPage() {
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          className="yh-dd-btn"
-          style={{ background: '#0F172A', borderColor: '#0F172A', color: '#FFFFFF' }}
-          onClick={() => (typeof switchView === 'function' ? switchView('executive-muster') : null)}
+        <div
+          className="yh-view-toggle"
+          role="group"
+          aria-label="Layout mode"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            padding: '4px',
+            marginLeft: 'auto',
+            borderRadius: '9999px',
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #E2E8F0',
+            boxShadow: '0 2px 6px rgba(15, 23, 42, 0.08)'
+          }}
         >
-          <i className="fa-solid fa-arrow-left" style={{ fontSize: 10 }} />
-          <span>Day wise</span>
-        </button>
+          <button
+            type="button"
+            className={`yh-view-pill${layoutMode === 'mobile' ? ' is-active' : ''}`}
+            onClick={() => setLayoutMode('mobile')}
+            title="Mobile preview layout"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 14px',
+              borderRadius: '9999px',
+              fontSize: '12px',
+              fontWeight: 700,
+              border: 'none',
+              cursor: 'pointer',
+              backgroundColor: layoutMode === 'mobile' ? '#0F172A' : 'transparent',
+              color: layoutMode === 'mobile' ? '#FFFFFF' : '#64748B',
+              boxShadow: layoutMode === 'mobile' ? '0 2px 6px rgba(15, 23, 42, 0.22)' : 'none',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <i className="fa-solid fa-mobile-screen-button" style={{ fontSize: 11 }} />
+            <span>Mobile</span>
+          </button>
+          <button
+            type="button"
+            className={`yh-view-pill${layoutMode === 'desktop' ? ' is-active' : ''}`}
+            onClick={() => setLayoutMode('desktop')}
+            title="Desktop layout"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 14px',
+              borderRadius: '9999px',
+              fontSize: '12px',
+              fontWeight: 700,
+              border: 'none',
+              cursor: 'pointer',
+              backgroundColor: layoutMode === 'desktop' ? '#0F172A' : 'transparent',
+              color: layoutMode === 'desktop' ? '#FFFFFF' : '#64748B',
+              boxShadow: layoutMode === 'desktop' ? '0 2px 6px rgba(15, 23, 42, 0.22)' : 'none',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <i className="fa-solid fa-desktop" style={{ fontSize: 11 }} />
+            <span>Desktop</span>
+          </button>
+        </div>
       </div>
 
       {/* Day scrubber + Day/MTD switch */}
@@ -452,6 +500,35 @@ export default function CeoBentoPage() {
           <span className="yh-mtd-sub">{hotspotsSub(hotspots.early)}</span>
         </div>
       </div>
+
+      <CeoDrilldownDrawer
+        drillState={drawerDrill}
+        onClose={() => setDrawerDrill(null)}
+        onToggleTerminated={async (emp, nextTerminated) => {
+          const empKey = emp.empKey || emp.id || (emp.punc ? `punc_${emp.punc}` : '');
+          if (!empKey || !updateEmployeeMaster) return false;
+          const res = await updateEmployeeMaster(empKey, {
+            terminated: nextTerminated,
+            left: nextTerminated,
+            terminationType: nextTerminated ? 'full_month' : 'active'
+          });
+          if (res && res.ok !== false) {
+            toast(
+              nextTerminated
+                ? `${emp.name} marked as Left / Terminated.`
+                : `Reinstated ${emp.name} (removed terminated tag).`,
+              nextTerminated ? 'warning' : 'success'
+            );
+            return true;
+          }
+          toast(res?.error || 'Failed to update employee status.', 'error');
+          return false;
+        }}
+        selectedMonthIdx={selectedMonthIdx}
+        selectedYear={selectedYear}
+        dayNum={dayNum}
+        rules={rules}
+      />
     </div>
   );
 }

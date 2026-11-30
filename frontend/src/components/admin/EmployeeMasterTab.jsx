@@ -275,6 +275,22 @@ export default function EmployeeMasterTab() {
 
           {/* Right: Primary Actions */}
           <div className="flex items-center gap-2.5 ml-auto shrink-0">
+            <button
+              type="button"
+              disabled={exporting}
+              onClick={handleExport}
+              style={{
+                backgroundColor: '#FFFFFF',
+                color: '#B91C1C',
+                border: '1px solid #FECACA',
+                height: '34px'
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-red-50 shadow-2xs transition cursor-pointer whitespace-nowrap disabled:opacity-50"
+              title="Export Employee Master Biometric Register to Excel (.xlsx)"
+            >
+              <i className={`fa-solid ${exporting ? 'fa-spinner fa-spin' : 'fa-file-excel'} text-[11px]`}></i>
+              <span>{exporting ? 'Exporting...' : 'Export Excel'}</span>
+            </button>
             {/* + Add Employee button */}
             {canAddEmployee && (
               <button

@@ -122,11 +122,11 @@ export default function AdminPanelPage() {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 style={{ color: '#0F172A' }} className="text-base md:text-lg font-black tracking-tight">
+                  <h1 style={{ color: '#0F172A' }} className="text-sm md:text-base font-black tracking-tight">
                     Enterprise Setup
                   </h1>
                 </div>
-                <p style={{ color: '#64748B' }} className="text-xs mt-0.5">
+                <p style={{ color: '#64748B' }} className="text-[11px] mt-0.5">
                   Select a section below to open and manage its settings
                 </p>
               </div>
@@ -180,7 +180,7 @@ export default function AdminPanelPage() {
                     {tab.badge && (
                       <span
                         style={{ backgroundColor: '#FEE2E2', color: '#B91C1C', border: '1px solid #FECACA' }}
-                        className="px-2 py-0.5 rounded-full text-[9.5px] font-mono font-bold"
+                        className="px-2 py-0.5 rounded-full text-[8.5px] font-mono font-bold"
                       >
                         {tab.badge}
                       </span>
@@ -199,10 +199,10 @@ export default function AdminPanelPage() {
                 </div>
 
                 <div>
-                  <h2 style={{ color: '#0F172A' }} className="text-[13px] font-extrabold tracking-tight leading-snug">
+                  <h2 style={{ color: '#0F172A', fontSize: '13.5px' }} className="font-extrabold tracking-tight leading-snug">
                     {tab.label}
                   </h2>
-                  <p style={{ color: '#64748B' }} className="text-[11px] mt-0.5 leading-snug line-clamp-2">
+                  <p style={{ color: '#64748B', fontSize: '11.5px' }} className="mt-1 leading-snug line-clamp-2">
                     {tab.desc}
                   </p>
                 </div>

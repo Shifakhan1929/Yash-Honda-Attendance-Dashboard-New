@@ -2,6 +2,7 @@
 // Configurable organization shifts, grace periods, and date-specific shift allocation
 
 import React, { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
@@ -438,8 +439,8 @@ export default function ShiftManagementTab() {
         </div>
       </div>
 
-      {/* Shifts List (70% width, left-aligned) */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', alignItems: 'flex-start', width: '100%' }}>
+      {/* Shifts Grid (Full-width responsive utilizing desktop space cleanly) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 w-full">
         {filteredShifts.map((shift) => {
           const assignedCount = Number(shift.assigned_count || 0);
           const grace = parseInt(shift.grace_minutes ?? 5, 10);
@@ -447,11 +448,10 @@ export default function ShiftManagementTab() {
           return (
             <div
               key={shift.shift_id}
-              style={{ width: 'min(100%, max(70%, 320px))' }}
-              className={`p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all duration-200 flex flex-col justify-between gap-3 ${shift.is_default
+              className={`p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border transition-all duration-200 flex flex-col justify-between gap-3.5 ${shift.is_default
                 ? 'border-red-500/80 dark:border-red-500/60 shadow-md ring-1 ring-red-500/20'
                 : 'border-red-200/80 dark:border-white/10 shadow-xs hover:border-red-300 dark:hover:border-white/20'
-                } ${!shift.is_active ? 'opacity-65' : ''}`}
+                } ${!shift.is_active ? 'opacity-80' : ''}`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
@@ -482,14 +482,46 @@ export default function ShiftManagementTab() {
                     </div>
                   </div>
 
-                  <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${shift.is_active
-                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
-                      }`}
+                  {/* Green (Active) / Red (Disabled) Interactive Toggle */}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(shift.is_active)}
+                    disabled={!canManageShifts}
+                    onClick={() => handleToggleActive(shift)}
+                    title={shift.is_active ? 'Active — click to disable shift' : 'Disabled — click to activate shift'}
+                    style={{
+                      backgroundColor: shift.is_active ? '#DCFCE7' : '#FEE2E2',
+                      border: `1px solid ${shift.is_active ? '#86EFAC' : '#FCA5A5'}`,
+                      color: shift.is_active ? '#15803D' : '#DC2626'
+                    }}
+                    className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-extrabold transition cursor-pointer shrink-0 disabled:opacity-60"
                   >
-                    {shift.is_active ? 'Active' : 'Inactive'}
-                  </span>
+                    <span
+                      style={{
+                        width: '28px',
+                        height: '16px',
+                        borderRadius: '9999px',
+                        backgroundColor: shift.is_active ? '#16A34A' : '#DC2626',
+                        padding: '2px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: shift.is_active ? 'flex-end' : 'flex-start',
+                        transition: 'all 0.15s ease'
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: '12px',
+                          height: '12px',
+                          borderRadius: '9999px',
+                          backgroundColor: '#FFFFFF',
+                          boxShadow: '0 1px 2px rgba(0,0,0,0.2)'
+                        }}
+                      />
+                    </span>
+                    <span>{shift.is_active ? 'Active' : 'Disabled'}</span>
+                  </button>
                 </div>
 
                 {/* Compact Policy Summary */}
@@ -517,52 +549,62 @@ export default function ShiftManagementTab() {
               </div>
 
               {/* Action Buttons */}
-              <div className="pt-3 border-t border-red-100 dark:border-white/5 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
+              <div className="pt-3 border-t border-red-100 dark:border-white/5 flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
                   {canManageShifts && (
                     <button
                       type="button"
                       onClick={() => handleOpenAssign(shift)}
-                      className="px-2.5 py-1 text-[11px] font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 rounded-lg border border-red-200 dark:border-red-800 transition cursor-pointer"
+                      className="px-3.5 py-2 text-xs font-bold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 rounded-xl border border-red-200 dark:border-red-800 transition cursor-pointer inline-flex items-center gap-1.5"
                       title="Bulk Assign Primary Shift"
                     >
-                      <i className="fa-solid fa-user-plus text-[10px] mr-1"></i>
-                      Assign
+                      <i className="fa-solid fa-user-plus text-xs"></i>
+                      <span>Assign</span>
                     </button>
                   )}
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-2">
                   {canManageShifts && (
                     <>
                       <button
                         type="button"
                         onClick={() => handleToggleActive(shift)}
-                        className={`p-1.5 rounded-lg text-xs transition cursor-pointer ${shift.is_active
-                          ? 'text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-slate-800'
-                          : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-slate-800'
-                          }`}
+                        style={
+                          shift.is_active
+                            ? { background: '#FEF2F2', color: '#DC2626', border: '1px solid #FCA5A5' }
+                            : { background: '#DCFCE7', color: '#15803D', border: '1px solid #86EFAC' }
+                        }
+                        className="px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90"
                         title={shift.is_active ? 'Deactivate Shift' : 'Activate Shift'}
                       >
-                        <i className={`fa-solid ${shift.is_active ? 'fa-ban' : 'fa-check'}`}></i>
+                        <i className={`fa-solid ${shift.is_active ? 'fa-ban' : 'fa-check'} text-xs`}></i>
+                        <span>{shift.is_active ? 'Disable' : 'Enable'}</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(shift)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-slate-800 rounded-lg text-xs transition cursor-pointer"
+                        style={{ background: '#F8FAFC', color: '#334155', border: '1px solid #CBD5E1' }}
+                        className="px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 hover:bg-slate-100"
                         title="Edit Shift"
                       >
-                        <i className="fa-solid fa-pen-to-square"></i>
+                        <i className="fa-solid fa-pen-to-square text-xs"></i>
+                        <span>Edit</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleDelete(shift)}
                         disabled={shift.is_default || assignedCount > 0}
-                        className={`p-1.5 rounded-lg text-xs transition ${shift.is_default || assignedCount > 0
-                          ? 'text-slate-300 dark:text-slate-700 cursor-not-allowed'
-                          : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 cursor-pointer'
+                        style={
+                          shift.is_default || assignedCount > 0
+                            ? { background: '#F1F5F9', color: '#94A3B8', border: '1px solid #E2E8F0' }
+                            : { background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }
+                        }
+                        className={`px-3 py-2 rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 ${shift.is_default || assignedCount > 0
+                          ? 'cursor-not-allowed'
+                          : 'hover:opacity-90 cursor-pointer'
                           }`}
                         title={
                           shift.is_default
@@ -572,7 +614,8 @@ export default function ShiftManagementTab() {
                               : 'Delete Shift'
                         }
                       >
-                        <i className="fa-solid fa-trash-can"></i>
+                        <i className="fa-solid fa-trash-can text-xs"></i>
+                        <span>Delete</span>
                       </button>
                     </>
                   )}
@@ -598,7 +641,10 @@ export default function ShiftManagementTab() {
       {/* UNIFIED CREATE / EDIT SHIFT MODAL */}
       {shiftModalMode && (
         <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
-          <div className="relative w-full max-w-lg max-h-[90vh] flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden">
+          <div
+            style={{ maxHeight: '90dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+            className="relative w-full max-w-lg flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden"
+          >
             <div className="p-4 border-b border-red-100 dark:border-white/10 flex items-center justify-between bg-red-50/40 dark:bg-slate-900 shrink-0">
               <h3 className="font-display font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <i className={`fa-solid ${shiftModalMode === 'create' ? 'fa-plus' : 'fa-pen-to-square'} text-red-600`}></i>
@@ -784,7 +830,10 @@ export default function ShiftManagementTab() {
       {/* DATE-SPECIFIC SHIFT SCHEDULE MODAL */}
       {isScheduleModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
-          <div className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+          <div
+            style={{ maxHeight: '85dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+            className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden flex flex-col"
+          >
             <div className="p-4 border-b border-red-100 dark:border-white/10 flex items-center justify-between bg-red-50/40 dark:bg-slate-900 shrink-0">
               <div>
                 <h3 className="font-display font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
@@ -918,15 +967,16 @@ export default function ShiftManagementTab() {
       )}
 
       {/* ASSIGN SHIFT TO EMPLOYEES MODAL */}
-      {assigningShift && (
+      {assigningShift && createPortal(
         <div
-          style={{ zIndex: 9999 }}
+          style={{ position: 'fixed', inset: 0, zIndex: 9999 }}
           onClick={() => setAssigningShift(null)}
-          className="fixed inset-0 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn"
+          className="flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+            style={{ maxHeight: '85dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+            className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden flex flex-col"
           >
             <div className="p-3.5 sm:p-4 border-b border-red-100 dark:border-white/10 flex items-center justify-between gap-2 shrink-0 bg-red-50/40 dark:bg-slate-900">
               <div className="min-w-0">
@@ -988,7 +1038,10 @@ export default function ShiftManagementTab() {
               </div>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-3 sm:p-4 divide-y divide-slate-100 dark:divide-white/5 space-y-1">
+            <div
+              style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto' }}
+              className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-3 sm:p-4 divide-y divide-slate-100 dark:divide-white/5 space-y-1"
+            >
               {filteredStaffForAssign.map((emp) => {
                 const k = emp.empKey || emp.id || `punc_${emp.punc}`;
                 const isSelected = selectedEmpKeys.includes(k);
@@ -1066,13 +1119,17 @@ export default function ShiftManagementTab() {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* VIEW ASSIGNED EMPLOYEES MODAL */}
       {viewingEmployeesShift && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
-          <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden flex flex-col max-h-[80vh]">
+        <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
+          <div
+            style={{ maxHeight: '80dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+            className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden flex flex-col"
+          >
             <div className="p-4 border-b border-red-100 dark:border-white/10 flex items-center justify-between shrink-0 bg-red-50/40 dark:bg-slate-900">
               <div>
                 <h3 className="font-display font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">

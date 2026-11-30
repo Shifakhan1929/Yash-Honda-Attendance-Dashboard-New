@@ -6,16 +6,65 @@
 // - Cancel and Save & Provision buttons
 // - PostgreSQL persistence via OrgStoreContext + AuthContext
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import MultiShiftSelector from './MultiShiftSelector';
 
+const DEFAULT_DEPARTMENTS = [
+  'Service Workshop',
+  'Sales',
+  'Spares',
+  'Accounts',
+  'HR & Admin',
+  'Insurance',
+  'Accessories',
+  'CRM / Telecalling'
+];
+
+const DEFAULT_DESIGNATIONS = [
+  'Service Advisor',
+  'Technician',
+  'Mechanic',
+  'Sales Executive',
+  'Team Leader',
+  'Spares Executive',
+  'Accountant',
+  'Telecaller',
+  'Manager',
+  'Cashier',
+  'Supervisor',
+  'Helper',
+  'Staff'
+];
+
+function buildUniqueOptions(primaryValues, fallbackValues) {
+  const seen = new Map();
+  for (const val of [...primaryValues, ...fallbackValues]) {
+    const clean = String(val || '').trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) seen.set(key, clean);
+  }
+  return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
+}
+
 export default function AddEmployeeModal() {
   const { activeModal, closeModal, toast } = useModal();
-  const { currentOrgKey, addEmployee, shifts, orgBranches } = useOrgStore();
+  const { currentOrgKey, addEmployee, shifts, orgBranches, activeDepartments, allRosterEmployees } = useOrgStore();
   const { setProvisionedUsers } = useAuth();
+
+  const departmentOptions = useMemo(() => {
+    const fromDepts = (activeDepartments || []).map(d => d.name);
+    const fromEmps = (allRosterEmployees || []).map(e => e._deptName || e.dept);
+    return buildUniqueOptions([...fromDepts, ...fromEmps], DEFAULT_DEPARTMENTS);
+  }, [activeDepartments, allRosterEmployees]);
+
+  const designationOptions = useMemo(() => {
+    const fromEmps = (allRosterEmployees || []).map(e => e.desig);
+    return buildUniqueOptions(fromEmps, DEFAULT_DESIGNATIONS);
+  }, [allRosterEmployees]);
 
   const defaultShift = (shifts || []).find(s => s.is_default) || (shifts || [])[0];
   const activeShifts = (shifts || []).filter(s => s.is_active);
@@ -41,6 +90,8 @@ export default function AddEmployeeModal() {
   const [formData, setFormData] = useState(initialForm);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
+  const [customDeptMode, setCustomDeptMode] = useState(false);
+  const [customDesigMode, setCustomDesigMode] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -52,6 +103,8 @@ export default function AddEmployeeModal() {
       });
       setFieldErrors({});
       setFormError('');
+      setCustomDeptMode(false);
+      setCustomDesigMode(false);
     }
   }, [isOpen, defaultShift]);
 
@@ -384,31 +437,107 @@ export default function AddEmployeeModal() {
 
             {/* ROW 3: Department & Designation */}
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
-                Department
-              </label>
-              <input
-                type="text"
-                value={formData.dept}
-                onChange={(e) => setFormData(prev => ({ ...prev, dept: e.target.value }))}
-                placeholder="e.g. Service Workshop, Sales, Spares"
-                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A' }}
-                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
-              />
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B' }}>
+                  Department
+                </label>
+                {customDeptMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomDeptMode(false);
+                      setFormData(prev => ({ ...prev, dept: '' }));
+                    }}
+                    style={{ fontSize: '11px', fontWeight: 700, color: '#DC2626', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                  >
+                    Use dropdown
+                  </button>
+                )}
+              </div>
+              {customDeptMode ? (
+                <input
+                  type="text"
+                  value={formData.dept}
+                  onChange={(e) => setFormData(prev => ({ ...prev, dept: e.target.value }))}
+                  placeholder="Enter custom department"
+                  autoFocus
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A' }}
+                  className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
+                />
+              ) : (
+                <select
+                  value={formData.dept}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '__custom__') {
+                      setCustomDeptMode(true);
+                      setFormData(prev => ({ ...prev, dept: '' }));
+                    } else {
+                      setFormData(prev => ({ ...prev, dept: val }));
+                    }
+                  }}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A', cursor: 'pointer' }}
+                  className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
+                >
+                  <option value="">Select Department</option>
+                  {departmentOptions.map(d => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                  <option value="__custom__">+ Other (Custom)...</option>
+                </select>
+              )}
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
-                Designation
-              </label>
-              <input
-                type="text"
-                value={formData.desig}
-                onChange={(e) => setFormData(prev => ({ ...prev, desig: e.target.value }))}
-                placeholder="e.g. Service Advisor, Sales Exec"
-                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A' }}
-                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
-              />
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B' }}>
+                  Designation
+                </label>
+                {customDesigMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomDesigMode(false);
+                      setFormData(prev => ({ ...prev, desig: '' }));
+                    }}
+                    style={{ fontSize: '11px', fontWeight: 700, color: '#DC2626', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                  >
+                    Use dropdown
+                  </button>
+                )}
+              </div>
+              {customDesigMode ? (
+                <input
+                  type="text"
+                  value={formData.desig}
+                  onChange={(e) => setFormData(prev => ({ ...prev, desig: e.target.value }))}
+                  placeholder="Enter custom designation"
+                  autoFocus
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A' }}
+                  className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
+                />
+              ) : (
+                <select
+                  value={formData.desig}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '__custom__') {
+                      setCustomDesigMode(true);
+                      setFormData(prev => ({ ...prev, desig: '' }));
+                    } else {
+                      setFormData(prev => ({ ...prev, desig: val }));
+                    }
+                  }}
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A', cursor: 'pointer' }}
+                  className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
+                >
+                  <option value="">Select Designation</option>
+                  {designationOptions.map(d => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                  <option value="__custom__">+ Other (Custom)...</option>
+                </select>
+              )}
             </div>
 
             {/* ROW 4: Punch ID / Code & Date of Joining */}
@@ -457,6 +586,7 @@ export default function AddEmployeeModal() {
               }}
               shifts={shifts}
               disabled={submitting}
+              hideDays={true}
             />
           </div>
 

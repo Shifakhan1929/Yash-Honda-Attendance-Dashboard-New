@@ -224,7 +224,8 @@ export const ACCESS_DEFAULT_RBAC = {
 };
 
 export default function AccessTab() {
-  const { currentUser, rbacConfig, setRbacConfig, provisionedUsers, setProvisionedUsers } = useAuth();
+  const { currentUser, rbacConfig, setRbacConfig, saveRbacConfig, managerScopes: cloudManagerScopes, provisionedUsers, setProvisionedUsers } = useAuth();
+  const [savingRbac, setSavingRbac] = useState(false);
   const { openModal, toast } = useModal();
   const { allRosterEmployees, currentOrgKey, cloudSyncState, updateEmployeeMaster } = useOrgStore();
 
@@ -247,10 +248,15 @@ export default function AccessTab() {
     return rbacConfig || ACCESS_DEFAULT_RBAC;
   });
 
-  // Keep in sync if external rbacConfig changes
+  // Keep in sync if external rbacConfig changes (Employee column always locked to defaults)
   useEffect(() => {
     if (rbacConfig) {
-      setLocalMatrix(prev => ({ ...ACCESS_DEFAULT_RBAC, ...prev, ...rbacConfig }));
+      setLocalMatrix(prev => ({
+        ...ACCESS_DEFAULT_RBAC,
+        ...prev,
+        ...rbacConfig,
+        Employee: { ...(ACCESS_DEFAULT_RBAC.Employee || {}) }
+      }));
     }
   }, [rbacConfig]);
 
@@ -286,6 +292,7 @@ export default function AccessTab() {
   };
 
   const handleParentToggle = (roleKey, secKey, isChecked) => {
+    if (roleKey === 'Employee') return;
     if (!canEditRbac) {
       toast('Insufficient permissions to modify RBAC matrix.', 'error');
       return;
@@ -304,6 +311,7 @@ export default function AccessTab() {
   };
 
   const handleSubToggle = (roleKey, secKey, subKey, isChecked) => {
+    if (roleKey === 'Employee') return;
     if (!canEditRbac) {
       toast('Insufficient permissions to modify RBAC matrix.', 'error');
       return;
@@ -321,21 +329,37 @@ export default function AccessTab() {
     });
   };
 
-  const handleSaveRbac = () => {
+  const handleSaveRbac = async () => {
     if (!canEditRbac) {
       toast('Insufficient permissions to save RBAC matrix.', 'error');
       return;
     }
+    setSavingRbac(true);
     try {
-      localStorage.setItem(RBAC_CONFIG_KEY, JSON.stringify(localMatrix));
-      if (setRbacConfig) setRbacConfig(localMatrix);
+      const lockedMatrix = {
+        ...localMatrix,
+        Employee: { ...(ACCESS_DEFAULT_RBAC.Employee || {}) }
+      };
+      if (saveRbacConfig) {
+        const res = await saveRbacConfig(lockedMatrix, managerScopes);
+        if (res && res.ok) {
+          toast(res.message || 'Role-Based Access Control matrix saved to PostgreSQL.', 'success');
+          return;
+        }
+        toast(res?.error || 'Failed to save RBAC matrix to server.', 'error');
+        return;
+      }
+      localStorage.setItem(RBAC_CONFIG_KEY, JSON.stringify(lockedMatrix));
+      if (setRbacConfig) setRbacConfig(lockedMatrix);
       toast('Role-Based Access Control matrix saved successfully.', 'success');
     } catch (e) {
-      toast('Failed to save RBAC matrix.', 'error');
+      toast(e?.message || 'Failed to save RBAC matrix.', 'error');
+    } finally {
+      setSavingRbac(false);
     }
   };
 
-  const handleResetRbac = () => {
+  const handleResetRbac = async () => {
     if (!canEditRbac) {
       toast('Insufficient permissions to reset RBAC matrix.', 'error');
       return;
@@ -343,11 +367,20 @@ export default function AccessTab() {
     if (window.confirm('Reset the entire RBAC permission matrix to factory standard defaults?')) {
       const resetMatrix = JSON.parse(JSON.stringify(ACCESS_DEFAULT_RBAC));
       setLocalMatrix(resetMatrix);
+      setSavingRbac(true);
       try {
-        localStorage.setItem(RBAC_CONFIG_KEY, JSON.stringify(resetMatrix));
-        if (setRbacConfig) setRbacConfig(resetMatrix);
-      } catch (e) { }
-      toast('RBAC matrix reset to standard defaults.', 'info');
+        if (saveRbacConfig) {
+          await saveRbacConfig(resetMatrix, managerScopes);
+        } else {
+          localStorage.setItem(RBAC_CONFIG_KEY, JSON.stringify(resetMatrix));
+          if (setRbacConfig) setRbacConfig(resetMatrix);
+        }
+        toast('RBAC matrix reset to standard defaults.', 'info');
+      } catch (e) {
+        toast(e?.message || 'Failed to reset RBAC matrix.', 'error');
+      } finally {
+        setSavingRbac(false);
+      }
     }
   };
 
@@ -368,14 +401,24 @@ export default function AccessTab() {
     };
   });
 
-  const handleSetManagerScope = (mgrId, locKey) => {
+  useEffect(() => {
+    if (cloudManagerScopes && Object.keys(cloudManagerScopes).length > 0) {
+      setManagerScopes(prev => ({ ...prev, ...cloudManagerScopes }));
+    }
+  }, [cloudManagerScopes]);
+
+  const handleSetManagerScope = async (mgrId, locKey) => {
     const updated = { ...managerScopes, [mgrId]: locKey };
     setManagerScopes(updated);
     try {
       localStorage.setItem(MANAGER_SCOPES_KEY, JSON.stringify(updated));
+      if (saveRbacConfig) {
+        await saveRbacConfig(localMatrix, updated);
+      }
       toast(`Manager facility scope updated to: ${locKey}`, 'success');
     } catch (e) {
       console.error('Failed to save manager scope', e);
+      toast('Failed to sync manager scope to server.', 'error');
     }
   };
 
@@ -683,8 +726,11 @@ export default function AccessTab() {
                     </th>
                     {RBAC_ROLES.map(role => (
                       <th key={role.key} className="py-3 px-3 text-center min-w-[85px] whitespace-nowrap">
-                        <span className="text-[11px] font-extrabold uppercase tracking-wider" style={{ color: '#991B1B' }}>
-                          {role.label}
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider inline-flex items-center justify-center gap-1" style={{ color: '#991B1B' }}>
+                          <span>{role.label}</span>
+                          {role.key === 'Employee' && (
+                            <i className="fa-solid fa-lock text-[9px] opacity-70" title="Locked to default ESS-only access"></i>
+                          )}
                         </span>
                       </th>
                     ))}
@@ -737,24 +783,35 @@ export default function AccessTab() {
                           {/* Parent Row Checkboxes for Each Role */}
                           {RBAC_ROLES.map(role => {
                             const roleKey = role.key;
-                            const roleData = localMatrix[roleKey] || {};
                             const isImmutable = Boolean(role.immutable);
+                            const isEmployeeLocked = roleKey === 'Employee';
+                            const isLocked = isImmutable || isEmployeeLocked;
+                            const roleData = isEmployeeLocked
+                              ? (ACCESS_DEFAULT_RBAC.Employee || {})
+                              : (localMatrix[roleKey] || {});
                             const isParentChecked = isImmutable ? true : Boolean(roleData[section.key]);
 
                             return (
                               <td key={roleKey} className="py-3.5 px-3 text-center align-middle">
-                                <label className={`inline-flex items-center justify-center ${isImmutable ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+                                <label
+                                  className={`inline-flex items-center justify-center ${isLocked ? 'cursor-not-allowed opacity-65' : 'cursor-pointer'}`}
+                                  title={isEmployeeLocked ? 'Employee access is locked to default ESS-only permissions' : undefined}
+                                >
                                   <input
                                     type="checkbox"
-                                    disabled={isImmutable}
+                                    disabled={isLocked}
                                     checked={isParentChecked}
                                     onChange={(e) => handleParentToggle(roleKey, section.key, e.target.checked)}
                                     className="sr-only"
                                   />
-                                  {isImmutable ? (
-                                    <span className="w-4 h-4 rounded bg-slate-200 dark:bg-white/10 text-slate-400 dark:text-slate-500 flex items-center justify-center text-[10px]">
-                                      <i className="fa-solid fa-check"></i>
-                                    </span>
+                                  {isLocked ? (
+                                    isParentChecked ? (
+                                      <span className="w-4 h-4 rounded bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400 flex items-center justify-center text-[10px]">
+                                        <i className="fa-solid fa-check"></i>
+                                      </span>
+                                    ) : (
+                                      <span className="w-4 h-4 rounded border-2 border-slate-200 bg-slate-100 dark:bg-white/5"></span>
+                                    )
                                   ) : isParentChecked ? (
                                     <span
                                       style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
@@ -795,24 +852,35 @@ export default function AccessTab() {
                               {/* Child Checkboxes */}
                               {RBAC_ROLES.map(role => {
                                 const roleKey = role.key;
-                                const roleData = localMatrix[roleKey] || {};
                                 const isImmutable = Boolean(role.immutable);
+                                const isEmployeeLocked = roleKey === 'Employee';
+                                const isLocked = isImmutable || isEmployeeLocked;
+                                const roleData = isEmployeeLocked
+                                  ? (ACCESS_DEFAULT_RBAC.Employee || {})
+                                  : (localMatrix[roleKey] || {});
                                 const isSubChecked = isImmutable ? true : Boolean(roleData[sub.key]);
 
                                 return (
                                   <td key={roleKey} className="py-3 px-3 text-center align-middle">
-                                    <label className={`inline-flex items-center justify-center ${isImmutable ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+                                    <label
+                                      className={`inline-flex items-center justify-center ${isLocked ? 'cursor-not-allowed opacity-65' : 'cursor-pointer'}`}
+                                      title={isEmployeeLocked ? 'Employee access is locked to default ESS-only permissions' : undefined}
+                                    >
                                       <input
                                         type="checkbox"
-                                        disabled={isImmutable}
+                                        disabled={isLocked}
                                         checked={isSubChecked}
                                         onChange={(e) => handleSubToggle(roleKey, section.key, sub.key, e.target.checked)}
                                         className="sr-only"
                                       />
-                                      {isImmutable ? (
-                                        <span className="w-4 h-4 rounded bg-slate-200 dark:bg-white/10 text-slate-400 dark:text-slate-500 flex items-center justify-center text-[10px]">
-                                          <i className="fa-solid fa-check"></i>
-                                        </span>
+                                      {isLocked ? (
+                                        isSubChecked ? (
+                                          <span className="w-4 h-4 rounded bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400 flex items-center justify-center text-[10px]">
+                                            <i className="fa-solid fa-check"></i>
+                                          </span>
+                                        ) : (
+                                          <span className="w-4 h-4 rounded border-2 border-slate-200 bg-slate-100 dark:bg-white/5"></span>
+                                        )
                                       ) : isSubChecked ? (
                                         <span
                                           style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}

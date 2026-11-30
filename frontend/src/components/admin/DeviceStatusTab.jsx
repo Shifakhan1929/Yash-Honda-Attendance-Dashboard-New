@@ -5,16 +5,34 @@ import { useModal } from '../../context/ModalContext';
 import { fetchBiometricDevices, registerBiometricDevice, updateBiometricDevice, deleteBiometricDevice } from '../../api/apiClient';
 import BranchNameSubTab from './BranchNameSubTab';
 import DeviceNotesSection from './DeviceNotesSection';
+import HalfScreenNotepadDrawer from './HalfScreenNotepadDrawer';
 
 export default function DeviceStatusTab() {
-  const { currentOrgKey } = useOrgStore();
+  const { currentOrgKey, orgBranches } = useOrgStore();
   const { currentUser, isSovereign, hasRbacPermission } = useAuth();
   const { toast } = useModal();
 
   const [activeSubTab, setActiveSubTab] = useState('devices'); // 'devices' | 'branches'
   const [isAddNoteOpen, setIsAddNoteOpen] = useState(false);
-  const [devices, setDevices] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const devicesCacheKey = `yashhonda_devices_cache_${currentOrgKey || 'yashhonda'}`;
+  const [devices, setDevices] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem(`yashhonda_devices_cache_${currentOrgKey || 'yashhonda'}`);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [isLoading, setIsLoading] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem(`yashhonda_devices_cache_${currentOrgKey || 'yashhonda'}`);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return !(Array.isArray(parsed) && parsed.length > 0);
+    } catch {
+      return true;
+    }
+  });
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'ONLINE' | 'OFFLINE'
@@ -54,7 +72,7 @@ export default function DeviceStatusTab() {
       return {};
     }
   });
-  const [editingNoteKey, setEditingNoteKey] = useState(null);
+  const [activeNoteDevice, setActiveNoteDevice] = useState(null);
   const [noteDraft, setNoteDraft] = useState('');
 
   useEffect(() => {
@@ -64,12 +82,18 @@ export default function DeviceStatusTab() {
     } catch {
       setRowNotes({});
     }
-    setEditingNoteKey(null);
+    setActiveNoteDevice(null);
     setNoteDraft('');
   }, [notesStorageKey]);
 
-  const handleStartEditNote = (key) => {
-    setEditingNoteKey(key);
+  const handleStartEditNote = (device) => {
+    const key = device.deviceId || device.serialNumber;
+    setActiveNoteDevice({
+      key,
+      name: device.deviceName || 'Biometric Terminal',
+      serialNumber: device.serialNumber || '',
+      locationName: device.locationName || ''
+    });
     setNoteDraft(rowNotes[key] || '');
   };
 
@@ -87,37 +111,68 @@ export default function DeviceStatusTab() {
     } catch {
       // Ignore storage quota errors
     }
-    setEditingNoteKey(null);
+    setActiveNoteDevice(null);
     setNoteDraft('');
     toast(trimmed ? 'Note saved.' : 'Note cleared.', 'success');
   };
 
+  const handleDeleteRowNote = (key) => {
+    if (!rowNotes[key]) return;
+    const updated = { ...rowNotes };
+    delete updated[key];
+    setRowNotes(updated);
+    try {
+      localStorage.setItem(notesStorageKey, JSON.stringify(updated));
+    } catch {
+      // Ignore storage quota errors
+    }
+    if (activeNoteDevice?.key === key) {
+      setActiveNoteDevice(null);
+      setNoteDraft('');
+    }
+    toast('Note deleted.', 'success');
+  };
+
   const canManageDevices = isSovereign || (hasRbacPermission ? hasRbacPermission(currentUser?.role, 'masterBio_addEmployee') : true);
 
-  // Load devices from backend API
-  const loadDevices = useCallback(async () => {
-    setIsLoading(true);
+  // Load devices from backend API (stale-while-revalidate for instant screen open)
+  const loadDevices = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setIsLoading(true);
     setError(null);
     try {
       const res = await fetchBiometricDevices(currentOrgKey);
-      if (res && res.ok && Array.isArray(res.devices)) {
-        setDevices(res.devices);
-      } else if (res && Array.isArray(res.devices)) {
-        setDevices(res.devices);
-      } else {
-        setDevices([]);
+      const list = (res && Array.isArray(res.devices)) ? res.devices : [];
+      setDevices(list);
+      try {
+        sessionStorage.setItem(devicesCacheKey, JSON.stringify(list));
+      } catch {
+        // Ignore storage errors
       }
     } catch (err) {
       console.warn('Could not load biometric devices:', err);
-      setError(err.message || 'Failed to fetch biometric device registry');
+      if (!silent) {
+        setError(err.message || 'Failed to fetch biometric device registry');
+      }
     } finally {
       setIsLoading(false);
     }
-  }, [currentOrgKey]);
+  }, [currentOrgKey, devicesCacheKey]);
 
   useEffect(() => {
-    loadDevices();
-  }, [loadDevices]);
+    let hasCached = false;
+    try {
+      const raw = sessionStorage.getItem(devicesCacheKey);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        setDevices(parsed);
+        setIsLoading(false);
+        hasCached = true;
+      }
+    } catch {
+      // Ignore
+    }
+    loadDevices({ silent: hasCached });
+  }, [loadDevices, devicesCacheKey]);
 
   // Online / Offline detection
   // A device is considered ONLINE if:
@@ -440,12 +495,15 @@ export default function DeviceStatusTab() {
               </button>
               <button
                 type="button"
-                onClick={() => setIsAddModalOpen(true)}
+                onClick={() => {
+                  setFormError('');
+                  setIsAddModalOpen(true);
+                }}
                 className="px-3.5 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
                 style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C', boxShadow: '0 4px 12px rgba(220,38,38,0.24)' }}
               >
                 <i className="fa-solid fa-plus text-[10px]"></i>
-                <span>Add Machine</span>
+                <span>Add Machines</span>
               </button>
             </>
           )}
@@ -563,7 +621,6 @@ export default function DeviceStatusTab() {
                   const online = isDeviceOnline(d);
                   const noteKey = d.deviceId || d.serialNumber;
                   const savedNote = rowNotes[noteKey] || '';
-                  const isEditingThisNote = editingNoteKey === noteKey;
                   return (
                     <tr key={d.deviceId || d.serialNumber} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition">
                       {/* Name & Device ID */}
@@ -631,60 +688,34 @@ export default function DeviceStatusTab() {
                         </span>
                       </td>
 
-                      {/* Add Notes (Saved Locally) */}
-                      <td className="py-3 px-3 font-sans min-w-[200px]">
-                        {isEditingThisNote ? (
-                          <div className="flex items-center gap-1.5">
-                            <input
-                              type="text"
-                              autoFocus
-                              value={noteDraft}
-                              onChange={(e) => setNoteDraft(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') handleSaveRowNote(noteKey);
-                                if (e.key === 'Escape') setEditingNoteKey(null);
-                              }}
-                              placeholder="Write a note..."
-                              className="w-full min-w-[130px] rounded-lg px-2 py-1 text-[11px] text-slate-900 focus:outline-none"
-                              style={{ background: '#FFFFFF', border: '1px solid #DC2626' }}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleSaveRowNote(noteKey)}
-                              className="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer shrink-0"
-                              style={{ background: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }}
-                            >
-                              Save
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingNoteKey(null)}
-                              className="px-2 py-1 rounded-lg text-[10px] font-semibold cursor-pointer shrink-0"
-                              style={{ background: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
-                            >
-                              Cancel
-                            </button>
-                          </div>
+                      {/* Notes Status (Edit & Delete inside Half-Screen Notepad) */}
+                      <td className="py-3 px-3 font-sans min-w-[130px]">
+                        {savedNote ? (
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditNote(d)}
+                            style={{
+                              backgroundColor: '#ECFDF5',
+                              color: '#047857',
+                              border: '1px solid #A7F3D0'
+                            }}
+                            className="px-2.5 py-1 rounded-full text-[10.5px] font-bold transition cursor-pointer inline-flex items-center gap-1.5 hover:opacity-85"
+                            title="Open note in notepad (Edit / Delete)"
+                          >
+                            <i className="fa-solid fa-note-sticky text-[9.5px]"></i>
+                            <span>Has a note</span>
+                          </button>
                         ) : (
-                          <div className="flex items-center justify-between gap-2">
-                            {savedNote ? (
-                              <span className="text-[11px] text-slate-700 font-medium break-words max-w-[180px]">
-                                {savedNote}
-                              </span>
-                            ) : (
-                              <span className="text-[10.5px] text-slate-400 italic">No note</span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => handleStartEditNote(noteKey)}
-                              className="px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer inline-flex items-center gap-1 shrink-0"
-                              style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
-                              title={savedNote ? 'Edit Note' : 'Add Note'}
-                            >
-                              <i className={`fa-solid ${savedNote ? 'fa-pen' : 'fa-plus'} text-[9px]`}></i>
-                              <span>{savedNote ? 'Edit' : 'Add Note'}</span>
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditNote(d)}
+                            className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition cursor-pointer inline-flex items-center gap-1.5 hover:bg-red-100"
+                            style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                            title="Add Note in Notepad"
+                          >
+                            <i className="fa-solid fa-plus text-[9px]"></i>
+                            <span>Add Note</span>
+                          </button>
                         )}
                       </td>
 
@@ -712,22 +743,22 @@ export default function DeviceStatusTab() {
                             <button
                               type="button"
                               onClick={() => handleOpenEdit(d)}
-                              className="px-2 py-1.5 rounded-lg transition cursor-pointer inline-flex items-center gap-1 text-[10px] font-bold"
+                              className="w-7 h-7 rounded-lg transition cursor-pointer inline-flex items-center justify-center hover:opacity-85"
                               style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
                               title="Edit Machine Details"
+                              aria-label="Edit Machine Details"
                             >
                               <i className="fa-solid fa-pen-to-square text-xs"></i>
-                              <span>Edit</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteDevice(d)}
-                              className="px-2 py-1.5 rounded-lg transition cursor-pointer inline-flex items-center gap-1 text-[10px] font-bold"
+                              className="w-7 h-7 rounded-lg transition cursor-pointer inline-flex items-center justify-center hover:opacity-85"
                               style={{ background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }}
                               title="Delete Biometric Machine"
+                              aria-label="Delete Biometric Machine"
                             >
                               <i className="fa-solid fa-trash-can text-xs"></i>
-                              <span>Delete</span>
                             </button>
                           </div>
                         </td>
@@ -743,7 +774,7 @@ export default function DeviceStatusTab() {
 
       {/* ADD MACHINE MODAL */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
+        <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
           <div className="bg-white dark:bg-[#151D2A] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all animate-scale-up">
             <div className="px-6 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-white/[0.02]">
               <div className="flex items-center gap-2.5">
@@ -814,15 +845,12 @@ export default function DeviceStatusTab() {
                   onChange={(e) => setForm({ ...form, locationName: e.target.value })}
                   className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40 cursor-pointer"
                 >
-                  <option value="Bigwing">Bigwing</option>
-                  <option value="Phursungi">Phursungi</option>
-                  <option value="Redwing">Redwing</option>
-                  <option value="Wadki">Wadki</option>
-                  <option value="Saswad">Saswad</option>
-                  <option value="Urlikanchan">Urlikanchan</option>
-                  <option value="BT Gowde">BT Gowde</option>
-                  <option value="Sasangenagar">Sasangenagar</option>
-                  <option value="Hairport">Hairport</option>
+                  {(orgBranches && orgBranches.length > 0
+                    ? orgBranches
+                    : ['Bigwing', 'Phursungi', 'Redwing', 'Wadki', 'Saswad', 'Urlikanchan', 'BT Gowde', 'Sasangenagar', 'Hairport']
+                  ).map(branch => (
+                    <option key={branch} value={branch}>{branch}</option>
+                  ))}
                 </select>
               </div>
 
@@ -1038,6 +1066,26 @@ export default function DeviceStatusTab() {
         </div>
       )}
         <DeviceNotesSection isAddOpen={isAddNoteOpen} onCloseAdd={() => setIsAddNoteOpen(false)} />
+
+        {/* Half-Screen Device Notepad Drawer */}
+        <HalfScreenNotepadDrawer
+          isOpen={Boolean(activeNoteDevice)}
+          title={activeNoteDevice ? `Device Notepad — ${activeNoteDevice.name}` : 'Device Notepad'}
+          subtitle={
+            activeNoteDevice
+              ? `${activeNoteDevice.locationName || 'Branch'} • SN: ${activeNoteDevice.serialNumber || activeNoteDevice.key}`
+              : ''
+          }
+          content={noteDraft}
+          onChangeContent={setNoteDraft}
+          hasExistingNote={Boolean(activeNoteDevice && rowNotes[activeNoteDevice.key])}
+          onSave={() => activeNoteDevice && handleSaveRowNote(activeNoteDevice.key)}
+          onDelete={() => activeNoteDevice && handleDeleteRowNote(activeNoteDevice.key)}
+          onClose={() => {
+            setActiveNoteDevice(null);
+            setNoteDraft('');
+          }}
+        />
         </>
       )}
     </div>

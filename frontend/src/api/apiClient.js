@@ -631,6 +631,36 @@ export async function updateUserGroup(payload) {
 }
 
 /**
+ * Create a new Admin user with full Admin powers.
+ * POST /api/users/groups
+ */
+export async function createAdminUser(payload) {
+  return await apiFetch('/api/users/groups', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Fetch org-scoped RBAC matrix & manager scopes from PostgreSQL.
+ * GET /api/rbac
+ */
+export async function fetchRbacConfig(orgKey = 'yashhonda') {
+  return await apiFetch(`/api/rbac?orgKey=${encodeURIComponent(orgKey)}`);
+}
+
+/**
+ * Persist org-scoped RBAC matrix & manager scopes to PostgreSQL.
+ * PUT /api/rbac
+ */
+export async function updateRbacConfig(payload) {
+  return await apiFetch('/api/rbac', {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
  * Fetch Platform Super Admin overview (SUPER_ADMIN only).
  * GET /api/super-admin
  */

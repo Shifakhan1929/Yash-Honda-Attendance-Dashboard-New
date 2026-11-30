@@ -71,7 +71,7 @@ module.exports = async function handler(req, res) {
       if (!['P', 'HD', 'A', 'MP'].includes(spp)) {
         return sendJson(res, 400, {
           ok: false,
-          error: 'Invalid singlePunchPolicy. Must be one of: P, HD, A.'
+          error: 'Invalid singlePunchPolicy. Must be one of: MP, P, HD, A.'
         });
       }
       updatedRulesPayload.singlePunchPolicy = spp;
