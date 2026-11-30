@@ -52,6 +52,14 @@ const fmtClock = (value) => {
   return `${hour}:${m[2]}${meridiem}m`;
 };
 
+// "09" -> "09:00". The legacy shifts imported from the old static shift names
+// stored the hour alone, and "09 – 19" reads like a range of dates.
+const fmtShiftTime = (value) => {
+  const s = String(value || '').trim();
+  if (!s) return '';
+  return /^\d{1,2}$/.test(s) ? `${s.padStart(2, '0')}:00` : s;
+};
+
 // One document-level listener drives every tooltip in the card. No per-cell
 // handlers and no React re-render while the pointer moves: hover costs nothing.
 function HoverTip() {
@@ -249,8 +257,8 @@ export default function DrilldownModal() {
       list.push({
         id: a.shiftId,
         slot: Number(a.slotOrder || idx + 1),
-        start: def.start_time || '—',
-        end: def.end_time || '—',
+        start: fmtShiftTime(def.start_time) || '—',
+        end: fmtShiftTime(def.end_time) || '—',
         name: def.name || 'Shift',
         requiredHours: num(def.required_hours) || 9,
         grace: def.grace_minutes != null ? Number(def.grace_minutes) : 5,
@@ -270,7 +278,7 @@ export default function DrilldownModal() {
     });
 
     if (!pills.length) {
-      const fallback = emp.shift || (resolved ? `${resolved.start_time} – ${resolved.end_time}` : '');
+      const fallback = emp.shift || (resolved ? `${fmtShiftTime(resolved.start_time)} – ${fmtShiftTime(resolved.end_time)}` : '');
       if (fallback) {
         pills.push({
           id: 'master-shift',
