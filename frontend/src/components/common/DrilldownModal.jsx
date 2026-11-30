@@ -454,11 +454,7 @@ export default function DrilldownModal() {
           <div style={{ minWidth: 0 }}>
             {level === 1 ? (
               <>
-                <div
-                  className="yh-dd-eyebrow"
-                  data-tip-label={`${branchLabel} · ${monthMeta.name} ${year}`}
-                  data-tip="Consolidated list of everybody counted behind the number you clicked. The Day tab mirrors that single day, the Month-to-Date tab mirrors the running month figure."
-                >
+                <div className="yh-dd-eyebrow">
                   Consolidated {orgLabel} · {staffCount} Staff · {headDateLabel}
                 </div>
                 <h3 className="yh-dd-title">
@@ -527,10 +523,6 @@ export default function DrilldownModal() {
                       type="button"
                       className={`yh-dd-tab${idx === activeTab ? ' is-active' : ''}`}
                       onClick={() => setActiveTab(idx)}
-                      data-tip-label={tab.label}
-                      data-tip={tab.id === 'mtd'
-                        ? 'Everybody counted in this metric across the month to date.'
-                        : 'Everybody counted in this metric on the selected day. Switching tabs only changes the list — the columns stay the same.'}
                     >
                       <i className={`fa-solid ${tab.id === 'mtd' ? 'fa-chart-pie' : 'fa-calendar-day'}`} />
                       <span>{tab.label}</span>
@@ -547,8 +539,6 @@ export default function DrilldownModal() {
                   onChange={(e) => setFilterText(e.target.value)}
                   placeholder="Search name, punch ID, department, location…"
                   className="yh-dd-searchinput"
-                  data-tip-label="Filter this list"
-                  data-tip="Filters by name, punch ID, designation, department or location. The footer count follows the filtered rows."
                 />
               </div>
             </div>
@@ -652,36 +642,24 @@ export default function DrilldownModal() {
                             <div className="yh-dd-empname">
                               <i className="fa-solid fa-user" style={{ fontSize: 10 }} />
                               <span>{emp.name || 'Unnamed'}</span>
-                              <span
-                                className="yh-dd-ledger-chip"
-                                data-tip-label={`${emp.name || 'Employee'} · 31-day ledger`}
-                                data-tip="Click anywhere on this row to open every day of the month for this employee: status, punches, variance and remarks."
-                              >
+                              <span className="yh-dd-ledger-chip">
                                 <span>31-Day Ledger</span>
                                 <i className="fa-solid fa-arrow-right" style={{ fontSize: 7 }} />
                               </span>
                               {emp.newJoiner ? <span className="yh-dd-pill is-new">NEW JOINER</span> : null}
                             </div>
-                            <div className="yh-dd-empmeta" data-tip-label="Employee reference" data-tip="Punch ID · department · designation, exactly as stored in the employee master.">
+                            <div className="yh-dd-empmeta">
                               <span className="yh-dd-mono">#{emp.punc || emp.sl || '—'}</span>
                               <span className="yh-dd-dot">·</span>
                               <span>{emp._deptName || emp.dept || 'General'}</span>
                               <span className="yh-dd-dot">·</span>
                               <span className="yh-dd-desig">{emp.desig || 'Staff'}</span>
                             </div>
-                            <div
-                              className="yh-dd-locline"
-                              data-tip-label="Reporting location"
-                              data-tip="Branch this employee is rostered to. A punch recorded elsewhere still counts and is flagged as cross-site."
-                            >
+                            <div className="yh-dd-locline">
                               <i className="fa-solid fa-location-dot" style={{ fontSize: 8 }} />
                               {friendlyLocName(emp.loc)}
                             </div>
-                            <div
-                              className="yh-dd-shiftrow"
-                              data-tip-label={pills.length > 1 ? `Shift slots (${pills.length} of 3)` : 'Rostered shift'}
-                              data-tip="The highlighted slot is the one the selected day is judged against. Every staff member can hold up to three slots; hover a slot for its hours, required time and applicable days."
-                            >
+                            <div className="yh-dd-shiftrow">
                               <span className="yh-dd-shiftlabel">
                                 <i className="fa-regular fa-clock" style={{ fontSize: 8 }} />
                                 {pills.length > 1 ? `Shifts (${pills.length}):` : 'Shift:'}
@@ -691,8 +669,6 @@ export default function DrilldownModal() {
                                 <span
                                   key={p.id}
                                   className={`yh-dd-shiftpill${p.isResolved ? ' is-resolved' : ''}`}
-                                  data-tip-label={p.tipLabel}
-                                  data-tip={p.tipBody}
                                 >
                                   {p.label}
                                 </span>
@@ -820,8 +796,6 @@ export default function DrilldownModal() {
                 <button
                   type="button"
                   className="yh-dd-btn"
-                  data-tip-label="Copy to clipboard"
-                  data-tip="Copies the visible rows as tab-separated text, ready to paste into Excel or a mail."
                   onClick={() => copyRows([
                     ['#', 'Employee', 'Punch ID', 'Department', 'Designation', 'Location', 'Day Status', 'In', 'Out', 'Hours', 'TPD', 'Late', 'Absent', 'Early', 'Late Cut', 'Total'],
                     ...listRowsForExport
@@ -833,8 +807,6 @@ export default function DrilldownModal() {
                 <button
                   type="button"
                   className="yh-dd-btn yh-dd-btn-primary"
-                  data-tip-label="Export to Excel"
-                  data-tip="Downloads a CSV with the same columns — opens directly in Excel with the rupee-safe UTF-8 header."
                   onClick={() => downloadCsv(exportFileName, [
                     ['#', 'Employee', 'Punch ID', 'Department', 'Designation', 'Location', 'Day Status', 'In', 'Out', 'Hours', 'TPD', 'Late', 'Absent', 'Early', 'Late Cut', 'Total'],
                     ...listRowsForExport
@@ -908,8 +880,6 @@ export default function DrilldownModal() {
                             <span
                               key={p.id}
                               className={`yh-dd-shiftpill${p.isResolved ? ' is-resolved' : ''}`}
-                              data-tip-label={p.tipLabel}
-                              data-tip={p.tipBody}
                             >
                               {p.label}
                             </span>
@@ -940,42 +910,42 @@ export default function DrilldownModal() {
 
             {/* Month summary tiles */}
             <div className="yh-dd-kpigate">
-              <div className="yh-dd-kpi" data-tip-label={`Month days · ${daysInMonth}`} data-tip="Calendar days in the month. Every rate below divides by this number.">
+              <div className="yh-dd-kpi">
                 <div className="yh-dd-kpi-lbl">Month Days</div>
                 <div className="yh-dd-kpi-num">{daysInMonth}</div>
                 <div className="yh-dd-kpi-sub">{monthMeta.short} {year}</div>
               </div>
-              <div className="yh-dd-kpi tone-present" data-tip-label="Present (TPD)" data-tip="Total present days booked this month. Half days contribute 0.5, weekly offs are excluded.">
+              <div className="yh-dd-kpi tone-present">
                 <div className="yh-dd-kpi-lbl">Present (TPD)</div>
                 <div className="yh-dd-kpi-num">{employee.tpd != null ? num(employee.tpd) : ledger.totals.present}</div>
                 <div className="yh-dd-kpi-sub">{Math.round(((num(employee.tpd) || ledger.totals.present) / daysInMonth) * 100)}% rate</div>
               </div>
-              <div className="yh-dd-kpi tone-late" data-tip-label="Late arrivals" data-tip="Days with a punch-in after shift start + grace. The line below is the total late minutes.">
+              <div className="yh-dd-kpi tone-late">
                 <div className="yh-dd-kpi-lbl">Late Arrivals</div>
                 <div className="yh-dd-kpi-num">{employee.late != null ? num(employee.late) : ledger.totals.late}</div>
                 <div className="yh-dd-kpi-sub">{num(employee.lateMin) || ledger.totals.lateMin} mins total</div>
               </div>
-              <div className="yh-dd-kpi tone-missing" data-tip-label="Missing punch" data-tip="Days where the device captured only one side. Worked hours cannot be closed for these days until regularised.">
+              <div className="yh-dd-kpi tone-missing">
                 <div className="yh-dd-kpi-lbl">Missing Punch</div>
                 <div className="yh-dd-kpi-num">{employee.missing != null ? num(employee.missing) : ledger.totals.missing}</div>
                 <div className="yh-dd-kpi-sub">biometric flags</div>
               </div>
-              <div className="yh-dd-kpi tone-early" data-tip-label="Early out" data-tip="Days the employee left before shift end + grace. The line below is the total minutes left early.">
+              <div className="yh-dd-kpi tone-early">
                 <div className="yh-dd-kpi-lbl">Early Out</div>
                 <div className="yh-dd-kpi-num">{employee.early != null ? num(employee.early) : ledger.totals.early}</div>
                 <div className="yh-dd-kpi-sub">{num(employee.earlyMin) || ledger.totals.earlyMin} mins total</div>
               </div>
-              <div className="yh-dd-kpi tone-absent" data-tip-label="Total absents" data-tip="Unpaid (LOP) days this month. These are the days payroll deducts from the salary.">
+              <div className="yh-dd-kpi tone-absent">
                 <div className="yh-dd-kpi-lbl">Total Absents</div>
                 <div className="yh-dd-kpi-num">{employee.ab != null ? num(employee.ab) : ledger.totals.absent}</div>
                 <div className="yh-dd-kpi-sub">unpaid / LOP</div>
               </div>
-              <div className="yh-dd-kpi tone-absent" data-tip-label="Late cut days" data-tip="Salary days deducted once the late count crosses the tier threshold (e.g. 3 lates = 0.5 day, 6 lates = 1 day).">
+              <div className="yh-dd-kpi tone-absent">
                 <div className="yh-dd-kpi-lbl">Late Cut Days</div>
                 <div className="yh-dd-kpi-num">{num(employee.latCut)}</div>
                 <div className="yh-dd-kpi-sub">penalty deduct</div>
               </div>
-              <div className="yh-dd-kpi tone-net" data-tip-label="Net payable days" data-tip="Present + half days − late cut. This is the final figure payroll multiplies by the per-day salary.">
+              <div className="yh-dd-kpi tone-net">
                 <div className="yh-dd-kpi-lbl">Net Payable</div>
                 <div className="yh-dd-kpi-num">
                   {employee.tot != null ? Number(employee.tot).toFixed(1).replace(/\.0$/, '') : num(employee.tpd)}
@@ -997,7 +967,7 @@ export default function DrilldownModal() {
                   {toast ? <span style={{ color: 'var(--brand-red)', fontWeight: 700 }}>{toast}</span> : null}
                 </span>
               </div>
-              <div className="overflow-x-auto">
+              <div className="yh-dd-ledger-scroll custom-scrollbar">
                 <table className="yh-dd-ledger">
                   {/* The date column stays compact so the remarks column keeps the
                       remaining width — the slack belongs to the explanation. */}
@@ -1011,12 +981,12 @@ export default function DrilldownModal() {
                   </colgroup>
                   <thead>
                     <tr>
-                      <th data-tip-label="Date and day" data-tip="Every calendar day of the month. The metric day you came from is highlighted, weekly offs are tinted.">Date &amp; Day</th>
-                      <th data-tip-label="Attendance status" data-tip="Final code for the day after rules are applied (grace waiver, A-to-WO conversion).">Attendance Status</th>
-                      <th data-tip-label="Punch in" data-tip="First biometric punch of the day.">Punch In</th>
-                      <th data-tip-label="Punch out" data-tip="Last biometric punch of the day.">Punch Out</th>
-                      <th data-tip-label="Duration" data-tip="Hours between first-in and last-out.">Duration</th>
-                      <th data-tip-label="Variance and remarks" data-tip="Late minutes, early minutes, overtime, shortfall and cross-site punches — everything that explains the status.">Variance &amp; Biometric Remarks</th>
+                      <th>Date &amp; Day</th>
+                      <th>Attendance Status</th>
+                      <th>Punch In</th>
+                      <th>Punch Out</th>
+                      <th>Duration</th>
+                      <th>Variance &amp; Biometric Remarks</th>
                     </tr>
                   </thead>
                   <tbody>

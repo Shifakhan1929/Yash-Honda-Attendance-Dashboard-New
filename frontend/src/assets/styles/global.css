@@ -2449,24 +2449,25 @@ body {
   z-index: 90;
   display: none;
   max-width: 290px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: #0F172A;
-  box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.5);
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.16);
   pointer-events: none;
 }
 .yh-tip-label {
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.02em;
-  color: #FFFFFF;
+  color: #1E293B;
 }
 .yh-tip-body {
   margin-top: 2px;
   font-size: 10.5px;
   font-weight: 500;
   line-height: 1.45;
-  color: #CBD5E1;
+  color: #475569;
   white-space: pre-line;
 }
 
@@ -2549,6 +2550,9 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+.yh-dd-l2 > * {
+  flex-shrink: 0;
 }
 
 .yh-dd-toolbar {
@@ -2688,11 +2692,16 @@ body {
 .yh-dd-kpi.tone-net .yh-dd-kpi-lbl, .yh-dd-kpi.tone-net .yh-dd-kpi-num, .yh-dd-kpi.tone-net .yh-dd-kpi-sub { color: #4338CA; }
 
 .yh-dd-ledgerwrap {
+  flex-shrink: 0;
   border-radius: 18px;
   overflow: hidden;
   background: #FFFFFF;
   border: 1px solid rgba(226, 232, 240, 0.9);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.yh-dd-ledger-scroll {
+  max-height: 420px;
+  overflow: auto;
 }
 
 .yh-dd-ledgerhead {

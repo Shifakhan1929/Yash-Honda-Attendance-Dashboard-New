@@ -1,7 +1,7 @@
 // Sub-tab: Shift Division & Multi-Shift Policy Engine
 // Configurable organization shifts, grace periods, and date-specific shift allocation
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
@@ -46,6 +46,20 @@ export default function ShiftManagementTab() {
   const [shiftModalMode, setShiftModalMode] = useState(null); // 'create' | 'edit' | null
   const [editingShift, setEditingShift] = useState(null);
   const [assigningShift, setAssigningShift] = useState(null);
+
+  useEffect(() => {
+    if (!assigningShift) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setAssigningShift(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [assigningShift]);
   const [viewingEmployeesShift, setViewingEmployeesShift] = useState(null);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -905,15 +919,22 @@ export default function ShiftManagementTab() {
 
       {/* ASSIGN SHIFT TO EMPLOYEES MODAL */}
       {assigningShift && (
-        <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
-          <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
-            <div className="p-4 border-b border-red-100 dark:border-white/10 flex items-center justify-between shrink-0 bg-red-50/40 dark:bg-slate-900">
-              <div>
-                <h3 className="font-display font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
-                  <i className="fa-solid fa-user-plus text-red-600"></i>
-                  <span>Assign Primary Shift: {assigningShift.name}</span>
+        <div
+          style={{ zIndex: 9999 }}
+          onClick={() => setAssigningShift(null)}
+          className="fixed inset-0 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+          >
+            <div className="p-3.5 sm:p-4 border-b border-red-100 dark:border-white/10 flex items-center justify-between gap-2 shrink-0 bg-red-50/40 dark:bg-slate-900">
+              <div className="min-w-0">
+                <h3 className="font-display font-bold text-sm sm:text-base text-slate-900 dark:text-white flex items-center gap-2 truncate">
+                  <i className="fa-solid fa-user-plus text-red-600 shrink-0"></i>
+                  <span className="truncate">Assign Primary Shift: {assigningShift.name}</span>
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5 truncate">
                   Timings: {assigningShift.start_time} - {assigningShift.end_time} &bull; {assigningShift.required_hours}h required
                 </p>
               </div>
@@ -925,16 +946,16 @@ export default function ShiftManagementTab() {
                   color: '#DC2626',
                   border: '1px solid #FECACA'
                 }}
-                className="w-8 h-8 rounded-full flex items-center justify-center transition cursor-pointer hover:opacity-80"
-                title="Close"
+                className="w-8 h-8 rounded-full flex items-center justify-center transition cursor-pointer hover:opacity-80 shrink-0"
+                title="Exit / Close"
               >
                 <i className="fa-solid fa-xmark text-sm"></i>
               </button>
             </div>
 
-            <div className="p-4 border-b border-red-100 dark:border-white/5 space-y-3 bg-slate-50/60 dark:bg-slate-800/30 shrink-0">
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
+            <div className="p-3 sm:p-4 border-b border-red-100 dark:border-white/5 bg-slate-50/60 dark:bg-slate-800/30 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 min-w-[180px]">
                   <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-red-400"></i>
                   <input
                     type="text"
@@ -967,7 +988,7 @@ export default function ShiftManagementTab() {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 divide-y divide-slate-100 dark:divide-white/5 space-y-1">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-3 sm:p-4 divide-y divide-slate-100 dark:divide-white/5 space-y-1">
               {filteredStaffForAssign.map((emp) => {
                 const k = emp.empKey || emp.id || `punc_${emp.punc}`;
                 const isSelected = selectedEmpKeys.includes(k);
