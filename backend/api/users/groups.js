@@ -314,11 +314,11 @@ module.exports = async function handler(req, res) {
   if (req.method === 'POST') {
     try {
       const body = await parseRequestBody(req);
-      const orgKey = enforceOrgAccess(req, res, body.orgKey || req.query?.orgKey || 'yashhonda');
-      if (!orgKey) return;
+      const orgKey = String(body.orgKey || req.query?.orgKey || authUser.orgKey || 'yashhonda').toLowerCase().trim();
+      if (!enforceOrgAccess(req, res, orgKey)) return;
 
-      const actorRole = String(req.user?.role_key || req.user?.role || '').toUpperCase();
-      if (!SOVEREIGN_ROLES.has(actorRole)) {
+      const actorRole = String(authUser.role_key || authUser.role || '').trim().toLowerCase();
+      if (!SOVEREIGN_ROLES.has(actorRole) && actorRole !== 'owner') {
         return sendJson(res, 403, { ok: false, error: 'Only Admin / Sovereign roles can create another Admin.' });
       }
 
@@ -384,18 +384,19 @@ module.exports = async function handler(req, res) {
           ]
         );
 
+        const actorName = String(authUser.name || authUser.phone || 'Admin').trim().slice(0, 150);
         await client.query(
           `INSERT INTO audit_logs (
-             org_key, actor_user_key, actor_role, action_type, target_entity, details_json
+             org_key, action, actor, target_key, details, created_at
            )
-           VALUES ($1, $2, $3, $4, $5, $6)`,
+           VALUES ($1, 'ADMIN_USER_CREATED', $2, $3, $4::jsonb, NOW())`,
           [
             orgKey,
-            req.user.user_key || req.user.id || 'ADMIN',
-            req.user.role || 'Admin',
-            'ADMIN_USER_CREATED',
+            actorName,
             userKey,
             JSON.stringify({
+              adminId: authUser.userKey,
+              adminName: actorName,
               targetUserKey: userKey,
               targetName: name,
               phone,
