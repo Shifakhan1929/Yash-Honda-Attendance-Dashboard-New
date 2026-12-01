@@ -156,7 +156,24 @@ async function handleCreateEmployee(req, res) {
   const source = String(body.source || '').trim();
   const emePerson = String(body.emePerson || body.eme_person || '').trim();
   const emeContact = String(body.emeContact || body.eme_contact || '').trim();
-  const role = String(body.role || 'Employee').trim();
+  const rawRole = String(body.role || 'Employee').trim();
+  const ROLE_KEY_MAP = {
+    admin: { role: 'Admin', roleKey: 'Admin' },
+    owner: { role: 'Owner', roleKey: 'Admin' },
+    ceo: { role: 'CEO', roleKey: 'CEO' },
+    'ceo / owner': { role: 'CEO', roleKey: 'CEO' },
+    hr: { role: 'HR', roleKey: 'HR' },
+    finance: { role: 'Finance', roleKey: 'Finance' },
+    auditor: { role: 'Auditor', roleKey: 'Auditor' },
+    manager: { role: 'Manager', roleKey: 'Manager' },
+    super_admin: { role: 'SUPER_ADMIN', roleKey: 'SUPER_ADMIN' },
+    superadmin: { role: 'SUPER_ADMIN', roleKey: 'SUPER_ADMIN' },
+    employee: { role: 'Employee', roleKey: 'Employee' },
+    staff: { role: 'Employee', roleKey: 'Employee' }
+  };
+  const roleInfo = ROLE_KEY_MAP[rawRole.toLowerCase()] || { role: 'Employee', roleKey: 'Employee' };
+  const role = roleInfo.role;
+  const roleKey = roleInfo.roleKey;
   const provisionImmediately = body.provisionImmediately !== undefined ? Boolean(body.provisionImmediately) : true;
   const isDynamicShift = body.isDynamicShift !== undefined ? Boolean(body.isDynamicShift) : (body.is_dynamic_shift !== undefined ? Boolean(body.is_dynamic_shift) : false);
   let assignedShiftId = String(body.assignedShiftId || body.assigned_shift_id || '').trim();
@@ -319,8 +336,8 @@ async function handleCreateEmployee(req, res) {
           location, dept, desig, doj, salary, password_value, password_hash,
           must_change_password, created_at, updated_at
         ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $7,
-          $8, $9, $10, $11, $12, '[MIGRATED]', $13,
+          $1, $2, $3, $4, $5, $6, $7, $8,
+          $9, $10, $11, $12, $13, '[MIGRATED]', $14,
           TRUE, NOW(), NOW()
         )
         ON CONFLICT (user_key) DO UPDATE SET
@@ -347,6 +364,7 @@ async function handleCreateEmployee(req, res) {
         cleanPhone,
         punch,
         role,
+        roleKey,
         loc,
         deptName,
         desig,
@@ -607,6 +625,21 @@ async function handleUpdateEmployee(req, res) {
     }
 
     // 3. Update provisioned_users if linked (preserve existing login phone if new phone is blank)
+    const PUT_ROLE_KEY_MAP = {
+      admin: { role: 'Admin', roleKey: 'Admin' },
+      owner: { role: 'Owner', roleKey: 'Admin' },
+      ceo: { role: 'CEO', roleKey: 'CEO' },
+      'ceo / owner': { role: 'CEO', roleKey: 'CEO' },
+      hr: { role: 'HR', roleKey: 'HR' },
+      finance: { role: 'Finance', roleKey: 'Finance' },
+      auditor: { role: 'Auditor', roleKey: 'Auditor' },
+      manager: { role: 'Manager', roleKey: 'Manager' },
+      super_admin: { role: 'SUPER_ADMIN', roleKey: 'SUPER_ADMIN' },
+      superadmin: { role: 'SUPER_ADMIN', roleKey: 'SUPER_ADMIN' },
+      employee: { role: 'Employee', roleKey: 'Employee' },
+      staff: { role: 'Employee', roleKey: 'Employee' }
+    };
+    const putRoleInfo = body.role ? (PUT_ROLE_KEY_MAP[String(body.role).trim().toLowerCase()] || { role: 'Employee', roleKey: 'Employee' }) : null;
     await pgQuery(
       `UPDATE provisioned_users
        SET name = $1,
@@ -617,9 +650,9 @@ async function handleUpdateEmployee(req, res) {
            doj = $6,
            salary = $7,
            role = COALESCE($8, role),
-           role_key = COALESCE($8, role_key),
+           role_key = COALESCE($9, role_key),
            updated_at = NOW()
-       WHERE org_key = $9 AND (emp_key = $10 OR ($11 <> '' AND phone = $11))`,
+       WHERE org_key = $10 AND (emp_key = $11 OR ($12 <> '' AND phone = $12))`,
       [
         name,
         phone || '',
@@ -628,7 +661,8 @@ async function handleUpdateEmployee(req, res) {
         desig,
         doj,
         salary,
-        body.role || null,
+        putRoleInfo ? putRoleInfo.role : null,
+        putRoleInfo ? putRoleInfo.roleKey : null,
         orgKey,
         targetEmpKey,
         existing.phone || ''

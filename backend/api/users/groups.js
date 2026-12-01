@@ -140,12 +140,79 @@ module.exports = async function handler(req, res) {
     if (!enforceOrgAccess(req, res, orgKey)) return;
 
     const targetUserKey = String(body.userKey || '').trim();
-    const targetGroup = String(body.targetGroup || '').trim().toLowerCase();
-    const newRole = groupToCanonicalRole(targetGroup);
+    const actionType = String(body.action || '').trim().toLowerCase();
 
     if (!targetUserKey) {
       return sendJson(res, 400, { ok: false, error: 'userKey is required.' });
     }
+
+    if (actionType === 'edit_user') {
+      const nextName = String(body.name || '').trim();
+      const nextPhone = String(body.phone || '').replace(/\D/g, '');
+      const nextPassword = body.password !== undefined ? String(body.password) : '';
+
+      if (!nextName || nextName.length < 2) {
+        return sendJson(res, 400, { ok: false, error: 'Name must be at least 2 characters.' });
+      }
+      if (!/^\d{10}$/.test(nextPhone)) {
+        return sendJson(res, 400, { ok: false, error: 'Please enter a valid 10-digit mobile number.' });
+      }
+      if (nextPassword && nextPassword.length < 6) {
+        return sendJson(res, 400, { ok: false, error: 'New password must be at least 6 characters.' });
+      }
+
+      try {
+        return await pgTransaction(async (tx) => {
+          const userRes = await tx.query(
+            'SELECT * FROM provisioned_users WHERE org_key = $1 AND user_key = $2 LIMIT 1 FOR UPDATE',
+            [orgKey, targetUserKey]
+          );
+          const targetUser = userRes.rows[0];
+          if (!targetUser) {
+            return sendJson(res, 404, { ok: false, error: 'Target user not found in organization.' });
+          }
+
+          const dupPhone = await tx.query(
+            'SELECT user_key, name FROM provisioned_users WHERE org_key = $1 AND phone = $2 AND user_key <> $3 LIMIT 1',
+            [orgKey, nextPhone, targetUserKey]
+          );
+          if (dupPhone.rows.length > 0) {
+            return sendJson(res, 409, { ok: false, error: `Mobile ${nextPhone} is already used by ${dupPhone.rows[0].name}.` });
+          }
+
+          if (nextPassword) {
+            const newHash = await hashPassword(nextPassword);
+            await tx.query(
+              `UPDATE provisioned_users
+               SET name = $1, phone = $2, password_value = '[MIGRATED]', password_hash = $3,
+                   must_change_password = FALSE, updated_at = NOW()
+               WHERE org_key = $4 AND user_key = $5`,
+              [nextName, nextPhone, newHash, orgKey, targetUserKey]
+            );
+          } else {
+            await tx.query(
+              `UPDATE provisioned_users
+               SET name = $1, phone = $2, updated_at = NOW()
+               WHERE org_key = $3 AND user_key = $4`,
+              [nextName, nextPhone, orgKey, targetUserKey]
+            );
+          }
+
+          return sendJson(res, 200, {
+            ok: true,
+            message: `${nextName} updated successfully.`,
+            user: { userKey: targetUserKey, name: nextName, phone: nextPhone }
+          });
+        });
+      } catch (err) {
+        console.error('[users/groups] Error editing user:', err);
+        return sendJson(res, 500, { ok: false, error: err.message || 'Failed to update user details.' });
+      }
+    }
+
+    const targetGroup = String(body.targetGroup || '').trim().toLowerCase();
+    const newRole = groupToCanonicalRole(targetGroup);
+
     if (!newRole) {
       return sendJson(res, 400, { ok: false, error: 'targetGroup must be one of: admin, hr, employee.' });
     }
@@ -295,9 +362,9 @@ module.exports = async function handler(req, res) {
           `INSERT INTO provisioned_users (
              user_key, org_key, emp_key, name, phone, punch,
              role, role_key, location, dept, desig, doj, salary,
-             password_value, must_change_password, updated_at
+             password_value, password_hash, must_change_password, updated_at
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, CURRENT_TIMESTAMP)`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, '[MIGRATED]', $14, $15, CURRENT_TIMESTAMP)`,
           [
             userKey,
             orgKey,

@@ -173,6 +173,10 @@ export default function UserGroupTab() {
     }
   };
 
+  const [editingUser, setEditingUser] = useState(null);
+  const [savingUserEdit, setSavingUserEdit] = useState(false);
+  const [userEditError, setUserEditError] = useState('');
+
   const handleEditEmployee = (u) => {
     const matched = (allRosterEmployees || []).find(
       e => (u.empKey && e.empKey === u.empKey) || (u.phone && e.phone === u.phone)
@@ -180,7 +184,58 @@ export default function UserGroupTab() {
     if (matched) {
       openModal('staffOverrideEditModal', { employee: matched });
     } else {
-      toast('This user is not linked to an employee roster profile yet.', 'info');
+      setUserEditError('');
+      setEditingUser({
+        userKey: u.userKey,
+        name: u.name || '',
+        phone: u.phone || '',
+        password: ''
+      });
+    }
+  };
+
+  const handleSaveUserEdit = async (e) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    setUserEditError('');
+    const cleanName = String(editingUser.name || '').trim();
+    const cleanPhone = String(editingUser.phone || '').replace(/\D/g, '');
+    const nextPassword = String(editingUser.password || '');
+
+    if (cleanName.length < 2) {
+      setUserEditError('Name must be at least 2 characters.');
+      return;
+    }
+    if (!/^\d{10}$/.test(cleanPhone)) {
+      setUserEditError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    if (nextPassword && nextPassword.length < 6) {
+      setUserEditError('New password must be at least 6 characters.');
+      return;
+    }
+
+    setSavingUserEdit(true);
+    try {
+      const res = await updateUserGroup({
+        orgKey: currentOrgKey,
+        userKey: editingUser.userKey,
+        action: 'edit_user',
+        name: cleanName,
+        phone: cleanPhone,
+        password: nextPassword || undefined
+      });
+      if (res && res.ok) {
+        toast(res.message || 'User account updated successfully.', 'success');
+        setEditingUser(null);
+        await loadGroups();
+      } else {
+        setUserEditError(res?.error || 'Failed to update user account.');
+      }
+    } catch (err) {
+      setUserEditError(err?.message || 'Error updating user account.');
+    } finally {
+      setSavingUserEdit(false);
     }
   };
 
@@ -623,6 +678,106 @@ export default function UserGroupTab() {
                   className="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:opacity-50 hover:opacity-95"
                 >
                   {creatingAdmin ? 'Creating...' : 'Create Admin'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Admin / Unlinked User Account Modal */}
+      {editingUser && (
+        <div
+          onClick={() => setEditingUser(null)}
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-red-200 border-t-4 border-t-red-600 dark:border-white/10 shadow-2xl p-6 space-y-4 animate-popover"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-red-50 text-red-600 border border-red-200 flex items-center justify-center text-sm">
+                  <i className="fa-solid fa-user-pen"></i>
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 dark:text-white">Edit Account Details</h3>
+                  <p className="text-[11px] text-slate-400">Update name, mobile login ID, or password</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark text-xs"></i>
+              </button>
+            </div>
+
+            {userEditError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
+                <i className="fa-solid fa-circle-exclamation"></i>
+                <span>{userEditError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveUserEdit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editingUser.name}
+                  onChange={(e) => setEditingUser(prev => ({ ...prev, name: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Mobile Number (Login ID)</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={10}
+                  value={editingUser.phone}
+                  onChange={(e) => setEditingUser(prev => ({ ...prev, phone: e.target.value.replace(/\D/g, '') }))}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 font-mono text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  New Password <span className="text-slate-400 font-normal">(optional, min 6 chars)</span>
+                </label>
+                <input
+                  type="password"
+                  value={editingUser.password}
+                  onChange={(e) => setEditingUser(prev => ({ ...prev, password: e.target.value }))}
+                  placeholder="Leave blank to keep existing password"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingUser(null)}
+                  style={{ backgroundColor: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingUserEdit}
+                  style={{
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:opacity-50 hover:opacity-95"
+                >
+                  {savingUserEdit ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>
