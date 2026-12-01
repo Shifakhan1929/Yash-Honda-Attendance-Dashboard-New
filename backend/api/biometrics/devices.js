@@ -128,15 +128,15 @@ async function handleListDevices(req, res, authUser) {
   let idx = 2;
 
   if (statusFilter) {
-    sql += ` AND LOWER(status) = ${idx++}`;
+    sql += ` AND LOWER(status) = $${idx++}`;
     params.push(statusFilter);
   }
   if (typeFilter) {
-    sql += ` AND LOWER(device_type) = ${idx++}`;
+    sql += ` AND LOWER(device_type) = $${idx++}`;
     params.push(typeFilter);
   }
   if (locationFilter) {
-    sql += ` AND LOWER(location_name) = ${idx++}`;
+    sql += ` AND LOWER(location_name) = $${idx++}`;
     params.push(locationFilter.toLowerCase());
   }
 
