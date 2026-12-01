@@ -82,9 +82,12 @@ function getPool() {
     const isSslRequired = process.env.PG_SSL === 'true' || connectionString.includes('sslmode=require');
     const poolConfig = {
       connectionString,
-      max: Number(process.env.PG_POOL_MAX) || 20,
-      idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS) || 30000,
-      connectionTimeoutMillis: Number(process.env.PG_CONNECTION_TIMEOUT_MS) || 5000
+      // Tuned for 1 GB RAM server: cap concurrent connections & reclaim idle sockets quickly
+      max: Number(process.env.PG_POOL_MAX) || 10,
+      min: Number(process.env.PG_POOL_MIN) || 1,
+      idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS) || 15000,
+      connectionTimeoutMillis: Number(process.env.PG_CONNECTION_TIMEOUT_MS) || 5000,
+      statement_timeout: Number(process.env.PG_STATEMENT_TIMEOUT_MS) || 15000
     };
 
     if (isSslRequired) {

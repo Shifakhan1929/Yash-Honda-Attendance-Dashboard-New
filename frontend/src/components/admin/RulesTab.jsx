@@ -49,8 +49,9 @@ export default function RulesTab() {
   // Floating banner visibility
   const [showAppliedBanner, setShowAppliedBanner] = useState(false);
 
-  // Accordions 1..8 open/collapsed state (Starts collapsed matching reference dashboard-v1)
+  // Accordions 0..8 open/collapsed state (Starts collapsed matching reference dashboard-v1)
   const [openAccordions, setOpenAccordions] = useState({
+    0: false,
     1: false,
     2: false,
     3: false,
@@ -72,6 +73,7 @@ export default function RulesTab() {
   const toggleAllAccordions = () => {
     const nextState = !allExpanded;
     setOpenAccordions({
+      0: nextState,
       1: nextState,
       2: nextState,
       3: nextState,
@@ -187,7 +189,7 @@ export default function RulesTab() {
 
   const handleToggleRoleDelegation = (roleKey) => {
     if (!canEditRules) {
-      toast('Only CEO, Owner, or Admin can configure approver roles.', 'error');
+      toast('Only Owner or Admin can configure approver roles.', 'error');
       return;
     }
     const currentRoles = approverConfig.appointedRoles || [];
@@ -203,7 +205,7 @@ export default function RulesTab() {
 
   const handleAppointEmployee = () => {
     if (!canEditRules) {
-      toast('Only CEO, Owner, or Admin can appoint approvers.', 'error');
+      toast('Only Owner or Admin can appoint approvers.', 'error');
       return;
     }
     if (!selectedAppointEmpKey) {
@@ -245,7 +247,7 @@ export default function RulesTab() {
 
   const handleRevokeEmployeeApprover = (empKey) => {
     if (!canEditRules) {
-      toast('Only CEO, Owner, or Admin can revoke approvers.', 'error');
+      toast('Only Owner or Admin can revoke approvers.', 'error');
       return;
     }
     const existing = approverConfig.appointedEmployees || [];
@@ -719,7 +721,7 @@ export default function RulesTab() {
                 <i className="fa-solid fa-layer-group"></i>
               </span>
               <div>
-                <span className="text-xs font-extrabold text-slate-900">Attendance Policy Modules (8)</span>
+                <span className="text-xs font-extrabold text-slate-900">Attendance Policy Modules (9)</span>
                 <span className="text-[11px] text-slate-500 font-normal ml-2 hidden sm:inline">
                   • Click any policy row to expand settings and customize thresholds
                 </span>
@@ -740,91 +742,107 @@ export default function RulesTab() {
             </button>
           </div>
 
-          {/* SINGLE PUNCH POLICY CARD */}
-          <div
-            style={{
-              backgroundColor: '#FFFFFF',
-              border: '1.5px solid #FDE68A',
-              borderTop: '4px solid #F59E0B'
-            }}
-            className="mb-4 p-4 sm:p-5 rounded-2xl shadow-sm space-y-3.5"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span
-                    style={{ backgroundColor: '#F1F5F9', color: '#334155', border: '1px solid #E2E8F0' }}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-xs"
-                  >
-                    <i className="fa-solid fa-fingerprint"></i>
-                  </span>
-                  <h3 className="text-sm font-extrabold text-slate-900">
-                    Single Punch Policy
-                  </h3>
-                  <span
-                    style={{ backgroundColor: '#F1F5F9', color: '#334155', border: '1px solid #E2E8F0' }}
-                    className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold"
-                  >
-                    Active: {form.singlePunchPolicy === 'P' ? 'P — Present' : form.singlePunchPolicy === 'HD' ? 'HD — Half Day' : form.singlePunchPolicy === 'A' ? 'A — Absent' : 'MP — Missing Punch'}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  How should the system treat an employee with only one punch in a day?
-                </p>
-              </div>
-              {canEditRules && (
-                <button
-                  type="button"
-                  disabled={rulesSaving}
-                  onClick={handleSaveRules}
-                  style={{
-                    backgroundColor: '#0F172A',
-                    color: '#FFFFFF',
-                    opacity: rulesSaving ? 0.65 : 1
-                  }}
-                  className="px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer self-start sm:self-auto hover:opacity-90"
-                >
-                  {rulesSaving ? 'Saving...' : 'Save Policy'}
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {[
-                { code: 'MP', title: 'MP — Missing Punch', desc: 'Treat single punch as Missing Punch (MP) by default' },
-                { code: 'P', title: 'P — Present', desc: 'Count single valid punch as Present (1.0 day)' },
-                { code: 'HD', title: 'HD — Half Day', desc: 'Count single valid punch as Half Day (0.5 day)' },
-                { code: 'A', title: 'A — Absent', desc: 'Mark Absent until a second valid punch arrives' }
-              ].map(opt => {
-                const selected = String(form.singlePunchPolicy || 'MP').toUpperCase() === opt.code;
-                return (
-                  <button
-                    key={opt.code}
-                    type="button"
-                    disabled={!canEditRules}
-                    onClick={() => setForm(prev => ({ ...prev, singlePunchPolicy: opt.code }))}
-                    className={`p-3 rounded-xl border text-left transition cursor-pointer ${selected
-                      ? 'bg-slate-100 border-slate-900 ring-1 ring-slate-900/20'
-                      : 'bg-slate-50/60 border-slate-200 hover:border-slate-400'
-                      }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className={`text-xs font-extrabold ${selected ? 'text-slate-900' : 'text-slate-800'}`}>
-                        {opt.title}
-                      </span>
-                      <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${selected ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300'}`}>
-                        {selected && <i className="fa-solid fa-check text-[8px]"></i>}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{opt.desc}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           {/* ACCORDIONS LIST */}
           <div className="space-y-3.5" id="rules-accordion-list">
+
+            {/* ACCORDION ROW 0: SINGLE PUNCH POLICY */}
+            <div
+              className="rounded-2xl bg-white dark:bg-honda-cardDark border border-slate-200/80 dark:border-white/10 shadow-sm transition-all overflow-hidden"
+              id="rule-acc-card-0"
+            >
+              <div
+                onClick={() => toggleAccordion(0)}
+                className="p-4 sm:p-5 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition select-none"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 border border-amber-500/20 flex items-center justify-center shrink-0 shadow-2xs">
+                    <i className="fa-solid fa-fingerprint text-base"></i>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">Single Punch Policy</h3>
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/40 font-mono">
+                        Punch Rule
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      How should the system treat an employee with only one punch in a day?
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <span
+                    id="rule-acc-sum-0"
+                    className="text-[11px] font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 rounded-lg border border-amber-200/80 dark:border-amber-800/40 hidden sm:inline-flex items-center gap-1.5"
+                  >
+                    <i className="fa-solid fa-circle-check text-[9px]"></i>
+                    <span id="rule-acc-sum-0-txt">
+                      {form.singlePunchPolicy === 'P' ? 'P — Present' : form.singlePunchPolicy === 'HD' ? 'HD — Half Day' : form.singlePunchPolicy === 'A' ? 'A — Absent' : 'MP — Missing Punch'}
+                    </span>
+                  </span>
+                  <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-400">
+                    <i
+                      id="rule-acc-chev-0"
+                      className={`fa-solid fa-chevron-down text-xs transition-transform duration-300 ${openAccordions[0] ? 'rotate-180' : ''}`}
+                    ></i>
+                  </div>
+                </div>
+              </div>
+
+              {openAccordions[0] && (
+                <div id="rule-acc-body-0" className="p-5 pt-3 border-t border-slate-100 dark:border-white/[0.06] space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {[
+                      { code: 'MP', title: 'MP — Missing Punch', desc: 'Treat single punch as Missing Punch (MP) by default' },
+                      { code: 'P', title: 'P — Present', desc: 'Count single valid punch as Present (1.0 day)' },
+                      { code: 'HD', title: 'HD — Half Day', desc: 'Count single valid punch as Half Day (0.5 day)' },
+                      { code: 'A', title: 'A — Absent', desc: 'Mark Absent until a second valid punch arrives' }
+                    ].map(opt => {
+                      const selected = String(form.singlePunchPolicy || 'MP').toUpperCase() === opt.code;
+                      return (
+                        <button
+                          key={opt.code}
+                          type="button"
+                          disabled={!canEditRules}
+                          onClick={() => setForm(prev => ({ ...prev, singlePunchPolicy: opt.code }))}
+                          className={`p-3 rounded-xl border text-left transition cursor-pointer ${selected
+                            ? 'bg-slate-100 border-slate-900 ring-1 ring-slate-900/20'
+                            : 'bg-slate-50/60 border-slate-200 hover:border-slate-400'
+                            }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className={`text-xs font-extrabold ${selected ? 'text-slate-900' : 'text-slate-800'}`}>
+                              {opt.title}
+                            </span>
+                            <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${selected ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300'}`}>
+                              {selected && <i className="fa-solid fa-check text-[8px]"></i>}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{opt.desc}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {canEditRules && (
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={rulesSaving}
+                        onClick={handleSaveRules}
+                        style={{
+                          backgroundColor: '#0F172A',
+                          color: '#FFFFFF',
+                          opacity: rulesSaving ? 0.65 : 1
+                        }}
+                        className="px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer hover:opacity-90"
+                      >
+                        {rulesSaving ? 'Saving...' : 'Save Policy'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* ACCORDION ROW 1: SHIFT TIMINGS & GRACE PERIODS */}
             <div
@@ -1966,7 +1984,7 @@ export default function RulesTab() {
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-400 truncate">
-                      Appoint delegated role approvers; sovereign reopen retained by CEO/Owner
+                      Appoint delegated role approvers; sovereign reopen retained by Owner
                     </p>
                   </div>
                 </div>
@@ -2001,11 +2019,8 @@ export default function RulesTab() {
                       <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-black/30 text-amber-900 dark:text-amber-200 border border-amber-300/70 shadow-2xs flex items-center gap-1">
                         👑 Owner
                       </span>
-                      <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-black/30 text-amber-900 dark:text-amber-200 border border-amber-300/70 shadow-2xs flex items-center gap-1">
-                        ⭐ CEO
-                      </span>
                       <span className="text-[11px] text-slate-500 ml-1">
-                        Have permanent full approval and exclusive archive reopening rights.
+                        Has permanent full approval and exclusive archive reopening rights.
                       </span>
                     </div>
                   </div>
@@ -2132,7 +2147,7 @@ export default function RulesTab() {
                     <i className="fa-solid fa-lock text-amber-500 mt-0.5 shrink-0"></i>
                     <span>
                       <strong>Exclusive Reopen Power:</strong> Delegated approvers can only Accept or Reject pending requests.
-                      The authority to <strong>Reopen</strong> archived requests remains exclusively restricted to <strong>Owner and CEO</strong>.
+                      The authority to <strong>Reopen</strong> archived requests remains exclusively restricted to <strong>Owner</strong>.
                     </span>
                   </div>
                 </div>

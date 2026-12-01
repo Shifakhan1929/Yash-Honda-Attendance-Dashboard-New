@@ -44,17 +44,21 @@ const DUMMY_SCRYPT_HASH =
  * Excludes password, password_value, and password_hash entirely.
  */
 function sanitizeUserForResponse(user) {
+  const rawRole = user.role_key || user.role || 'Employee';
+  const normalizedRole = String(rawRole).trim().toLowerCase() === 'ceo' ? 'Owner' : rawRole;
+  const rawName = user.name || '';
+  const normalizedName = rawName.trim() === 'Dealership CEO' ? 'Yash Honda Owner' : rawName;
   return {
     userKey: user.user_key || user.userKey || '',
     orgKey: user.org_key || user.orgKey || 'yashhonda',
     empKey: user.emp_key || user.empKey || '',
-    name: user.name || '',
+    name: normalizedName,
     phone: user.phone || '',
     punch: user.punch || '',
-    role: user.role_key || user.role || 'Employee',
+    role: normalizedRole,
     location: user.location || 'HQ',
     dept: user.dept || 'General',
-    desig: user.desig || 'Staff',
+    desig: user.desig === 'Chief Executive Officer' ? 'Dealership Owner' : (user.desig || 'Staff'),
     doj: user.doj || '',
     salary: Number(user.salary || 0) || 0,
     mustChangePassword: Boolean(user.must_change_password || user.mustChangePassword)

@@ -13,25 +13,99 @@
  */
 
 const { sendJson, parseRequestBody } = require('../_lib/http');
-const { query: pgQuery, transaction: pgTransaction, getDatabaseMode } = require('../_lib/db');
-const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES } = require('../_lib/auth');
+const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode } = require('../_lib/db');
+const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES, invalidateOrgRbacCache } = require('../_lib/auth');
 const { hashPassword } = require('../_lib/security');
 
-const ADMIN_ROLES = new Set(['admin', 'ceo', 'owner']);
+const OWNER_ROLES = new Set(['owner', 'ceo']);
+const ADMIN_ROLES = new Set(['admin']);
+const CORE_GROUP_KEYS = new Set(['owner', 'admin', 'manager', 'employee']);
 
-function classifyGroup(role) {
+function slugifyGroupKey(name) {
+  return String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+function getSmartPermissionsForRole(roleName = '') {
+  const lower = String(roleName || '').trim().toLowerCase();
+  const base = {
+    companyProfile: true, companyProfile_facilities: true, companyProfile_contacts: true,
+    employeePortal: true, employeePortal_attendance: true, employeePortal_payslips: true, employeePortal_password: true
+  };
+
+  if (/(director|head|vp|chief|exec|ceo|owner|co-?admin)/.test(lower)) {
+    return {
+      ...base,
+      dayWise: true, dayWise_master: true, dayWise_facilities: true, dayWise_mom: true, dayWise_topMovers: true, dayWise_scrubber: true,
+      ceoView: true, ceoView_macro: true, ceoView_scrubber: true, ceoView_drilldown: true, ceoView_alerts: true,
+      muster: true, muster_grid: true, muster_overrides: true, muster_deptMatrix: true, muster_reconcile: true,
+      setupMaster: true, setupMaster_view: true, setupMaster_manage: true, setupMaster_shifts: true,
+      setupRules: true, setupRules_timings: true,
+      payrollExport: true, payrollExport_export: true,
+      approvals: true, approvals_requests: true, approvals_actions: true
+    };
+  }
+  if (/(finance|account|payroll|billing|cashier|audit|ca\b)/.test(lower)) {
+    return {
+      ...base,
+      dayWise: true, dayWise_master: true, dayWise_mom: true,
+      muster: true, muster_grid: true, muster_deptMatrix: true,
+      setupMaster: true, setupMaster_view: true,
+      payrollExport: true, payrollExport_calc: true, payrollExport_payslips: true, payrollExport_export: true
+    };
+  }
+  if (/(hr|human|people|recruit|office|clerk|backoffice|ops|operation)/.test(lower)) {
+    return {
+      ...base,
+      dayWise: true, dayWise_master: true, dayWise_facilities: true, dayWise_mom: true, dayWise_topMovers: true, dayWise_scrubber: true,
+      muster: true, muster_grid: true, muster_overrides: true, muster_deptMatrix: true, muster_reconcile: true,
+      setupMaster: true, setupMaster_view: true, setupMaster_manage: true, setupMaster_shifts: true,
+      setupRules: true, setupRules_timings: true,
+      approvals: true, approvals_requests: true, approvals_actions: true
+    };
+  }
+  if (/(manager|supervisor|lead|coord|incharge|foreman|advisor|team)/.test(lower)) {
+    return {
+      ...base,
+      dayWise: true, dayWise_facilities: true, dayWise_scrubber: true,
+      muster: true, muster_grid: true, muster_deptMatrix: true,
+      setupMaster: true, setupMaster_view: true,
+      approvals: true, approvals_requests: true, approvals_actions: true
+    };
+  }
+  return {
+    ...base,
+    dayWise: true, dayWise_facilities: true,
+    muster: true, muster_grid: true
+  };
+}
+
+function classifyGroup(role, customGroups = []) {
   const r = String(role || '').trim().toLowerCase();
+  if (OWNER_ROLES.has(r)) return 'owner';
   if (ADMIN_ROLES.has(r)) return 'admin';
-  if (r === 'hr') return 'hr';
+  if (r === 'manager') return 'manager';
+  const custom = (customGroups || []).find(
+    g => g.key === r || String(g.roleName || '').trim().toLowerCase() === r
+  );
+  if (custom) return custom.key;
   return 'employee';
 }
 
-function groupToCanonicalRole(group) {
-  switch (String(group || '').trim().toLowerCase()) {
+function groupToCanonicalRole(group, customGroups = []) {
+  const gLower = String(group || '').trim().toLowerCase();
+  switch (gLower) {
+    case 'owner': return 'Owner';
     case 'admin': return 'Admin';
-    case 'hr': return 'HR';
+    case 'manager': return 'Manager';
     case 'employee': return 'Employee';
-    default: return null;
+    default: {
+      const custom = (customGroups || []).find(c => c.key === gLower || String(c.roleName || '').toLowerCase() === gLower);
+      return custom ? custom.roleName : null;
+    }
   }
 }
 
@@ -51,8 +125,9 @@ module.exports = async function handler(req, res) {
     return sendJson(res, 200, {
       ok: true,
       mock: true,
-      groups: { admin: [], hr: [], employee: [] },
-      counts: { admin: 0, hr: 0, employee: 0, total: 0 }
+      groups: { owner: [], admin: [], manager: [], employee: [] },
+      counts: { owner: 0, admin: 0, manager: 0, employee: 0, total: 0 },
+      customGroups: []
     });
   }
 
@@ -61,6 +136,14 @@ module.exports = async function handler(req, res) {
     if (!enforceOrgAccess(req, res, orgKey)) return;
 
     try {
+      const orgRow = await pgQueryOne(
+        'SELECT company_profile FROM organizations WHERE org_key = $1 LIMIT 1',
+        [orgKey]
+      );
+      const customGroups = Array.isArray(orgRow?.company_profile?.custom_groups)
+        ? orgRow.company_profile.custom_groups
+        : [];
+
       const sql = `
         SELECT
           u.user_key,
@@ -87,11 +170,20 @@ module.exports = async function handler(req, res) {
         ORDER BY u.name ASC
       `;
       const result = await pgQuery(sql, [orgKey]);
-      const groups = { admin: [], hr: [], employee: [] };
+      const groups = { owner: [], admin: [], manager: [], employee: [] };
+      for (const cg of customGroups) {
+        if (cg && cg.key && !groups[cg.key]) {
+          groups[cg.key] = [];
+        }
+      }
 
       for (const row of (result.rows || [])) {
         const effectiveRole = row.role_key || row.role || 'Employee';
-        const grp = classifyGroup(effectiveRole);
+        const grp = classifyGroup(effectiveRole, customGroups);
+        if (grp === 'owner' && requesterRoleLower !== 'super_admin' && requesterRoleLower !== 'owner' && requesterRoleLower !== 'ceo') {
+          continue; // Admin cannot view Owner profile details
+        }
+        if (!groups[grp]) groups[grp] = [];
         const meta = row.extra_meta || {};
         const isInactive = Boolean(meta.terminated) || String(meta.status || '').toLowerCase() === 'inactive';
 
@@ -112,16 +204,20 @@ module.exports = async function handler(req, res) {
         });
       }
 
+      const counts = { total: 0 };
+      for (const k of Object.keys(groups)) {
+        counts[k] = groups[k].length;
+        counts.total += groups[k].length;
+      }
+
       return sendJson(res, 200, {
         ok: true,
         orgKey,
         groups,
-        counts: {
-          admin: groups.admin.length,
-          hr: groups.hr.length,
-          employee: groups.employee.length,
-          total: groups.admin.length + groups.hr.length + groups.employee.length
-        }
+        counts,
+        customGroups,
+        canSeeOwner: requesterRoleLower === 'super_admin' || requesterRoleLower === 'owner' || requesterRoleLower === 'ceo',
+        canEditOwner: requesterRoleLower === 'super_admin'
       });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: 'Failed to load user groups: ' + err.message });
@@ -172,6 +268,14 @@ module.exports = async function handler(req, res) {
             return sendJson(res, 404, { ok: false, error: 'Target user not found in organization.' });
           }
 
+          const targetRoleLower = String(targetUser.role_key || targetUser.role || '').trim().toLowerCase();
+          if ((targetRoleLower === 'super_admin' || targetUser.is_platform_super_admin) && requesterRoleLower !== 'super_admin') {
+            return sendJson(res, 403, { ok: false, error: 'Forbidden: Platform Super Admin cannot be modified.' });
+          }
+          if ((targetRoleLower === 'owner' || targetRoleLower === 'ceo') && requesterRoleLower !== 'super_admin') {
+            return sendJson(res, 403, { ok: false, error: 'Forbidden: Only Super Admin may edit Owner credentials.' });
+          }
+
           const dupPhone = await tx.query(
             'SELECT user_key, name FROM provisioned_users WHERE org_key = $1 AND phone = $2 AND user_key <> $3 LIMIT 1',
             [orgKey, nextPhone, targetUserKey]
@@ -210,11 +314,18 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    const orgRowForPut = await pgQueryOne(
+      'SELECT company_profile FROM organizations WHERE org_key = $1 LIMIT 1',
+      [orgKey]
+    );
+    const customGroups = Array.isArray(orgRowForPut?.company_profile?.custom_groups)
+      ? orgRowForPut.company_profile.custom_groups
+      : [];
     const targetGroup = String(body.targetGroup || '').trim().toLowerCase();
-    const newRole = groupToCanonicalRole(targetGroup);
+    const newRole = groupToCanonicalRole(targetGroup, customGroups);
 
     if (!newRole) {
-      return sendJson(res, 400, { ok: false, error: 'targetGroup must be one of: admin, hr, employee.' });
+      return sendJson(res, 400, { ok: false, error: 'Invalid targetGroup.' });
     }
 
     try {
@@ -235,7 +346,14 @@ module.exports = async function handler(req, res) {
             error: 'Forbidden: Platform Super Admin account cannot be modified or reassigned.'
           });
         }
-        const currentGroup = classifyGroup(currentRole);
+        const currentGroup = classifyGroup(currentRole, customGroups);
+
+        if (currentGroup === 'owner' || targetGroup === 'owner') {
+          return sendJson(res, 403, {
+            ok: false,
+            error: 'Forbidden: Yash Honda has a single locked Owner account managed only by Super Admin.'
+          });
+        }
 
         if (currentGroup === targetGroup) {
           return sendJson(res, 200, {
@@ -319,7 +437,75 @@ module.exports = async function handler(req, res) {
 
       const actorRole = String(authUser.role_key || authUser.role || '').trim().toLowerCase();
       if (!SOVEREIGN_ROLES.has(actorRole) && actorRole !== 'owner') {
-        return sendJson(res, 403, { ok: false, error: 'Only Admin / Sovereign roles can create another Admin.' });
+        return sendJson(res, 403, { ok: false, error: 'Only Admin / Owner roles can perform this action.' });
+      }
+
+      if (String(body.action || '').trim().toLowerCase() === 'create_group') {
+        const rawName = String(body.groupName || body.roleName || '').trim();
+        const description = String(body.description || '').trim();
+        if (rawName.length < 2 || rawName.length > 40) {
+          return sendJson(res, 400, { ok: false, error: 'Group / Role name must be 2–40 characters.' });
+        }
+        const key = slugifyGroupKey(rawName);
+        if (!key || CORE_GROUP_KEYS.has(key)) {
+          return sendJson(res, 400, { ok: false, error: `"${rawName}" is a built-in role. Choose a different group name.` });
+        }
+
+        const roleName = rawName.replace(/\s+/g, ' ');
+        const smartPerms = getSmartPermissionsForRole(roleName);
+
+        return await pgTransaction(async (client) => {
+          const orgRow = await client.query(
+            'SELECT company_profile FROM organizations WHERE org_key = $1 LIMIT 1',
+            [orgKey]
+          );
+          const existingProfile = (orgRow.rows[0] && orgRow.rows[0].company_profile && typeof orgRow.rows[0].company_profile === 'object')
+            ? orgRow.rows[0].company_profile
+            : {};
+          const existingCustom = Array.isArray(existingProfile.custom_groups) ? existingProfile.custom_groups : [];
+          if (existingCustom.some(g => g.key === key || String(g.roleName || '').toLowerCase() === roleName.toLowerCase())) {
+            return sendJson(res, 409, { ok: false, error: `Group "${roleName}" already exists.` });
+          }
+
+          const newGroup = {
+            key,
+            label: roleName,
+            roleName,
+            description: description || `Custom ${roleName} group`,
+            createdAt: new Date().toISOString()
+          };
+          const existingMatrix = (existingProfile.rbac_matrix && typeof existingProfile.rbac_matrix === 'object')
+            ? existingProfile.rbac_matrix
+            : {};
+          const updatedMatrix = {
+            ...existingMatrix,
+            [roleName]: smartPerms
+          };
+          const updatedProfile = {
+            ...existingProfile,
+            custom_groups: [...existingCustom, newGroup],
+            rbac_matrix: updatedMatrix
+          };
+
+          await client.query(
+            `UPDATE organizations
+             SET company_profile = $1::jsonb,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE org_key = $2`,
+            [JSON.stringify(updatedProfile), orgKey]
+          );
+
+          if (typeof invalidateOrgRbacCache === 'function') {
+            invalidateOrgRbacCache(orgKey);
+          }
+
+          return sendJson(res, 201, {
+            ok: true,
+            message: `Created "${roleName}" group and smartly assigned initial Access permissions.`,
+            group: newGroup,
+            rbacMatrix: updatedMatrix
+          });
+        });
       }
 
       const name = String(body.name || '').trim();
@@ -337,13 +523,26 @@ module.exports = async function handler(req, res) {
         return sendJson(res, 400, { ok: false, error: 'Password must be at least 6 characters.' });
       }
 
+      const requestedRoleRaw = String(body.role || 'Admin').trim();
+      const requestedRoleLower = requestedRoleRaw.toLowerCase();
+      if (['owner', 'ceo', 'super_admin', 'superadmin'].includes(requestedRoleLower)) {
+        return sendJson(res, 403, { ok: false, error: 'Cannot create another Owner or Super Admin account.' });
+      }
+      const roleToAssign = requestedRoleLower === 'manager'
+        ? 'Manager'
+        : requestedRoleLower === 'employee'
+          ? 'Employee'
+          : requestedRoleLower === 'admin'
+            ? 'Admin'
+            : requestedRoleRaw;
+
       const location = String(body.location || body.branch || 'All Branches').trim() || 'All Branches';
       const dept = String(body.dept || body.department || 'Management').trim() || 'Management';
-      const desig = String(body.desig || body.designation || 'Administrator').trim() || 'Administrator';
+      const desig = String(body.desig || body.designation || (roleToAssign === 'Admin' ? 'Administrator' : roleToAssign)).trim() || roleToAssign;
       const mustChangePassword = Boolean(body.mustChangePassword);
 
       const passwordHash = await hashPassword(password);
-      const userKey = `ADMIN-${phone}-${Date.now().toString().slice(-4)}`;
+      const userKey = `${roleToAssign.toUpperCase().replace(/[^A-Z0-9]+/g, '')}-${phone}-${Date.now().toString().slice(-4)}`;
 
       return await pgTransaction(async (client) => {
         const existing = await client.query(
@@ -372,8 +571,8 @@ module.exports = async function handler(req, res) {
             name,
             phone,
             null,
-            'Admin',
-            'Admin',
+            roleToAssign,
+            roleToAssign,
             location,
             dept,
             desig,
@@ -400,8 +599,8 @@ module.exports = async function handler(req, res) {
               targetUserKey: userKey,
               targetName: name,
               phone,
-              role: 'Admin',
-              roleKey: 'Admin',
+              role: roleToAssign,
+              roleKey: roleToAssign,
               location,
               dept,
               desig,
@@ -412,14 +611,14 @@ module.exports = async function handler(req, res) {
 
         return sendJson(res, 201, {
           ok: true,
-          message: `Created Admin account for ${name}.`,
+          message: `Created ${roleToAssign} account for ${name}.`,
           user: {
             userKey,
             name,
             phone,
-            role: 'Admin',
-            roleKey: 'Admin',
-            group: 'admin',
+            role: roleToAssign,
+            roleKey: roleToAssign,
+            group: classifyGroup(roleToAssign),
             location,
             dept,
             desig

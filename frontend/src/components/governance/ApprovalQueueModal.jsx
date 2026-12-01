@@ -199,14 +199,14 @@ export default function ApprovalQueueModal() {
             <span id="modal-authority-message">
               {isExecutive
                 ? 'Executive authority active: Direct Approval, Rejection & Ledger Override permitted.'
-                : 'Admin View: Read-only governance ledger. Approvals require CEO, Owner, or Appointed Approvers.'}
+                : 'Admin View: Read-only governance ledger. Approvals require Owner or Appointed Approvers.'}
             </span>
           </div>
           <span
             id="modal-reopen-status-tag"
             className="text-[10px] font-mono text-red-700 dark:text-red-300 font-semibold"
           >
-            {isExecutive ? 'CEO / Owner exclusive' : 'Reopen: CEO/Owner Exclusive (Locked)'}
+            {isExecutive ? 'Owner exclusive' : 'Reopen: Owner Exclusive (Locked)'}
           </span>
         </div>
 
@@ -293,7 +293,7 @@ export default function ApprovalQueueModal() {
                             {isReopened && (
                               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-300 flex items-center gap-1">
                                 <i className="fa-solid fa-arrow-rotate-left text-[9px]"></i> Reopened by{' '}
-                                {req.reopenedBy || 'CEO'}
+                                {req.reopenedBy || 'Owner'}
                               </span>
                             )}
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 border border-red-200 flex items-center gap-1 font-mono">

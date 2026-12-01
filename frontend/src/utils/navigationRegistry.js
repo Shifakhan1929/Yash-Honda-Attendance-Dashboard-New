@@ -16,12 +16,12 @@ export const SUITE_VIEWS = [
   },
   {
     id: 'ceo-bento',
-    navLabel: 'CEO View',
-    label: 'CEO View',
+    navLabel: 'Owner View',
+    label: 'Owner View',
     desc: 'Executive cockpit & multi-level drilldown',
     icon: 'fa-solid fa-crown',
-    title: 'CEO Executive View (Multi-Level Drilldown)',
-    keywords: ['ceo', 'bento', 'executive', 'cockpit', 'glance'],
+    title: 'Owner Executive View (Multi-Level Drilldown)',
+    keywords: ['owner', 'ceo', 'bento', 'executive', 'cockpit', 'glance'],
     checkVisible: ({ userRole, hasRbacPermission }) =>
       ['SUPER_ADMIN', 'CEO', 'Owner', 'Admin'].includes(userRole) ||
       (hasRbacPermission && hasRbacPermission(userRole, 'ceoGlance'))

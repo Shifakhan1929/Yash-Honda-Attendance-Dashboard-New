@@ -12,6 +12,8 @@
 const { sendJson, parseRequestBody } = require('../_lib/http');
 const { getDatabaseMode, getSanitizedDbInfo, queryOne: pgQueryOne, query: pgQuery } = require('../_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES } = require('../_lib/auth');
+const { executeReconciliation } = require('../_lib/reconciliation-service');
+const { broadcastToOrg } = require('../_lib/ws-server');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -114,10 +116,29 @@ module.exports = async function handler(req, res) {
       });
     }
 
+    // Automatically reconcile simulated punch and notify connected dashboards via WebSocket
+    let reconciliation = null;
+    if (matchedEmpKey) {
+      try {
+        reconciliation = await executeReconciliation({
+          orgKey,
+          actor: `SimulatedDevice:${deviceSn}`
+        });
+      } catch (recErr) {
+        console.error('[simulate-punch] Auto-reconciliation error:', recErr);
+      }
+    }
+    if (!reconciliation || !reconciliation.reconciledPunches) {
+      try {
+        broadcastToOrg(orgKey, { type: 'ATTENDANCE_UPDATED', reason: 'punch', orgKey });
+      } catch (_) {}
+    }
+
     return sendJson(res, 201, {
       ok: true,
       message: 'Simulated punch recorded in raw biometric ledger.',
-      punch: insertRes.rows[0]
+      punch: insertRes.rows[0],
+      reconciliation
     });
   } catch (err) {
     console.error('[simulate-punch] Error:', err);

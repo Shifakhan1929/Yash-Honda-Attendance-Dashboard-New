@@ -87,7 +87,7 @@ export default function MonthPickerPopover({ compact = false }) {
           color: '#991B1B'
         }}
         className={`inline-flex items-center gap-2 rounded-xl font-bold transition-all cursor-pointer shadow-2xs select-none active:scale-95 hover:bg-red-50 ${
-          compact ? 'px-2 py-1 text-[11px]' : 'px-3 py-1 text-xs'
+          compact ? 'min-h-[40px] px-3 py-2 text-xs' : 'px-3 py-1 text-xs'
         }`}
         title="Choose attendance month and year"
       >

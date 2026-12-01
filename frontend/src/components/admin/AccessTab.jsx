@@ -16,14 +16,13 @@ const MANAGER_SCOPES_KEY = 'yashAttSuite.managerScopes';
 const RBAC_CONFIG_KEY = 'yashAttSuite.rbacConfig';
 
 const RBAC_ROLES = [
+  { key: 'Owner', icon: '⭐', label: 'OWNER', title: 'Executive Owner', immutable: true },
   { key: 'Admin', icon: '👑', label: 'ADMIN', title: 'Director / Sovereign', immutable: true },
-  { key: 'CEO', icon: '⭐', label: 'CEO / OWNER', title: 'Executive Approver', immutable: true },
-  { key: 'HR', icon: '👥', label: 'HR', title: 'Operations & Attendance', immutable: false },
-  { key: 'Finance', icon: '💰', label: 'FINANCE', title: 'Accounts & Ledgers', immutable: false },
-  { key: 'Auditor', icon: '🔍', label: 'AUDITOR', title: 'Punctuality Compliance', immutable: false },
   { key: 'Manager', icon: '🏢', label: 'MANAGER', title: 'Facility Scoped', immutable: false },
   { key: 'Employee', icon: '👤', label: 'EMPLOYEE', title: 'Self-Service Staff', immutable: false }
 ];
+
+const REMOVED_LEGACY_ROLES = new Set(['CEO', 'HR', 'Finance', 'Auditor', 'SUPER_ADMIN', 'immutable']);
 
 export const ACCESS_RBAC_SECTIONS = [
   {
@@ -41,7 +40,7 @@ export const ACCESS_RBAC_SECTIONS = [
   },
   {
     key: 'ceoView',
-    label: 'CEO & Executive Cockpit',
+    label: 'Owner & Executive Cockpit',
     desc: 'Executive macro pulse, MTD summaries & anomaly alerts',
     icon: 'fa-solid fa-chart-pie text-amber-500',
     subsections: [
@@ -118,7 +117,7 @@ export const ACCESS_RBAC_SECTIONS = [
     icon: 'fa-solid fa-building text-violet-500',
     subsections: [
       { key: 'companyProfile_facilities', label: 'Dealership Facility Addresses', desc: 'Addresses & geofence metadata for all 6 Honda facilities' },
-      { key: 'companyProfile_contacts', label: 'Executive Leadership Directory', desc: 'Key leadership contact details (Director, CEO, HR Head)' }
+      { key: 'companyProfile_contacts', label: 'Executive Leadership Directory', desc: 'Key leadership contact details (Owner, Admin, Manager)' }
     ]
   },
   {
@@ -135,6 +134,19 @@ export const ACCESS_RBAC_SECTIONS = [
 ];
 
 export const ACCESS_DEFAULT_RBAC = {
+  'Owner': {
+    immutable: true,
+    dayWise: true, dayWise_master: true, dayWise_facilities: true, dayWise_mom: true, dayWise_topMovers: true, dayWise_scrubber: true,
+    ceoView: true, ceoView_macro: true, ceoView_scrubber: true, ceoView_drilldown: true, ceoView_alerts: true,
+    muster: true, muster_grid: true, muster_overrides: true, muster_deptMatrix: true, muster_reconcile: true,
+    setupMaster: true, setupMaster_view: true, setupMaster_manage: true, setupMaster_salary: true, setupMaster_shifts: true,
+    setupRules: true, setupRules_timings: true, setupRules_thresholds: true, setupRules_ot: true, setupRules_latecut: true, setupRules_autowo: true,
+    accessMgt: true, accessMgt_view: true, accessMgt_resetPass: true, accessMgt_scopes: true, accessMgt_editRbac: true,
+    payrollExport: true, payrollExport_calc: true, payrollExport_payslips: true, payrollExport_export: true,
+    approvals: true, approvals_requests: true, approvals_actions: true, approvals_reopen: true,
+    companyProfile: true, companyProfile_facilities: true, companyProfile_contacts: true,
+    employeePortal: true, employeePortal_attendance: true, employeePortal_payslips: true, employeePortal_password: true
+  },
   'Admin': {
     immutable: true,
     dayWise: true, dayWise_master: true, dayWise_facilities: true, dayWise_mom: true, dayWise_topMovers: true, dayWise_scrubber: true,
@@ -147,55 +159,6 @@ export const ACCESS_DEFAULT_RBAC = {
     approvals: true, approvals_requests: true, approvals_actions: true, approvals_reopen: true,
     companyProfile: true, companyProfile_facilities: true, companyProfile_contacts: true,
     employeePortal: true, employeePortal_attendance: true, employeePortal_payslips: true, employeePortal_password: true
-  },
-  'CEO': {
-    immutable: true,
-    dayWise: true, dayWise_master: true, dayWise_facilities: true, dayWise_mom: true, dayWise_topMovers: true, dayWise_scrubber: true,
-    ceoView: true, ceoView_macro: true, ceoView_scrubber: true, ceoView_drilldown: true, ceoView_alerts: true,
-    muster: true, muster_grid: true, muster_overrides: true, muster_deptMatrix: true, muster_reconcile: true,
-    setupMaster: true, setupMaster_view: true, setupMaster_manage: true, setupMaster_salary: true, setupMaster_shifts: true,
-    setupRules: true, setupRules_timings: true, setupRules_thresholds: true, setupRules_ot: true, setupRules_latecut: true, setupRules_autowo: true,
-    accessMgt: true, accessMgt_view: true, accessMgt_resetPass: true, accessMgt_scopes: true, accessMgt_editRbac: true,
-    payrollExport: true, payrollExport_calc: true, payrollExport_payslips: true, payrollExport_export: true,
-    approvals: true, approvals_requests: true, approvals_actions: true, approvals_reopen: true,
-    companyProfile: true, companyProfile_facilities: true, companyProfile_contacts: true,
-    employeePortal: true, employeePortal_attendance: true, employeePortal_payslips: true, employeePortal_password: true
-  },
-  'HR': {
-    dayWise: true, dayWise_master: true, dayWise_facilities: true, dayWise_mom: true, dayWise_topMovers: true, dayWise_scrubber: true,
-    ceoView: false, ceoView_macro: false, ceoView_scrubber: false, ceoView_drilldown: false, ceoView_alerts: false,
-    muster: true, muster_grid: true, muster_overrides: true, muster_deptMatrix: true, muster_reconcile: true,
-    setupMaster: true, setupMaster_view: true, setupMaster_manage: true, setupMaster_salary: true, setupMaster_shifts: true,
-    setupRules: true, setupRules_timings: true, setupRules_thresholds: true, setupRules_ot: true, setupRules_latecut: true, setupRules_autowo: true,
-    accessMgt: false, accessMgt_view: false, accessMgt_resetPass: false, accessMgt_scopes: false, accessMgt_editRbac: false,
-    payrollExport: true, payrollExport_calc: true, payrollExport_payslips: true, payrollExport_export: true,
-    approvals: true, approvals_requests: true, approvals_actions: true, approvals_reopen: false,
-    companyProfile: true, companyProfile_facilities: true, companyProfile_contacts: true,
-    employeePortal: true, employeePortal_attendance: true, employeePortal_payslips: true, employeePortal_password: true
-  },
-  'Finance': {
-    dayWise: true, dayWise_master: true, dayWise_facilities: false, dayWise_mom: true, dayWise_topMovers: false, dayWise_scrubber: false,
-    ceoView: false, ceoView_macro: false, ceoView_scrubber: false, ceoView_drilldown: false, ceoView_alerts: false,
-    muster: true, muster_grid: true, muster_overrides: false, muster_deptMatrix: true, muster_reconcile: false,
-    setupMaster: true, setupMaster_view: true, setupMaster_manage: false, setupMaster_salary: false, setupMaster_shifts: false,
-    setupRules: false, setupRules_timings: false, setupRules_thresholds: false, setupRules_ot: false, setupRules_latecut: false, setupRules_autowo: false,
-    accessMgt: false, accessMgt_view: false, accessMgt_resetPass: false, accessMgt_scopes: false, accessMgt_editRbac: false,
-    payrollExport: true, payrollExport_calc: true, payrollExport_payslips: true, payrollExport_export: true,
-    approvals: false, approvals_requests: false, approvals_actions: false, approvals_reopen: false,
-    companyProfile: true, companyProfile_facilities: true, companyProfile_contacts: true,
-    employeePortal: true, employeePortal_attendance: true, employeePortal_payslips: true, employeePortal_password: true
-  },
-  'Auditor': {
-    dayWise: true, dayWise_master: true, dayWise_facilities: true, dayWise_mom: true, dayWise_topMovers: true, dayWise_scrubber: true,
-    ceoView: false, ceoView_macro: false, ceoView_scrubber: false, ceoView_drilldown: false, ceoView_alerts: false,
-    muster: true, muster_grid: true, muster_overrides: false, muster_deptMatrix: true, muster_reconcile: false,
-    setupMaster: true, setupMaster_view: true, setupMaster_manage: false, setupMaster_salary: false, setupMaster_shifts: false,
-    setupRules: true, setupRules_timings: true, setupRules_thresholds: true, setupRules_ot: true, setupRules_latecut: true, setupRules_autowo: true,
-    accessMgt: false, accessMgt_view: false, accessMgt_resetPass: false, accessMgt_scopes: false, accessMgt_editRbac: false,
-    payrollExport: true, payrollExport_calc: true, payrollExport_payslips: true, payrollExport_export: true,
-    approvals: false, approvals_requests: false, approvals_actions: false, approvals_reopen: false,
-    companyProfile: true, companyProfile_facilities: true, companyProfile_contacts: true,
-    employeePortal: false, employeePortal_attendance: false, employeePortal_payslips: false, employeePortal_password: false
   },
   'Manager': {
     dayWise: true, dayWise_master: false, dayWise_facilities: true, dayWise_mom: false, dayWise_topMovers: false, dayWise_scrubber: true,
@@ -247,6 +210,23 @@ export default function AccessTab() {
     }
     return rbacConfig || ACCESS_DEFAULT_RBAC;
   });
+
+  const displayRoles = useMemo(() => {
+    const coreKeys = new Set(RBAC_ROLES.map(r => r.key));
+    const customKeys = Object.keys(localMatrix || {}).filter(
+      k => !coreKeys.has(k) && !REMOVED_LEGACY_ROLES.has(k)
+    );
+    return [
+      ...RBAC_ROLES,
+      ...customKeys.map(k => ({
+        key: k,
+        icon: '🛡️',
+        label: String(k).toUpperCase(),
+        title: 'Custom Role Group',
+        immutable: false
+      }))
+    ];
+  }, [localMatrix]);
 
   // Keep in sync if external rbacConfig changes (Employee column always locked to defaults)
   useEffect(() => {
@@ -475,8 +455,15 @@ export default function AccessTab() {
       }
     });
 
-    return Array.from(map.values());
-  }, [provisionedUsers, allRosterEmployees, currentOrgKey]);
+    const viewerRoleUpper = String(currentUser?.role || '').trim().toUpperCase();
+    const canSeeOwner = viewerRoleUpper === 'SUPER_ADMIN' || viewerRoleUpper === 'OWNER' || viewerRoleUpper === 'CEO';
+    return Array.from(map.values()).filter(u => {
+      const r = String(u.role || '').trim().toUpperCase();
+      if (r === 'SUPER_ADMIN') return false;
+      if (!canSeeOwner && (r === 'OWNER' || r === 'CEO')) return false;
+      return true;
+    });
+  }, [provisionedUsers, allRosterEmployees, currentOrgKey, currentUser?.role]);
 
   // Filtered users by search query
   const filteredUsers = useMemo(() => {
@@ -521,7 +508,7 @@ export default function AccessTab() {
   // Admin Reset User Password
   const handleAdminResetPassword = async (user) => {
     if (!canEditRbac) {
-      toast('Only Owner, Admin, CEO, or HR can reset user passwords.', 'error');
+      toast('Only Owner or Admin can reset user passwords.', 'error');
       return;
     }
 
@@ -724,7 +711,7 @@ export default function AccessTab() {
                     <th className="py-3 px-4 min-w-[280px] text-[11px] font-extrabold uppercase tracking-wider" style={{ color: '#991B1B' }}>
                       APPLICATION SECTION / SUB-FEATURE
                     </th>
-                    {RBAC_ROLES.map(role => (
+                    {displayRoles.map(role => (
                       <th key={role.key} className="py-3 px-3 text-center min-w-[85px] whitespace-nowrap">
                         <span className="text-[11px] font-extrabold uppercase tracking-wider inline-flex items-center justify-center gap-1" style={{ color: '#991B1B' }}>
                           <span>{role.label}</span>
@@ -781,7 +768,7 @@ export default function AccessTab() {
                           </td>
 
                           {/* Parent Row Checkboxes for Each Role */}
-                          {RBAC_ROLES.map(role => {
+                          {displayRoles.map(role => {
                             const roleKey = role.key;
                             const isImmutable = Boolean(role.immutable);
                             const isEmployeeLocked = roleKey === 'Employee';
@@ -850,7 +837,7 @@ export default function AccessTab() {
                               </td>
 
                               {/* Child Checkboxes */}
-                              {RBAC_ROLES.map(role => {
+                              {displayRoles.map(role => {
                                 const roleKey = role.key;
                                 const isImmutable = Boolean(role.immutable);
                                 const isEmployeeLocked = roleKey === 'Employee';

@@ -96,22 +96,16 @@ export const DEALERSHIP_LOCATIONS = [
 // Deliberately holds NO passwords: authentication always happens server-side via
 // POST /api/auth/login, so a client-side password would be pure exposure.
 export const DEFAULT_PROVISIONED_USERS = [
-  { id: 'DEMO-ADMIN', empKey: 'SYS-ADMIN', orgKey: 'yashhonda', name: 'Admin Director', phone: '9822000001', role: 'Owner', location: 'Bigwing', dept: 'Executive', desig: 'Director & Admin', punch: '1001', doj: '2020-01-01', salary: 0, mustChangePassword: false },
-  { id: 'DEMO-CEO', empKey: 'SYS-CEO', orgKey: 'yashhonda', name: 'Dealership CEO', phone: '9822000002', role: 'CEO', location: 'Bigwing', dept: 'Management', desig: 'Chief Executive Officer', punch: '1002', doj: '2020-01-01', salary: 0, mustChangePassword: false },
-  { id: 'DEMO-HR', empKey: 'SYS-HR', orgKey: 'yashhonda', name: 'HR Manager', phone: '9822000003', role: 'HR', location: 'Bigwing', dept: 'Human Resources', desig: 'HR Lead', punch: '1003', doj: '2021-03-15', salary: 0, mustChangePassword: false },
+  { id: 'DEMO-OWNER', empKey: 'SYS-OWNER', orgKey: 'yashhonda', name: 'Dealership Owner', phone: '9822000001', role: 'Owner', location: 'Bigwing', dept: 'Executive', desig: 'Director & Owner', punch: '1001', doj: '2020-01-01', salary: 0, mustChangePassword: false },
+  { id: 'DEMO-ADMIN', empKey: 'SYS-ADMIN', orgKey: 'yashhonda', name: 'System Admin', phone: '9822000002', role: 'Admin', location: 'Bigwing', dept: 'Management', desig: 'Administrator', punch: '1002', doj: '2020-01-01', salary: 0, mustChangePassword: false },
+  { id: 'DEMO-MANAGER', empKey: 'SYS-MANAGER', orgKey: 'yashhonda', name: 'Workshop Manager', phone: '9822000008', role: 'Manager', location: 'Wadki', dept: 'Workshop', desig: 'Service Manager', punch: '1008', doj: '2021-01-01', salary: 0, mustChangePassword: false },
   { id: 'DEMO-EMP', empKey: 'punc_1042', orgKey: 'yashhonda', name: 'Aman Sharma', phone: '9822000004', role: 'Employee', location: 'Wadki', dept: 'Workshop', desig: 'Master Technician', punch: '1042', doj: '2022-06-01', salary: 28000, mustChangePassword: false },
-  { id: 'DEMO-RESET', empKey: 'SYS-RESET', orgKey: 'yashhonda', name: 'Priya Verma', phone: '9822000005', role: 'Employee', location: 'Redwing', dept: 'Sales', desig: 'Sales Executive', punch: '1005', doj: '2023-01-15', salary: 22000, mustChangePassword: false },
-  { id: 'DEMO-FINANCE', empKey: 'SYS-FINANCE', orgKey: 'yashhonda', name: 'Finance Controller', phone: '9822000006', role: 'Finance', location: 'Bigwing', dept: 'Finance', desig: 'Chief Financial Controller', punch: '1006', doj: '2021-01-01', salary: 0, mustChangePassword: false },
-  { id: 'DEMO-AUDITOR', empKey: 'SYS-AUDITOR', orgKey: 'yashhonda', name: 'Statutory Auditor', phone: '9822000007', role: 'Auditor', location: 'Bigwing', dept: 'Audit', desig: 'External Auditor', punch: '1007', doj: '2021-01-01', salary: 0, mustChangePassword: false },
-  { id: 'DEMO-MANAGER', empKey: 'SYS-MANAGER', orgKey: 'yashhonda', name: 'Workshop Manager', phone: '9822000008', role: 'Manager', location: 'Wadki', dept: 'Workshop', desig: 'Service Manager', punch: '1008', doj: '2021-01-01', salary: 0, mustChangePassword: false }
+  { id: 'DEMO-RESET', empKey: 'SYS-RESET', orgKey: 'yashhonda', name: 'Priya Verma', phone: '9822000005', role: 'Employee', location: 'Redwing', dept: 'Sales', desig: 'Sales Executive', punch: '1005', doj: '2023-01-15', salary: 22000, mustChangePassword: false }
 ];
 
 export const RBAC_ROLES = [
+  { key: 'Owner', label: '⭐ Owner', title: 'Executive Owner', immutable: true },
   { key: 'Admin', label: '👑 Admin', title: 'Director / Sovereign', immutable: true },
-  { key: 'CEO', label: '⭐ CEO / Owner', title: 'Executive Approver', immutable: true },
-  { key: 'HR', label: '👥 HR', title: 'Operations & Attendance', immutable: false },
-  { key: 'Finance', label: '💰 Finance', title: 'Accounts & Ledgers', immutable: false },
-  { key: 'Auditor', label: '🔍 Auditor', title: 'Punctuality Compliance', immutable: false },
   { key: 'Manager', label: '🏢 Manager', title: 'Facility Scoped', immutable: false },
   { key: 'Employee', label: '👤 Employee', title: 'Self-Service Staff', immutable: false }
 ];
@@ -144,7 +138,7 @@ export const RBAC_SECTIONS = [
   },
   {
     key: 'ceoGlance',
-    label: 'CEO Executive Cockpit',
+    label: 'Owner Executive Cockpit',
     desc: 'Bento-grid overview, enterprise health metrics & executive glance',
     icon: 'fa-solid fa-crown text-amber-500',
     subsections: [
@@ -230,42 +224,84 @@ export const RBAC_SECTIONS = [
 ];
 
 export const DEFAULT_RBAC = {
+  Owner: { all: true },
   Admin: { all: true },
-  CEO: { all: true },
-  HR: {
-    dayWise: true, dayWise_master: true, dayWise_facilities: true, dayWise_mom: true, dayWise_topMovers: true, dayWise_drilldown: true,
-    monthMatrix: true, monthMatrix_view: true, monthMatrix_inlineEdit: true, monthMatrix_export: true, monthMatrix_changeReq: true,
-    masterBiometric: true, masterBio_view: true, masterBio_editStaff: true, masterBio_addEmployee: true, masterBio_export: true,
-    dataIngestion: true, ingest_upload: true, ingest_commit: true,
-    rulesConfig: true, rules_view: true, rules_edit: true,
-    accessMgt: true, accessMgt_view: true, accessMgt_resetPassword: true,
-    companyProfile: true, profile_view: true,
-    essPortal: true, ess_viewPersonalLedger: true, ess_downloadPayslip: true,
-    whatsappMeta: true, whatsapp_view: true
-  },
-  Finance: {
-    dayWise: true, dayWise_master: true, dayWise_drilldown: true,
-    monthMatrix: true, monthMatrix_view: true, monthMatrix_export: true,
-    masterBiometric: true, masterBio_view: true, masterBio_export: true,
-    companyProfile: true, profile_view: true,
-    essPortal: true, ess_downloadPayslip: true
-  },
-  Auditor: {
-    dayWise: true, dayWise_master: true, dayWise_facilities: true, dayWise_mom: true, dayWise_topMovers: true, dayWise_drilldown: true,
-    monthMatrix: true, monthMatrix_view: true, monthMatrix_export: true,
-    masterBiometric: true, masterBio_view: true, masterBio_export: true,
-    rulesConfig: true, rules_view: true
-  },
   Manager: {
-    dayWise: true, dayWise_facilities: true, dayWise_drilldown: true,
-    monthMatrix: true, monthMatrix_view: true, monthMatrix_changeReq: true,
-    masterBiometric: true, masterBio_view: true,
-    essPortal: true, ess_viewPersonalLedger: true
+    dayWise: true, dayWise_facilities: true, dayWise_drilldown: true, dayWise_scrubber: true,
+    muster: true, muster_grid: true,
+    setupMaster: true, setupMaster_view: true,
+    approvals: true, approvals_requests: true, approvals_actions: true,
+    companyProfile: true, companyProfile_facilities: true, companyProfile_contacts: true,
+    employeePortal: true, employeePortal_attendance: true, employeePortal_payslips: true, employeePortal_password: true
   },
   Employee: {
-    essPortal: true, ess_viewPersonalLedger: true, ess_requestRegularization: true, ess_downloadPayslip: true
+    companyProfile: true, companyProfile_facilities: true, companyProfile_contacts: true,
+    employeePortal: true, employeePortal_attendance: true, employeePortal_payslips: true, employeePortal_password: true
   }
 };
+
+/**
+ * Smartly assigns initial RBAC permissions for a newly created custom role/group
+ * based on its role name, which the Admin can then customize on the Access screen.
+ */
+export function getSmartPermissionsForRole(roleName = '') {
+  const lower = String(roleName || '').trim().toLowerCase();
+  const base = {
+    companyProfile: true, companyProfile_facilities: true, companyProfile_contacts: true,
+    employeePortal: true, employeePortal_attendance: true, employeePortal_payslips: true, employeePortal_password: true
+  };
+
+  if (/(director|head|vp|chief|exec|ceo|owner|co-?admin)/.test(lower)) {
+    return {
+      ...base,
+      dayWise: true, dayWise_master: true, dayWise_facilities: true, dayWise_mom: true, dayWise_topMovers: true, dayWise_scrubber: true,
+      ceoView: true, ceoView_macro: true, ceoView_scrubber: true, ceoView_drilldown: true, ceoView_alerts: true,
+      muster: true, muster_grid: true, muster_overrides: true, muster_deptMatrix: true, muster_reconcile: true,
+      setupMaster: true, setupMaster_view: true, setupMaster_manage: true, setupMaster_shifts: true,
+      setupRules: true, setupRules_timings: true,
+      payrollExport: true, payrollExport_export: true,
+      approvals: true, approvals_requests: true, approvals_actions: true
+    };
+  }
+
+  if (/(finance|account|payroll|billing|cashier|audit|ca\b)/.test(lower)) {
+    return {
+      ...base,
+      dayWise: true, dayWise_master: true, dayWise_mom: true,
+      muster: true, muster_grid: true, muster_deptMatrix: true,
+      setupMaster: true, setupMaster_view: true,
+      payrollExport: true, payrollExport_calc: true, payrollExport_payslips: true, payrollExport_export: true
+    };
+  }
+
+  if (/(hr|human|people|recruit|office|clerk|backoffice|ops|operation)/.test(lower)) {
+    return {
+      ...base,
+      dayWise: true, dayWise_master: true, dayWise_facilities: true, dayWise_mom: true, dayWise_topMovers: true, dayWise_scrubber: true,
+      muster: true, muster_grid: true, muster_overrides: true, muster_deptMatrix: true, muster_reconcile: true,
+      setupMaster: true, setupMaster_view: true, setupMaster_manage: true, setupMaster_shifts: true,
+      setupRules: true, setupRules_timings: true,
+      approvals: true, approvals_requests: true, approvals_actions: true
+    };
+  }
+
+  if (/(manager|supervisor|lead|coord|incharge|foreman|advisor|team)/.test(lower)) {
+    return {
+      ...base,
+      dayWise: true, dayWise_facilities: true, dayWise_scrubber: true,
+      muster: true, muster_grid: true, muster_deptMatrix: true,
+      setupMaster: true, setupMaster_view: true,
+      approvals: true, approvals_requests: true, approvals_actions: true
+    };
+  }
+
+  // Default smart preset for general custom roles (e.g. Coordinator, Reception, Security, etc.)
+  return {
+    ...base,
+    dayWise: true, dayWise_facilities: true,
+    muster: true, muster_grid: true
+  };
+}
 
 // Raw roster codes -> the dealership's display names. Used by the drill-down card and
 // the CEO view so a facility reads the same everywhere. The Day-wise grid keeps its own

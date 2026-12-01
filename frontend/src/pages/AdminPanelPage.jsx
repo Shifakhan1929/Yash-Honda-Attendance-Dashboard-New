@@ -50,10 +50,10 @@ export default function AdminPanelPage() {
 
   const handleRbacToggle = (roleKey, capabilityKey) => {
     if (!canEditRbac) {
-      toast('Permission denied: Only Sovereign Admin/CEO accounts may modify RBAC permissions.', 'error');
+      toast('Permission denied: Only Owner/Admin accounts may modify RBAC permissions.', 'error');
       return;
     }
-    if (roleKey === 'Admin' || roleKey === 'CEO') return; // Immutable roles
+    if (roleKey === 'Admin' || roleKey === 'Owner' || roleKey === 'CEO') return; // Immutable roles
     setRbacConfig(prev => {
       const copy = { ...prev };
       if (!copy[roleKey]) copy[roleKey] = { ...(DEFAULT_RBAC[roleKey] || {}) };
@@ -64,7 +64,7 @@ export default function AdminPanelPage() {
 
   const handleResetRbac = () => {
     if (!canEditRbac) {
-      toast('Permission denied: Only Sovereign Admin/CEO accounts may reset RBAC permissions.', 'error');
+      toast('Permission denied: Only Owner/Admin accounts may reset RBAC permissions.', 'error');
       return;
     }
     setRbacConfig(DEFAULT_RBAC);

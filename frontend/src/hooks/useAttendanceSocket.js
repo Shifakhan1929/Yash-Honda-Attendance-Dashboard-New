@@ -29,6 +29,14 @@ function resolveWsUrl() {
     const trimmed = envWsUrl.trim();
     return trimmed.endsWith('/ws') ? trimmed : `${trimmed.replace(/\/+$/, '')}/ws`;
   }
+  const envApiUrl = import.meta.env.VITE_API_URL;
+  if (envApiUrl && typeof envApiUrl === 'string' && /^https?:\/\//i.test(envApiUrl.trim())) {
+    try {
+      const parsed = new URL(envApiUrl.trim());
+      const wsProto = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${wsProto}//${parsed.host}/ws`;
+    } catch (_) {}
+  }
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${protocol}//${window.location.host}/ws`;
 }

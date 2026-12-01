@@ -185,6 +185,43 @@ export default function EmployeeMasterTab() {
               </p>
             </div>
           </div>
+
+          {/* Right: Total Registered Users Pill Button */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              id="master-btn-total-registered"
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedDept('ALL');
+                setSelectedBranch('ALL');
+                setNewJoinerOnly(false);
+                toast(`Showing all ${allRosterEmployees.length} registered users`, 'info');
+              }}
+              style={{
+                backgroundColor: '#FEF2F2',
+                color: '#991B1B',
+                border: '1.5px solid #FECACA'
+              }}
+              className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-extrabold shadow-2xs transition cursor-pointer hover:bg-red-50 active:scale-95"
+              title="Total registered users in database (click to clear filters and show all)"
+            >
+              <span
+                style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+                className="w-6 h-6 rounded-lg flex items-center justify-center text-[11px] shrink-0"
+              >
+                <i className="fa-solid fa-users"></i>
+              </span>
+              <span>Total Registered Users</span>
+              <span
+                id="master-total-registered-count"
+                style={{ backgroundColor: '#FFFFFF', color: '#DC2626', border: '1px solid #FCA5A5' }}
+                className="px-2 py-0.5 rounded-md font-mono font-black text-xs"
+              >
+                {allRosterEmployees.length}
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* ================= STAGE TIER 2: DEDICATED CONTROL & FILTER TOOLBAR ================= */}

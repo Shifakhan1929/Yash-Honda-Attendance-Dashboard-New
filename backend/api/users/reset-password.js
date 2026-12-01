@@ -16,7 +16,7 @@ const {
   SOVEREIGN_ROLES
 } = require('../_lib/auth');
 
-const KNOWN_ROLES = new Set(['Admin', 'CEO', 'HR', 'Finance', 'Auditor', 'Manager', 'Employee']);
+const KNOWN_ROLES = new Set(['Owner', 'Admin', 'Manager', 'Employee']);
 
 function resolveRoleKey(rawRole) {
   if (!rawRole) return null;
@@ -129,6 +129,11 @@ module.exports = async function handler(req, res) {
           const targetRoleLower = String(existingUser.role_key || existingUser.role || '').trim().toLowerCase();
           if ((targetRoleLower === 'super_admin' || existingUser.is_platform_super_admin) && requesterRoleLower !== 'super_admin') {
             const err = new Error('Forbidden: Cannot modify or reset Platform Super Admin credentials.');
+            err.statusCode = 403;
+            throw err;
+          }
+          if ((targetRoleLower === 'owner' || targetRoleLower === 'ceo') && requesterRoleLower !== 'super_admin') {
+            const err = new Error('Forbidden: Only Super Admin may reset Owner credentials.');
             err.statusCode = 403;
             throw err;
           }

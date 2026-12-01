@@ -131,7 +131,9 @@ export default function CeoBentoPage() {
 
   const [mode, setMode] = useState('day');
   const [locationFilter, setLocationFilter] = useState('all');
-  const [layoutMode, setLayoutMode] = useState('desktop');
+  const [layoutMode, setLayoutMode] = useState(() =>
+    (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches) ? 'mobile' : 'desktop'
+  );
   const [drawerDrill, setDrawerDrill] = useState(null);
 
   const year = Number(selectedYear || CURRENT_YEAR);
@@ -286,7 +288,7 @@ export default function CeoBentoPage() {
         <div className="yh-ceo-brand">
           <div className="yh-ceo-crown"><i className="fa-solid fa-crown" /></div>
           <div>
-            <div className="yh-ceo-title">CEO Executive View</div>
+            <div className="yh-ceo-title">Owner Executive View</div>
             <div className="yh-ceo-subtitle">
               Yash Honda · {monthMeta.name} {year} · {totalStaff} staff · live from PostgreSQL
             </div>

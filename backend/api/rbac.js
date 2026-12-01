@@ -19,11 +19,16 @@ const {
 
 function sanitizeRbacMatrix(rawMatrix) {
   const defaults = getDefaultRbacObject();
-  const cleaned = { ...defaults };
+  const cleaned = {
+    Owner: { all: true },
+    Admin: { all: true },
+    Manager: { ...(defaults.Manager || {}) },
+    Employee: { ...(defaults.Employee || {}) }
+  };
 
   if (rawMatrix && typeof rawMatrix === 'object') {
     for (const [roleKey, perms] of Object.entries(rawMatrix)) {
-      if (roleKey === 'Admin' || roleKey === 'Owner' || roleKey === 'Employee') continue;
+      if (['Admin', 'Owner', 'Employee', 'CEO', 'HR', 'Finance', 'Auditor'].includes(roleKey)) continue;
       if (!perms || typeof perms !== 'object') continue;
       const roleObj = {};
       for (const [permKey, val] of Object.entries(perms)) {
@@ -33,7 +38,8 @@ function sanitizeRbacMatrix(rawMatrix) {
     }
   }
 
-  // Always lock Admin and Employee
+  // Always lock Owner, Admin, and Employee
+  cleaned.Owner = { all: true };
   cleaned.Admin = { all: true };
   cleaned.Employee = { ...(defaults.Employee || {}) };
   return cleaned;

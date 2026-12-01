@@ -161,10 +161,10 @@ export default function Header() {
             title="Adjust text size (persisted)"
           >
             {[
-              { id: 'btn-scale-small', mode: 'small', label: 'A', cls: 'text-[11px] font-semibold', title: 'Small Scale (A - 12.5px)' },
-              { id: 'btn-scale-standard', mode: 'standard', label: 'Aa', cls: 'text-xs font-semibold', title: 'Standard Scale (Aa - 14px)' },
-              { id: 'btn-scale-comfort', mode: 'comfort', label: 'AA', cls: 'text-[13px] font-bold', title: 'Comfort Scale (AA - +15% scale)' },
-              { id: 'btn-scale-large', mode: 'large', label: 'AAA', cls: 'text-sm font-extrabold', title: 'Large Scale (AAA - +30% scale)' }
+              { id: 'btn-scale-small', mode: 'small', label: 'A', cls: 'text-[11px] font-semibold', title: 'Small Scale (A - 14px)' },
+              { id: 'btn-scale-standard', mode: 'standard', label: 'Aa', cls: 'text-xs font-semibold', title: 'Standard Scale (Aa - 16px Default)' },
+              { id: 'btn-scale-comfort', mode: 'comfort', label: 'AA', cls: 'text-[13px] font-bold', title: 'Comfort Scale (AA - 17.5px)' },
+              { id: 'btn-scale-large', mode: 'large', label: 'AAA', cls: 'text-sm font-extrabold', title: 'Large Scale (AAA - 19px)' }
             ].map((item) => {
               const isActive = readabilityMode === item.mode;
               return (

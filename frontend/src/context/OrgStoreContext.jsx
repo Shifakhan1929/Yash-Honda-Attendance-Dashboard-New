@@ -79,6 +79,7 @@ import { useRules } from './RulesContext';
 import { useAuth } from './AuthContext';
 import { getEmployeeKey } from '../utils/dateHelpers';
 import { useAttendanceSocket } from '../hooks/useAttendanceSocket';
+import { queryClient, QUERY_KEYS } from '../lib/queryClient';
 
 const OrgStoreContext = createContext(null);
 
@@ -156,6 +157,11 @@ export function OrgStoreProvider({ children }) {
         }
       }
     } catch {}
+    const isMobileViewport = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
+    const roleUpper = String(currentUser?.role || '').trim().toUpperCase();
+    if (isMobileViewport && ['ADMIN', 'OWNER', 'CEO', 'SUPER_ADMIN'].includes(roleUpper)) {
+      return 'ceo-bento';
+    }
     return 'executive-muster'; // 'executive-muster' | 'muster-matrix' | 'ceo-bento' | 'admin-panel' | 'employee-portal'
   });
   const [currentAdminTab, setCurrentAdminTab] = useState('master');
@@ -295,7 +301,11 @@ export function OrgStoreProvider({ children }) {
     }
 
     try {
-      const data = await fetchState(activeOrg);
+      const data = await queryClient.fetchQuery({
+        queryKey: QUERY_KEYS.orgState(activeOrg),
+        queryFn: () => fetchState(activeOrg),
+        staleTime: 45 * 1000
+      });
       if (!data || !data.ok) return null;
       stateCacheRef.current[activeOrg] = data;
       try {
@@ -312,7 +322,11 @@ export function OrgStoreProvider({ children }) {
   const reloadShifts = useCallback(async (orgKey = currentOrgKey) => {
     setShiftsLoading(true);
     try {
-      const res = await fetchShifts(orgKey);
+      const res = await queryClient.fetchQuery({
+        queryKey: QUERY_KEYS.shifts(orgKey),
+        queryFn: () => fetchShifts(orgKey),
+        staleTime: 5 * 60 * 1000
+      });
       if (res && res.ok && Array.isArray(res.shifts)) {
         setShifts(res.shifts);
       }
@@ -325,12 +339,16 @@ export function OrgStoreProvider({ children }) {
 
   const reloadLeaves = useCallback(async (filters = {}) => {
     setLeavesLoading(true);
+    const targetOrg = filters.orgKey || currentOrgKey;
     try {
-      const res = await fetchLeaves(
-        filters.orgKey || currentOrgKey,
-        filters.empKey || null,
-        filters.status || null
-      );
+      const useScopedKey = Boolean(filters.empKey || filters.status);
+      const res = useScopedKey
+        ? await fetchLeaves(targetOrg, filters.empKey || null, filters.status || null)
+        : await queryClient.fetchQuery({
+            queryKey: QUERY_KEYS.leaves(targetOrg),
+            queryFn: () => fetchLeaves(targetOrg, null, null),
+            staleTime: 60 * 1000
+          });
       if (res && res.ok && Array.isArray(res.leaves)) {
         setLeaves(res.leaves);
       }
@@ -345,12 +363,16 @@ export function OrgStoreProvider({ children }) {
 
   const reloadRegularizations = useCallback(async (filters = {}) => {
     setRegularizationsLoading(true);
+    const targetOrg = filters.orgKey || currentOrgKey;
     try {
-      const res = await fetchRegularizations(
-        filters.orgKey || currentOrgKey,
-        filters.empKey || null,
-        filters.status || null
-      );
+      const useScopedKey = Boolean(filters.empKey || filters.status);
+      const res = useScopedKey
+        ? await fetchRegularizations(targetOrg, filters.empKey || null, filters.status || null)
+        : await queryClient.fetchQuery({
+            queryKey: QUERY_KEYS.regularizations(targetOrg),
+            queryFn: () => fetchRegularizations(targetOrg, null, null),
+            staleTime: 60 * 1000
+          });
       if (res && res.ok && Array.isArray(res.regularizations)) {
         setRegularizations(res.regularizations);
       }
@@ -412,25 +434,43 @@ export function OrgStoreProvider({ children }) {
       }
 
       isReloadingRef.current = true;
+      const evType = String(event?.type || event?.reason || '').toLowerCase();
+      const targetOrg = currentOrgKey || 'yashhonda';
       try {
-        await Promise.all([
-          reloadFromCloud(currentOrgKey),
-          reloadLeaves({ orgKey: currentOrgKey }),
-          reloadRegularizations({ orgKey: currentOrgKey })
-        ]);
+        if (evType.includes('device')) {
+          await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.devices(targetOrg) });
+        } else if (evType.includes('leave')) {
+          await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.leaves(targetOrg) });
+          await reloadLeaves({ orgKey: targetOrg });
+        } else if (evType.includes('regulariz')) {
+          await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.regularizations(targetOrg) });
+          await reloadRegularizations({ orgKey: targetOrg });
+        } else if (evType.includes('branch') || evType.includes('shift') || evType.includes('employee')) {
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.orgState(targetOrg) }),
+            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.branches(targetOrg) }),
+            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.shifts(targetOrg) }),
+            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(targetOrg) })
+          ]);
+          await Promise.all([reloadFromCloud(targetOrg), reloadShifts(targetOrg)]);
+        } else {
+          // Default: biometric punch / attendance update — invalidate attendance state & devices only
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.orgState(targetOrg) }),
+            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.devices(targetOrg) })
+          ]);
+          await reloadFromCloud(targetOrg);
+        }
       } finally {
         isReloadingRef.current = false;
         if (pendingReloadRef.current) {
           pendingReloadRef.current = false;
-          Promise.all([
-            reloadFromCloud(currentOrgKey),
-            reloadLeaves({ orgKey: currentOrgKey }),
-            reloadRegularizations({ orgKey: currentOrgKey })
-          ]).catch(() => { });
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.orgState(targetOrg) }).catch(() => {});
+          reloadFromCloud(targetOrg).catch(() => {});
         }
       }
-    }, 1000);
-  }, [currentOrgKey, reloadFromCloud, reloadLeaves, reloadRegularizations]);
+    }, 300);
+  }, [currentOrgKey, reloadFromCloud, reloadShifts, reloadLeaves, reloadRegularizations]);
 
   const { isConnected: socketConnected } = useAttendanceSocket({
     enabled: isAuth && !mustChangePassword,

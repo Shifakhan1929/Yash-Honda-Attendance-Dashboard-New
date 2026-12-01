@@ -451,11 +451,7 @@ export default function StaffOverrideEditModal() {
                   >
                     <option value="Employee">Employee (Staff)</option>
                     <option value="Manager">Manager</option>
-                    <option value="HR">HR Executive</option>
-                    <option value="Finance">Finance Officer</option>
-                    <option value="Auditor">Internal Auditor</option>
-                    <option value="CEO">CEO / Director</option>
-                    <option value="Admin">System Admin</option>
+                    <option value="Admin">Admin</option>
                   </select>
                 </div>
               </div>

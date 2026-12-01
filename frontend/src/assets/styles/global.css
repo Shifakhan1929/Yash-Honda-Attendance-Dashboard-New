@@ -169,157 +169,116 @@
       font-style: normal !important;
     }
 
-    /* 2. Microscopic Font Size Floor: Eliminate sub-11px eye-strain */
+    /* 2. Consistent Typographic Scale (rem-based so A / Aa / AA / AAA scales everywhere) */
     .text-\[7\.5px\],
     .text-\[8px\],
-    .text-\[8\.5px\] {
-      font-size: 11px !important;
-      line-height: 1.35 !important;
-      letter-spacing: 0.02em !important;
-    }
-
+    .text-\[8\.5px\],
     .text-\[9px\],
     .text-\[9\.5px\] {
-      font-size: 11.5px !important;
-      line-height: 1.35 !important;
-      letter-spacing: 0.02em !important;
-    }
-
-    .text-\[10px\],
-    .text-\[10\.5px\] {
-      font-size: 12px !important;
+      font-size: 0.75rem !important;
       line-height: 1.35 !important;
       letter-spacing: 0.015em !important;
     }
 
+    .text-\[10px\],
+    .text-\[10\.5px\] {
+      font-size: 0.78125rem !important;
+      line-height: 1.35 !important;
+      letter-spacing: 0.01em !important;
+    }
+
     .text-\[11px\],
     .text-\[11\.5px\] {
-      font-size: 12.5px !important;
+      font-size: 0.8125rem !important;
       line-height: 1.35 !important;
+    }
+
+    .text-\[12px\],
+    .text-\[12\.5px\] {
+      font-size: 0.875rem !important;
+      line-height: 1.4 !important;
+    }
+
+    .text-\[13px\],
+    .text-\[13\.5px\] {
+      font-size: 0.9375rem !important;
+      line-height: 1.4 !important;
+    }
+
+    .text-\[14px\],
+    .text-\[14\.5px\] {
+      font-size: 1rem !important;
+      line-height: 1.45 !important;
+    }
+
+    .text-\[15px\],
+    .text-\[16px\] {
+      font-size: 1.0625rem !important;
+      line-height: 1.45 !important;
     }
 
     /* 3. Interactive Readability & Scaling Modes (Small, Standard, Comfort, Large) */
     html.readability-small {
-      font-size: 12.5px;
-    }
-
-    html.readability-standard {
       font-size: 14px;
     }
 
+    html.readability-standard {
+      font-size: 16px;
+    }
+
     html.readability-comfort {
-      font-size: 15.5px;
+      font-size: 17.5px;
     }
 
     html.readability-large {
-      font-size: 17px;
+      font-size: 19px;
     }
 
-    /* Small Mode (Compact density for dense multi-screen monitoring) */
+    /* Consistent table & muster cell scaling across all readability modes */
+    table td,
+    table th {
+      font-size: 0.8125rem;
+    }
+
+    .muster-cell,
+    .att-cell {
+      font-size: 0.78125rem;
+    }
+
     html.readability-small table td,
     html.readability-small table th {
       padding-top: 0.2rem !important;
       padding-bottom: 0.2rem !important;
-      font-size: 11.5px !important;
     }
 
     html.readability-small .muster-cell,
     html.readability-small .att-cell {
       min-width: 26px !important;
       height: 20px !important;
-      font-size: 11px !important;
     }
 
-    html.readability-small .text-\[7\.5px\],
-    html.readability-small .text-\[8px\],
-    html.readability-small .text-\[8\.5px\] {
-      font-size: 10px !important;
-    }
-
-    html.readability-small .text-\[9px\],
-    html.readability-small .text-\[9\.5px\],
-    html.readability-small .text-\[10px\] {
-      font-size: 11px !important;
-    }
-
-    /* Comfort Mode (+15% scale for relaxed reading) */
     html.readability-comfort table td,
     html.readability-comfort table th {
       padding-top: 0.35rem !important;
       padding-bottom: 0.35rem !important;
-      font-size: 13.5px !important;
     }
 
     html.readability-comfort .muster-cell,
     html.readability-comfort .att-cell {
       min-width: 32px !important;
       height: 24px !important;
-      font-size: 13px !important;
     }
 
-    html.readability-comfort .text-\[7\.5px\],
-    html.readability-comfort .text-\[8px\],
-    html.readability-comfort .text-\[8\.5px\],
-    html.readability-comfort .text-\[9px\],
-    html.readability-comfort .text-\[9\.5px\] {
-      font-size: 12.5px !important;
-    }
-
-    html.readability-comfort .text-\[10px\],
-    html.readability-comfort .text-\[10\.5px\],
-    html.readability-comfort .text-\[11px\],
-    html.readability-comfort .text-\[11\.5px\] {
-      font-size: 13.5px !important;
-    }
-
-    html.readability-comfort .text-\[12px\],
-    html.readability-comfort .text-\[12\.5px\] {
-      font-size: 14px !important;
-    }
-
-    html.readability-comfort .text-\[13px\],
-    html.readability-comfort .text-\[13\.5px\] {
-      font-size: 15px !important;
-    }
-
-    /* Large Mode (+30% scale for distant screens and maximum legibility) */
     html.readability-large table td,
     html.readability-large table th {
       padding-top: 0.5rem !important;
       padding-bottom: 0.5rem !important;
-      font-size: 15px !important;
     }
 
     html.readability-large .muster-cell,
     html.readability-large .att-cell {
       min-width: 36px !important;
       height: 27px !important;
-      font-size: 14.5px !important;
-    }
-
-    html.readability-large .text-\[7\.5px\],
-    html.readability-large .text-\[8px\],
-    html.readability-large .text-\[8\.5px\],
-    html.readability-large .text-\[9px\],
-    html.readability-large .text-\[9\.5px\] {
-      font-size: 13.5px !important;
-    }
-
-    html.readability-large .text-\[10px\],
-    html.readability-large .text-\[10\.5px\],
-    html.readability-large .text-\[11px\],
-    html.readability-large .text-\[11\.5px\] {
-      font-size: 14.5px !important;
-    }
-
-    html.readability-large .text-\[12px\],
-    html.readability-large .text-\[12\.5px\] {
-      font-size: 15.5px !important;
-    }
-
-    html.readability-large .text-\[13px\],
-    html.readability-large .text-\[13\.5px\] {
-      font-size: 16.5px !important;
     }
 
     /* ================= 3-LAYER IRIDESCENT ATMOSPHERIC STAGE ================= */
@@ -1926,13 +1885,65 @@ body,
   }
 
   /* Comfortable touch targets for mobile buttons, inputs, and selects (excluding dense matrix cells) */
+  button:not(.compact-chip),
+  [role="button"]:not(.compact-chip) {
+    touch-action: manipulation;
+  }
+
+  #mobile-global-view-bar button,
   #module-admin-panel button:not(.compact-chip),
   #module-admin-panel input:not([type="checkbox"]):not([type="radio"]),
   #module-admin-panel select,
+  #module-ceo-bento button:not(.compact-chip),
+  #module-executive-muster button:not(.compact-chip),
+  #module-operational button:not(.compact-chip),
   .fixed.inset-0 button:not(.compact-chip),
   .fixed.inset-0 input:not([type="checkbox"]):not([type="radio"]),
   .fixed.inset-0 select {
-    min-height: 36px;
+    min-height: 42px;
+  }
+
+  /* Slightly larger icons inside mobile buttons for crisp tap feedback */
+  #mobile-global-view-bar button i,
+  #module-ceo-bento button i,
+  #module-admin-panel button i,
+  #module-executive-muster button i,
+  #module-operational button i,
+  .fixed.inset-0 button i {
+    font-size: 0.9375rem;
+  }
+
+  .yh-ceo.is-mobile-preview .yh-scrub-btn {
+    width: 42px;
+    height: 42px;
+  }
+
+  .yh-ceo.is-mobile-preview .yh-mode-pill {
+    min-height: 40px;
+    padding: 8px 14px;
+  }
+
+  .yh-ceo.is-mobile-preview .yh-loc-pill {
+    min-height: 42px;
+    padding: 9px 16px;
+  }
+
+  .yh-ceo.is-mobile-preview .yh-val-btn {
+    min-height: 38px;
+    min-width: 38px;
+    padding: 6px 12px;
+  }
+
+  .yh-dd-close {
+    width: 42px;
+    height: 42px;
+  }
+
+  .yh-dd-back,
+  .yh-dd-tab,
+  .yh-dd-btn {
+    min-height: 40px;
+    padding: 8px 14px;
   }
 
   /* Prevent mobile input auto-zoom on iOS/Android while keeping crisp readability */
@@ -2067,7 +2078,7 @@ body {
 }
 
 .yh-dd-eyebrow {
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.16em;
@@ -2076,7 +2087,7 @@ body {
 
 .yh-dd-title {
   margin-top: 4px;
-  font-size: 18px;
+  font-size: 1.1875rem;
   font-weight: 700;
   line-height: 1.25;
   color: #0F172A;
@@ -2097,7 +2108,7 @@ body {
   border-radius: 999px;
   background: #FEF2F2;
   color: #B91C1C;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 700;
   cursor: pointer;
   transition: background 0.2s;
@@ -2138,7 +2149,7 @@ body {
   gap: 6px;
   padding: 6px 14px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: #64748B;
   cursor: pointer;
@@ -2156,7 +2167,7 @@ body {
   padding: 0 6px;
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 0.75rem;
   background: rgba(226, 232, 240, 0.6);
   color: #475569;
 }
@@ -2173,7 +2184,7 @@ body {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 12px;
+  font-size: 0.875rem;
 }
 
 .yh-dd-table thead th {
@@ -2182,7 +2193,7 @@ body {
   padding: 8px 10px;
   background: #F8FAFC;
   border-bottom: 1px solid #E2E8F0;
-  font-size: 9.5px;
+  font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -2202,7 +2213,7 @@ body {
   color: #334155;
 }
 
-.yh-dd-groupband { text-align: center; letter-spacing: 0.08em; font-size: 10px; }
+.yh-dd-groupband { text-align: center; letter-spacing: 0.08em; font-size: 0.78125rem; }
 .yh-dd-groupband.is-day {
   background: #FEF2F2 !important;
   color: #B91C1C !important;
@@ -2259,10 +2270,10 @@ body {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  font-size: 12.5px;
+  font-size: 0.9375rem;
   font-weight: 800;
   color: #B91C1C;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 .yh-dd-empname i { color: var(--brand-red); }
 
@@ -2270,9 +2281,9 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 5px;
-  font-size: 8.5px;
+  font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -2288,7 +2299,7 @@ body {
   align-items: center;
   gap: 5px;
   flex-wrap: wrap;
-  font-size: 10.5px;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: #64748B;
 }
@@ -2301,7 +2312,7 @@ body {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 10.5px;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: #64748B;
 }
@@ -2319,7 +2330,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 9px;
+  font-size: 0.72rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -2331,7 +2342,7 @@ body {
   padding: 2px 7px;
   border-radius: 5px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 0.78125rem;
   font-weight: 700;
   white-space: nowrap;
   background: #F8FAFC;
@@ -2346,9 +2357,9 @@ body {
 .yh-dd-shiftpill.is-empty { color: #94A3B8; font-style: italic; }
 
 .yh-dd-pill {
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: 4px;
-  font-size: 9px;
+  font-size: 0.72rem;
   font-weight: 800;
   background: #F1F5F9;
   color: #475569;
@@ -2358,7 +2369,7 @@ body {
 .yh-dd-daycell { text-align: center; background: rgba(254, 242, 242, 0.2); padding: 8px 7px !important; }
 .yh-dd-time {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 0.875rem;
   font-weight: 600;
   color: #334155;
 }
@@ -2372,17 +2383,17 @@ body {
 }
 .yh-dd-hoursval {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 0.875rem;
   font-weight: 800;
   color: #0F172A;
 }
 .yh-dd-vars { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .yh-dd-var {
   display: inline-block;
-  padding: 0 5px;
+  padding: 1px 6px;
   border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 0.72rem;
   font-weight: 800;
   line-height: 1.4;
   white-space: nowrap;
@@ -2396,9 +2407,9 @@ body {
 .yh-val {
   display: block;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 0.9375rem;
   font-weight: 800;
-  line-height: 1.15;
+  line-height: 1.2;
   color: #A8B4C4;
 }
 .yh-val.is-good { color: #047857; }
@@ -2408,11 +2419,11 @@ body {
 .yh-val.is-cut { color: #9F1239; }
 .yh-sub {
   display: block;
-  margin-top: 1px;
+  margin-top: 2px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 0.75rem;
   font-weight: 600;
-  color: #B6C2D2;
+  color: #94A3B8;
 }
 
 .yh-dd-search { position: relative; flex: 1; min-width: 200px; }
@@ -2474,10 +2485,10 @@ body {
 /* ---------- Status badges ---------- */
 .yh-badge {
   display: inline-block;
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 2px 8px;
+  border-radius: 5px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 0.78125rem;
   font-weight: 700;
   background: #F1F5F9;
   color: #475569;
@@ -2505,20 +2516,20 @@ body {
 
 .yh-dd-footcount {
   font-family: var(--font-mono);
-  font-size: 11px;
-  color: #94A3B8;
+  font-size: 0.8125rem;
+  color: #64748B;
 }
 
 .yh-dd-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 6px 14px;
   border-radius: 999px;
   border: 1px solid rgba(226, 232, 240, 0.8);
   background: #FFFFFF;
   color: #334155;
-  font-size: 11px;
+  font-size: 0.8125rem;
   font-weight: 700;
   cursor: pointer;
   transition: background 0.3s var(--ease-spring);
@@ -2658,7 +2669,7 @@ body {
 }
 
 .yh-dd-kpi-lbl {
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   color: #94A3B8;
@@ -2667,14 +2678,14 @@ body {
 .yh-dd-kpi-num {
   margin-top: 2px;
   font-family: var(--font-mono);
-  font-size: 20px;
+  font-size: 1.375rem;
   font-weight: 900;
   color: #1E293B;
 }
 
 .yh-dd-kpi-sub {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 0.72rem;
   color: #94A3B8;
 }
 
@@ -2864,13 +2875,13 @@ body {
   text-align: center;
 }
 .yh-ceo.is-mobile-preview .yh-kpi-lbl {
-  font-size: 10px !important;
+  font-size: 0.72rem !important;
 }
 .yh-ceo.is-mobile-preview .yh-kpi-num {
-  font-size: 19px !important;
+  font-size: 1.35rem !important;
 }
 .yh-ceo.is-mobile-preview .yh-kpi-sub {
-  font-size: 10.5px !important;
+  font-size: 0.72rem !important;
 }
 .yh-ceo.is-mobile-preview .yh-loc-pills {
   display: flex !important;
@@ -2887,12 +2898,12 @@ body {
   flex: 0 0 auto !important;
   white-space: nowrap !important;
   padding: 6px 14px !important;
-  font-size: 12px !important;
+  font-size: 0.8125rem !important;
 }
 .yh-ceo.is-mobile-preview .yh-bento-table th,
 .yh-ceo.is-mobile-preview .yh-bento-table td {
   padding: 10px 12px !important;
-  font-size: 12px !important;
+  font-size: 0.8125rem !important;
 }
 .yh-ceo.is-mobile-preview .yh-mtd-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -2937,11 +2948,11 @@ body {
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.25);
   color: #D97706;
-  font-size: 13px;
+  font-size: 0.9375rem;
 }
 
 .yh-ceo-title {
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 900;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -2949,7 +2960,7 @@ body {
 }
 
 .yh-ceo-subtitle {
-  font-size: 11px;
+  font-size: 0.78125rem;
   font-weight: 600;
   color: #64748B;
 }
@@ -2998,7 +3009,7 @@ body {
   background: #F8FAFC;
   border: 1px solid #E2E8F0;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: #0F172A;
 }
@@ -3009,7 +3020,7 @@ body {
   background: #0F172A;
   color: #FFFFFF;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.06em;
 }
@@ -3026,7 +3037,7 @@ body {
 .yh-mode-pill {
   padding: 5px 12px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 0.78125rem;
   font-weight: 700;
   color: #64748B;
   cursor: pointer;
@@ -3039,7 +3050,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: #94A3B8;
 }
@@ -3067,7 +3078,7 @@ body {
 .yh-kpi-tile:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06); }
 
 .yh-kpi-lbl {
-  font-size: 11px;
+  font-size: 0.78125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -3077,12 +3088,12 @@ body {
 .yh-kpi-num {
   margin: 4px 0;
   font-family: var(--font-mono);
-  font-size: 26px;
+  font-size: 1.75rem;
   font-weight: 800;
   color: #0F172A;
 }
 
-.yh-kpi-sub { font-family: var(--font-mono); font-size: 9.5px; color: #94A3B8; }
+.yh-kpi-sub { font-family: var(--font-mono); font-size: 0.75rem; color: #94A3B8; }
 
 .tone-present .yh-kpi-lbl, .tone-present .yh-kpi-num, .tone-present .yh-kpi-sub { color: #059669; }
 .tone-absent .yh-kpi-lbl, .tone-absent .yh-kpi-num, .tone-absent .yh-kpi-sub { color: #DC2626; }
@@ -3105,7 +3116,7 @@ body {
   border-radius: 12px;
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: #64748B;
   cursor: pointer;
@@ -3130,22 +3141,22 @@ body {
   gap: 8px;
   padding: 16px 20px;
   border-bottom: 1px solid #E2E8F0;
-  font-size: 14px;
+  font-size: 0.9375rem;
   font-weight: 800;
   color: #0F172A;
 }
 
-.yh-panel-head span:last-child { font-size: 11px; font-weight: 600; color: #64748B; }
+.yh-panel-head span:last-child { font-size: 0.78125rem; font-weight: 600; color: #64748B; }
 
 .yh-bento-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 0.875rem;
 }
 
 .yh-bento-table th {
   padding: 12px 10px;
-  font-size: 11px;
+  font-size: 0.78125rem;
   font-weight: 700;
   color: #94A3B8;
   background: rgba(15, 23, 42, 0.01);
@@ -3161,7 +3172,7 @@ body {
   border-bottom: 1px solid #E2E8F0;
   text-align: center;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 0.875rem;
   font-weight: 700;
   color: #334155;
 }
@@ -3169,11 +3180,11 @@ body {
   text-align: left;
   padding-left: 20px;
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: 0.875rem;
   font-weight: 600;
   color: #0F172A;
 }
-.yh-bento-table td:last-child { text-align: right; padding-right: 20px; font-size: 12px; font-weight: 600; color: #64748B; }
+.yh-bento-table td:last-child { text-align: right; padding-right: 20px; font-size: 0.8125rem; font-weight: 600; color: #64748B; }
 
 .yh-bento-table tbody tr { transition: background 0.12s; }
 .yh-bento-table tbody tr:hover { background: rgba(15, 23, 42, 0.035); }
@@ -3207,16 +3218,16 @@ body {
 }
 .yh-mtd-tile:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15, 23, 42, 0.05); }
 
-.yh-mtd-title { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
-.yh-mtd-count { font-family: var(--font-mono); font-size: 22px; font-weight: 800; color: #0F172A; }
-.yh-mtd-sub { margin-top: 4px; font-size: 10.5px; line-height: 1.4; color: #64748B; }
+.yh-mtd-title { font-size: 0.78125rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+.yh-mtd-count { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 800; color: #0F172A; }
+.yh-mtd-sub { margin-top: 4px; font-size: 0.78125rem; line-height: 1.4; color: #64748B; }
 .yh-mtd-sub:hover { color: #0284C7; }
 
 .yh-bento-section-label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 0.78125rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -3224,7 +3235,7 @@ body {
 }
 
 .yh-bento-section-label button {
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #0284C7;
   cursor: pointer;
@@ -3240,6 +3251,71 @@ body {
   #admin-pane-master .mb-freeze-name {
     left: 0 !important;
     max-width: 145px !important;
+  }
+}
+
+/* ================= SMART GLOBAL HOVER SYSTEM (Pointer Devices Only) ================= */
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):not(.compact-chip),
+  [role="button"]:not([aria-disabled="true"]):not(.compact-chip) {
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 0.18s ease,
+                border-color 0.18s ease,
+                opacity 0.18s ease;
+  }
+
+  button:not(:disabled):not(.compact-chip):hover,
+  [role="button"]:not([aria-disabled="true"]):not(.compact-chip):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.16);
+  }
+
+  button:not(:disabled):not(.compact-chip):active,
+  [role="button"]:not([aria-disabled="true"]):not(.compact-chip):active {
+    transform: translateY(0) scale(0.98);
+  }
+
+  /* Interactive cards & accordion rows */
+  .yh-kpi-tile,
+  .yh-mtd-tile,
+  .yh-bento-panel,
+  [id^="rule-acc-card-"],
+  .kpi-card {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.2s ease;
+  }
+
+  .yh-kpi-tile:hover,
+  .yh-mtd-tile:hover,
+  [id^="rule-acc-card-"]:hover,
+  .kpi-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(220, 38, 38, 0.35) !important;
+    box-shadow: 0 12px 26px -10px rgba(220, 38, 38, 0.16), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+  }
+
+  /* Crisp row highlight across all data tables */
+  table tbody tr:not(.no-hover) {
+    transition: background-color 0.14s ease;
+  }
+
+  table tbody tr:not(.no-hover):hover {
+    background-color: rgba(254, 242, 242, 0.52);
+  }
+
+  /* Subtle border sharpen on form controls */
+  input:not([type="checkbox"]):not([type="radio"]):not(:disabled),
+  select:not(:disabled),
+  textarea:not(:disabled) {
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not(:disabled):hover,
+  select:not(:disabled):hover,
+  textarea:not(:disabled):hover {
+    border-color: rgba(220, 38, 38, 0.45);
   }
 }
 

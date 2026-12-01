@@ -11,7 +11,9 @@ export default function NavigationBar() {
   const { currentSuiteView, switchView } = useOrgStore();
   const { currentUser, logout, hasRbacPermission } = useAuth();
 
-  const userRole = currentUser?.role || 'Employee';
+  const rawRole = currentUser?.role || 'Employee';
+  const userRole = String(rawRole).trim().toLowerCase() === 'ceo' ? 'Owner' : rawRole;
+  const userName = String(currentUser?.name || '').trim() === 'Dealership CEO' ? 'Yash Honda Owner' : (currentUser?.name || 'User');
   const visibleSuiteViews = SUITE_VIEWS.filter(v => v.checkVisible({ userRole, hasRbacPermission }));
 
   const activePillStyle = {
@@ -81,7 +83,7 @@ export default function NavigationBar() {
           <span style={{ backgroundColor: '#DC2626' }} className="w-1.5 h-1.5 rounded-full"></span>
           <span style={{ color: '#991B1B' }} className="font-bold uppercase">{userRole}</span>
           <span style={{ color: '#64748B' }} className="font-sans truncate max-w-[100px] hidden sm:inline">
-            &bull; {currentUser?.name || 'User'}
+            &bull; {userName}
           </span>
         </div>
 

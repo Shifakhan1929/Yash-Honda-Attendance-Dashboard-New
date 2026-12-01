@@ -60,7 +60,10 @@ export default function FullScreenLoginScreen() {
         if (String(result.user.role || '').toLowerCase() === 'employee') {
           switchView('employee-portal');
         } else {
-          switchView('executive-muster');
+          const isMobileViewport = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
+          const roleUpper = String(result.user.role || '').trim().toUpperCase();
+          const canLandOnCeo = ['ADMIN', 'OWNER', 'CEO', 'SUPER_ADMIN'].includes(roleUpper);
+          switchView(isMobileViewport && canLandOnCeo ? 'ceo-bento' : 'executive-muster');
         }
       }
     } catch (err) {
@@ -519,17 +522,17 @@ export default function FullScreenLoginScreen() {
               </span>
             </button>
 
-            {/* 2. Manager */}
+            {/* 2. Yash Honda Owner (Demo) */}
             <button
               type="button"
-              id="demo-login-manager"
+              id="demo-login-owner"
               disabled={isLoading}
               onClick={() => handleDemoLogin('9822000002', 'Password@1')}
               style={{
                 padding: '0.65rem 0.55rem',
                 borderRadius: '0.85rem',
                 background: '#FFFFFF',
-                border: '1.5px solid #E2E8F0',
+                border: '1.5px solid #FDE68A',
                 textAlign: 'left',
                 cursor: 'pointer',
                 color: '#0F172A',
@@ -546,7 +549,7 @@ export default function FullScreenLoginScreen() {
                 e.currentTarget.style.transform = 'translateY(-1px)';
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = '#E2E8F0';
+                e.currentTarget.style.borderColor = '#FDE68A';
                 e.currentTarget.style.background = '#FFFFFF';
                 e.currentTarget.style.transform = 'translateY(0)';
               }}
@@ -559,15 +562,15 @@ export default function FullScreenLoginScreen() {
                     fontFamily: 'monospace',
                     padding: '2px 6px',
                     borderRadius: '4px',
-                    background: '#0F172A',
+                    background: '#D97706',
                     color: '#FFFFFF',
                     display: 'inline-block'
                   }}
                 >
-                  MANAGER
+                  OWNER
                 </span>
                 <strong style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0F172A', display: 'block', marginTop: '5px', lineHeight: 1.2 }}>
-                  CEO / GM
+                  Yash Honda
                 </strong>
               </div>
               <span style={{ fontSize: '9.5px', color: '#64748B', fontFamily: 'monospace', display: 'block', marginTop: '6px' }}>

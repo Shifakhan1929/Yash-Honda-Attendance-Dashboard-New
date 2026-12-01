@@ -2,6 +2,8 @@
 // Exact UI & interaction replication matching dashboard-v1.html lines 294636-311375 and 509388-512000
 
 import React, { useState, useRef, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { QUERY_KEYS } from '../../lib/queryClient';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useRules } from '../../context/RulesContext';
 import { useAuth } from '../../context/AuthContext';
@@ -9,7 +11,7 @@ import { useModal } from '../../context/ModalContext';
 import { ORG_OPTIONS, MONTHS, CURRENT_YEAR } from '../../utils/constants';
 import { ensureXlsx, ensurePdf, downloadSampleTemplate } from '../../utils/excelService';
 import { isCellLockedForEdit, getEmployeeKey } from '../../utils/dateHelpers';
-import { postIngest, postState, reconcileBiometrics, importBiometricDat } from '../../api/apiClient';
+import { postIngest, postState, reconcileBiometrics, importBiometricDat, fetchDatImportBatches, deleteDatImportBatch } from '../../api/apiClient';
 
 export default function IngestionTab() {
   const {
@@ -69,8 +71,20 @@ export default function IngestionTab() {
   const [datUploading, setDatUploading] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   const [reconcileResult, setReconcileResult] = useState(null);
+  const [deletingBatchId, setDeletingBatchId] = useState(null);
   const [committing, setCommitting] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
+  const queryClient = useQueryClient();
+
+  const { data: datBatchesData, isLoading: loadingBatches } = useQuery({
+    queryKey: ['datBatches', currentOrgKey],
+    queryFn: async () => {
+      const res = await fetchDatImportBatches(currentOrgKey);
+      return (res && res.ok && Array.isArray(res.batches)) ? res.batches : [];
+    },
+    staleTime: 60 * 1000
+  });
+  const datBatches = datBatchesData || [];
 
   // Parse a day header string into 1..31
   const parseDayHeader = (v) => {
@@ -500,11 +514,6 @@ export default function IngestionTab() {
             const mDays = { ...(match.monthlyDays[targetMStr] || match.days || {}) };
 
             Object.keys(r.days || {}).forEach(d => {
-              const dNum = parseInt(d, 10);
-              // Respect 14-day lock protection
-              if (isCellLockedForEdit(match, selectedYear, targetMonthIdx, dNum)) {
-                return;
-              }
               mDays[d] = r.days[d];
             });
 
@@ -612,6 +621,7 @@ export default function IngestionTab() {
       });
       if (res && res.ok) {
         toast(`Imported ${res.summary?.insertedRecords || 0} raw biometric punches! Reconciled automatically.`, 'success');
+        await queryClient.invalidateQueries({ queryKey: ['datBatches', currentOrgKey] });
         if (reloadFromCloud) await reloadFromCloud();
       } else {
         toast('DAT import error: ' + (res?.error || 'Unknown error'), 'error');
@@ -621,6 +631,31 @@ export default function IngestionTab() {
     } finally {
       setDatUploading(false);
       if (e.target) e.target.value = '';
+    }
+  };
+
+  const handleDeleteDatBatch = async (batch) => {
+    if (!batch?.id) return;
+    if (!window.confirm(`Rollback & delete "${batch.file_name}"?\n\nThis will remove all ${batch.inserted_records || 0} punches imported from this file and rebuild affected attendance.`)) {
+      return;
+    }
+    try {
+      setDeletingBatchId(batch.id);
+      const res = await deleteDatImportBatch(batch.id, currentOrgKey);
+      if (res && res.ok) {
+        toast(res.message || 'DAT batch rolled back successfully.', 'success');
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['datBatches', currentOrgKey] }),
+          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.orgState(currentOrgKey) })
+        ]);
+        if (reloadFromCloud) await reloadFromCloud();
+      } else {
+        toast(res?.error || 'Failed to delete DAT batch.', 'error');
+      }
+    } catch (err) {
+      toast('Error deleting DAT batch: ' + err.message, 'error');
+    } finally {
+      setDeletingBatchId(null);
     }
   };
 
@@ -872,6 +907,69 @@ export default function IngestionTab() {
                 </div>
               </div>
             )}
+
+            {/* Recent .DAT Import Batches (with One-Click Rollback) */}
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white overflow-hidden">
+              <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <span className="text-xs font-extrabold text-slate-800 flex items-center gap-2">
+                  <i className="fa-solid fa-clock-rotate-left text-red-600"></i>
+                  <span>Recent .DAT Import Batches</span>
+                </span>
+                <span className="text-[11px] font-mono text-slate-500">
+                  {loadingBatches ? 'Loading…' : `${datBatches.length} batch${datBatches.length === 1 ? '' : 'es'}`}
+                </span>
+              </div>
+              {datBatches.length === 0 ? (
+                <div className="px-4 py-4 text-xs text-slate-400 text-center">
+                  No .dat files imported yet.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-slate-50/70 border-b border-slate-200 text-[10px] font-extrabold uppercase text-slate-500">
+                      <tr>
+                        <th className="py-2 px-3">File Name</th>
+                        <th className="py-2 px-3">Punches</th>
+                        <th className="py-2 px-3">Imported By</th>
+                        <th className="py-2 px-3">Date</th>
+                        <th className="py-2 px-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {datBatches.map(b => (
+                        <tr key={b.id}>
+                          <td className="py-2 px-3 font-mono font-bold text-slate-800">{b.file_name}</td>
+                          <td className="py-2 px-3 font-mono text-slate-600">
+                            {b.inserted_records || 0} / {b.total_records || 0}
+                          </td>
+                          <td className="py-2 px-3 text-slate-600">{b.imported_by || 'Admin'}</td>
+                          <td className="py-2 px-3 font-mono text-slate-500">
+                            {b.created_at ? new Date(b.created_at).toLocaleString() : '—'}
+                          </td>
+                          <td className="py-2 px-3 text-right">
+                            <button
+                              type="button"
+                              disabled={deletingBatchId === b.id}
+                              onClick={() => handleDeleteDatBatch(b)}
+                              style={{
+                                backgroundColor: '#FEF2F2',
+                                color: '#DC2626',
+                                border: '1px solid #FECACA'
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-bold hover:bg-red-100 cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
+                              title="Delete this .dat batch and rebuild affected attendance"
+                            >
+                              <i className={`fa-solid ${deletingBatchId === b.id ? 'fa-spinner fa-spin' : 'fa-trash-can'}`}></i>
+                              <span>{deletingBatchId === b.id ? 'Deleting…' : 'Delete / Undo'}</span>
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
 
             {/* Standard Sample Muster Download Card */}
             <div className="mt-4 pt-4 border-t border-red-100 flex items-center justify-between flex-wrap gap-2.5">

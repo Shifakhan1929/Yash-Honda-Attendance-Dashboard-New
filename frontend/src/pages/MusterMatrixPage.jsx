@@ -159,7 +159,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
         const isPreDoj = isPreJoiningDate(emp.doj, yearToUse, selectedMonthIdx, day);
         const rawPunch = (emp.days && emp.days[String(day)]) != null ? String(emp.days[String(day)]).trim() : '';
         const dayDetail = (emp.dayDetails && (emp.dayDetails[String(day)] || emp.dayDetails[day])) || null;
-        const isLocked = !isFuture && !isPreDoj && isCellLockedForEdit(emp, monthYear, selectedMonthIdx, day);
+        const isLocked = false;
 
         let displayStatus = '';
         let isCellBlank = false;
@@ -495,12 +495,6 @@ export default function MusterMatrixPage() {
       return;
     }
 
-    const isLocked = isCellLockedForEdit(emp, curMonth.year, selectedMonthIdx, dayNum);
-    if (isLocked) {
-      toast('14-Day Lock: Historical attendance cells older than 14 days are protected.', 'info');
-      return;
-    }
-
     const empKey = getEmployeeKey(emp);
     const rawVal = (emp.days && emp.days[String(dayNum)]) != null ? String(emp.days[String(dayNum)]).trim() : '';
     const currentVal = rawVal || 'P';
@@ -579,8 +573,7 @@ export default function MusterMatrixPage() {
       if (durVal) title += ` | Duration: ${durVal}`;
       if (dayDetail.shiftInfo?.name) title += ` | Shift: ${dayDetail.shiftInfo.name}`;
     }
-    if (isLocked) title += ' (Protected by 14-day lock)';
-    else if (!canInlineEdit) title += ' (Read-only)';
+    if (!canInlineEdit) title += ' (Read-only)';
     else title += isCellBlank ? ' (Click to mark)' : ' (Click to edit)';
     return title;
   }, [curMonth.short, yearToUse, hidePStatus, canInlineEdit]);

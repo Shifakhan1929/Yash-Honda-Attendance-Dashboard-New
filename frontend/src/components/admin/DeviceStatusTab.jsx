@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { QUERY_KEYS } from '../../lib/queryClient';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
@@ -133,46 +135,44 @@ export default function DeviceStatusTab() {
     toast('Note deleted.', 'success');
   };
 
+  const queryClient = useQueryClient();
   const canManageDevices = isSovereign || (hasRbacPermission ? hasRbacPermission(currentUser?.role, 'masterBio_addEmployee') : true);
 
-  // Load devices from backend API (stale-while-revalidate for instant screen open)
-  const loadDevices = useCallback(async ({ silent = false } = {}) => {
-    if (!silent) setIsLoading(true);
-    setError(null);
-    try {
+  const {
+    data: queriedDevices,
+    isLoading: queryLoading,
+    error: queryErr,
+    refetch: refetchDevices
+  } = useQuery({
+    queryKey: QUERY_KEYS.devices(currentOrgKey),
+    queryFn: async () => {
       const res = await fetchBiometricDevices(currentOrgKey);
       const list = (res && Array.isArray(res.devices)) ? res.devices : [];
-      setDevices(list);
       try {
         sessionStorage.setItem(devicesCacheKey, JSON.stringify(list));
-      } catch {
-        // Ignore storage errors
-      }
-    } catch (err) {
-      console.warn('Could not load biometric devices:', err);
-      if (!silent) {
-        setError(err.message || 'Failed to fetch biometric device registry');
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [currentOrgKey, devicesCacheKey]);
+      } catch {}
+      return list;
+    },
+    staleTime: 60 * 1000
+  });
 
   useEffect(() => {
-    let hasCached = false;
-    try {
-      const raw = sessionStorage.getItem(devicesCacheKey);
-      const parsed = raw ? JSON.parse(raw) : null;
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        setDevices(parsed);
-        setIsLoading(false);
-        hasCached = true;
-      }
-    } catch {
-      // Ignore
+    if (Array.isArray(queriedDevices)) {
+      setDevices(queriedDevices);
+      setIsLoading(false);
+      setError(null);
+    } else if (queryErr) {
+      setError(queryErr.message || 'Failed to fetch biometric device registry');
+      setIsLoading(false);
+    } else if (!queryLoading) {
+      setIsLoading(false);
     }
-    loadDevices({ silent: hasCached });
-  }, [loadDevices, devicesCacheKey]);
+  }, [queriedDevices, queryErr, queryLoading]);
+
+  const loadDevices = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.devices(currentOrgKey) });
+    return refetchDevices();
+  }, [queryClient, currentOrgKey, refetchDevices]);
 
   // Online / Offline detection
   // A device is considered ONLINE if:

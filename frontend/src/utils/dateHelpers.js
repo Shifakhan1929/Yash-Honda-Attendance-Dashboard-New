@@ -402,23 +402,12 @@ export function getIstCutoffUtcMs(lockDays = 14) {
   return todayIstUtc - (lockDays * 86400 * 1000);
 }
 
-export function isDatePastLockWindowClient(year, monthIdx, dayNum, lockDays = 14) {
-  const y = Number(year || CURRENT_YEAR);
-  const m = Number(monthIdx);
-  const d = Number(dayNum);
-  if (!Number.isInteger(m) || !Number.isInteger(d) || d < 1 || d > 31) return false;
-  const targetUtc = Date.UTC(y, m, d);
-  return targetUtc <= getIstCutoffUtcMs(lockDays);
+export function isDatePastLockWindowClient() {
+  return false;
 }
 
-export function isCellLockedForEdit(empObj, year, monthIdx, dayNum, lockDays = 14) {
-  if (!isDatePastLockWindowClient(year, monthIdx, dayNum, lockDays)) return false;
-  const mStr = String(monthIdx);
-  const val = (empObj && empObj.monthlyDays && empObj.monthlyDays[mStr] && empObj.monthlyDays[mStr][dayNum])
-    || (empObj && empObj.days && empObj.days[dayNum]);
-  const hasVal = val !== undefined && val !== null && String(val).trim() !== '' && String(val).trim() !== '-';
-  const lockedInMonth = Boolean(empObj && empObj.lockedMonths && empObj.lockedMonths[mStr]);
-  return lockedInMonth || hasVal;
+export function isCellLockedForEdit() {
+  return false;
 }
 
 export function calculateGraceTime(timeStr, deltaMins) {

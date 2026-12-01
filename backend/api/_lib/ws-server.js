@@ -71,18 +71,35 @@ function initWebSocketServer(httpServer) {
       const parsedUrl = new URL(request.url, `http://${request.headers.host || 'localhost:3001'}`);
       const pathname = parsedUrl.pathname.replace(/\/+$/, '') || '/';
 
-      // Exact-match allow-list - no `.vercel.app` suffix wildcard.
+      // Allow same-origin upgrades (e.g. Lightsail IP/domain, reverse proxy, localhost) + explicit allow-list
       const allowedOrigins = [
         'https://yash-honda-attendance-dashboard-new.vercel.app',
         'http://localhost:3000',
-        'http://localhost:5173'
+        'http://localhost:3001',
+        'http://localhost:4173',
+        'http://localhost:5173',
+        'http://127.0.0.1:3000',
+        'http://127.0.0.1:3001',
+        'http://127.0.0.1:4173',
+        'http://127.0.0.1:5173'
       ];
       if (process.env.FRONTEND_URL && !allowedOrigins.includes(process.env.FRONTEND_URL)) {
         allowedOrigins.push(process.env.FRONTEND_URL);
       }
+      if (process.env.CORS_ORIGINS) {
+        process.env.CORS_ORIGINS.split(',').map(s => s.trim()).filter(Boolean).forEach(o => {
+          if (!allowedOrigins.includes(o)) allowedOrigins.push(o);
+        });
+      }
 
       const origin = request.headers.origin;
-      const isAllowedOrigin = !origin || allowedOrigins.includes(origin);
+      let isSameHost = false;
+      if (origin && request.headers.host) {
+        try {
+          isSameHost = new URL(origin).host === request.headers.host;
+        } catch (_) {}
+      }
+      const isAllowedOrigin = !origin || isSameHost || allowedOrigins.includes(origin);
 
       if (pathname === '/ws' || pathname === '/api/ws') {
         if (!isAllowedOrigin) {

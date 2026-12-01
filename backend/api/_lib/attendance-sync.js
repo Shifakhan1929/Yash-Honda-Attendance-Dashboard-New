@@ -358,48 +358,11 @@ async function persistOrgMonthBatchPostgres({
           days: merged.days,
           day_details: merged.dayDetails,
           stats: computeStatsFromDays(merged.days),
-          is_locked: merged.isLocked,
-          locked_at: merged.isLocked ? (existingRow && existingRow.locked_at ? existingRow.locked_at : now.toISOString()) : null,
+          is_locked: false,
+          locked_at: null,
           source_file: fileName || (existingRow && existingRow.source_file) || '',
           updated_at: now.toISOString()
         });
-
-        // Auto-lock any newly ingested/existing days older than 14 days
-        for (const dk of Object.keys(merged.days)) {
-          const dayNum = parseInt(dk, 10);
-          if (isNaN(dayNum) || dayNum < 1 || dayNum > 31) continue;
-          if (isDateOlderThanLockWindow(year, entry.mIdx, dayNum, now) && !explicitLocks.has(dayNum)) {
-            explicitLocks.add(dayNum);
-            explicitLockByPeriod.set(`${year}:${entry.mIdx}`, explicitLocks);
-            const dt = new Date(Date.UTC(year, entry.mIdx, dayNum));
-            periodLockUpserts.push({
-              lock_key: `${orgKey}:${year}:${entry.mIdx}:${dayNum}`,
-              org_key: orgKey,
-              year: Number(year),
-              month_idx: entry.mIdx,
-              day_num: dayNum,
-              lock_date: formatDateIso(dt),
-              locked_at: now.toISOString(),
-              locked_by: 'auto-14d-ingest',
-              reason: 'Automatic 14-day retention lock on historical attendance upload'
-            });
-          }
-        }
-
-        if (isMonthFullyLockedByAge(year, entry.mIdx, now)) {
-          const lastDay = new Date(Date.UTC(year, entry.mIdx + 1, 0));
-          periodLockUpserts.push({
-            lock_key: `${orgKey}:${year}:${entry.mIdx}:month`,
-            org_key: orgKey,
-            year: Number(year),
-            month_idx: entry.mIdx,
-            day_num: null,
-            lock_date: formatDateIso(lastDay),
-            locked_at: now.toISOString(),
-            locked_by: 'auto-14d-ingest',
-            reason: 'Monthly archival lock (>= 14 days elapsed)'
-          });
-        }
       }
     }
   }

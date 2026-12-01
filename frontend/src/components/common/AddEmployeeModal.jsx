@@ -410,12 +410,7 @@ export default function AddEmployeeModal() {
               >
                 <option value="Employee">Employee (Staff)</option>
                 <option value="Manager">Manager</option>
-                <option value="HR">HR</option>
-                <option value="Finance">Finance</option>
-                <option value="Auditor">Auditor</option>
                 <option value="Admin">Admin</option>
-                <option value="CEO">CEO</option>
-                <option value="Owner">Owner</option>
               </select>
             </div>
 

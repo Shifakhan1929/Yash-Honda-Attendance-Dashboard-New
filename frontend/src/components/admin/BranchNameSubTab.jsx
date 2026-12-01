@@ -1,7 +1,9 @@
 // Sub-tab: ADMIN -> DEVICE STATUS -> BRANCH NAME
 // Live database-backed branch management with active/inactive employee counts, rename, and safe-delete.
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { QUERY_KEYS } from '../../lib/queryClient';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
@@ -11,14 +13,12 @@ export default function BranchNameSubTab() {
   const { currentOrgKey, reloadFromCloud } = useOrgStore();
   const { currentUser, hasRbacPermission } = useAuth();
   const { toast } = useModal();
+  const queryClient = useQueryClient();
 
   const userRole = currentUser?.role || 'Employee';
   const isSovereign = ['Admin', 'Owner', 'CEO'].includes(userRole);
   const canManageBranches = isSovereign || (hasRbacPermission ? (hasRbacPermission(userRole, 'companyProfile') || hasRbacPermission(userRole, 'masterBio_editStaff')) : false);
 
-  const [branches, setBranches] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
 
   // Modal state: { mode: 'add' | 'rename', oldName?: string } | null
@@ -27,26 +27,30 @@ export default function BranchNameSubTab() {
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState('');
 
-  const loadBranches = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
-    try {
+  const {
+    data: branchData,
+    isLoading: loading,
+    error: queryError,
+    refetch
+  } = useQuery({
+    queryKey: QUERY_KEYS.branches(currentOrgKey),
+    queryFn: async () => {
       const res = await fetchBranches(currentOrgKey);
-      if (res && res.ok && Array.isArray(res.branches)) {
-        setBranches(res.branches);
-      } else {
-        setErrorMsg(res?.error || 'Failed to load branches.');
+      if (!res || !res.ok || !Array.isArray(res.branches)) {
+        throw new Error(res?.error || 'Failed to load branches.');
       }
-    } catch (err) {
-      setErrorMsg(err?.message || 'Failed to load branches.');
-    } finally {
-      setLoading(false);
-    }
-  }, [currentOrgKey]);
+      return res.branches;
+    },
+    staleTime: 10 * 60 * 1000
+  });
 
-  useEffect(() => {
-    loadBranches();
-  }, [loadBranches]);
+  const branches = branchData || [];
+  const errorMsg = queryError ? (queryError.message || 'Failed to load branches.') : '';
+
+  const loadBranches = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.branches(currentOrgKey) });
+    return refetch();
+  }, [queryClient, currentOrgKey, refetch]);
 
   const filteredBranches = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();

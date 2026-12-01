@@ -150,40 +150,48 @@ module.exports = async function handler(req, res) {
         const isSovereign = SOVEREIGN_ROLES.has(authUser.role.toLowerCase());
         const effectiveOrg = rawOrgParam || (isSovereign ? null : authUser.orgKey);
 
+        const ORG_COLS = 'org_key, label, company_profile, locations';
+        const EMP_COLS = 'org_key, emp_key, sl, punc, name, dept_id, dept_name, badge_color, desig, loc, phone, email, doj, dob, dob_month, shift, source, eme_person, eme_contact, salary, new_joiner, master_overrides, extra_meta';
+        const ATT_COLS = 'org_key, emp_key, year, month_idx, days, day_details, stats, is_locked, source_file';
+        const LOCK_COLS = 'lock_key, org_key, year, month_idx, day_num, lock_date, locked_at, locked_by, reason';
+        const SHIFT_COLS = 'shift_id, org_key, name, start_time, end_time, grace_minutes, min_half_day_hours, min_full_day_hours, ot_threshold_hours, weekly_off_day, is_default, is_active, color_code';
+        const EMP_SHIFT_COLS = 'org_key, emp_key, shift_id, slot_order';
+        const USER_COLS = 'user_key, org_key, emp_key, name, phone, punch, role, role_key, location, dept, desig, doj, salary, must_change_password, is_platform_super_admin';
+
         let orgRows, empRows, attRows, lockRows, userRows, shiftRows, empShiftRows, shiftScheduleRows, holidayRows, exceptionRows;
         if (effectiveOrg) {
           [orgRows, empRows, attRows, lockRows, shiftRows, empShiftRows, shiftScheduleRows, holidayRows, exceptionRows] = await Promise.all([
-            pgSelect('SELECT * FROM organizations WHERE org_key = $1 ORDER BY org_key ASC', [effectiveOrg]),
-            pgSelect('SELECT * FROM org_employees WHERE org_key = $1 ORDER BY sl ASC, name ASC', [effectiveOrg]),
-            pgSelect('SELECT * FROM attendance_monthly WHERE org_key = $1 ORDER BY year ASC, month_idx ASC', [effectiveOrg]),
-            pgSelect('SELECT * FROM period_locks WHERE org_key = $1 ORDER BY year ASC, month_idx ASC, day_num ASC', [effectiveOrg]),
-            pgSelect('SELECT * FROM org_shifts WHERE org_key = $1 ORDER BY is_default DESC, is_active DESC, start_time ASC, name ASC', [effectiveOrg]).catch(() => []),
-            pgSelect('SELECT * FROM employee_shifts WHERE org_key = $1 ORDER BY slot_order ASC', [effectiveOrg]).catch(() => []),
+            pgSelect(`SELECT ${ORG_COLS} FROM organizations WHERE org_key = $1 ORDER BY org_key ASC`, [effectiveOrg]),
+            pgSelect(`SELECT ${EMP_COLS} FROM org_employees WHERE org_key = $1 ORDER BY sl ASC, name ASC`, [effectiveOrg]),
+            pgSelect(`SELECT ${ATT_COLS} FROM attendance_monthly WHERE org_key = $1 ORDER BY year ASC, month_idx ASC`, [effectiveOrg]),
+            pgSelect(`SELECT ${LOCK_COLS} FROM period_locks WHERE org_key = $1 ORDER BY year ASC, month_idx ASC, day_num ASC`, [effectiveOrg]),
+            pgSelect(`SELECT ${SHIFT_COLS} FROM org_shifts WHERE org_key = $1 ORDER BY is_default DESC, is_active DESC, start_time ASC, name ASC`, [effectiveOrg]).catch(() => []),
+            pgSelect(`SELECT ${EMP_SHIFT_COLS} FROM employee_shifts WHERE org_key = $1 ORDER BY slot_order ASC`, [effectiveOrg]).catch(() => []),
             pgSelect("SELECT org_key, emp_key, TO_CHAR(schedule_date, 'YYYY-MM-DD') AS schedule_date, shift_id, notes FROM employee_shift_schedules WHERE org_key = $1 ORDER BY schedule_date ASC", [effectiveOrg]).catch(() => []),
             pgSelect("SELECT id, org_key, name, TO_CHAR(holiday_date, 'YYYY-MM-DD') AS holiday_date, description, branch, is_active FROM org_holidays WHERE org_key = $1 ORDER BY holiday_date ASC", [effectiveOrg]).catch(() => []),
             pgSelect("SELECT id, org_key, name, TO_CHAR(exception_date, 'YYYY-MM-DD') AS exception_date, branch, exception_type, custom_start_time, custom_end_time, custom_required_hours, description, is_active FROM org_exception_days WHERE org_key = $1 ORDER BY exception_date ASC", [effectiveOrg]).catch(() => [])
           ]);
         } else {
           [orgRows, empRows, attRows, lockRows, shiftRows, empShiftRows, shiftScheduleRows, holidayRows, exceptionRows] = await Promise.all([
-            pgSelect('SELECT * FROM organizations ORDER BY org_key ASC'),
-            pgSelect('SELECT * FROM org_employees ORDER BY org_key ASC, sl ASC, name ASC'),
-            pgSelect('SELECT * FROM attendance_monthly ORDER BY org_key ASC, year ASC, month_idx ASC'),
-            pgSelect('SELECT * FROM period_locks ORDER BY org_key ASC, year ASC, month_idx ASC, day_num ASC'),
-            pgSelect('SELECT * FROM org_shifts ORDER BY org_key ASC, is_default DESC, is_active DESC, start_time ASC, name ASC').catch(() => []),
-            pgSelect('SELECT * FROM employee_shifts ORDER BY org_key ASC, slot_order ASC').catch(() => []),
+            pgSelect(`SELECT ${ORG_COLS} FROM organizations ORDER BY org_key ASC`),
+            pgSelect(`SELECT ${EMP_COLS} FROM org_employees ORDER BY org_key ASC, sl ASC, name ASC`),
+            pgSelect(`SELECT ${ATT_COLS} FROM attendance_monthly ORDER BY org_key ASC, year ASC, month_idx ASC`),
+            pgSelect(`SELECT ${LOCK_COLS} FROM period_locks ORDER BY org_key ASC, year ASC, month_idx ASC, day_num ASC`),
+            pgSelect(`SELECT ${SHIFT_COLS} FROM org_shifts ORDER BY org_key ASC, is_default DESC, is_active DESC, start_time ASC, name ASC`).catch(() => []),
+            pgSelect(`SELECT ${EMP_SHIFT_COLS} FROM employee_shifts ORDER BY org_key ASC, slot_order ASC`).catch(() => []),
             pgSelect("SELECT org_key, emp_key, TO_CHAR(schedule_date, 'YYYY-MM-DD') AS schedule_date, shift_id, notes FROM employee_shift_schedules ORDER BY org_key ASC, schedule_date ASC").catch(() => []),
             pgSelect("SELECT id, org_key, name, TO_CHAR(holiday_date, 'YYYY-MM-DD') AS holiday_date, description, branch, is_active FROM org_holidays ORDER BY org_key ASC, holiday_date ASC").catch(() => []),
             pgSelect("SELECT id, org_key, name, TO_CHAR(exception_date, 'YYYY-MM-DD') AS exception_date, branch, exception_type, custom_start_time, custom_end_time, custom_required_hours, description, is_active FROM org_exception_days ORDER BY org_key ASC, exception_date ASC").catch(() => [])
           ]);
         }
 
-        // Scope user directory: Admin/CEO see all, HR sees own org, others see own profile only
+        // Scope user directory: Admin/Owner see all, others see own profile only
         if (isSovereign) {
-          userRows = await pgSelect('SELECT * FROM provisioned_users ORDER BY name ASC');
+          userRows = await pgSelect(`SELECT ${USER_COLS} FROM provisioned_users ORDER BY name ASC`);
         } else if (hasPermission(authUser.role, 'accessMgt_view')) {
-          userRows = await pgSelect('SELECT * FROM provisioned_users WHERE org_key = $1 ORDER BY name ASC', [authUser.orgKey]);
+          userRows = await pgSelect(`SELECT ${USER_COLS} FROM provisioned_users WHERE org_key = $1 ORDER BY name ASC`, [authUser.orgKey]);
         } else {
-          userRows = await pgSelect('SELECT * FROM provisioned_users WHERE user_key = $1', [authUser.userKey]);
+          userRows = await pgSelect(`SELECT ${USER_COLS} FROM provisioned_users WHERE user_key = $1`, [authUser.userKey]);
         }
 
         // Scope employee view: Staff role sees only their own employee attendance record
@@ -196,10 +204,17 @@ module.exports = async function handler(req, res) {
         }
 
         const { orgStore, locksByOrg } = buildOrgStoreFromDbRows({ orgRows, empRows, attRows, lockRows, shiftRows, empShiftRows, shiftScheduleRows, holidayRows, exceptionRows });
-        const isSuper = String(authUser.role || '').trim().toUpperCase() === 'SUPER_ADMIN';
+        const requesterRoleUpper = String(authUser.role || '').trim().toUpperCase();
+        const isSuper = requesterRoleUpper === 'SUPER_ADMIN';
+        const isOwner = requesterRoleUpper === 'OWNER' || requesterRoleUpper === 'CEO';
         const visibleUsers = isSuper
           ? (userRows || [])
-          : (userRows || []).filter(u => String(u.role_key || u.role || '').trim().toUpperCase() !== 'SUPER_ADMIN' && !u.is_platform_super_admin);
+          : (userRows || []).filter(u => {
+              const r = String(u.role_key || u.role || '').trim().toUpperCase();
+              if (r === 'SUPER_ADMIN' || u.is_platform_super_admin) return false;
+              if (!isOwner && (r === 'OWNER' || r === 'CEO')) return false;
+              return true;
+            });
         const provisionedUsers = visibleUsers.map(fromDbUserRow);
 
         return sendJson(res, 200, {

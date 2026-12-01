@@ -2,28 +2,36 @@
 // Three groups: Admin Group, HR Group, Employee Group backed by PostgreSQL (/api/users/groups).
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { QUERY_KEYS } from '../../lib/queryClient';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
-import { fetchUserGroups, updateUserGroup, createAdminUser } from '../../api/apiClient';
+import { fetchUserGroups, updateUserGroup, createAdminUser, createUserGroup } from '../../api/apiClient';
+import { getSmartPermissionsForRole } from '../../utils/constants';
 
-const GROUP_META = {
+const CORE_GROUP_META = {
+  owner: { label: 'Owner Group', badge: 'bg-amber-100 text-amber-900 border border-amber-200', icon: 'fa-solid fa-crown' },
   admin: { label: 'Admin Group', badge: 'bg-red-600 text-white', icon: 'fa-solid fa-shield-halved' },
-  hr: { label: 'HR Group', badge: 'bg-amber-100 text-amber-800 border border-amber-200', icon: 'fa-solid fa-user-tie' },
+  manager: { label: 'Manager Group', badge: 'bg-indigo-100 text-indigo-800 border border-indigo-200', icon: 'fa-solid fa-building-user' },
   employee: { label: 'Employee Group', badge: 'bg-slate-100 text-slate-700 border border-slate-200', icon: 'fa-solid fa-users' }
 };
 
 export default function UserGroupTab() {
   const { currentOrgKey, orgBranches, allRosterEmployees, reloadFromCloud } = useOrgStore();
-  const { currentUser } = useAuth();
+  const { currentUser, setRbacConfig } = useAuth();
   const { openModal, toast } = useModal();
 
   const userRole = String(currentUser?.role || 'Employee').toLowerCase();
-  const isSovereign = ['admin', 'ceo', 'owner'].includes(userRole);
+  const isSuperAdmin = userRole === 'super_admin';
+  const isOwner = userRole === 'owner' || userRole === 'ceo';
+  const canSeeOwnerGroup = isSuperAdmin || isOwner;
+  const isSovereign = ['super_admin', 'admin', 'ceo', 'owner'].includes(userRole);
 
-  const [activeGroup, setActiveGroup] = useState('admin'); // 'admin' | 'hr' | 'employee'
-  const [groups, setGroups] = useState({ admin: [], hr: [], employee: [] });
-  const [counts, setCounts] = useState({ admin: 0, hr: 0, employee: 0, total: 0 });
+  const [activeGroup, setActiveGroup] = useState(() => (canSeeOwnerGroup ? 'owner' : 'admin'));
+  const [groups, setGroups] = useState({ owner: [], admin: [], manager: [], employee: [] });
+  const [customGroups, setCustomGroups] = useState([]);
+  const [counts, setCounts] = useState({ owner: 0, admin: 0, manager: 0, employee: 0, total: 0 });
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -44,33 +52,120 @@ export default function UserGroupTab() {
     name: '',
     phone: '',
     password: '',
+    role: 'Admin',
     location: 'All Branches',
     desig: 'Administrator',
     dept: 'Management'
   });
 
-  const loadGroups = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
-    try {
+  // Create New Group / Role modal state
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [groupFormError, setGroupFormError] = useState('');
+  const [groupForm, setGroupForm] = useState({ groupName: '', description: '' });
+
+  const groupMetaMap = useMemo(() => {
+    const map = { ...CORE_GROUP_META };
+    (customGroups || []).forEach(cg => {
+      if (cg && cg.key) {
+        map[cg.key] = {
+          label: `${cg.label || cg.roleName} Group`,
+          roleName: cg.roleName || cg.label,
+          badge: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
+          icon: 'fa-solid fa-user-shield'
+        };
+      }
+    });
+    return map;
+  }, [customGroups]);
+
+  const orderedGroupKeys = useMemo(() => {
+    const base = canSeeOwnerGroup
+      ? ['owner', 'admin', 'manager', 'employee']
+      : ['admin', 'manager', 'employee'];
+    const customKeys = (customGroups || []).map(c => c.key).filter(k => k && !base.includes(k) && k !== 'owner');
+    return [...base, ...customKeys];
+  }, [customGroups, canSeeOwnerGroup]);
+
+  const queryClient = useQueryClient();
+  const {
+    data: userGroupsRes,
+    isLoading: queryGroupsLoading,
+    error: queryGroupsError,
+    refetch: refetchGroups
+  } = useQuery({
+    queryKey: QUERY_KEYS.userGroups(currentOrgKey),
+    queryFn: async () => {
       const res = await fetchUserGroups(currentOrgKey);
-      if (res && res.ok && res.groups) {
-        setGroups(res.groups);
-        setCounts(res.counts || {
-          admin: res.groups.admin?.length || 0,
-          hr: res.groups.hr?.length || 0,
-          employee: res.groups.employee?.length || 0,
-          total: (res.groups.admin?.length || 0) + (res.groups.hr?.length || 0) + (res.groups.employee?.length || 0)
-        });
+      if (!res || !res.ok || !res.groups) {
+        throw new Error(res?.error || 'Failed to load user groups.');
+      }
+      return res;
+    },
+    staleTime: 5 * 60 * 1000
+  });
+
+  useEffect(() => {
+    setLoading(queryGroupsLoading);
+    if (queryGroupsError) {
+      setErrorMsg(queryGroupsError.message || 'Failed to load user groups.');
+    } else if (userGroupsRes) {
+      setErrorMsg('');
+      setGroups(userGroupsRes.groups);
+      setCustomGroups(Array.isArray(userGroupsRes.customGroups) ? userGroupsRes.customGroups : []);
+      setCounts(userGroupsRes.counts || {
+        owner: userGroupsRes.groups.owner?.length || 0,
+        admin: userGroupsRes.groups.admin?.length || 0,
+        manager: userGroupsRes.groups.manager?.length || 0,
+        employee: userGroupsRes.groups.employee?.length || 0,
+        total: Object.values(userGroupsRes.groups).reduce((sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0), 0)
+      });
+    }
+  }, [userGroupsRes, queryGroupsLoading, queryGroupsError]);
+
+  const loadGroups = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(currentOrgKey) });
+    return refetchGroups();
+  }, [queryClient, currentOrgKey, refetchGroups]);
+
+  const handleCreateGroup = async (e) => {
+    e.preventDefault();
+    setGroupFormError('');
+    const cleanName = String(groupForm.groupName || '').trim();
+    if (cleanName.length < 2) {
+      setGroupFormError('Please enter a role / group name (at least 2 characters).');
+      return;
+    }
+    setCreatingGroup(true);
+    try {
+      const res = await createUserGroup({
+        orgKey: currentOrgKey,
+        groupName: cleanName,
+        description: String(groupForm.description || '').trim()
+      });
+      if (res && res.ok && res.group) {
+        const smartPerms = getSmartPermissionsForRole(res.group.roleName);
+        if (typeof setRbacConfig === 'function') {
+          setRbacConfig(prev => ({
+            ...(prev || {}),
+            ...(res.rbacMatrix || {}),
+            [res.group.roleName]: (res.rbacMatrix && res.rbacMatrix[res.group.roleName]) || smartPerms
+          }));
+        }
+        toast(res.message || `Created "${res.group.roleName}" group and added to Access screen.`, 'success');
+        setShowCreateGroup(false);
+        setGroupForm({ groupName: '', description: '' });
+        await loadGroups();
+        setActiveGroup(res.group.key);
       } else {
-        setErrorMsg(res?.error || 'Failed to load user groups.');
+        setGroupFormError(res?.error || 'Failed to create group.');
       }
     } catch (err) {
-      setErrorMsg(err?.message || 'Failed to load user groups.');
+      setGroupFormError(err?.message || 'Failed to create group.');
     } finally {
-      setLoading(false);
+      setCreatingGroup(false);
     }
-  }, [currentOrgKey]);
+  };
 
   useEffect(() => {
     loadGroups();
@@ -145,18 +240,20 @@ export default function UserGroupTab() {
         name: cleanName,
         phone: cleanPhone,
         password: cleanPassword,
+        role: adminForm.role || 'Admin',
         location: String(adminForm.location || 'All Branches').trim() || 'All Branches',
-        desig: String(adminForm.desig || 'Administrator').trim() || 'Administrator',
+        desig: String(adminForm.desig || (adminForm.role === 'Admin' ? 'Administrator' : adminForm.role) || 'Administrator').trim(),
         dept: String(adminForm.dept || 'Management').trim() || 'Management'
       });
 
       if (res && res.ok) {
-        toast(res.message || `Created Admin account for ${cleanName}.`, 'success');
+        toast(res.message || `Created ${adminForm.role || 'Admin'} account for ${cleanName}.`, 'success');
         setShowCreateAdmin(false);
         setAdminForm({
           name: '',
           phone: '',
           password: '',
+          role: 'Admin',
           location: 'All Branches',
           desig: 'Administrator',
           dept: 'Management'
@@ -253,9 +350,9 @@ export default function UserGroupTab() {
       <div className="p-3.5 pr-12 rounded-2xl bg-white dark:bg-slate-900 border border-red-200/80 dark:border-white/10 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div
           style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECACA' }}
-          className="flex items-center gap-1.5 p-1 rounded-xl w-fit"
+          className="flex items-center gap-1.5 p-1 rounded-xl flex-wrap w-fit"
         >
-          {(['admin', 'hr', 'employee']).map(g => (
+          {orderedGroupKeys.map(g => (
             <button
               key={g}
               type="button"
@@ -270,7 +367,7 @@ export default function UserGroupTab() {
               }}
               className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"
             >
-              {GROUP_META[g].label} ({counts[g]})
+              {(groupMetaMap[g]?.label || g)} ({counts[g] || 0})
             </button>
           ))}
         </div>
@@ -324,6 +421,24 @@ export default function UserGroupTab() {
           <button
             type="button"
             onClick={() => {
+              setGroupFormError('');
+              setShowCreateGroup(true);
+            }}
+            style={{
+              backgroundColor: '#FFFFFF',
+              color: '#B91C1C',
+              border: '1px solid #FECACA'
+            }}
+            className="px-3 py-1.5 hover:bg-red-50 rounded-xl text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-1.5"
+            title="Add a new Role Group (auto-added to Access screen)"
+          >
+            <i className="fa-solid fa-folder-plus"></i>
+            <span>+ Add New Group</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
               setAdminFormError('');
               setShowCreateAdmin(true);
             }}
@@ -333,10 +448,10 @@ export default function UserGroupTab() {
               boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
             }}
             className="px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-1.5 hover:opacity-95"
-            title="Create another Admin with full privileges"
+            title="Add Admin, Manager, or Employee user"
           >
             <i className="fa-solid fa-user-plus"></i>
-            <span>+ Create Admin</span>
+            <span>+ Add User</span>
           </button>
         </div>
       </div>
@@ -366,7 +481,7 @@ export default function UserGroupTab() {
               {loading ? (
                 <tr><td colSpan={7} className="py-10 text-center text-slate-400"><i className="fa-solid fa-spinner fa-spin mr-2 text-red-600"></i>Loading users...</td></tr>
               ) : currentList.length === 0 ? (
-                <tr><td colSpan={7} className="py-10 text-center text-slate-400">No users found in {GROUP_META[activeGroup].label}.</td></tr>
+                <tr><td colSpan={7} className="py-10 text-center text-slate-400">No users found in {groupMetaMap[activeGroup]?.label || activeGroup}.</td></tr>
               ) : (
                 currentList.map(u => (
                   <tr key={u.userKey} className="hover:bg-red-50/35 dark:hover:bg-white/[0.02] transition">
@@ -376,7 +491,7 @@ export default function UserGroupTab() {
                     </td>
                     <td className="py-3 px-4">
                       <div className="font-bold text-slate-900 dark:text-white">{u.name}</div>
-                      <span className={`inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9.5px] font-bold ${GROUP_META[u.group].badge}`}>
+                      <span className={`inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9.5px] font-bold ${groupMetaMap[u.group]?.badge || 'bg-slate-100 text-slate-700 border border-slate-200'}`}>
                         {u.role}
                       </span>
                     </td>
@@ -404,59 +519,66 @@ export default function UserGroupTab() {
                     </td>
                     <td className="py-3 px-4 text-right">
                       <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
-                        <button
-                          type="button"
-                          onClick={() => handleEditEmployee(u)}
-                          style={{
-                            backgroundColor: '#FFFFFF',
-                            color: '#334155',
-                            border: '1px solid #CBD5E1'
-                          }}
-                          className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold hover:bg-slate-50 cursor-pointer"
-                          title="Edit employee details"
-                        >
-                          Edit
-                        </button>
-                        {u.group !== 'admin' && (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmState({ user: u, targetGroup: 'admin' })}
-                            style={{
-                              background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
-                              color: '#FFFFFF'
-                            }}
-                            className="px-2.5 py-1 rounded-lg hover:opacity-95 text-[10.5px] font-bold cursor-pointer"
-                          >
-                            Make Admin
-                          </button>
-                        )}
-                        {u.group !== 'hr' && (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmState({ user: u, targetGroup: 'hr' })}
-                            style={{
-                              backgroundColor: '#FEF3C7',
-                              color: '#92400E',
-                              border: '1px solid #FDE68A'
-                            }}
-                            className="px-2.5 py-1 rounded-lg hover:opacity-90 text-[10.5px] font-bold cursor-pointer"
-                          >
-                            Make HR
-                          </button>
-                        )}
-                        {u.group !== 'employee' && (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmState({ user: u, targetGroup: 'employee' })}
-                            style={{
-                              backgroundColor: '#F1F5F9',
-                              color: '#334155',
-                              border: '1px solid #CBD5E1'
-                            }}
-                            className="px-2.5 py-1 rounded-lg hover:opacity-90 text-[10.5px] font-bold cursor-pointer"
-                          >
-                            Move to Employee
-                          </button>
+                        {u.group === 'owner' ? (
+                          isSuperAdmin ? (
+                            <button
+                              type="button"
+                              onClick={() => handleEditEmployee(u)}
+                              style={{
+                                backgroundColor: '#FEF3C7',
+                                color: '#92400E',
+                                border: '1px solid #FDE68A'
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold hover:opacity-90 cursor-pointer"
+                              title="Super Admin: Update Owner credentials for handover"
+                            >
+                              Edit Owner Credentials
+                            </button>
+                          ) : (
+                            <span className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
+                              Super Admin Managed
+                            </span>
+                          )
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleEditEmployee(u)}
+                              style={{
+                                backgroundColor: '#FFFFFF',
+                                color: '#334155',
+                                border: '1px solid #CBD5E1'
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold hover:bg-slate-50 cursor-pointer"
+                              title="Edit employee details"
+                            >
+                              Edit
+                            </button>
+                            <select
+                              aria-label={`Move ${u.name} to another group`}
+                              value=""
+                              onChange={(e) => {
+                                if (e.target.value) {
+                                  setConfirmState({ user: u, targetGroup: e.target.value });
+                                }
+                              }}
+                              style={{
+                                backgroundColor: '#FFF5F5',
+                                color: '#991B1B',
+                                border: '1px solid #FECACA'
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold cursor-pointer"
+                            >
+                              <option value="">Move to Group…</option>
+                              {orderedGroupKeys
+                                .filter(gKey => gKey !== u.group && gKey !== 'owner')
+                                .map(gKey => (
+                                  <option key={gKey} value={gKey}>
+                                    {groupMetaMap[gKey]?.label || gKey}
+                                  </option>
+                                ))}
+                            </select>
+                          </>
                         )}
                       </div>
                     </td>
@@ -493,11 +615,11 @@ export default function UserGroupTab() {
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Current Group:</span>
-                <span className="font-bold text-slate-700 dark:text-slate-300">{GROUP_META[confirmState.user.group].label}</span>
+                <span className="font-bold text-slate-700 dark:text-slate-300">{groupMetaMap[confirmState.user.group]?.label || confirmState.user.group}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">New Group:</span>
-                <span className="font-bold text-red-600">{GROUP_META[confirmState.targetGroup].label}</span>
+                <span className="font-bold text-red-600">{groupMetaMap[confirmState.targetGroup]?.label || confirmState.targetGroup}</span>
               </div>
             </div>
 
@@ -614,7 +736,26 @@ export default function UserGroupTab() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    Role <span className="text-red-600">*</span>
+                  </label>
+                  <select
+                    value={adminForm.role}
+                    onChange={e => setAdminForm(f => ({ ...f, role: e.target.value }))}
+                    className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-red-500 font-bold"
+                  >
+                    <option value="Admin">Admin (Full Dashboard Access)</option>
+                    <option value="Manager">Manager (Branch / Facility)</option>
+                    <option value="Employee">Employee (Self-Service)</option>
+                    {(customGroups || []).map(cg => (
+                      <option key={cg.key} value={cg.roleName}>
+                        {cg.roleName} (Custom Role)
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
                     Branch
@@ -627,6 +768,9 @@ export default function UserGroupTab() {
                     className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-red-500"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
                     Designation
@@ -677,7 +821,7 @@ export default function UserGroupTab() {
                   }}
                   className="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:opacity-50 hover:opacity-95"
                 >
-                  {creatingAdmin ? 'Creating...' : 'Create Admin'}
+                  {creatingAdmin ? 'Creating...' : `Create ${adminForm.role || 'Admin'}`}
                 </button>
               </div>
             </form>
@@ -778,6 +922,93 @@ export default function UserGroupTab() {
                   className="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:opacity-50 hover:opacity-95"
                 >
                   {savingUserEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Add New Group / Role Modal */}
+      {showCreateGroup && (
+        <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
+                  <i className="fa-solid fa-folder-plus text-sm"></i>
+                </div>
+                <div>
+                  <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Add New Role Group
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Creates a new role group, adds it to the Access screen, and smartly assigns initial permissions you can customize.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreateGroup(false)}
+                className="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            {groupFormError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+                {groupFormError}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateGroup} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Role / Group Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={groupForm.groupName}
+                  onChange={(e) => setGroupForm(prev => ({ ...prev, groupName: e.target.value }))}
+                  placeholder="e.g. Supervisor, Accountant, Sales Lead"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Description <span className="text-slate-400 font-normal">(optional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={groupForm.description}
+                  onChange={(e) => setGroupForm(prev => ({ ...prev, description: e.target.value }))}
+                  placeholder="e.g. Floor operations and branch attendance"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateGroup(false)}
+                  style={{ backgroundColor: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingGroup}
+                  style={{
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:opacity-50 hover:opacity-95"
+                >
+                  {creatingGroup ? 'Creating…' : 'Create Group & Assign Access'}
                 </button>
               </div>
             </form>

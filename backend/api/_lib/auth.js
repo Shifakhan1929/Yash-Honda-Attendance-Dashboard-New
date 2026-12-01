@@ -27,32 +27,9 @@ const { getDatabaseMode, getSanitizedDbInfo, queryOne: pgQueryOne } = require('.
  */
 const RBAC_PERMISSIONS = {
   SUPER_ADMIN: { all: true },
+  Owner: { all: true },
   Admin: { all: true },
   CEO: { all: true },
-  HR: new Set([
-    'accessMgt', 'accessMgt_resetPassword', 'accessMgt_view',
-    'companyProfile', 'profile_view',
-    'dataIngestion', 'ingest_commit', 'ingest_upload',
-    'dayWise', 'dayWise_drilldown', 'dayWise_facilities', 'dayWise_master', 'dayWise_mom', 'dayWise_topMovers',
-    'essPortal', 'ess_downloadPayslip', 'ess_viewPersonalLedger',
-    'masterBiometric', 'masterBio_addEmployee', 'masterBio_editStaff', 'masterBio_export', 'masterBio_view',
-    'monthMatrix', 'monthMatrix_changeReq', 'monthMatrix_export', 'monthMatrix_inlineEdit', 'monthMatrix_view',
-    'rulesConfig', 'rules_edit', 'rules_view',
-    'whatsappMeta', 'whatsapp_view'
-  ]),
-  Finance: new Set([
-    'companyProfile', 'profile_view',
-    'dayWise', 'dayWise_drilldown', 'dayWise_master',
-    'essPortal', 'ess_downloadPayslip',
-    'masterBiometric', 'masterBio_export', 'masterBio_view',
-    'monthMatrix', 'monthMatrix_export', 'monthMatrix_view'
-  ]),
-  Auditor: new Set([
-    'dayWise', 'dayWise_drilldown', 'dayWise_facilities', 'dayWise_master', 'dayWise_mom', 'dayWise_topMovers',
-    'masterBiometric', 'masterBio_export', 'masterBio_view',
-    'monthMatrix', 'monthMatrix_export', 'monthMatrix_view',
-    'rulesConfig', 'rules_view'
-  ]),
   Manager: new Set([
     'dayWise', 'dayWise_drilldown', 'dayWise_facilities',
     'essPortal', 'ess_viewPersonalLedger',
@@ -64,8 +41,8 @@ const RBAC_PERMISSIONS = {
   ])
 };
 
-const POWER_ROLES = new Set(['super_admin', 'admin', 'ceo', 'hr']);
-const SOVEREIGN_ROLES = new Set(['super_admin', 'admin', 'ceo']);
+const POWER_ROLES = new Set(['super_admin', 'admin', 'owner', 'ceo']);
+const SOVEREIGN_ROLES = new Set(['super_admin', 'admin', 'owner', 'ceo']);
 const SUPER_ADMIN_ROLES = new Set(['super_admin']);
 
 function isSuperAdmin(user) {
@@ -86,10 +63,9 @@ function normalizeRoleName(role) {
     case 'superadmin':
       return 'SUPER_ADMIN';
     case 'admin': return 'Admin';
-    case 'ceo': return 'CEO';
-    case 'hr': return 'HR';
-    case 'finance': return 'Finance';
-    case 'auditor': return 'Auditor';
+    case 'owner':
+    case 'ceo':
+      return 'Owner';
     case 'manager': return 'Manager';
     case 'employee':
     case 'staff':

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useOrgStore } from '../context/OrgStoreContext';
 import { useAuth } from '../context/AuthContext';
 import { useModal } from '../context/ModalContext';
+import { usePreferences } from '../context/PreferencesContext';
 import MonthPickerPopover from '../components/common/MonthPickerPopover';
 import PwaInstallButton from '../components/common/PwaInstallButton';
 
@@ -11,11 +12,14 @@ export default function MobileTopBar() {
   const { currentSuiteView, switchView } = useOrgStore();
   const { currentUser, logout } = useAuth();
   const { openModal } = useModal();
+  const { readabilityMode, setReadabilityMode } = usePreferences();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const brandTitle = 'Yash Honda';
-  const userRole = currentUser?.role || 'Employee';
+  const rawRole = currentUser?.role || 'Employee';
+  const userRole = String(rawRole).trim().toLowerCase() === 'ceo' ? 'Owner' : rawRole;
+  const userName = String(currentUser?.name || '').trim() === 'Dealership CEO' ? 'Yash Honda Owner' : (currentUser?.name || 'User');
   const normalizedRole = String(userRole).toUpperCase();
   const canSeeSetup = ['ADMIN', 'OWNER', 'CEO', 'HR', 'SUPER_ADMIN'].includes(normalizedRole);
   const canAddEmployee = ['ADMIN', 'OWNER', 'CEO', 'HR', 'SUPER_ADMIN'].includes(normalizedRole);
@@ -27,7 +31,7 @@ export default function MobileTopBar() {
       : currentSuiteView === 'muster-matrix'
         ? 'Muster Matrix'
         : currentSuiteView === 'ceo-bento'
-          ? 'CEO Executive View'
+          ? 'Owner Executive View'
           : 'Day-wise Attendance';
 
   const handleNavigate = (viewId) => {
@@ -82,7 +86,7 @@ export default function MobileTopBar() {
                 color: drawerOpen ? '#FFFFFF' : '#B91C1C',
                 border: '1px solid #FECACA'
               }}
-              className="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold transition cursor-pointer active:scale-95 shrink-0"
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-base font-bold transition cursor-pointer active:scale-95 shrink-0"
             >
               <i className={`fa-solid ${drawerOpen ? 'fa-xmark' : 'fa-bars'}`}></i>
             </button>
@@ -95,18 +99,19 @@ export default function MobileTopBar() {
           className={`grid ${canSeeSetup ? 'grid-cols-4' : 'grid-cols-3'} gap-1 p-0.5 rounded-xl shadow-2xs w-full`}
         >
           <button
-            id="mview-btn-summary"
+            id="mview-btn-ceo"
             type="button"
-            onClick={() => handleNavigate('executive-muster')}
+            onClick={() => handleNavigate('ceo-bento')}
             style={
-              currentSuiteView === 'executive-muster'
+              currentSuiteView === 'ceo-bento'
                 ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
                 : { backgroundColor: 'transparent', color: '#7F1D1D' }
             }
-            className="py-1.5 px-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-95 truncate"
+            className="min-h-[42px] py-2 px-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 truncate"
+            title="Open Owner View"
           >
-            <i className="fa-solid fa-calendar-day text-[9px] shrink-0"></i>
-            <span className="truncate">Day wise</span>
+            <i className="fa-solid fa-crown text-xs shrink-0"></i>
+            <span className="truncate">Owner View</span>
           </button>
 
           <button
@@ -118,26 +123,25 @@ export default function MobileTopBar() {
                 ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
                 : { backgroundColor: 'transparent', color: '#7F1D1D' }
             }
-            className="py-1.5 px-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-95 truncate"
+            className="min-h-[42px] py-2 px-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 truncate"
           >
-            <i className="fa-solid fa-table-list text-[9px] shrink-0"></i>
+            <i className="fa-solid fa-table-list text-xs shrink-0"></i>
             <span className="truncate">Muster</span>
           </button>
 
           <button
-            id="mview-btn-ceo"
+            id="mview-btn-summary"
             type="button"
-            onClick={() => handleNavigate('ceo-bento')}
+            onClick={() => handleNavigate('executive-muster')}
             style={
-              currentSuiteView === 'ceo-bento'
+              currentSuiteView === 'executive-muster'
                 ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
                 : { backgroundColor: 'transparent', color: '#7F1D1D' }
             }
-            className="py-1.5 px-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-95 truncate"
-            title="Open CEO View"
+            className="min-h-[42px] py-2 px-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 truncate"
           >
-            <i className="fa-solid fa-crown text-[9px] shrink-0"></i>
-            <span className="truncate">CEO View</span>
+            <i className="fa-solid fa-calendar-day text-xs shrink-0"></i>
+            <span className="truncate">Day wise</span>
           </button>
 
           {canSeeSetup && (
@@ -150,10 +154,10 @@ export default function MobileTopBar() {
                   ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
                   : { backgroundColor: 'transparent', color: '#7F1D1D' }
               }
-              className="py-1.5 px-1 rounded-lg text-[10.5px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-95 truncate"
+              className="min-h-[42px] py-2 px-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 truncate"
               title="Open Setup & Admin"
             >
-              <i className="fa-solid fa-sliders text-[9px] shrink-0"></i>
+              <i className="fa-solid fa-sliders text-xs shrink-0"></i>
               <span className="truncate">Setup</span>
             </button>
           )}
@@ -177,7 +181,7 @@ export default function MobileTopBar() {
               <div className="flex items-center justify-between pb-3 border-b border-red-100 dark:border-white/10">
                 <div className="min-w-0">
                   <div className="text-xs font-black text-slate-900 dark:text-white truncate">
-                    {currentUser?.name || 'User'}
+                    {userName}
                   </div>
                   <div className="inline-flex items-center gap-1.5 mt-1 px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-[10px] font-bold text-red-700 uppercase">
                     <span className="w-1.5 h-1.5 rounded-full bg-red-600"></span>
@@ -187,7 +191,7 @@ export default function MobileTopBar() {
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
-                  className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
+                  className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 flex items-center justify-center text-base cursor-pointer active:scale-95"
                   aria-label="Close navigation menu"
                 >
                   <i className="fa-solid fa-xmark"></i>
@@ -200,9 +204,9 @@ export default function MobileTopBar() {
                   Dashboards
                 </div>
                 {[
-                  { id: 'executive-muster', label: 'Executive Summary', icon: 'fa-chart-pie' },
+                  { id: 'ceo-bento', label: 'Owner View', icon: 'fa-crown' },
                   { id: 'muster-matrix', label: 'Muster Matrix', icon: 'fa-table-cells' },
-                  { id: 'ceo-bento', label: 'CEO Glance', icon: 'fa-crown' },
+                  { id: 'executive-muster', label: 'Executive Summary', icon: 'fa-chart-pie' },
                   ...(canSeeSetup ? [{ id: 'admin-panel', label: 'Enterprise Setup', icon: 'fa-sliders' }] : [])
                 ].map((item) => {
                   const active = currentSuiteView === item.id;
@@ -216,9 +220,9 @@ export default function MobileTopBar() {
                           ? { backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
                           : { backgroundColor: '#F8FAFC', color: '#1E293B', border: '1px solid #E2E8F0' }
                       }
-                      className="w-full px-3 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2.5 transition cursor-pointer shadow-2xs"
+                      className="w-full min-h-[44px] px-3.5 py-3 rounded-xl text-xs font-bold flex items-center gap-3 transition cursor-pointer shadow-2xs active:scale-95"
                     >
-                      <i className={`fa-solid ${item.icon} w-4 text-center`}></i>
+                      <i className={`fa-solid ${item.icon} w-5 text-center text-sm`}></i>
                       <span>{item.label}</span>
                     </button>
                   );
@@ -257,6 +261,44 @@ export default function MobileTopBar() {
                   <span>Quick Search</span>
                 </button>
                 <PwaInstallButton variant="drawer" />
+              </div>
+
+              {/* Font Size / Readability Scale */}
+              <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-white/10">
+                <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-1">
+                  Font Size
+                </div>
+                <div
+                  style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECACA' }}
+                  className="grid grid-cols-4 gap-1 p-1 rounded-xl"
+                  role="group"
+                  aria-label="Text readability scale"
+                >
+                  {[
+                    { mode: 'small', label: 'A', title: 'Small (14px)' },
+                    { mode: 'standard', label: 'Aa', title: 'Standard (16px)' },
+                    { mode: 'comfort', label: 'AA', title: 'Comfort (17.5px)' },
+                    { mode: 'large', label: 'AAA', title: 'Large (19px)' }
+                  ].map((item) => {
+                    const active = readabilityMode === item.mode;
+                    return (
+                      <button
+                        key={item.mode}
+                        type="button"
+                        onClick={() => setReadabilityMode(item.mode)}
+                        title={item.title}
+                        style={
+                          active
+                            ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
+                            : { backgroundColor: 'transparent', color: '#7F1D1D' }
+                        }
+                        className="py-1.5 rounded-lg text-xs font-bold cursor-pointer transition active:scale-95"
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 

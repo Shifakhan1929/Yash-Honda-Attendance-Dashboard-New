@@ -335,6 +335,16 @@ export async function importBiometricDat(payload = {}) {
   });
 }
 
+export async function fetchDatImportBatches(orgKey = 'yashhonda') {
+  return await apiFetch(`/api/biometrics/import-dat?orgKey=${encodeURIComponent(orgKey)}`);
+}
+
+export async function deleteDatImportBatch(batchId, orgKey = 'yashhonda') {
+  return await apiFetch(`/api/biometrics/import-dat?batchId=${encodeURIComponent(batchId)}&orgKey=${encodeURIComponent(orgKey)}`, {
+    method: 'DELETE'
+  });
+}
+
 /**
  * Fetch registered biometric devices for organization (Step 5.2).
  * GET /api/biometrics/devices
@@ -638,6 +648,13 @@ export async function createAdminUser(payload) {
   return await apiFetch('/api/users/groups', {
     method: 'POST',
     body: JSON.stringify(payload)
+  });
+}
+
+export async function createUserGroup(payload) {
+  return await apiFetch('/api/users/groups', {
+    method: 'POST',
+    body: JSON.stringify({ ...payload, action: 'create_group' })
   });
 }
 

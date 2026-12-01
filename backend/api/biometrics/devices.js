@@ -123,7 +123,7 @@ async function handleListDevices(req, res, authUser) {
     return sendJson(res, 200, cached.payload);
   }
 
-  let sql = 'SELECT * FROM biometric_devices WHERE org_key = $1';
+  let sql = 'SELECT device_id, org_key, device_name, device_type, serial_number, ip_address, location_name, is_simulated, status, last_heartbeat_at, last_sync_at, config, created_at, updated_at FROM biometric_devices WHERE org_key = $1';
   const params = [orgKey];
   let idx = 2;
 
@@ -322,7 +322,7 @@ async function handleRegisterDevice(req, res, authUser) {
         deviceId,
         JSON.stringify({ deviceName, deviceType, serialNumber, locationName, status })
       ]
-    ).catch(() => {});
+    ).catch(() => { });
 
     return sendJson(res, 201, {
       ok: true,
@@ -508,7 +508,7 @@ async function handleUpdateDevice(req, res, authUser) {
       deviceId,
       JSON.stringify({ deviceName: updatedName, status: updatedStatus, serialNumber: updatedSn })
     ]
-  ).catch(() => {});
+  ).catch(() => { });
 
   return sendJson(res, 200, {
     ok: true,
@@ -592,7 +592,7 @@ async function handleDeleteDevice(req, res, authUser) {
         locationName: existingDevice.location_name
       })
     ]
-  ).catch(() => {});
+  ).catch(() => { });
 
   return sendJson(res, 200, {
     ok: true,

@@ -17,6 +17,7 @@ const { sendJson, parseRequestBody } = require('../_lib/http');
 const {
   getDatabaseMode,
   getSanitizedDbInfo,
+  query: pgQuery,
   queryOne,
   transaction: pgTransaction,
   sanitizeError
@@ -30,13 +31,15 @@ const {
 const {
   parseBiometricDat
 } = require('../_lib/biometric-parser');
+const { executeReconciliation } = require('../_lib/reconciliation-service');
+const { broadcastToOrg } = require('../_lib/ws-server');
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB upload ceiling
 
 module.exports = async function handler(req, res) {
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
-    return sendJson(res, 405, { ok: false, error: 'Method not allowed. POST is required.' });
+  if (!['GET', 'POST', 'DELETE'].includes(req.method)) {
+    res.setHeader('Allow', 'GET, POST, DELETE');
+    return sendJson(res, 405, { ok: false, error: 'Method not allowed.' });
   }
 
   // 1. Authenticate Token (JWT Bearer)
@@ -49,6 +52,157 @@ module.exports = async function handler(req, res) {
   }
 
   const dbMode = getDatabaseMode();
+
+  if (req.method === 'GET') {
+    const rawOrg = (req.query && req.query.orgKey) ? String(req.query.orgKey).trim() : authUser.orgKey;
+    const orgKey = enforceOrgAccess(req, res, rawOrg || 'yashhonda');
+    if (!orgKey) return;
+    if (dbMode === 'mock') {
+      return sendJson(res, 200, { ok: true, mock: true, batches: [] });
+    }
+    try {
+      const result = await pgQuery(
+        `SELECT id, org_key, file_name, total_records, inserted_records, duplicate_records, failed_records, imported_by, status, created_at
+         FROM dat_import_batches
+         WHERE org_key = $1
+         ORDER BY created_at DESC
+         LIMIT 20`,
+        [orgKey]
+      );
+      return sendJson(res, 200, { ok: true, orgKey, batches: result.rows || [] });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: 'Failed to load DAT import batches: ' + sanitizeError(err).message });
+    }
+  }
+
+  if (req.method === 'DELETE') {
+    const batchId = Number(req.query && (req.query.batchId || req.query.id));
+    const rawOrg = (req.query && req.query.orgKey) ? String(req.query.orgKey).trim() : authUser.orgKey;
+    const orgKey = enforceOrgAccess(req, res, rawOrg || 'yashhonda');
+    if (!orgKey) return;
+    if (!Number.isInteger(batchId) || batchId <= 0) {
+      return sendJson(res, 400, { ok: false, error: 'Valid batchId is required.' });
+    }
+    if (dbMode === 'mock') {
+      return sendJson(res, 200, { ok: true, mock: true, deletedBatchId: batchId, deletedPunches: 0 });
+    }
+
+    try {
+      const txResult = await pgTransaction(async (tx) => {
+        const batchRes = await tx.query(
+          'SELECT id, file_name, inserted_records FROM dat_import_batches WHERE id = $1 AND org_key = $2 LIMIT 1 FOR UPDATE',
+          [batchId, orgKey]
+        );
+        const batchRow = batchRes.rows[0];
+        if (!batchRow) {
+          return { notFound: true };
+        }
+
+        // Find affected employee+date pairs in IST before deleting punches
+        const affectedRes = await tx.query(
+          `SELECT DISTINCT
+             matched_emp_key AS emp_key,
+             EXTRACT(YEAR FROM (punch_time AT TIME ZONE 'Asia/Kolkata'))::int AS yr,
+             (EXTRACT(MONTH FROM (punch_time AT TIME ZONE 'Asia/Kolkata'))::int - 1) AS m_idx,
+             EXTRACT(DAY FROM (punch_time AT TIME ZONE 'Asia/Kolkata'))::int AS d_num
+           FROM raw_biometric_punches
+           WHERE import_batch_id = $1 AND org_key = $2 AND matched_emp_key IS NOT NULL`,
+          [batchId, orgKey]
+        );
+
+        const delPunchesRes = await tx.query(
+          'DELETE FROM raw_biometric_punches WHERE import_batch_id = $1 AND org_key = $2',
+          [batchId, orgKey]
+        );
+
+        await tx.query(
+          'DELETE FROM dat_import_batches WHERE id = $1 AND org_key = $2',
+          [batchId, orgKey]
+        );
+
+        // Clear affected days in attendance_monthly & mark any remaining punches on those dates pending for re-reconciliation
+        const affectedMap = new Map();
+        for (const r of (affectedRes.rows || [])) {
+          const k = `${r.emp_key}|${r.yr}|${r.m_idx}`;
+          if (!affectedMap.has(k)) affectedMap.set(k, { empKey: r.emp_key, year: r.yr, monthIdx: r.m_idx, days: new Set() });
+          affectedMap.get(k).days.add(String(r.d_num));
+        }
+
+        for (const entry of affectedMap.values()) {
+          const attRes = await tx.query(
+            'SELECT days, day_details FROM attendance_monthly WHERE org_key = $1 AND emp_key = $2 AND year = $3 AND month_idx = $4 LIMIT 1 FOR UPDATE',
+            [orgKey, entry.empKey, entry.year, entry.monthIdx]
+          );
+          if (attRes.rows[0]) {
+            const nextDays = { ...(attRes.rows[0].days || {}) };
+            const nextDetails = { ...(attRes.rows[0].day_details || {}) };
+            for (const d of entry.days) {
+              delete nextDays[d];
+              delete nextDetails[d];
+            }
+            await tx.query(
+              `UPDATE attendance_monthly
+               SET days = $1::jsonb, day_details = $2::jsonb, updated_at = NOW()
+               WHERE org_key = $3 AND emp_key = $4 AND year = $5 AND month_idx = $6`,
+              [JSON.stringify(nextDays), JSON.stringify(nextDetails), orgKey, entry.empKey, entry.year, entry.monthIdx]
+            );
+          }
+
+          await tx.query(
+            `UPDATE raw_biometric_punches
+             SET processing_status = 'pending', processed_at = NULL
+             WHERE org_key = $1 AND matched_emp_key = $2
+               AND EXTRACT(YEAR FROM (punch_time AT TIME ZONE 'Asia/Kolkata'))::int = $3
+               AND (EXTRACT(MONTH FROM (punch_time AT TIME ZONE 'Asia/Kolkata'))::int - 1) = $4`,
+            [orgKey, entry.empKey, entry.year, entry.monthIdx]
+          );
+        }
+
+        await tx.query(
+          `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+           VALUES ($1, 'DAT_BATCH_DELETED', $2, $3, $4::jsonb, NOW())`,
+          [
+            orgKey,
+            String(authUser.name || authUser.role || 'Admin').slice(0, 150),
+            String(batchId),
+            JSON.stringify({ fileName: batchRow.file_name, deletedPunches: delPunchesRes.rowCount || 0 })
+          ]
+        );
+
+        return {
+          notFound: false,
+          fileName: batchRow.file_name,
+          deletedPunches: delPunchesRes.rowCount || 0,
+          affectedCount: affectedMap.size
+        };
+      });
+
+      if (txResult.notFound) {
+        return sendJson(res, 404, { ok: false, error: 'DAT import batch not found.' });
+      }
+
+      if (txResult.affectedCount > 0) {
+        try {
+          await executeReconciliation({ orgKey, actor: `BatchRollback:${batchId}` });
+        } catch (recErr) {
+          console.warn('[import-dat DELETE] Re-reconciliation warning:', recErr.message);
+        }
+      }
+
+      try {
+        broadcastToOrg(orgKey, { type: 'ATTENDANCE_UPDATED', reason: 'dat_batch_deleted', orgKey });
+      } catch (_) {}
+
+      return sendJson(res, 200, {
+        ok: true,
+        message: `Rolled back "${txResult.fileName}" (${txResult.deletedPunches} punches removed).`,
+        deletedBatchId: batchId,
+        deletedPunches: txResult.deletedPunches
+      });
+    } catch (err) {
+      return sendJson(res, 500, { ok: false, error: 'Failed to delete DAT batch: ' + sanitizeError(err).message });
+    }
+  }
 
   // 3. Mock Mode Handling (Offline Development Support)
   if (dbMode === 'mock') {
