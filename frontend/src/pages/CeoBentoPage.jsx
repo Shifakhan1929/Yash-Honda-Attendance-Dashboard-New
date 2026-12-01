@@ -36,6 +36,8 @@ const DAY_ROWS = [
   { key: 'LATE', label: 'LATES', color: '#D97706' },
   { key: 'MISSING', label: 'MISSING PUNCH', color: '#0284C7' },
   { key: 'EARLY', label: 'EARLY GOERS', color: '#7C3AED' },
+  { key: 'HALF_DAY', label: 'HALF DAY', color: '#2563EB' },
+  { key: 'LEAVE', label: 'LEAVE', color: '#9333EA' },
   { key: 'NEWLY', label: 'NEWLY JOINED', color: '#0D9488' },
   { key: 'OT', label: 'OT (HOURS)', color: '#4F46E5' },
   { key: 'TERMINATED', label: 'LEFT / TERMINATED', color: '#DC2626' }
@@ -59,15 +61,17 @@ const MTD_ROWS = [
  * disagree with each other.
  */
 function classify(emp, { mode, dayNum, monthIdx, year, rules }) {
-  const marks = new Set(['TOTAL']);
+  const marks = new Set();
   const code = String((emp.days || {})[String(dayNum)] ?? '').trim().toUpperCase();
 
   if (mode === 'mtd') {
+    marks.add('TOTAL');
     if (num(emp.tpd) > 0) marks.add('PRESENT');
     if (num(emp.ab) > 0) marks.add('ABSENT');
     if (num(emp.late) > 0) marks.add('LATE');
     if (num(emp.missing) > 0) marks.add('MISSING');
     if (num(emp.early) > 0) marks.add('EARLY');
+    if (num(emp.se) > 0) marks.add('HALF_DAY');
     if (emp.newJoiner) marks.add('NEWLY');
     if (num(emp.otMin) > 0 || num(emp.otHours) > 0 || num(emp.ot) > 0) marks.add('OT');
     if (emp.terminated) marks.add('TERMINATED');
@@ -76,19 +80,29 @@ function classify(emp, { mode, dayNum, monthIdx, year, rules }) {
 
   if (/^LEFT/.test(code) || emp.terminated) {
     marks.add('TERMINATED');
+    marks.add('TOTAL');
     return marks;
   }
-  if (/^WO\b|SWO|SUN|OFF/.test(code)) return marks;
+  if (/^WO\b|SWO|SUN|OFF|^H\b|^HMS/.test(code)) return marks;
   if (/LOP|ABSENT|^A\b|^\d{1,2}A\b|^DA\b/.test(code)) {
     marks.add('ABSENT');
+    marks.add('TOTAL');
     return marks;
   }
   if (/MP|MISS/.test(code)) {
     marks.add('MISSING');
+    marks.add('TOTAL');
     return marks;
   }
-  if (/^(PL|CL|SL|EL|L|LEAVE|HDL)\b/.test(code)) {
+  if (/^(HDL|HD|SE)\b/.test(code)) {
+    marks.add('HALF_DAY');
+    marks.add('TOTAL');
+    if (emp.newJoiner) marks.add('NEWLY');
+    return marks;
+  }
+  if (/^(PL|CL|SL|EL|L|LEAVE)\b/.test(code)) {
     marks.add('LEAVE');
+    marks.add('TOTAL');
     if (emp.newJoiner) marks.add('NEWLY');
     return marks;
   }
@@ -96,12 +110,17 @@ function classify(emp, { mode, dayNum, monthIdx, year, rules }) {
   const bio = getEmployeeDayBiometric(emp, dayNum, rules, { monthIdx, year });
   const hasActivity = Boolean(code) || Boolean(bio.inTime) || Boolean(bio.outTime);
   if (hasActivity) {
-    marks.add('PRESENT');
-    if (num(bio.lateMin) > 0) marks.add('LATE');
-    if (num(bio.earlyMin) > 0) marks.add('EARLY');
+    marks.add('TOTAL');
+    if (num(bio.lateMin) > 0) {
+      marks.add('LATE');
+    } else if (num(bio.earlyMin) > 0) {
+      marks.add('EARLY');
+    } else {
+      marks.add('PRESENT');
+    }
     if (num(bio.otMin) > 0 || /OT/.test(code)) marks.add('OT');
+    if (emp.newJoiner) marks.add('NEWLY');
   }
-  if (emp.newJoiner) marks.add('NEWLY');
   return marks;
 }
 
@@ -156,8 +175,10 @@ export default function CeoBentoPage() {
       marksByEmp.set(key, marks);
       const facName = friendlyLocName(emp.loc);
       const bucket = countByFacility.get(facName);
-      if (bucket) bucket.TOTAL = (bucket.TOTAL || 0) + 1;
-      totals.TOTAL = (totals.TOTAL || 0) + 1;
+      if (marks.has('TOTAL')) {
+        if (bucket) bucket.TOTAL = (bucket.TOTAL || 0) + 1;
+        totals.TOTAL = (totals.TOTAL || 0) + 1;
+      }
 
       marks.forEach((metric) => {
         if (metric === 'TOTAL') return;
@@ -171,7 +192,6 @@ export default function CeoBentoPage() {
 
   const listFor = (facilityName, metricKey) => staff.filter((emp) => {
     if (facilityName !== 'all' && friendlyLocName(emp.loc) !== facilityName) return false;
-    if (metricKey === 'TOTAL') return true;
     const marks = index.marksByEmp.get(getEmployeeKey(emp));
     return Boolean(marks && marks.has(metricKey));
   });

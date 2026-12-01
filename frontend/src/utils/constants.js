@@ -109,7 +109,7 @@ export const DEFAULT_PROVISIONED_USERS = [
 export const RBAC_ROLES = [
   { key: 'Admin', label: '👑 Admin', title: 'Director / Sovereign', immutable: true },
   { key: 'CEO', label: '⭐ CEO / Owner', title: 'Executive Approver', immutable: true },
-  { key: 'HR', label: '👥 HR', title: 'Operations & Payroll', immutable: false },
+  { key: 'HR', label: '👥 HR', title: 'Operations & Attendance', immutable: false },
   { key: 'Finance', label: '💰 Finance', title: 'Accounts & Ledgers', immutable: false },
   { key: 'Auditor', label: '🔍 Auditor', title: 'Punctuality Compliance', immutable: false },
   { key: 'Manager', label: '🏢 Manager', title: 'Facility Scoped', immutable: false },
@@ -199,22 +199,22 @@ export const RBAC_SECTIONS = [
   {
     key: 'companyProfile',
     label: 'Profile & Facility Management',
-    desc: 'Company legal profile, GSTIN, branch locations & payslip branding',
+    desc: 'Company legal profile, GSTIN, branch locations & branding',
     icon: 'fa-solid fa-building text-slate-500',
     subsections: [
-      { key: 'profile_view', label: 'View Company Profile & Facilities', desc: 'Inspect registered facilities, legal address & past payslips' },
+      { key: 'profile_view', label: 'View Company Profile & Facilities', desc: 'Inspect registered facilities, legal address & branches' },
       { key: 'profile_edit', label: 'Edit Dealership Profile & Logo', desc: 'Update legal name, GST number, facility addresses & logo' }
     ]
   },
   {
     key: 'essPortal',
     label: 'Employee Self-Service (ESS)',
-    desc: 'PWA portal, personal punch ledger, regularization & official payslips',
+    desc: 'PWA portal, personal punch ledger, regularization & leave requests',
     icon: 'fa-solid fa-mobile-screen-button text-amber-600',
     subsections: [
       { key: 'ess_viewPersonalLedger', label: 'View Personal Punch Register', desc: 'Inspect own daily attendance, punch in/out & duration' },
       { key: 'ess_requestRegularization', label: 'Submit Regularization Request', desc: 'Request correction for missing punch or missed punch mark' },
-      { key: 'ess_downloadPayslip', label: 'View & Print Official Payslip', desc: 'Generate bank-grade PDF salary statement' }
+      { key: 'ess_downloadPayslip', label: 'View & Print Attendance Summary', desc: 'Generate monthly attendance summary statement' }
     ]
   },
   {

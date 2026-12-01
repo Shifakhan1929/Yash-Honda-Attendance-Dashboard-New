@@ -218,7 +218,7 @@ export default function Header() {
             id="btn-header-export-report"
             type="button"
             onClick={() => openModal('exportReportModal')}
-            title="Export Attendance & Payroll Reports (Monthly & Date-Range)"
+            title="Export Attendance Reports (Monthly & Date-Range)"
             style={{
               background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
               color: '#FFFFFF',

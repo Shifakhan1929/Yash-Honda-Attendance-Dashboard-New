@@ -275,17 +275,20 @@ export default function ExecutiveMusterPage() {
     }
 
     if (/^WO\b/.test(code) || code === 'SWO') return res;
-    if (/^LEFT/.test(code)) return res;
+    if (/^LEFT/.test(code)) { res.add('TERMINATED'); return res; }
     // Approved full-day & half-day leaves are distinct from physical attendance and unapproved absence
-    if (/^(PL|CL|SL|EL|L|LEAVE|HDL)\b/.test(code)) {
+    if (/^HDL\b/.test(code)) {
+      res.add('HALF_DAY');
+      return res;
+    }
+    if (/^(PL|CL|SL|EL|L|LEAVE)\b/.test(code)) {
       res.add('LEAVE');
-      if (/^HDL\b/.test(code)) res.add('HALF_DAY');
       return res;
     }
     if (/^A\b|^\d{1,2}A\b|^DA\b|LOP/.test(code)) { res.add('ABSENT'); return res; }
     if (/MP|MISS/.test(code)) { res.add('MISSING'); return res; }
     if (/^H\b|^HMS/.test(code)) return res;
-    if (/^(HD|SE)\b/.test(code)) res.add('HALF_DAY');
+    const isHalfDay = /^(HD|SE)\b/.test(code);
 
     const lateGrace = rawDetail?.shiftInfo?.graceMinutes ?? ((rules && typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5);
     const earlyGrace = rawDetail?.shiftInfo?.earlyGraceMinutes ?? rawDetail?.shiftInfo?.graceMinutes ?? ((rules && typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5);
@@ -334,9 +337,15 @@ export default function ExecutiveMusterPage() {
     const isLateWaived = (lateM > 0 && lateM <= lateGrace && waiveUnder);
     const isEarlyWaived = (earlyM > 0 && earlyM <= earlyGrace && waiveUnder);
 
-    res.add('PRESENT');
-    if (lateM > 0 && !isLateWaived) res.add('LATE');
-    if (earlyM > 0 && !isEarlyWaived) res.add('EARLY');
+    if (isHalfDay) {
+      res.add('HALF_DAY');
+    } else if (lateM > 0 && !isLateWaived) {
+      res.add('LATE');
+    } else if (earlyM > 0 && !isEarlyWaived) {
+      res.add('EARLY');
+    } else {
+      res.add('PRESENT');
+    }
     if (otM > 0 || /OT/.test(code)) res.add('OT');
     if (isEmployeeNewJoiner(e, selectedMonthIdx, rules)) res.add('NEWLY');
 
@@ -619,7 +628,7 @@ export default function ExecutiveMusterPage() {
         ref={el => scrollerRefs.current[slotIndex] = el}
         onScroll={e => handleTableScroll(slotIndex, e)}
       >
-        <table className="w-full text-center border-collapse table-fixed select-none" style={{ minWidth: '2420px' }}>
+        <table className="w-full text-center border-collapse table-fixed select-none" style={{ minWidth: `${224 + totalDays * 40 + 120}px` }}>
           {/* Header Row */}
           <thead className="bg-slate-100 dark:bg-[#151D2A] border-b border-slate-200 dark:border-white/10 shadow-xs">
             <tr className="h-11 min-h-[44px]">
@@ -654,7 +663,7 @@ export default function ExecutiveMusterPage() {
                 return (
                   <th
                     key={d}
-                    className={`w-16 px-1 py-1.5 font-sans border-r border-b border-slate-200 dark:border-white/10 ${colClass}`}
+                    className={`w-10 px-0.5 py-1.5 font-sans border-r border-b border-slate-200 dark:border-white/10 ${colClass}`}
                   >
                     <div className="flex flex-col items-center justify-center gap-0.5">
                       <span className={`text-[9.5px] uppercase tracking-wider leading-tight ${dayClass}`}>
@@ -711,22 +720,44 @@ export default function ExecutiveMusterPage() {
 
                 if (isFuture || !scopeHasData) {
                   return (
-                    <td key={d} className="w-16 px-0.5 py-0.5 text-center bg-slate-50/20 dark:bg-black/5">
+                    <td key={d} className="w-10 px-0.5 py-0.5 text-center bg-slate-50/20 dark:bg-black/5">
                       <span className="text-slate-300 dark:text-slate-700 font-mono text-[10.5px]">-</span>
                     </td>
                   );
                 }
 
+                const dayTotal =
+                  ((dayCounts.PRESENT && dayCounts.PRESENT[d]) || 0) +
+                  ((dayCounts.ABSENT && dayCounts.ABSENT[d]) || 0) +
+                  ((dayCounts.LATE && dayCounts.LATE[d]) || 0) +
+                  ((dayCounts.MISSING && dayCounts.MISSING[d]) || 0) +
+                  ((dayCounts.EARLY && dayCounts.EARLY[d]) || 0) +
+                  ((dayCounts.HALF_DAY && dayCounts.HALF_DAY[d]) || 0) +
+                  ((dayCounts.LEAVE && dayCounts.LEAVE[d]) || 0) +
+                  ((dayCounts.TERMINATED && dayCounts.TERMINATED[d]) || 0);
+                const dayTotalEmps = scopeEmps.filter(e => {
+                  const s = metricsFor(e, d);
+                  return (
+                    s.has('PRESENT') ||
+                    s.has('ABSENT') ||
+                    s.has('LATE') ||
+                    s.has('MISSING') ||
+                    s.has('EARLY') ||
+                    s.has('HALF_DAY') ||
+                    s.has('LEAVE') ||
+                    s.has('TERMINATED')
+                  );
+                });
                 const todayCls = isToday ? ' border-x-2 border-purple-300 dark:border-purple-800/80 bg-purple-100/70 dark:bg-purple-950/40' : ' bg-slate-100/70 dark:bg-white/[0.06]';
 
                 return (
                   <td
                     key={d}
-                    className={`w-16 px-0.5 py-0.5 text-center${todayCls} cursor-pointer`}
-                    onClick={() => handleCellDrilldown(scopeEmps, `${scopeTitle} - Total Employees`, `Day ${d}`, { dayNum: d, branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees', mtdEmployees: scopeEmps })}
+                    className={`w-10 px-0.5 py-0.5 text-center${todayCls} cursor-pointer`}
+                    onClick={() => handleCellDrilldown(dayTotalEmps, `${scopeTitle} - Total Employees`, `Day ${d}`, { dayNum: d, branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees', mtdEmployees: scopeEmps })}
                   >
                     <span className="inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded bg-white dark:bg-black/40 ring-1 ring-slate-300/60 dark:ring-white/15 text-slate-800 dark:text-slate-100 font-mono font-black text-[11.5px] hover:ring-red-400 transition">
-                      {totHead}
+                      {dayTotal}
                     </span>
                   </td>
                 );
@@ -776,7 +807,7 @@ export default function ExecutiveMusterPage() {
 
                     if (isFuture || !scopeHasData) {
                       return (
-                        <td key={d} className="w-16 px-0.5 py-0.5 text-center bg-slate-50/20 dark:bg-black/5">
+                        <td key={d} className="w-10 px-0.5 py-0.5 text-center bg-slate-50/20 dark:bg-black/5">
                           <span className="text-slate-300 dark:text-slate-700 font-mono text-[10.5px]">-</span>
                         </td>
                       );
@@ -789,7 +820,7 @@ export default function ExecutiveMusterPage() {
 
                     if (val === 0 && !scopeHasData) {
                       return (
-                        <td key={d} className={`w-16 px-0.5 py-0.5 text-center${todayCellClass}`}>
+                        <td key={d} className={`w-10 px-0.5 py-0.5 text-center${todayCellClass}`}>
                           <span className="text-slate-300 dark:text-slate-600 font-mono text-[10px]">-</span>
                         </td>
                       );
@@ -798,7 +829,7 @@ export default function ExecutiveMusterPage() {
                     return (
                       <td
                         key={d}
-                        className={`w-16 px-0.5 py-0.5 text-center cursor-pointer${todayCellClass}`}
+                        className={`w-10 px-0.5 py-0.5 text-center cursor-pointer${todayCellClass}`}
                         onClick={() => handleCellDrilldown(getDayEmployees(scopeEmps, m.key, d), `${scopeTitle} - ${m.label}`, `Day ${d}`, { dayNum: d, branchName: scopeTitle, categoryKey: m.key, categoryLabel: m.label, mtdEmployees: getMtdEmployees(scopeEmps, m.key) })}
                       >
                         <div

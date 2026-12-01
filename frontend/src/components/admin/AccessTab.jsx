@@ -18,7 +18,7 @@ const RBAC_CONFIG_KEY = 'yashAttSuite.rbacConfig';
 const RBAC_ROLES = [
   { key: 'Admin', icon: '👑', label: 'ADMIN', title: 'Director / Sovereign', immutable: true },
   { key: 'CEO', icon: '⭐', label: 'CEO / OWNER', title: 'Executive Approver', immutable: true },
-  { key: 'HR', icon: '👥', label: 'HR', title: 'Operations & Payroll', immutable: false },
+  { key: 'HR', icon: '👥', label: 'HR', title: 'Operations & Attendance', immutable: false },
   { key: 'Finance', icon: '💰', label: 'FINANCE', title: 'Accounts & Ledgers', immutable: false },
   { key: 'Auditor', icon: '🔍', label: 'AUDITOR', title: 'Punctuality Compliance', immutable: false },
   { key: 'Manager', icon: '🏢', label: 'MANAGER', title: 'Facility Scoped', immutable: false },
@@ -124,11 +124,11 @@ export const ACCESS_RBAC_SECTIONS = [
   {
     key: 'employeePortal',
     label: 'Employee Self-Service Portal',
-    desc: 'Personal attendance history, previous payslips & password update',
+    desc: 'Personal attendance history, leave requests & password update',
     icon: 'fa-solid fa-user-check text-green-500',
     subsections: [
       { key: 'employeePortal_attendance', label: 'View Personal Daily Attendance', desc: 'Individual punch logs, shift timings & monthly calendar' },
-      { key: 'employeePortal_payslips', label: 'Download Personal Payslips', desc: 'Access and download historical monthly salary payslips' },
+      { key: 'employeePortal_payslips', label: 'View Attendance History', desc: 'Access and view historical monthly attendance records' },
       { key: 'employeePortal_password', label: 'Change Account Password', desc: 'Update personal login password (7-char alphanumeric requirement)' }
     ]
   }

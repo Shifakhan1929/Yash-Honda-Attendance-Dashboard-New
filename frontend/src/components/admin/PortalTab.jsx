@@ -82,7 +82,7 @@ export default function PortalTab() {
                 Employee Self-Service (ESS) Portal
               </h2>
               <p className="text-xs text-slate-500">
-                Search and log in as any employee to inspect personalized 31-day biometric attendance, punch timings, overtime, and generate official bank-grade payslips.
+                Search and log in as any employee to inspect personalized 31-day biometric attendance, punch timings, overtime, and monthly attendance logs.
               </p>
             </div>
           </div>

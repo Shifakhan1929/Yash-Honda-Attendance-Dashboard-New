@@ -38,12 +38,12 @@ function getStatusBg(code) {
   return 'bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 font-bold';
 }
 
-const CELL_STYLE = { width: '95px', height: '26px' };
+const CELL_STYLE = { width: '54px', height: '26px' };
 const ROW_STYLE = { height: '26px' };
-const COL_SL_STYLE = { left: '0px', width: '40px' };
-const COL_ID_STYLE = { left: '40px', width: '60px' };
-const COL_NAME_STYLE = { left: '100px', width: '185px' };
-const COL_DESIG_STYLE = { left: '285px', width: '160px' };
+const COL_SL_STYLE = { left: '0px', width: '36px' };
+const COL_ID_STYLE = { left: '36px', width: '52px' };
+const COL_NAME_STYLE = { left: '88px', width: '150px' };
+const COL_DESIG_STYLE = { left: '238px', width: '120px' };
 
 const MusterDayCell = React.memo(function MusterDayCell({
   emp,
@@ -134,7 +134,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
       <td style={COL_ID_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1 py-0 text-center font-mono text-[11px] font-semibold text-slate-700 dark:text-red-400 border-r border-slate-200 dark:border-white/5 box-border align-middle truncate">
         {emp.punc || '—'}
       </td>
-      <td style={COL_NAME_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-3 py-0 font-bold text-slate-900 dark:text-white border-r border-slate-200 dark:border-white/5 box-border align-middle">
+      <td style={COL_NAME_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-2 py-0 font-bold text-slate-900 dark:text-white border-r border-slate-200 dark:border-white/5 box-border align-middle">
         <div className="flex items-center gap-1.5 truncate">
           <button
             type="button"
@@ -151,7 +151,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
           )}
         </div>
       </td>
-      <td style={COL_DESIG_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-2.5 py-0 text-left text-slate-500 dark:text-slate-400 text-xs truncate border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.06)] box-border align-middle">
+      <td style={COL_DESIG_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-2 py-0 text-left text-slate-500 dark:text-slate-400 text-xs truncate border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.06)] box-border align-middle">
         {emp.desig || 'Staff'}
       </td>
 
@@ -902,17 +902,17 @@ export default function MusterMatrixPage() {
         <table
           style={{
             tableLayout: 'fixed',
-            width: `${40 + 60 + 185 + 160 + totalDays * 95 + 62 + 72 + 72 + 64 + 66 + 84}px`
+            width: `${36 + 52 + 150 + 120 + totalDays * 54 + 62 + 72 + 72 + 64 + 66 + 84}px`
           }}
           className="border-collapse text-left text-xs box-border"
         >
           <colgroup>
-            <col style={{ width: '40px' }} />
-            <col style={{ width: '60px' }} />
-            <col style={{ width: '185px' }} />
-            <col style={{ width: '160px' }} />
+            <col style={{ width: '36px' }} />
+            <col style={{ width: '52px' }} />
+            <col style={{ width: '150px' }} />
+            <col style={{ width: '120px' }} />
             {Array.from({ length: totalDays }, (_, i) => (
-              <col key={i + 1} style={{ width: '95px' }} />
+              <col key={i + 1} style={{ width: '54px' }} />
             ))}
             <col style={{ width: '62px' }} />
             <col style={{ width: '72px' }} />
@@ -924,16 +924,16 @@ export default function MusterMatrixPage() {
           {/* Table Header */}
           <thead className="sticky top-0 z-30 bg-slate-100 dark:bg-slate-800 border-b-2 border-slate-300 dark:border-white/10 font-mono text-[11px]">
             <tr className="h-[50px]">
-              <th style={{ width: '40px', left: '0px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-bold text-slate-700 dark:text-slate-200 box-border">
+              <th style={{ width: '36px', left: '0px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-bold text-slate-700 dark:text-slate-200 box-border">
                 NO.
               </th>
-              <th style={{ width: '60px', left: '40px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-bold text-slate-700 dark:text-slate-200 box-border leading-tight">
+              <th style={{ width: '52px', left: '36px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-bold text-slate-700 dark:text-slate-200 box-border leading-tight">
                 EMP ID
               </th>
-              <th style={{ width: '185px', left: '100px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-left border-r border-slate-200 dark:border-white/10 font-bold text-slate-800 dark:text-slate-100 box-border">
+              <th style={{ width: '150px', left: '88px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-2 py-2 text-left border-r border-slate-200 dark:border-white/10 font-bold text-slate-800 dark:text-slate-100 box-border">
                 EMPLOYEE NAME
               </th>
-              <th style={{ width: '160px', left: '285px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-left border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.08)] font-bold text-slate-700 dark:text-slate-200 box-border">
+              <th style={{ width: '120px', left: '238px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-2 py-2 text-left border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.08)] font-bold text-slate-700 dark:text-slate-200 box-border">
                 DESIGNATION
               </th>
 
@@ -949,7 +949,7 @@ export default function MusterMatrixPage() {
                     key={day}
                     id={isToday ? 'muster-today-col-header' : undefined}
                     style={{
-                      width: '95px',
+                      width: '54px',
                       backgroundColor: isToday ? '#DC2626' : '#F1F5F9',
                       color: isToday ? '#FFFFFF' : '#0F172A',
                       borderBottom: isToday ? '2px solid #B91C1C' : '2px solid #CBD5E1'

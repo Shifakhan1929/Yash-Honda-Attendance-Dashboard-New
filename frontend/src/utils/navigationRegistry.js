@@ -180,10 +180,10 @@ export const MODAL_QUICK_ACTIONS = [
   {
     id: 'modal-export-report',
     modalId: 'exportReportModal',
-    label: 'Export Attendance & Payroll Reports',
+    label: 'Export Attendance Reports',
     desc: 'Download Monthly Register or Custom Date-Range Excel',
     icon: 'fa-solid fa-file-excel',
-    keywords: ['export', 'excel', 'xlsx', 'download', 'report', 'payroll'],
+    keywords: ['export', 'excel', 'xlsx', 'download', 'report'],
     checkVisible: ({ isEmployee }) => !isEmployee
   },
   {

@@ -642,7 +642,7 @@ export default function DrilldownModal() {
                       <th className="dd-group-mtd is-absent" data-tip-label="Absent" data-tip="Unpaid absent / LOP days this month. When the A-to-WO rule is on, excess absents are converted to weekly offs first.">Absent</th>
                       <th className="dd-group-mtd is-early" data-tip-label="Early out" data-tip="Days the employee left before shift end + grace. The small line is the total minutes left early.">Early Out</th>
                       <th className="dd-group-mtd is-cut" data-tip-label="Late cut" data-tip="Salary days deducted because the late count crossed the company threshold (for example 3 lates = 0.5 day, 6 lates = 1 day).">Late Cut</th>
-                      <th className="dd-group-mtd is-good" data-tip-label="Net total" data-tip="Payable days = present + half days − late cut. This is the figure payroll reads.">Net Total</th>
+                      <th className="dd-group-mtd is-good" data-tip-label="Net total" data-tip="Paid days = present + half days − late cut.">Net Total</th>
                     </tr>
                   </thead>
                   <tbody>

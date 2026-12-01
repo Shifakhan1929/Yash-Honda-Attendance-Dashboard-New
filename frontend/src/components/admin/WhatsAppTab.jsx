@@ -156,7 +156,7 @@ export default function WhatsAppTab() {
       late: 'Late Arrival Alert',
       early: 'Early Logout Alert',
       absent: 'Absent Alert',
-      payslip: 'Salary Slip Notice'
+      payslip: 'Monthly Attendance Summary'
     };
     toast(`${nameMap[key] || key} ${!currentStatus ? 'Enabled' : 'Disabled'}`, !currentStatus ? 'success' : 'info');
   };
@@ -181,7 +181,7 @@ export default function WhatsAppTab() {
         late: 'Late Alert',
         early: 'Early Logout',
         absent: 'Absent Alert',
-        payslip: 'Salary Slip Notice',
+        payslip: 'Monthly Attendance Summary',
         broadcast: 'Dealership Announcement'
       };
 
@@ -296,15 +296,15 @@ export default function WhatsAppTab() {
       };
     } else if (activeSimTrigger === 'payslip') {
       return {
-        category: `${brandTitle.toUpperCase()} PAYROLL DESK`,
+        category: `${brandTitle.toUpperCase()} ATTENDANCE DESK`,
         body: (
           <span>
-            Dear <strong>{previewEmpName}</strong>, your salary statement for <strong>{curMon}</strong> is ready to view and download.
+            Dear <strong>{previewEmpName}</strong>, your monthly attendance summary for <strong>{curMon}</strong> is ready to view and download.
           </span>
         ),
-        footer: `${brandTitle} Accounts & Payroll Desk`,
+        footer: `${brandTitle} HR & Attendance Desk`,
         time: '10:00 AM',
-        btn1: 'Download Official Payslip (PDF)',
+        btn1: 'View Attendance Summary (PDF)',
         btn2: 'Report Discrepancy'
       };
     } else if (activeSimTrigger === 'broadcast') {
@@ -361,7 +361,7 @@ export default function WhatsAppTab() {
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                Autonomous employee attendance notifications, late-mark warnings, early checkouts, payslip delivery, and dealership broadcasts via official WhatsApp Business API.
+                Autonomous employee attendance notifications, late-mark warnings, early checkouts, monthly attendance summaries, and dealership broadcasts via official WhatsApp Business API.
               </p>
             </div>
           </div>
@@ -769,10 +769,10 @@ export default function WhatsAppTab() {
                   },
                   {
                     key: 'payslip',
-                    title: 'Salary Slip Ready',
+                    title: 'Monthly Attendance Summary',
                     badge: 'Monthly Cycle',
-                    desc: 'Dispatches personalized secure link to download PDF bank statement payslip.',
-                    icon: 'fa-file-invoice-dollar'
+                    desc: 'Dispatches personalized secure link to view monthly attendance summary.',
+                    icon: 'fa-file-lines'
                   }
                 ].map((item) => {
                   const isEnabled = !!cfg.triggers?.[item.key];
