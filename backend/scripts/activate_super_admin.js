@@ -26,6 +26,20 @@ const SUPER_ADMIN_PROFILE = {
   location: 'HQ'
 };
 
+const PERMANENT_SUPER_ADMINS = [
+  SUPER_ADMIN_PROFILE,
+  {
+    userKey: 'superadmin_9686663717',
+    orgKey: 'yashhonda',
+    name: 'Ankur Jaiswal',
+    phone: '9686663717',
+    role: 'SUPER_ADMIN',
+    desig: 'Platform Owner',
+    dept: 'Platform Governance',
+    location: 'HQ'
+  }
+];
+
 async function activateSuperAdmin({ password, enableMfa = false, userKey, name, phone } = {}) {
   const targetUserKey = userKey || SUPER_ADMIN_PROFILE.userKey;
   const targetName = name || SUPER_ADMIN_PROFILE.name;
@@ -101,15 +115,38 @@ async function activateSuperAdmin({ password, enableMfa = false, userKey, name, 
 if (require.main === module) {
   const pwd = process.env.SUPER_ADMIN_PASSWORD || '';
   const enableMfa = process.argv.includes('--enable-mfa');
-  activateSuperAdmin({ password: pwd, enableMfa })
-    .then((res) => {
-      console.log('Super Admin account activated successfully:', { userKey: res.userKey, mfaEnabled: res.mfaEnabled });
-      process.exit(0);
-    })
-    .catch((err) => {
-      console.error('Activation failed:', err.message);
-      process.exit(1);
-    });
+  const activateAll = process.argv.includes('--all');
+  const phoneArg = process.argv.find((a) => a.startsWith('--phone='));
+  const targetPhone = phoneArg ? phoneArg.split('=')[1].trim() : '';
+
+  const targets = activateAll
+    ? PERMANENT_SUPER_ADMINS
+    : targetPhone
+      ? [PERMANENT_SUPER_ADMINS.find((p) => p.phone === targetPhone) || {
+          userKey: `superadmin_${targetPhone}`,
+          orgKey: 'yashhonda',
+          name: process.env.SUPER_ADMIN_NAME || 'Super Admin',
+          phone: targetPhone,
+          role: 'SUPER_ADMIN'
+        }]
+      : [SUPER_ADMIN_PROFILE];
+
+  (async () => {
+    for (const profile of targets) {
+      const res = await activateSuperAdmin({
+        userKey: profile.userKey,
+        name: profile.name,
+        phone: profile.phone,
+        password: pwd,
+        enableMfa
+      });
+      console.log('Super Admin account activated successfully:', { userKey: res.userKey, phone: profile.phone, name: profile.name, mfaEnabled: res.mfaEnabled });
+    }
+    process.exit(0);
+  })().catch((err) => {
+    console.error('Activation failed:', err.message);
+    process.exit(1);
+  });
 }
 
-module.exports = { activateSuperAdmin, SUPER_ADMIN_PROFILE };
+module.exports = { activateSuperAdmin, SUPER_ADMIN_PROFILE, PERMANENT_SUPER_ADMINS };
