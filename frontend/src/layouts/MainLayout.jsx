@@ -80,7 +80,7 @@ function ViewLoadingFallback() {
 export default function MainLayout() {
   const { currentSuiteView, switchView, portalNavOrigin, returnToEmployeePortal } = useOrgStore();
   const { openModal, closeModal } = useModal();
-  const { currentUser, isAuth } = useAuth();
+  const { currentUser, isAuth, mustChangePassword } = useAuth();
   const { isOnline } = usePwaInstall();
   const isEmployee = String(currentUser?.role || '').toLowerCase() === 'employee';
 
@@ -158,8 +158,8 @@ export default function MainLayout() {
         </div>
       )}
 
-      {/* Authenticated Workspace (deferred until signed in so login renders immediately) */}
-      {isAuth && (
+      {/* Authenticated Workspace (deferred until signed in and password rotation complete) */}
+      {isAuth && !mustChangePassword && (
         <>
           {/* 2. Responsive Application Headers (Strictly hidden for Employee ESS view) */}
           {!isEmployee && currentSuiteView !== 'employee-portal' && (

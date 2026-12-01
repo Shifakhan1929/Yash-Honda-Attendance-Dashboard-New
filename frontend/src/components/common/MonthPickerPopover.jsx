@@ -218,7 +218,7 @@ export default function MonthPickerPopover({ compact = false }) {
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold hover:bg-red-50 transition cursor-pointer"
             >
               <i className="fa-solid fa-clock-rotate-left text-[10px]"></i>
-              <span>Current (Nov {CURRENT_YEAR})</span>
+              <span>Current ({MONTHS[ACTIVE_MONTH_IDX]?.short || 'Current'} {CURRENT_YEAR})</span>
             </button>
 
             <button

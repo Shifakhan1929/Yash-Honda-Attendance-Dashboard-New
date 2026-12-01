@@ -349,7 +349,9 @@ export default function DeviceStatusTab() {
 
   // Toggle active / inactive machine status
   const handleToggleStatus = async (device) => {
-    const newStatus = device.status === 'inactive' ? 'active' : 'inactive';
+    const prevStatus = device.status;
+    const newStatus = prevStatus === 'inactive' ? 'active' : 'inactive';
+    setDevices(prev => prev.map(item => (item.deviceId === device.deviceId ? { ...item, status: newStatus } : item)));
     try {
       const res = await updateBiometricDevice({
         deviceId: device.deviceId,
@@ -358,11 +360,13 @@ export default function DeviceStatusTab() {
       });
       if (res && res.ok) {
         toast(`Machine "${device.deviceName}" marked as ${newStatus.toUpperCase()}`, 'success');
-        await loadDevices();
+        await loadDevices({ silent: true });
       } else {
+        setDevices(prev => prev.map(item => (item.deviceId === device.deviceId ? { ...item, status: prevStatus } : item)));
         toast(res?.error || `Failed to update status to ${newStatus}`, 'error');
       }
     } catch (err) {
+      setDevices(prev => prev.map(item => (item.deviceId === device.deviceId ? { ...item, status: prevStatus } : item)));
       toast(`Error updating machine status: ${err.message}`, 'error');
     }
   };
@@ -725,20 +729,25 @@ export default function DeviceStatusTab() {
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
+                              role="switch"
+                              aria-checked={d.status !== 'inactive'}
                               onClick={() => handleToggleStatus(d)}
-                              className="px-2.5 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer"
-                              style={
-                                d.status === 'inactive'
-                                  ? { background: '#DCFCE7', color: '#15803D', border: '1px solid #86EFAC' }
-                                  : { background: '#FEF3C7', color: '#B45309', border: '1px solid #FDE68A' }
-                              }
-                              title={d.status === 'inactive' ? 'Activate Biometric Machine' : 'Deactivate Biometric Machine'}
+                              className="inline-flex items-center gap-1.5 cursor-pointer select-none group"
+                              title={d.status === 'inactive' ? 'Deactivated — Click to Activate' : 'Activated — Click to Deactivate'}
+                              aria-label={d.status === 'inactive' ? 'Activate Biometric Machine' : 'Deactivate Biometric Machine'}
                             >
-                              {d.status === 'inactive' ? (
-                                <span className="flex items-center gap-1"><i className="fa-solid fa-play text-[8px]"></i> Activate</span>
-                              ) : (
-                                <span className="flex items-center gap-1"><i className="fa-solid fa-pause text-[8px]"></i> Deactivate</span>
-                              )}
+                              <span
+                                className="relative inline-flex items-center w-9 h-5 rounded-full transition-colors duration-200 shadow-2xs"
+                                style={{
+                                  backgroundColor: d.status === 'inactive' ? '#DC2626' : '#16A34A'
+                                }}
+                              >
+                                <span
+                                  className={`inline-block w-4 h-4 rounded-full bg-white shadow-sm transform transition-transform duration-200 ${
+                                    d.status === 'inactive' ? 'translate-x-[2px]' : 'translate-x-[18px]'
+                                  }`}
+                                />
+                              </span>
                             </button>
                             <button
                               type="button"

@@ -7,10 +7,10 @@ import { useAuth } from '../../context/AuthContext';
 
 export default function MandatoryPasswordChangeModal() {
   const { activeModal, closeModal, toast } = useModal();
-  const { currentUser, mustChangePassword, changeUserPassword } = useAuth();
+  const { isAuth, currentUser, mustChangePassword, changeUserPassword, logout } = useAuth();
 
   const isExplicitlyOpen = activeModal?.id === 'mandatoryPasswordChangeModal';
-  const isEnforced = Boolean(mustChangePassword);
+  const isEnforced = Boolean(isAuth && mustChangePassword);
 
   const isOpen = isExplicitlyOpen || isEnforced;
 
@@ -158,21 +158,46 @@ export default function MandatoryPasswordChangeModal() {
             />
           </div>
 
-          <div className="pt-2 flex items-center gap-2">
-            {!isEnforced && (
+          <div className="pt-2 flex items-center gap-2.5">
+            {isEnforced ? (
+              <button
+                type="button"
+                onClick={logout}
+                disabled={isSubmitting}
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  color: '#475569',
+                  border: '1px solid #E2E8F0'
+                }}
+                className="px-4 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer hover:bg-slate-100"
+              >
+                Logout
+              </button>
+            ) : (
               <button
                 type="button"
                 onClick={closeModal}
                 disabled={isSubmitting}
-                className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-300 font-bold text-xs transition cursor-pointer"
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  color: '#475569',
+                  border: '1px solid #E2E8F0'
+                }}
+                className="flex-1 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer hover:bg-slate-100"
               >
                 Cancel
               </button>
             )}
             <button
               type="submit"
+              id="btn-mandatory-save-password"
               disabled={isSubmitting}
-              className={`flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              style={{
+                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                color: '#FFFFFF',
+                boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.38)'
+              }}
+              className={`flex-1 py-2.5 px-4 rounded-xl font-extrabold text-xs transition cursor-pointer flex items-center justify-center gap-1.5 hover:opacity-95 active:scale-95 ${
                 isSubmitting ? 'opacity-50 cursor-not-allowed' : ''
               }`}
             >
@@ -182,7 +207,10 @@ export default function MandatoryPasswordChangeModal() {
                   <span>Updating Password…</span>
                 </>
               ) : (
-                <span>Save / Update Password</span>
+                <>
+                  <i className="fa-solid fa-check text-xs"></i>
+                  <span>Save / Update Password</span>
+                </>
               )}
             </button>
           </div>

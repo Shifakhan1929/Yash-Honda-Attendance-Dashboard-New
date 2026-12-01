@@ -119,27 +119,11 @@ function loadInitialOrgStore() {
 }
 
 function determineInitialMonthIdx() {
-  try {
-    const saved = localStorage.getItem(SELECTED_MONTH_KEY);
-    if (saved !== null && saved !== '') {
-      const idx = parseInt(saved, 10);
-      if (!isNaN(idx) && idx >= 0 && idx < 12) return idx;
-    }
-  } catch (e) { }
-
-  return ACTIVE_MONTH_IDX;
+  return new Date().getMonth();
 }
 
 function determineInitialYear() {
-  try {
-    const saved = localStorage.getItem(SELECTED_YEAR_KEY);
-    if (saved !== null && saved !== '') {
-      const y = parseInt(saved, 10);
-      if (!isNaN(y) && y >= 2020 && y <= 2035) return y;
-    }
-  } catch (e) { }
-
-  return CURRENT_YEAR;
+  return new Date().getFullYear() || CURRENT_YEAR;
 }
 
 export function OrgStoreProvider({ children }) {
@@ -378,6 +362,17 @@ export function OrgStoreProvider({ children }) {
       setRegularizationsLoading(false);
     }
   }, [currentOrgKey]);
+
+  const prevAuthRef = useRef(isAuth);
+  useEffect(() => {
+    if (isAuth && !prevAuthRef.current) {
+      const now = new Date();
+      setSelectedMonthIdx(now.getMonth());
+      setSelectedYear(now.getFullYear() || CURRENT_YEAR);
+      setCurrentActiveDay(now.getDate() || ACTIVE_DAY_IN_MONTH);
+    }
+    prevAuthRef.current = isAuth;
+  }, [isAuth]);
 
   useEffect(() => {
     if (!isAuth || mustChangePassword) return;
