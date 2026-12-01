@@ -638,7 +638,7 @@ export default function AccessTab() {
               <i className="fa-solid fa-user-shield"></i>
             </div>
             <div>
-              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+              <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
                 Role &amp; Access Management
               </h2>
             </div>

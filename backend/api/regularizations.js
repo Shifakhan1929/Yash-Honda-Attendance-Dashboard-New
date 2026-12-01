@@ -1,6 +1,7 @@
 const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, transaction: pgTransaction, getDatabaseMode } = require('./_lib/db');
 const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES } = require('./_lib/auth');
+const { broadcastToOrg } = require('./_lib/ws-server');
 
 const ALLOWED_STATUS_CODES = new Set(['P', 'HD', 'FILD', 'LT', 'EG']);
 
@@ -196,9 +197,19 @@ async function handleCreateRegularization(req, res, authUser) {
       reasonCategory, reason
     ]);
 
+    const createdReg = result.rows[0];
+    try {
+      broadcastToOrg(reqOrgKey, {
+        type: 'ATTENDANCE_UPDATED',
+        reason: 'REGULARIZATION_CREATED',
+        orgKey: reqOrgKey,
+        requestId: reqId
+      });
+    } catch (_) {}
+
     return sendJson(res, 201, {
       ok: true,
-      regularization: result.rows[0],
+      regularization: createdReg,
       message: 'Punch regularization request submitted successfully.'
     });
   } catch (err) {
@@ -389,6 +400,15 @@ async function handleActionRegularization(req, res, authUser) {
 
       return updateRes.rows[0];
     });
+
+    try {
+      broadcastToOrg(txResult.org_key, {
+        type: 'ATTENDANCE_UPDATED',
+        reason: `REGULARIZATION_${txResult.status}`,
+        orgKey: txResult.org_key,
+        requestId: txResult.id
+      });
+    } catch (_) {}
 
     return sendJson(res, 200, {
       ok: true,

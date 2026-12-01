@@ -374,7 +374,7 @@ export default function ShiftManagementTab() {
             <i className="fa-solid fa-clock"></i>
           </div>
           <div>
-            <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
               Shift Division &amp; Schedules
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">

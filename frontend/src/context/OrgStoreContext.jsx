@@ -418,16 +418,24 @@ export function OrgStoreProvider({ children }) {
 
       isReloadingRef.current = true;
       try {
-        await reloadFromCloud(currentOrgKey);
+        await Promise.all([
+          reloadFromCloud(currentOrgKey),
+          reloadLeaves({ orgKey: currentOrgKey }),
+          reloadRegularizations({ orgKey: currentOrgKey })
+        ]);
       } finally {
         isReloadingRef.current = false;
         if (pendingReloadRef.current) {
           pendingReloadRef.current = false;
-          reloadFromCloud(currentOrgKey).catch(() => { });
+          Promise.all([
+            reloadFromCloud(currentOrgKey),
+            reloadLeaves({ orgKey: currentOrgKey }),
+            reloadRegularizations({ orgKey: currentOrgKey })
+          ]).catch(() => { });
         }
       }
     }, 1000);
-  }, [currentOrgKey, reloadFromCloud]);
+  }, [currentOrgKey, reloadFromCloud, reloadLeaves, reloadRegularizations]);
 
   const { isConnected: socketConnected } = useAttendanceSocket({
     enabled: isAuth && !mustChangePassword,
@@ -921,8 +929,19 @@ export function OrgStoreProvider({ children }) {
       ...payload
     });
     if (res && res.ok) {
+      const targetId = res.leave?.id || payload.leaveId;
+      const fallbackStatus = String(payload.action || '').toUpperCase() === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+      setLeaves((prev) =>
+        (Array.isArray(prev) ? prev : []).map((l) =>
+          l.id === targetId ? (res.leave || { ...l, status: fallbackStatus }) : l
+        )
+      );
+      await Promise.all([
+        reloadLeaves({ orgKey: currentOrgKey }),
+        reloadFromCloud()
+      ]);
+    } else {
       await reloadLeaves({ orgKey: currentOrgKey });
-      await reloadFromCloud();
     }
     return res;
   }, [currentOrgKey, reloadLeaves, reloadFromCloud]);
@@ -944,8 +963,19 @@ export function OrgStoreProvider({ children }) {
       ...payload
     });
     if (res && res.ok) {
+      const targetId = res.regularization?.id || payload.requestId;
+      const fallbackStatus = String(payload.action || '').toUpperCase() === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+      setRegularizations((prev) =>
+        (Array.isArray(prev) ? prev : []).map((r) =>
+          r.id === targetId ? (res.regularization || { ...r, status: fallbackStatus }) : r
+        )
+      );
+      await Promise.all([
+        reloadRegularizations({ orgKey: currentOrgKey }),
+        reloadFromCloud()
+      ]);
+    } else {
       await reloadRegularizations({ orgKey: currentOrgKey });
-      await reloadFromCloud();
     }
     return res;
   }, [currentOrgKey, reloadRegularizations, reloadFromCloud]);

@@ -78,7 +78,7 @@ export default function Header() {
               <img src="/honda-logo.png" alt="Honda Logo" className="h-6 w-auto object-contain" />
             </div>
             <div className="flex items-center gap-2">
-              <span style={{ color: '#0F172A' }} className="font-display text-sm font-extrabold tracking-tight leading-none">
+              <span style={{ color: '#0F172A' }} className="font-display text-base sm:text-lg font-extrabold tracking-tight leading-none">
                 Attendance Dashboard
               </span>
             </div>

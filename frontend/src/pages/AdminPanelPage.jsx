@@ -122,7 +122,7 @@ export default function AdminPanelPage() {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 style={{ color: '#0F172A' }} className="text-sm md:text-base font-black tracking-tight">
+                  <h1 style={{ color: '#0F172A' }} className="text-lg font-black tracking-tight">
                     Enterprise Setup
                   </h1>
                 </div>
@@ -199,10 +199,10 @@ export default function AdminPanelPage() {
                 </div>
 
                 <div>
-                  <h2 style={{ color: '#0F172A', fontSize: '13.5px' }} className="font-extrabold tracking-tight leading-snug">
+                  <h2 style={{ color: '#0F172A', fontSize: '17px' }} className="font-extrabold tracking-tight leading-snug">
                     {tab.label}
                   </h2>
-                  <p style={{ color: '#64748B', fontSize: '11.5px' }} className="mt-1 leading-snug line-clamp-2">
+                  <p style={{ color: '#64748B', fontSize: '11px' }} className="mt-1 leading-snug line-clamp-2">
                     {tab.desc}
                   </p>
                 </div>

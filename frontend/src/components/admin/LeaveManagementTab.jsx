@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
@@ -7,6 +7,10 @@ export default function LeaveManagementTab() {
   const { leaves, leavesLoading, reloadLeaves, reviewLeave, currentOrgKey, allRosterEmployees, openEmployeeFromPortal } = useOrgStore();
   const { currentUser } = useAuth();
   const { toast } = useModal();
+
+  useEffect(() => {
+    reloadLeaves({ orgKey: currentOrgKey });
+  }, [currentOrgKey, reloadLeaves]);
 
   const handleOpenMonthlyReport = (lv) => {
     if (!openEmployeeFromPortal) return;
@@ -112,6 +116,8 @@ export default function LeaveManagementTab() {
         setAdminRemark('');
       } else {
         toast(res?.error || `Failed to ${reviewAction.toLowerCase()} request.`, 'error');
+        setSelectedLeave(null);
+        setAdminRemark('');
       }
     } catch (err) {
       toast(err.message || 'An error occurred.', 'error');
@@ -126,7 +132,7 @@ export default function LeaveManagementTab() {
         {/* Header & Subtitle */}
         <div style={{ marginBottom: '28px' }} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pr-10">
           <div>
-            <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
+            <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
               <span className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center text-sm shadow-xs">
                 <i className="fa-solid fa-plane-departure"></i>
               </span>

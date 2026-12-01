@@ -18,6 +18,7 @@
 const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode } = require('./_lib/db');
 const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES } = require('./_lib/auth');
+const { broadcastToOrg } = require('./_lib/ws-server');
 
 function isPowerUser(authUser) {
   const roleLower = String(authUser?.role || authUser?.roleKey || 'employee').trim().toLowerCase();
@@ -315,9 +316,19 @@ async function handleCreateLeave(req, res, authUser) {
       reason
     ]);
 
+    const createdLeave = result.rows[0];
+    try {
+      broadcastToOrg(reqOrgKey, {
+        type: 'ATTENDANCE_UPDATED',
+        reason: 'LEAVE_CREATED',
+        orgKey: reqOrgKey,
+        leaveId
+      });
+    } catch (_) {}
+
     return sendJson(res, 201, {
       ok: true,
-      leave: result.rows[0],
+      leave: createdLeave,
       message: 'Leave request submitted successfully and is pending approval.'
     });
   } catch (err) {
@@ -561,6 +572,15 @@ async function handleActionLeave(req, res, authUser) {
 
       return { updatedLeave, affectedDates };
     });
+
+    try {
+      broadcastToOrg(result.updatedLeave.org_key, {
+        type: 'ATTENDANCE_UPDATED',
+        reason: `LEAVE_${result.updatedLeave.status}`,
+        orgKey: result.updatedLeave.org_key,
+        leaveId: result.updatedLeave.id
+      });
+    } catch (_) {}
 
     return sendJson(res, 200, {
       ok: true,

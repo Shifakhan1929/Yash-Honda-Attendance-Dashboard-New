@@ -701,7 +701,7 @@ export default function IngestionTab() {
             }}
             className="rounded-2xl p-5 sm:p-6"
           >
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+            <h2 className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
               Import a muster into <span id="ing-org-title" className="text-red-600">{orgLabel}</span>
             </h2>
             <p className="text-[13.5px] text-slate-600 mt-1.5 leading-relaxed max-w-2xl">

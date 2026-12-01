@@ -3243,23 +3243,5 @@ body {
   }
 }
 
-/* Setup Pages: Increase only sub-screen heading sizes while keeping body & tab font sizes normal */
-#module-admin-panel h1 {
-  font-size: 1.5rem !important;
-  line-height: 1.25 !important;
-}
-#module-admin-panel h2 {
-  font-size: 1.35rem !important;
-  line-height: 1.3 !important;
-}
-#module-admin-panel h3 {
-  font-size: 1.15rem !important;
-  line-height: 1.35 !important;
-}
-#module-admin-panel h4 {
-  font-size: 1rem !important;
-  line-height: 1.4 !important;
-}
-
 
 

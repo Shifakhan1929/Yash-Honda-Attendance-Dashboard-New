@@ -435,7 +435,7 @@ export default function ProfileTab() {
         {/* PROFILE HEADER & SUB-NAVIGATION */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 pr-12 border-b border-slate-200/80 dark:border-white/10">
           <div className="space-y-1">
-            <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+            <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
               Profile &amp; Account Settings
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -682,24 +682,6 @@ export default function ProfileTab() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-slate-400">Base Monthly Wage / Salary</label>
-                  <input
-                    type="text"
-                    id="prof-input-salary"
-                    disabled={!isEditingPersonal}
-                    value={typeof personalForm.salary === 'number' ? `₹${personalForm.salary.toLocaleString('en-IN')}` : personalForm.salary}
-                    onChange={(e) => {
-                      const num = parseInt(e.target.value.replace(/\D/g, ''), 10) || 0;
-                      setPersonalForm(prev => ({ ...prev, salary: num }));
-                    }}
-                    className={`w-full px-3 py-2 rounded-xl border font-mono font-bold text-slate-800 dark:text-slate-100 transition ${isEditingPersonal
-                      ? 'bg-white dark:bg-black/60 border-indigo-500 ring-2 ring-indigo-500/20'
-                      : 'bg-slate-50 dark:bg-black/30 border-slate-200 dark:border-white/10 opacity-90'
-                      }`}
-                  />
-                </div>
-
-                <div className="space-y-1 sm:col-span-2">
                   <label className="block text-[11px] font-bold text-slate-400">Assigned Shift</label>
                   <input
                     type="text"

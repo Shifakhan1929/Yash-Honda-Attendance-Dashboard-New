@@ -44,6 +44,7 @@ export default function HolidayManagementTab() {
   // Modal state: { kind: 'holiday' | 'exception', mode: 'create' | 'edit', record?: object } | null
   const [modalState, setModalState] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [seedingHolidays, setSeedingHolidays] = useState(false);
   const [modalError, setModalError] = useState('');
   const [form, setForm] = useState({
     name: '',
@@ -78,6 +79,30 @@ export default function HolidayManagementTab() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const handleSeedStandardHolidays = async () => {
+    if (!canManage || seedingHolidays) return;
+    setSeedingHolidays(true);
+    try {
+      const targetYear = yearFilter !== 'ALL' ? Number(yearFilter) : 2026;
+      const res = await createHolidayOrException({
+        kind: 'seed_indian_holidays',
+        orgKey: currentOrgKey,
+        year: targetYear
+      });
+      if (res && res.ok) {
+        toast(res.message || `Loaded standard Indian public holidays for ${targetYear}.`, 'success');
+        await loadData();
+        if (reloadFromCloud) reloadFromCloud();
+      } else {
+        toast(res?.error || 'Failed to load standard Indian public holidays.', 'error');
+      }
+    } catch (err) {
+      toast(err?.message || 'Failed to load standard Indian public holidays.', 'error');
+    } finally {
+      setSeedingHolidays(false);
+    }
+  };
 
   const availableYears = useMemo(() => {
     const years = new Set([String(new Date().getFullYear()), '2026']);
@@ -247,19 +272,37 @@ export default function HolidayManagementTab() {
         </div>
 
         {canManage && (
-          <button
-            type="button"
-            onClick={() => openCreateModal(subTab === 'holidays' ? 'holiday' : 'exception')}
-            style={{
-              background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
-              color: '#FFFFFF',
-              boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
-            }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer self-start sm:self-auto hover:opacity-95 active:scale-95"
-          >
-            <i className="fa-solid fa-plus text-[10px]"></i>
-            <span>{subTab === 'holidays' ? 'Add Holiday' : 'Add Exception Day'}</span>
-          </button>
+          <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+            {subTab === 'holidays' && (
+              <button
+                type="button"
+                onClick={handleSeedStandardHolidays}
+                disabled={seedingHolidays}
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  color: '#DC2626',
+                  border: '1px solid #FECACA'
+                }}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer hover:bg-red-50 active:scale-95 disabled:opacity-60"
+              >
+                <i className={`fa-solid ${seedingHolidays ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'} text-[11px]`}></i>
+                <span>{seedingHolidays ? 'Loading Holidays...' : 'Load Standard Indian Holidays'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => openCreateModal(subTab === 'holidays' ? 'holiday' : 'exception')}
+              style={{
+                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                color: '#FFFFFF',
+                boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer hover:opacity-95 active:scale-95"
+            >
+              <i className="fa-solid fa-plus text-[10px]"></i>
+              <span>{subTab === 'holidays' ? 'Add Holiday' : 'Add Exception Day'}</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -347,7 +390,22 @@ export default function HolidayManagementTab() {
                 {loading ? (
                   <tr><td colSpan={5} className="py-10 text-center text-slate-400"><i className="fa-solid fa-spinner fa-spin mr-2 text-red-600"></i>Loading holidays...</td></tr>
                 ) : filteredHolidays.length === 0 ? (
-                  <tr><td colSpan={5} className="py-10 text-center text-slate-400">No public holidays configured.</td></tr>
+                  <tr>
+                    <td colSpan={5} className="py-10 text-center text-slate-400">
+                      <div>No public holidays configured.</div>
+                      {canManage && (
+                        <button
+                          type="button"
+                          onClick={handleSeedStandardHolidays}
+                          disabled={seedingHolidays}
+                          className="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition cursor-pointer disabled:opacity-60"
+                        >
+                          <i className={`fa-solid ${seedingHolidays ? 'fa-spinner fa-spin' : 'fa-wand-magic-sparkles'} text-[11px]`}></i>
+                          <span>{seedingHolidays ? 'Loading Holidays...' : 'Load Standard Indian Holidays'}</span>
+                        </button>
+                      )}
+                    </td>
+                  </tr>
                 ) : (
                   filteredHolidays.map(h => (
                     <tr key={h.id} className="hover:bg-red-50/35 dark:hover:bg-white/[0.02] transition">
