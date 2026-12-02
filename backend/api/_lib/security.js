@@ -322,6 +322,38 @@ function isStrongSuperAdminPassword(password, phone = '') {
   return p.length >= 10 && /[A-Z]/.test(p) && /[a-z]/.test(p) && /[0-9]/.test(p) && /[^A-Za-z0-9]/.test(p);
 }
 
+function getAdminCipherKey() {
+  const secret = process.env.JWT_SECRET || process.env.SESSION_SECRET || 'yash-honda-enterprise-key';
+  return crypto.createHash('sha256').update(String(secret)).digest();
+}
+
+function encryptAdminViewPassword(plain) {
+  const text = String(plain || '');
+  if (!text) return '[MIGRATED]';
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getAdminCipherKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `enc:${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
+}
+
+function decryptAdminViewPassword(stored) {
+  const raw = String(stored || '');
+  if (!raw.startsWith('enc:')) return null;
+  try {
+    const parts = raw.split(':');
+    if (parts.length !== 4) return null;
+    const iv = Buffer.from(parts[1], 'hex');
+    const tag = Buffer.from(parts[2], 'hex');
+    const data = Buffer.from(parts[3], 'hex');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', getAdminCipherKey(), iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
   hashPassword,
   hashPasswordSync,
@@ -330,6 +362,8 @@ module.exports = {
   isPasswordHash,
   isTrustworthyPassword,
   isStrongSuperAdminPassword,
+  encryptAdminViewPassword,
+  decryptAdminViewPassword,
   generateTotpSecret,
   generateTotpCode,
   verifyTotpCode,

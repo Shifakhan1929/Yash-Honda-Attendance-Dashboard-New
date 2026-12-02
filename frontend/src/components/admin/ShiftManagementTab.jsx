@@ -439,193 +439,138 @@ export default function ShiftManagementTab() {
         </div>
       </div>
 
-      {/* Shifts Grid (Full-width responsive utilizing desktop space cleanly) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 w-full">
-        {filteredShifts.map((shift) => {
-          const assignedCount = Number(shift.assigned_count || 0);
-          const grace = parseInt(shift.grace_minutes ?? 5, 10);
+      {/* Shifts Single-Row Table */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-red-200/80 border-t-4 border-t-red-600 dark:border-white/10 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead className="bg-red-50/90 dark:bg-slate-800/80 border-b border-red-200/80 dark:border-white/10 text-[10.5px] font-extrabold uppercase tracking-wider text-red-900 dark:text-slate-200">
+              <tr>
+                <th className="py-2.5 px-4">Location</th>
+                <th className="py-2.5 px-4">Title</th>
+                <th className="py-2.5 px-4">Shift</th>
+                <th className="py-2.5 px-4">Duration</th>
+                <th className="py-2.5 px-4">Active</th>
+                {canManageShifts && <th className="py-2.5 px-4 text-right">Actions</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-red-100/70 dark:divide-white/5">
+              {filteredShifts.length === 0 ? (
+                <tr>
+                  <td colSpan={canManageShifts ? 6 : 5} className="py-10 text-center text-slate-400">
+                    No shifts match the selected filter.
+                  </td>
+                </tr>
+              ) : (
+                filteredShifts.map((shift) => {
+                  const assignedCount = Number(shift.assigned_count || 0);
+                  const hoursNum = Number(shift.required_hours || 9);
+                  const durationLabel = `${Number.isInteger(hoursNum) ? hoursNum : hoursNum.toFixed(1)} Hours`;
 
-          return (
-            <div
-              key={shift.shift_id}
-              className={`p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border transition-all duration-200 flex flex-col justify-between gap-3.5 ${shift.is_default
-                ? 'border-red-500/80 dark:border-red-500/60 shadow-md ring-1 ring-red-500/20'
-                : 'border-red-200/80 dark:border-white/10 shadow-xs hover:border-red-300 dark:hover:border-white/20'
-                } ${!shift.is_active ? 'opacity-80' : ''}`}
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 border border-red-100 dark:border-red-800/40 flex items-center justify-center text-sm shrink-0">
-                      <i className="fa-solid fa-clock"></i>
-                    </div>
-                    <div>
-                      <h4 className="font-display font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-                        <span>{shift.name}</span>
-                        {shift.is_default && (
-                          <span
-                            style={{
-                              backgroundColor: '#F1F5F9',
-                              color: '#64748B',
-                              border: '1px solid #E2E8F0',
-                              fontSize: '9px'
-                            }}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-semibold uppercase tracking-wide"
-                          >
-                            <span>Default Shift</span>
-                          </span>
-                        )}
-                      </h4>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  return (
+                    <tr key={shift.shift_id} className="hover:bg-red-50/35 dark:hover:bg-white/[0.02] transition">
+                      <td className="py-2.5 px-4 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-md bg-red-50 border border-red-200/80 text-[10.5px] font-bold text-red-800">
+                          {shift.branch || shift.location || 'All Branches'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          <span>{shift.name}</span>
+                          {shift.is_default && (
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[9px] font-bold uppercase">
+                              Default
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-4 font-mono font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                         {formatTime12h(shift.start_time)} &ndash; {formatTime12h(shift.end_time)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Green (Active) / Red (Disabled) Interactive Toggle */}
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={Boolean(shift.is_active)}
-                    disabled={!canManageShifts}
-                    onClick={() => handleToggleActive(shift)}
-                    title={shift.is_active ? 'Active — click to disable shift' : 'Disabled — click to activate shift'}
-                    style={{
-                      backgroundColor: shift.is_active ? '#DCFCE7' : '#FEE2E2',
-                      border: `1px solid ${shift.is_active ? '#86EFAC' : '#FCA5A5'}`,
-                      color: shift.is_active ? '#15803D' : '#DC2626'
-                    }}
-                    className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-extrabold transition cursor-pointer shrink-0 disabled:opacity-60"
-                  >
-                    <span
-                      style={{
-                        width: '28px',
-                        height: '16px',
-                        borderRadius: '9999px',
-                        backgroundColor: shift.is_active ? '#16A34A' : '#DC2626',
-                        padding: '2px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: shift.is_active ? 'flex-end' : 'flex-start',
-                        transition: 'all 0.15s ease'
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: '12px',
-                          height: '12px',
-                          borderRadius: '9999px',
-                          backgroundColor: '#FFFFFF',
-                          boxShadow: '0 1px 2px rgba(0,0,0,0.2)'
-                        }}
-                      />
-                    </span>
-                    <span>{shift.is_active ? 'Active' : 'Disabled'}</span>
-                  </button>
-                </div>
-
-                {/* Compact Policy Summary */}
-                <p className="mt-2.5 text-[11.5px] font-mono text-slate-600 dark:text-slate-400">
-                  {Number(shift.required_hours || 9.0).toFixed(1)}h &bull; Grace {grace}m &bull; Break {shift.break_minutes}m
-                </p>
-
-                {/* Assigned Staff Preview */}
-                <div className="mt-3 flex items-center justify-between text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setViewingEmployeesShift(shift)}
-                    className="text-slate-600 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 font-medium flex items-center gap-1.5 transition cursor-pointer"
-                  >
-                    <i className="fa-solid fa-users text-red-500"></i>
-                    <span>{assignedCount} Assigned Staff</span>
-                  </button>
-
-                  {shift.is_default && (
-                    <span className="text-[10.5px] text-slate-400 dark:text-slate-500 italic">
-                      Default fallback
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="pt-3 border-t border-red-100 dark:border-white/5 flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
-                  {canManageShifts && (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenAssign(shift)}
-                      className="px-3.5 py-2 text-xs font-bold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 rounded-xl border border-red-200 dark:border-red-800 transition cursor-pointer inline-flex items-center gap-1.5"
-                      title="Bulk Assign Primary Shift"
-                    >
-                      <i className="fa-solid fa-user-plus text-xs"></i>
-                      <span>Assign</span>
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {canManageShifts && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleActive(shift)}
-                        style={
-                          shift.is_active
-                            ? { background: '#FEF2F2', color: '#DC2626', border: '1px solid #FCA5A5' }
-                            : { background: '#DCFCE7', color: '#15803D', border: '1px solid #86EFAC' }
-                        }
-                        className="px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 hover:opacity-90"
-                        title={shift.is_active ? 'Deactivate Shift' : 'Activate Shift'}
-                      >
-                        <i className={`fa-solid ${shift.is_active ? 'fa-ban' : 'fa-check'} text-xs`}></i>
-                        <span>{shift.is_active ? 'Disable' : 'Enable'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEdit(shift)}
-                        style={{ background: '#F8FAFC', color: '#334155', border: '1px solid #CBD5E1' }}
-                        className="px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 hover:bg-slate-100"
-                        title="Edit Shift"
-                      >
-                        <i className="fa-solid fa-pen-to-square text-xs"></i>
-                        <span>Edit</span>
-                      </button>
-
-                      {['owner', 'ceo', 'super_admin'].includes(String(userRole || '').trim().toLowerCase()) && (
+                      </td>
+                      <td className="py-2.5 px-4 font-mono font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        {durationLabel}
+                      </td>
+                      <td className="py-2.5 px-4 whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={() => handleDelete(shift)}
-                          disabled={shift.is_default || assignedCount > 0}
-                          style={
-                            shift.is_default || assignedCount > 0
-                              ? { background: '#F1F5F9', color: '#94A3B8', border: '1px solid #E2E8F0' }
-                              : { background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }
-                          }
-                          className={`px-3 py-2 rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 ${shift.is_default || assignedCount > 0
-                            ? 'cursor-not-allowed'
-                            : 'hover:opacity-90 cursor-pointer'
-                            }`}
-                          title={
-                            shift.is_default
-                              ? 'Cannot delete default shift'
-                              : assignedCount > 0
-                                ? 'Cannot delete shift with assigned staff'
-                                : 'Delete Shift'
-                          }
+                          role="switch"
+                          aria-checked={Boolean(shift.is_active)}
+                          disabled={!canManageShifts}
+                          onClick={() => handleToggleActive(shift)}
+                          title={shift.is_active ? 'Active — click to disable shift' : 'Disabled — click to activate shift'}
+                          style={{
+                            backgroundColor: shift.is_active ? '#DCFCE7' : '#FEE2E2',
+                            border: `1px solid ${shift.is_active ? '#86EFAC' : '#FCA5A5'}`,
+                            color: shift.is_active ? '#15803D' : '#DC2626'
+                          }}
+                          className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-extrabold transition cursor-pointer shrink-0 disabled:opacity-60"
                         >
-                          <i className="fa-solid fa-trash-can text-xs"></i>
-                          <span>Delete</span>
+                          <span
+                            className="relative inline-flex items-center w-7 h-4 rounded-full"
+                            style={{
+                              backgroundColor: shift.is_active ? '#16A34A' : '#DC2626',
+                              transition: 'background-color 200ms ease'
+                            }}
+                          >
+                            <span
+                              className="inline-block w-3 h-3 rounded-full bg-white shadow-xs"
+                              style={{
+                                transform: shift.is_active ? 'translateX(14px)' : 'translateX(2px)',
+                                transition: 'transform 200ms ease'
+                              }}
+                            />
+                          </span>
+                          <span>{shift.is_active ? 'Active' : 'Disabled'}</span>
                         </button>
+                      </td>
+                      {canManageShifts && (
+                        <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEdit(shift)}
+                              style={{ background: '#F8FAFC', color: '#334155', border: '1px solid #CBD5E1' }}
+                              className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition cursor-pointer inline-flex items-center gap-1 hover:bg-slate-100"
+                              title="Edit Shift"
+                            >
+                              <i className="fa-solid fa-pen-to-square text-[10px]"></i>
+                              <span>Edit</span>
+                            </button>
+
+                            {['owner', 'ceo', 'super_admin'].includes(String(userRole || '').trim().toLowerCase()) && (
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(shift)}
+                                disabled={assignedCount > 0}
+                                style={
+                                  assignedCount > 0
+                                    ? { background: '#F1F5F9', color: '#94A3B8', border: '1px solid #E2E8F0' }
+                                    : { background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }
+                                }
+                                className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition inline-flex items-center gap-1 ${
+                                  assignedCount > 0
+                                    ? 'cursor-not-allowed'
+                                    : 'hover:opacity-90 cursor-pointer'
+                                }`}
+                                title={
+                                  assignedCount > 0
+                                    ? 'Cannot delete shift with assigned staff'
+                                    : 'Delete Shift'
+                                }
+                              >
+                                <i className="fa-solid fa-trash-can text-[10px]"></i>
+                                <span>Delete</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
                       )}
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })}
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {filteredShifts.length === 0 && (

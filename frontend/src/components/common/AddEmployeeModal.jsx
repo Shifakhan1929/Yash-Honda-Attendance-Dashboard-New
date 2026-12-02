@@ -1,16 +1,11 @@
-// Add New Employee & Provision User Modal matching reference UI verbatim
-// Features:
-// - Exact 2-column layout with 4 rows of fields
-// - Punch ID / Code input + Date of Joining
-// - Green Provision Account Immediately callout box with default password explanation
-// - Cancel and Save & Provision buttons
-// - PostgreSQL persistence via OrgStoreContext + AuthContext
+// Employee Profile & Registration Card Modal
+// Ultra-compact single-page Red & White HRMS Registration Sheet (Inline Label + Input rows, zero wasted space)
+// Persists standard columns + extra_meta JSONB to PostgreSQL via OrgStoreContext -> POST /api/employees
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
-import MultiShiftSelector from './MultiShiftSelector';
 
 const DEFAULT_DEPARTMENTS = [
   'Service Workshop',
@@ -39,6 +34,36 @@ const DEFAULT_DESIGNATIONS = [
   'Staff'
 ];
 
+const ROLE_OPTIONS = [
+  { value: 'Employee', label: 'Employee' },
+  { value: 'Manager', label: 'Manager' },
+  { value: 'Admin', label: 'Admin' }
+];
+
+const RELATION_OPTIONS = [
+  'Spouse',
+  'Father',
+  'Mother',
+  'Brother',
+  'Sister',
+  'Son',
+  'Daughter',
+  'Friend',
+  'Other'
+];
+
+const PROOF_TYPE_OPTIONS = [
+  'Aadhaar Card',
+  'PAN Card',
+  'Driving License',
+  'Passport',
+  'Voter ID',
+  'Other'
+];
+
+const BANK_ACCOUNT_TYPES = ['Savings', 'Current'];
+const MAX_UPLOAD_BYTES = 1.5 * 1024 * 1024;
+
 function buildUniqueOptions(primaryValues, fallbackValues) {
   const seen = new Map();
   for (const val of [...primaryValues, ...fallbackValues]) {
@@ -50,65 +75,289 @@ function buildUniqueOptions(primaryValues, fallbackValues) {
   return Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
 }
 
+function getDobMonthLabel(dobStr) {
+  if (!dobStr) return '';
+  const d = new Date(dobStr);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-US', { month: 'long' });
+}
+
+function YesNoPill({ value, onChange, disabled = false }) {
+  return (
+    <div className="inline-flex rounded-lg p-0.5 border border-red-200 bg-red-50/50 shrink-0" role="group">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => onChange(true)}
+        style={
+          value
+            ? { backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
+            : { backgroundColor: 'transparent', color: '#475569', border: '1px solid transparent' }
+        }
+        className="px-2 py-0.5 text-[10.5px] font-bold rounded-md transition cursor-pointer"
+      >
+        Yes
+      </button>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => onChange(false)}
+        style={
+          !value
+            ? { backgroundColor: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }
+            : { backgroundColor: 'transparent', color: '#475569', border: '1px solid transparent' }
+        }
+        className="px-2 py-0.5 text-[10.5px] font-bold rounded-md transition cursor-pointer"
+      >
+        No
+      </button>
+    </div>
+  );
+}
+
+function InlineCell({ label, required = false, error = '', className = '', children }) {
+  return (
+    <div className={`flex flex-col justify-center ${className}`}>
+      <div className={`flex items-center gap-1 px-2 py-0.5 rounded-md border ${error ? 'border-red-500 bg-red-50/50' : 'border-red-100 bg-white'}`}>
+        <span className="text-[10px] font-extrabold uppercase tracking-tight text-red-900 whitespace-nowrap shrink-0">
+          {label}{required && <span className="text-red-600 ml-0.5">*</span>}
+        </span>
+        <div className="flex-1 min-w-0 flex items-center gap-1 border-l border-red-100 pl-1.5">{children}</div>
+      </div>
+      {error && <span className="text-[9.5px] text-red-600 font-semibold px-1 mt-0.5">{error}</span>}
+    </div>
+  );
+}
+
+function CompactFileUpload({ fileObj, onSelect, onClear, onPreview, accept = 'image/*,.pdf', placeholder = 'Upload' }) {
+  const inputRef = useRef(null);
+  return (
+    <div className="flex items-center gap-1 min-w-0 w-full">
+      <input
+        ref={inputRef}
+        type="file"
+        accept={accept}
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) onSelect(f);
+          e.target.value = '';
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => inputRef.current?.click()}
+        className="h-6 px-2 rounded-md border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-[10px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+      >
+        <i className="fa-solid fa-upload text-[9px]"></i>
+        <span>{fileObj ? 'Change' : placeholder}</span>
+      </button>
+      {fileObj ? (
+        <>
+          <span className="text-[10px] text-slate-700 truncate flex-1 min-w-0" title={fileObj.name}>
+            {fileObj.name}
+          </span>
+          <button
+            type="button"
+            onClick={() => onPreview(fileObj)}
+            className="h-6 px-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold shrink-0 cursor-pointer"
+            title="View uploaded file"
+          >
+            View
+          </button>
+          <button
+            type="button"
+            onClick={onClear}
+            className="h-6 w-5 rounded-md border border-red-200 text-red-600 hover:bg-red-50 inline-flex items-center justify-center shrink-0 cursor-pointer"
+            title="Remove file"
+          >
+            <i className="fa-solid fa-xmark text-[9px]"></i>
+          </button>
+        </>
+      ) : (
+        <span className="text-[9.5px] text-slate-400 truncate">No file</span>
+      )}
+    </div>
+  );
+}
+
+const inlineInputCls =
+  'w-full h-6 px-1 bg-transparent text-[11px] font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none';
+
 export default function AddEmployeeModal() {
   const { activeModal, closeModal, toast } = useModal();
-  const { currentOrgKey, addEmployee, shifts, orgBranches, activeDepartments, allRosterEmployees } = useOrgStore();
+  const {
+    currentOrgKey,
+    addEmployee,
+    shifts,
+    orgBranches,
+    activeDepartments,
+    definedDepartments,
+    definedDesignations,
+    reloadDefinedDeptsAndDesigs,
+    reloadShifts,
+    allRosterEmployees
+  } = useOrgStore();
   const { setProvisionedUsers } = useAuth();
 
-  const departmentOptions = useMemo(() => {
-    const fromDepts = (activeDepartments || []).map(d => d.name);
-    const fromEmps = (allRosterEmployees || []).map(e => e._deptName || e.dept);
-    return buildUniqueOptions([...fromDepts, ...fromEmps], DEFAULT_DEPARTMENTS);
-  }, [activeDepartments, allRosterEmployees]);
+  const isOpen = activeModal?.id === 'addEmployeeModal' || activeModal?.id === 'addEmployee';
 
-  const designationOptions = useMemo(() => {
-    const fromEmps = (allRosterEmployees || []).map(e => e.desig);
-    return buildUniqueOptions(fromEmps, DEFAULT_DESIGNATIONS);
+  const departmentOptions = useMemo(
+    () => (Array.isArray(definedDepartments) ? definedDepartments : []),
+    [definedDepartments]
+  );
+
+  const designationOptions = useMemo(
+    () => (Array.isArray(definedDesignations) ? definedDesignations : []),
+    [definedDesignations]
+  );
+
+  const locationOptions = useMemo(() => {
+    const fromBranches = (orgBranches || [])
+      .map(b => (typeof b === 'string' ? b : (b?.name || b?.loc || b?.branchName)))
+      .filter(Boolean);
+    const fromEmps = (allRosterEmployees || []).map(e => e.loc).filter(Boolean);
+    return buildUniqueOptions([...fromBranches, ...fromEmps], ['Bigwing']);
+  }, [orgBranches, allRosterEmployees]);
+
+  const managerOptions = useMemo(() => {
+    return (allRosterEmployees || [])
+      .filter(e => e?.name)
+      .map(e => ({
+        empKey: e.empKey || e.emp_key || e.punc,
+        name: e.name,
+        desig: e.desig || 'Staff'
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }, [allRosterEmployees]);
 
-  const defaultShift = (shifts || []).find(s => s.is_default) || (shifts || [])[0];
-  const activeShifts = (shifts || []).filter(s => s.is_active);
+  const activeShifts = useMemo(() => (shifts || []).filter(s => s.is_active !== false), [shifts]);
+  const defaultShift = useMemo(
+    () => (shifts || []).find(s => s.is_default) || activeShifts[0] || { shift_id: 'shift_general', name: 'General Shift', start_time: '09:30', end_time: '18:30' },
+    [shifts, activeShifts]
+  );
 
-  const isOpen = activeModal?.id === 'addEmployeeModal' || activeModal?.id === 'addEmployee';
-  const [submitting, setSubmitting] = useState(false);
-
-  const initialForm = {
-    name: '',
-    phone: '',
-    role: 'Employee',
-    loc: 'Bigwing',
-    dept: '',
-    desig: '',
-    punch: '',
-    doj: new Date().toISOString().slice(0, 10),
-    provisionImmediately: true,
-    isDynamicShift: false,
-    assignedShiftId: defaultShift?.shift_id || 'shift_general',
-    assignedShifts: [{ shiftId: defaultShift?.shift_id || 'shift_general', isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }]
+  const buildInitialForm = () => {
+    const defId = defaultShift?.shift_id || 'shift_general';
+    const today = new Date().toISOString().slice(0, 10);
+    return {
+      name: '',
+      dob: '',
+      doj: today,
+      phone: '',
+      anniversaryDate: '',
+      passwordMode: 'same',
+      customPassword: '',
+      role: 'Employee',
+      emeContact: '',
+      emePerson: 'Spouse',
+      punch: '',
+      loc: locationOptions[0] || 'Bigwing',
+      dept: departmentOptions[0] || 'Service Workshop',
+      desig: designationOptions[0] || 'Staff',
+      proofType: 'Aadhaar Card',
+      proofFile: null,
+      reportingManager: '',
+      assignedShifts: [{ shiftId: defId, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }],
+      esicEnabled: true,
+      esicNumber: '',
+      pfEnabled: true,
+      pfNumber: '',
+      globalFacility: true,
+      uniformsEnabled: true,
+      uniformIssueDate: '',
+      overtimeEnabled: true,
+      groupPersonalAccident: true,
+      accidentInsuranceDate: '',
+      bankAccountType: 'Savings',
+      bankName: '',
+      bankAccountNumber: '',
+      bankIfsc: '',
+      bankDocument: null,
+      salaryAccountEnabled: true,
+      salaryAccountDocument: null,
+      salaryAccountNumber: '',
+      salaryAccountIfsc: '',
+      isActive: true,
+      leftDate: '',
+      leftReason: ''
+    };
   };
 
-  const [formData, setFormData] = useState(initialForm);
+  const [formData, setFormData] = useState(buildInitialForm);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
-  const [customDeptMode, setCustomDeptMode] = useState(false);
-  const [customDesigMode, setCustomDesigMode] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState(null);
 
   useEffect(() => {
     if (isOpen) {
-      const defId = defaultShift?.shift_id || 'shift_general';
-      setFormData({
-        ...initialForm,
-        assignedShiftId: defId,
-        assignedShifts: [{ shiftId: defId, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }]
-      });
+      if (reloadDefinedDeptsAndDesigs) reloadDefinedDeptsAndDesigs();
+      if (reloadShifts) reloadShifts();
+      setFormData(buildInitialForm());
       setFieldErrors({});
       setFormError('');
-      setCustomDeptMode(false);
-      setCustomDesigMode(false);
+      setPreviewDoc(null);
     }
-  }, [isOpen, defaultShift]);
+  }, [isOpen, defaultShift?.shift_id]);
 
   if (!isOpen) return null;
+
+  const setField = (key, val) => {
+    setFormData(prev => ({ ...prev, [key]: val }));
+    if (fieldErrors[key]) {
+      setFieldErrors(prev => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
+  };
+
+  const handleFileRead = (fieldKey, file) => {
+    if (file.size > MAX_UPLOAD_BYTES) {
+      toast(`"${file.name}" exceeds 1.5 MB limit.`, 'warning');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setField(fieldKey, {
+        name: file.name,
+        type: file.type || 'application/octet-stream',
+        size: file.size,
+        dataUrl: String(reader.result || '')
+      });
+    };
+    reader.onerror = () => toast('Failed to read file.', 'error');
+    reader.readAsDataURL(file);
+  };
+
+  const handleToggleShift = (shiftId) => {
+    setFormData(prev => {
+      const current = Array.isArray(prev.assignedShifts) ? prev.assignedShifts : [];
+      const exists = current.some(s => s.shiftId === shiftId);
+      let next;
+      if (exists) {
+        if (current.length <= 1) return prev;
+        next = current.filter(s => s.shiftId !== shiftId);
+        if (!next.some(a => a.isPrimary)) next[0] = { ...next[0], isPrimary: true };
+      } else {
+        if (current.length >= 3) {
+          toast('Maximum 3 shifts allowed per employee.', 'warning');
+          return prev;
+        }
+        next = [...current, { shiftId, isPrimary: current.length === 0, applicableDays: [0, 1, 2, 3, 4, 5, 6] }];
+      }
+      return { ...prev, assignedShifts: next };
+    });
+  };
+
+  const handleSetPrimaryShift = (shiftId) => {
+    setFormData(prev => ({
+      ...prev,
+      assignedShifts: (prev.assignedShifts || []).map(s => ({ ...s, isPrimary: s.shiftId === shiftId }))
+    }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -116,22 +365,28 @@ export default function AddEmployeeModal() {
 
     const cleanName = formData.name.trim();
     const cleanPhone = formData.phone.replace(/\D/g, '');
-    const cleanPunch = formData.punch.trim();
+    const cleanEmePhone = formData.emeContact.replace(/\D/g, '');
     const errors = {};
 
-    if (!cleanName || cleanName.length < 2) {
-      errors.name = 'Please enter staff full name (at least 2 characters).';
+    if (!cleanName || cleanName.length < 2) errors.name = 'Required (min 2 chars)';
+    if (!cleanPhone || cleanPhone.length !== 10) errors.phone = '10-digit mobile required';
+    if (!formData.doj || Number.isNaN(Date.parse(formData.doj))) errors.doj = 'DOJ required';
+    if (!formData.loc.trim()) errors.loc = 'Required';
+    if (!formData.dept.trim()) errors.dept = 'Required';
+    if (!formData.desig.trim()) errors.desig = 'Required';
+    if (formData.passwordMode === 'change' && formData.customPassword.trim().length < 4) {
+      errors.customPassword = 'Min 4 chars';
     }
-    if (!cleanPhone || cleanPhone.length !== 10) {
-      errors.phone = 'Please enter a valid 10-digit mobile number.';
+    if (formData.emeContact.trim() && cleanEmePhone.length !== 10) {
+      errors.emeContact = '10 digits required';
     }
-    if (formData.doj && Number.isNaN(Date.parse(formData.doj))) {
-      errors.doj = 'Please enter a valid date of joining.';
-    }
+    if (formData.esicEnabled && !formData.esicNumber.trim()) errors.esicNumber = 'ESIC No. required';
+    if (formData.pfEnabled && !formData.pfNumber.trim()) errors.pfNumber = 'PF No. required';
+    if (!formData.isActive && !formData.leftDate) errors.leftDate = 'Left Date required';
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setFormError('Please correct the highlighted fields before submitting.');
+      setFormError('Please fix the highlighted fields.');
       toast('Please complete all required fields.', 'warning');
       return;
     }
@@ -139,18 +394,61 @@ export default function AddEmployeeModal() {
     setFieldErrors({});
     setFormError('');
     setSubmitting(true);
+
     try {
       const punchId = formData.punch.trim() || String(Math.floor(100 + Math.random() * 900));
-      const cleanDept = formData.dept.trim() || 'Service Workshop';
-      const cleanDesig = formData.desig.trim() || 'Staff';
-      const cleanLoc = formData.loc || 'Pune Main';
-
+      const cleanDept = formData.dept.trim();
+      const cleanDesig = formData.desig.trim();
+      const cleanLoc = formData.loc.trim();
       const assignedList = Array.isArray(formData.assignedShifts) && formData.assignedShifts.length > 0
         ? formData.assignedShifts
-        : [{ shiftId: defaultShift?.shift_id || 'shift_general', isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }];
+        : [{ shiftId: defaultShift.shift_id, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }];
       const primaryAssign = assignedList.find(a => a.isPrimary) || assignedList[0];
       const chosenShift = (shifts || []).find(s => s.shift_id === primaryAssign.shiftId) || defaultShift;
       const shiftStr = chosenShift ? `${chosenShift.start_time} - ${chosenShift.end_time}` : '09:30 - 18:30';
+      const chosenPassword = formData.passwordMode === 'change' ? formData.customPassword.trim() : cleanPhone;
+
+      const extraMeta = {
+        anniversaryDate: formData.anniversaryDate || '',
+        reportingManager: formData.reportingManager || '',
+        documents: {
+          proofType: formData.proofType || '',
+          proofFile: formData.proofFile || null
+        },
+        statutory: {
+          esicEnabled: Boolean(formData.esicEnabled),
+          esicNumber: formData.esicEnabled ? formData.esicNumber.trim() : '',
+          pfEnabled: Boolean(formData.pfEnabled),
+          pfNumber: formData.pfEnabled ? formData.pfNumber.trim() : ''
+        },
+        facilities: {
+          global: Boolean(formData.globalFacility),
+          uniforms: Boolean(formData.uniformsEnabled),
+          uniformIssueDate: formData.uniformsEnabled ? (formData.uniformIssueDate || '') : '',
+          overtime: Boolean(formData.overtimeEnabled)
+        },
+        insurance: {
+          groupPersonalAccident: Boolean(formData.groupPersonalAccident),
+          date: formData.groupPersonalAccident ? (formData.accidentInsuranceDate || '') : ''
+        },
+        bankDetails: {
+          accountType: formData.bankAccountType || 'Savings',
+          bankName: formData.bankName.trim(),
+          accountNumber: formData.bankAccountNumber.trim(),
+          ifscCode: formData.bankIfsc.trim().toUpperCase(),
+          document: formData.bankDocument || null
+        },
+        salaryAccount: {
+          enabled: Boolean(formData.salaryAccountEnabled),
+          document: formData.salaryAccountEnabled ? (formData.salaryAccountDocument || null) : null,
+          accountNumber: formData.salaryAccountEnabled ? formData.salaryAccountNumber.trim() : '',
+          ifscCode: formData.salaryAccountEnabled ? formData.salaryAccountIfsc.trim().toUpperCase() : ''
+        },
+        status: formData.isActive ? 'active' : 'inactive',
+        terminated: !formData.isActive,
+        leftDate: !formData.isActive ? (formData.leftDate || '') : '',
+        leftReason: !formData.isActive ? formData.leftReason.trim() : ''
+      };
 
       const newEmp = {
         punc: punchId,
@@ -160,36 +458,38 @@ export default function AddEmployeeModal() {
         loc: cleanLoc,
         deptName: cleanDept,
         phone: cleanPhone,
-        doj: formData.doj || new Date().toISOString().slice(0, 10),
+        doj: formData.doj,
+        dob: formData.dob || '',
+        dobMonth: getDobMonthLabel(formData.dob),
+        emePerson: formData.emePerson.trim(),
+        emeContact: cleanEmePhone,
         shift: shiftStr,
         isDynamicShift: true,
         assignedShiftId: chosenShift?.shift_id || 'shift_general',
         assignedShifts: assignedList,
         salary: 24000,
         newJoiner: true,
+        extraMeta,
         days: {},
         dayDetails: {}
       };
 
-      let newUser = null;
-      if (formData.provisionImmediately) {
-        newUser = {
-          id: `USR-${Date.now()}`,
-          empKey: `punc_${punchId}`,
-          orgKey: currentOrgKey || 'yashhonda',
-          name: cleanName,
-          phone: cleanPhone,
-          password: cleanPhone, // Default password is phone number per card spec
-          role: formData.role || 'Employee',
-          location: cleanLoc,
-          dept: cleanDept,
-          desig: cleanDesig,
-          punch: punchId,
-          doj: formData.doj || new Date().toISOString().slice(0, 10),
-          salary: 24000,
-          mustChangePassword: true
-        };
-      }
+      const newUser = {
+        id: `USR-${Date.now()}`,
+        empKey: `punc_${punchId}`,
+        orgKey: currentOrgKey || 'yashhonda',
+        name: cleanName,
+        phone: cleanPhone,
+        password: chosenPassword,
+        role: formData.role || 'Employee',
+        location: cleanLoc,
+        dept: cleanDept,
+        desig: cleanDesig,
+        punch: punchId,
+        doj: formData.doj,
+        salary: 24000,
+        mustChangePassword: formData.passwordMode !== 'change'
+      };
 
       if (addEmployee) {
         const res = await addEmployee(newEmp, newUser);
@@ -202,14 +502,14 @@ export default function AddEmployeeModal() {
         }
       }
 
-      if (newUser && setProvisionedUsers) {
+      if (setProvisionedUsers) {
         setProvisionedUsers(prev => [newUser, ...(prev || [])]);
       }
 
-      toast(`Employee "${cleanName}" created successfully (Punch #${punchId}).`, 'success');
+      toast(`Employee "${cleanName}" registered successfully (Punch #${punchId}).`, 'success');
       closeModal();
     } catch (err) {
-      const msg = err?.message || 'Error saving employee. Please try again.';
+      const msg = err?.message || 'Error saving employee.';
       setFormError(msg);
       toast(msg, 'error');
     } finally {
@@ -220,453 +520,569 @@ export default function AddEmployeeModal() {
   return (
     <div
       id="modal-add-employee"
-      style={{ zIndex: 9999, padding: '16px' }}
-      className="fixed inset-0 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm animate-fade-in"
+      style={{ zIndex: 9999 }}
+      className="fixed inset-0 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-2 animate-fade-in"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) closeModal();
       }}
     >
       <div
-        style={{
-          width: 'min(640px, calc(100vw - 24px))',
-          maxHeight: '90dvh',
-          backgroundColor: '#FFFFFF',
-          border: '1px solid #FECACA',
-          borderTop: '4px solid #DC2626',
-          borderRadius: '20px',
-          boxShadow: '0 25px 60px -15px rgba(220, 38, 38, 0.24), 0 10px 30px -10px rgba(15, 23, 42, 0.14)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden'
-        }}
-        className="transform transition-all animate-popover"
+        style={{ width: '97vw', maxWidth: '1440px', maxHeight: '95vh' }}
+        className="bg-white border border-red-200 border-t-4 border-t-red-600 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
       >
-        {/* Header */}
-        <div
-          style={{
-            backgroundColor: '#FFFFFF',
-            borderBottom: '1px solid #FEE2E2',
-            padding: '18px 24px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexShrink: 0
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        {/* Compact Header */}
+        <div className="px-4 py-2 bg-white border-b border-red-100 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5">
             <div
-              style={{
-                width: '40px',
-                height: '40px',
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
-                color: '#FFFFFF',
-                boxShadow: '0 6px 16px -4px rgba(220, 38, 38, 0.38)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs shrink-0"
+              style={{ background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)' }}
             >
-              <i className="fa-solid fa-user-plus text-base"></i>
+              <i className="fa-solid fa-user-plus"></i>
             </div>
-            <div>
-              <h3 style={{ color: '#0F172A', fontSize: '16px', fontWeight: 800, margin: 0, lineHeight: 1.25 }}>
-                Add New Employee &amp; Provision User
-              </h3>
-              <p style={{ color: '#64748B', fontSize: '12px', fontWeight: 500, margin: '3px 0 0 0' }}>
-                Create staff profile, shift schedule &amp; login access
-              </p>
-            </div>
+            <h2 className="text-sm font-extrabold text-slate-900 leading-tight">
+              Employee Profile
+            </h2>
           </div>
-          <button
-            type="button"
-            onClick={closeModal}
-            disabled={submitting}
-            style={{
-              width: '34px',
-              height: '34px',
-              borderRadius: '10px',
-              color: '#991B1B',
-              border: '1px solid #FECACA',
-              backgroundColor: '#FFF5F5',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              flexShrink: 0
-            }}
-            aria-label="Close modal"
-          >
-            <i className="fa-solid fa-xmark text-sm"></i>
-          </button>
         </div>
 
-        {/* Body Form */}
-        <form
-          onSubmit={handleSubmit}
-          style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, overflow: 'hidden' }}
-        >
-          <div
-            style={{
-              backgroundColor: '#FFFBFB',
-              padding: '20px 24px',
-              overflowY: 'auto',
-              flex: '1 1 auto',
-              minHeight: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px'
-            }}
-            className="custom-scrollbar"
-          >
+        {/* Single-Page Compact Form */}
+        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-2.5 space-y-2" style={{ backgroundColor: '#FFF8F8' }}>
             {formError && (
-              <div
-                role="alert"
-                style={{
-                  backgroundColor: '#FEF2F2',
-                  border: '1px solid #FECACA',
-                  borderLeft: '4px solid #DC2626',
-                  color: '#991B1B',
-                  borderRadius: '10px',
-                  padding: '10px 12px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px'
-                }}
-              >
-                <i className="fa-solid fa-circle-exclamation" style={{ color: '#DC2626' }}></i>
+              <div className="px-3 py-1.5 rounded-lg bg-red-50 border border-red-300 text-red-700 text-[11px] font-semibold flex items-center gap-2">
+                <i className="fa-solid fa-circle-exclamation"></i>
                 <span>{formError}</span>
               </div>
             )}
 
-            <div
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: '1px solid #FEE2E2',
-                borderRadius: '16px',
-                padding: '18px',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: '14px 16px'
-              }}
-            >
-            {/* ROW 1: Full Name & Mobile */}
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
-                Full Name <span style={{ color: '#DC2626' }}>*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.name}
-                onChange={(e) => {
-                  setFormData(prev => ({ ...prev, name: e.target.value }));
-                  if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }));
-                }}
-                placeholder="e.g. Ramesh Kulkarni"
-                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: `1.5px solid ${fieldErrors.name ? '#DC2626' : '#E2E8F0'}`, fontSize: '13px', color: '#0F172A' }}
-                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
-              />
-              {fieldErrors.name && (
-                <p style={{ marginTop: '4px', fontSize: '11px', fontWeight: 600, color: '#DC2626' }}>{fieldErrors.name}</p>
-              )}
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
-                Mobile Number (Login ID) <span style={{ color: '#DC2626' }}>*</span>
-              </label>
-              <input
-                type="tel"
-                required
-                maxLength={10}
-                value={formData.phone}
-                onChange={(e) => {
-                  setFormData(prev => ({ ...prev, phone: e.target.value }));
-                  if (fieldErrors.phone) setFieldErrors(prev => ({ ...prev, phone: '' }));
-                }}
-                placeholder="e.g. 9822123456"
-                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: `1.5px solid ${fieldErrors.phone ? '#DC2626' : '#E2E8F0'}`, fontSize: '13px', color: '#0F172A', fontFamily: 'monospace' }}
-                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
-              />
-              {fieldErrors.phone && (
-                <p style={{ marginTop: '4px', fontSize: '11px', fontWeight: 600, color: '#DC2626' }}>{fieldErrors.phone}</p>
-              )}
-            </div>
-
-            {/* ROW 2: User Role / Group & Facility / Location */}
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
-                User Role / Group <span style={{ color: '#DC2626' }}>*</span>
-              </label>
-              <select
-                value={formData.role}
-                onChange={(e) => setFormData(prev => ({ ...prev, role: e.target.value }))}
-                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A', cursor: 'pointer' }}
-                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
-              >
-                <option value="Employee">Employee (Staff)</option>
-                <option value="Manager">Manager</option>
-                <option value="Admin">Admin</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
-                Facility / Location <span style={{ color: '#DC2626' }}>*</span>
-              </label>
-              <select
-                value={formData.loc}
-                onChange={(e) => setFormData(prev => ({ ...prev, loc: e.target.value }))}
-                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A', cursor: 'pointer' }}
-                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
-              >
-                {(orgBranches || []).map(b => (
-                  <option key={b} value={b}>{b}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* ROW 3: Department & Designation */}
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B' }}>
-                  Department
-                </label>
-                {customDeptMode && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCustomDeptMode(false);
-                      setFormData(prev => ({ ...prev, dept: '' }));
-                    }}
-                    style={{ fontSize: '11px', fontWeight: 700, color: '#DC2626', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-                  >
-                    Use dropdown
-                  </button>
-                )}
-              </div>
-              {customDeptMode ? (
+            {/* ROW 1: NAME, DOB, DOJ, MOB NUM, DOA */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '6px' }}>
+              <InlineCell label="Name" required error={fieldErrors.name}>
                 <input
                   type="text"
-                  value={formData.dept}
-                  onChange={(e) => setFormData(prev => ({ ...prev, dept: e.target.value }))}
-                  placeholder="Enter custom department"
-                  autoFocus
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A' }}
-                  className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
+                  value={formData.name}
+                  onChange={(e) => setField('name', e.target.value)}
+                  placeholder="Full Name"
+                  className={inlineInputCls}
                 />
-              ) : (
+              </InlineCell>
+              <InlineCell label="DOB">
+                <input
+                  type="date"
+                  value={formData.dob}
+                  onChange={(e) => setField('dob', e.target.value)}
+                  className={inlineInputCls}
+                />
+              </InlineCell>
+              <InlineCell label="DOJ" required error={fieldErrors.doj}>
+                <input
+                  type="date"
+                  value={formData.doj}
+                  onChange={(e) => setField('doj', e.target.value)}
+                  className={inlineInputCls}
+                />
+              </InlineCell>
+              <InlineCell label="Mob Num" required error={fieldErrors.phone}>
+                <input
+                  type="tel"
+                  maxLength={10}
+                  value={formData.phone}
+                  onChange={(e) => setField('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  placeholder="10-digit mobile"
+                  className={inlineInputCls}
+                />
+              </InlineCell>
+              <InlineCell label="Anniversary">
+                <input
+                  type="date"
+                  value={formData.anniversaryDate}
+                  onChange={(e) => setField('anniversaryDate', e.target.value)}
+                  className={inlineInputCls}
+                />
+              </InlineCell>
+            </div>
+
+            {/* ROW 2: PASSWORD, TYPE OF EMPLOYEE, EMERGENCY CONT, RELATION, PUNCH ID */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '6px' }}>
+              <InlineCell label="Password" error={fieldErrors.customPassword}>
+                <select
+                  value={formData.passwordMode}
+                  onChange={(e) => setField('passwordMode', e.target.value)}
+                  className={`${inlineInputCls} ${formData.passwordMode === 'change' ? 'w-20 shrink-0' : ''}`}
+                >
+                  <option value="same">Same Copy</option>
+                  <option value="change">Change</option>
+                </select>
+                {formData.passwordMode === 'change' && (
+                  <input
+                    type="text"
+                    value={formData.customPassword}
+                    onChange={(e) => setField('customPassword', e.target.value)}
+                    placeholder="Password"
+                    className={inlineInputCls}
+                  />
+                )}
+              </InlineCell>
+              <InlineCell label="Type" required>
+                <select
+                  value={formData.role}
+                  onChange={(e) => setField('role', e.target.value)}
+                  className={inlineInputCls}
+                >
+                  {ROLE_OPTIONS.map(r => (
+                    <option key={r.value} value={r.value}>{r.label}</option>
+                  ))}
+                </select>
+              </InlineCell>
+              <InlineCell label="Emergency" error={fieldErrors.emeContact}>
+                <input
+                  type="tel"
+                  maxLength={10}
+                  value={formData.emeContact}
+                  onChange={(e) => setField('emeContact', e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  placeholder="10-digit no."
+                  className={inlineInputCls}
+                />
+              </InlineCell>
+              <InlineCell label="Relation">
+                <select
+                  value={formData.emePerson}
+                  onChange={(e) => setField('emePerson', e.target.value)}
+                  className={inlineInputCls}
+                >
+                  {RELATION_OPTIONS.map(rel => (
+                    <option key={rel} value={rel}>{rel}</option>
+                  ))}
+                </select>
+              </InlineCell>
+              <InlineCell label="Punch ID">
+                <input
+                  type="text"
+                  value={formData.punch}
+                  onChange={(e) => setField('punch', e.target.value)}
+                  placeholder="Auto if blank"
+                  className={inlineInputCls}
+                />
+              </InlineCell>
+            </div>
+
+            {/* ROW 3: ADD PROOF, PROOF TYPE, LOCATION, DEPARTMENT, DESIGNATION */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '6px' }}>
+              <InlineCell label="Proof Type">
+                <select
+                  value={formData.proofType}
+                  onChange={(e) => setField('proofType', e.target.value)}
+                  className={inlineInputCls}
+                >
+                  {PROOF_TYPE_OPTIONS.map(pt => (
+                    <option key={pt} value={pt}>{pt}</option>
+                  ))}
+                </select>
+              </InlineCell>
+              <InlineCell label="Add Proof">
+                <CompactFileUpload
+                  fileObj={formData.proofFile}
+                  onSelect={(f) => handleFileRead('proofFile', f)}
+                  onClear={() => setField('proofFile', null)}
+                  onPreview={(f) => setPreviewDoc({ title: `${formData.proofType} Proof`, file: f })}
+                />
+              </InlineCell>
+              <InlineCell label="Location" required error={fieldErrors.loc}>
+                <select
+                  value={formData.loc}
+                  onChange={(e) => setField('loc', e.target.value)}
+                  className={inlineInputCls}
+                >
+                  {locationOptions.map(l => (
+                    <option key={l} value={l}>{l}</option>
+                  ))}
+                </select>
+              </InlineCell>
+              <InlineCell label="Dept" required error={fieldErrors.dept}>
                 <select
                   value={formData.dept}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val === '__custom__') {
-                      setCustomDeptMode(true);
-                      setFormData(prev => ({ ...prev, dept: '' }));
-                    } else {
-                      setFormData(prev => ({ ...prev, dept: val }));
-                    }
-                  }}
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A', cursor: 'pointer' }}
-                  className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
+                  onChange={(e) => setField('dept', e.target.value)}
+                  className={inlineInputCls}
                 >
-                  <option value="">Select Department</option>
                   {departmentOptions.map(d => (
                     <option key={d} value={d}>{d}</option>
                   ))}
-                  <option value="__custom__">+ Other (Custom)...</option>
                 </select>
-              )}
-            </div>
-
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B' }}>
-                  Designation
-                </label>
-                {customDesigMode && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCustomDesigMode(false);
-                      setFormData(prev => ({ ...prev, desig: '' }));
-                    }}
-                    style={{ fontSize: '11px', fontWeight: 700, color: '#DC2626', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-                  >
-                    Use dropdown
-                  </button>
-                )}
-              </div>
-              {customDesigMode ? (
-                <input
-                  type="text"
-                  value={formData.desig}
-                  onChange={(e) => setFormData(prev => ({ ...prev, desig: e.target.value }))}
-                  placeholder="Enter custom designation"
-                  autoFocus
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A' }}
-                  className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
-                />
-              ) : (
+              </InlineCell>
+              <InlineCell label="Desig" required error={fieldErrors.desig}>
                 <select
                   value={formData.desig}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val === '__custom__') {
-                      setCustomDesigMode(true);
-                      setFormData(prev => ({ ...prev, desig: '' }));
-                    } else {
-                      setFormData(prev => ({ ...prev, desig: val }));
-                    }
-                  }}
-                  style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A', cursor: 'pointer' }}
-                  className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
+                  onChange={(e) => setField('desig', e.target.value)}
+                  className={inlineInputCls}
                 >
-                  <option value="">Select Designation</option>
                   {designationOptions.map(d => (
                     <option key={d} value={d}>{d}</option>
                   ))}
-                  <option value="__custom__">+ Other (Custom)...</option>
                 </select>
+              </InlineCell>
+            </div>
+
+            {/* ROW 4: SHIFT, ESIC, PF */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr 1fr', gap: '6px', alignItems: 'start' }}>
+              <div className="bg-white rounded-md border border-red-100 px-2.5 py-1.5 space-y-1">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[10px] font-extrabold uppercase tracking-tight text-red-900">
+                    Shift
+                  </span>
+                  {formData.assignedShifts.length < 3 && activeShifts.some(s => !formData.assignedShifts.some(a => a.shiftId === s.shift_id)) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const used = new Set(formData.assignedShifts.map(a => a.shiftId));
+                        const nextShift = activeShifts.find(s => !used.has(s.shift_id));
+                        if (!nextShift) return;
+                        setField('assignedShifts', [
+                          ...formData.assignedShifts,
+                          { shiftId: nextShift.shift_id, isPrimary: false, applicableDays: [0, 1, 2, 3, 4, 5, 6] }
+                        ]);
+                      }}
+                      style={{ backgroundColor: '#F8FAFC', color: '#475569', border: '1px solid #E2E8F0' }}
+                      className="px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer hover:opacity-90"
+                    >
+                      + Add Shift
+                    </button>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  {formData.assignedShifts.map((assign, idx) => (
+                    <div key={assign.shiftId || idx} className="flex items-center gap-1.5">
+                      <span
+                        style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                        className="px-1.5 py-0.5 rounded text-[9.5px] font-bold shrink-0"
+                      >
+                        #{idx + 1}
+                      </span>
+                      <select
+                        value={assign.shiftId}
+                        onChange={(e) => {
+                          const newId = e.target.value;
+                          if (formData.assignedShifts.some((a, i) => i !== idx && a.shiftId === newId)) return;
+                          setField(
+                            'assignedShifts',
+                            formData.assignedShifts.map((a, i) => (i === idx ? { ...a, shiftId: newId } : a))
+                          );
+                        }}
+                        className="h-6 px-1.5 rounded border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-900 focus:outline-none focus:border-red-500"
+                      >
+                        {activeShifts.length === 0 ? (
+                          <option value="">No active shifts defined</option>
+                        ) : (
+                          activeShifts.map(s => (
+                            <option key={s.shift_id} value={s.shift_id}>
+                              {s.name} ({s.start_time} - {s.end_time})
+                            </option>
+                          ))
+                        )}
+                      </select>
+                      {formData.assignedShifts.length > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleSetPrimaryShift(assign.shiftId)}
+                            style={
+                              assign.isPrimary
+                                ? { backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
+                                : { backgroundColor: '#F1F5F9', color: '#475569', border: '1px solid #CBD5E1' }
+                            }
+                            className="px-1.5 py-0.5 rounded text-[9.5px] font-bold cursor-pointer shrink-0"
+                          >
+                            {assign.isPrimary ? 'Primary' : 'Set'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleShift(assign.shiftId)}
+                            style={{ color: '#94A3B8' }}
+                            className="px-1 hover:text-red-600 cursor-pointer shrink-0"
+                            title="Remove shift"
+                          >
+                            <i className="fa-solid fa-xmark text-[10px]"></i>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <InlineCell label="ESIC" error={fieldErrors.esicNumber}>
+                <YesNoPill value={formData.esicEnabled} onChange={(v) => setField('esicEnabled', v)} />
+                {formData.esicEnabled && (
+                  <input
+                    type="text"
+                    value={formData.esicNumber}
+                    onChange={(e) => setField('esicNumber', e.target.value)}
+                    placeholder="ESIC No."
+                    className={inlineInputCls}
+                  />
+                )}
+              </InlineCell>
+
+              <InlineCell label="PF" error={fieldErrors.pfNumber}>
+                <YesNoPill value={formData.pfEnabled} onChange={(v) => setField('pfEnabled', v)} />
+                {formData.pfEnabled && (
+                  <input
+                    type="text"
+                    value={formData.pfNumber}
+                    onChange={(e) => setField('pfNumber', e.target.value)}
+                    placeholder="PF No."
+                    className={inlineInputCls}
+                  />
+                )}
+              </InlineCell>
+            </div>
+
+            {/* ROW 5: GLOBAL, UNIFORMS (+ ISSUE DATE), OVERTIME, GROUP PERSONAL ACCIDENT (+ DATE) */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr max-content 1fr', gap: '6px' }}>
+              <InlineCell label="Global">
+                <YesNoPill value={formData.globalFacility} onChange={(v) => setField('globalFacility', v)} />
+              </InlineCell>
+              <InlineCell label="Uniforms">
+                <YesNoPill value={formData.uniformsEnabled} onChange={(v) => setField('uniformsEnabled', v)} />
+                {formData.uniformsEnabled && (
+                  <input
+                    type="date"
+                    value={formData.uniformIssueDate}
+                    onChange={(e) => setField('uniformIssueDate', e.target.value)}
+                    title="Uniform Issue Date"
+                    className={inlineInputCls}
+                  />
+                )}
+              </InlineCell>
+              <InlineCell label="Overtime">
+                <YesNoPill value={formData.overtimeEnabled} onChange={(v) => setField('overtimeEnabled', v)} />
+              </InlineCell>
+              <InlineCell label="Group Personal Accident">
+                <YesNoPill value={formData.groupPersonalAccident} onChange={(v) => setField('groupPersonalAccident', v)} />
+                {formData.groupPersonalAccident && (
+                  <input
+                    type="date"
+                    value={formData.accidentInsuranceDate}
+                    onChange={(e) => setField('accidentInsuranceDate', e.target.value)}
+                    title="Accident Insurance Date"
+                    className={inlineInputCls}
+                  />
+                )}
+              </InlineCell>
+            </div>
+
+            {/* ROW 6: BANK DETAILS & SALARY ACCOUNT (2 SIDE-BY-SIDE COMPACT CARDS) */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', alignItems: 'start' }}>
+              <div className="bg-white rounded-lg border border-red-100 p-2 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-red-800">
+                    Bank Details
+                  </span>
+                  <select
+                    value={formData.bankAccountType}
+                    onChange={(e) => setField('bankAccountType', e.target.value)}
+                    className="h-6 px-2 rounded border border-red-200 bg-red-50 text-[10.5px] font-bold text-red-800 focus:outline-none cursor-pointer"
+                  >
+                    {BANK_ACCOUNT_TYPES.map(t => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px' }}>
+                  <InlineCell label="Bank Name">
+                    <input
+                      type="text"
+                      value={formData.bankName}
+                      onChange={(e) => setField('bankName', e.target.value)}
+                      placeholder="e.g. ICICI Bank"
+                      className={inlineInputCls}
+                    />
+                  </InlineCell>
+                  <InlineCell label="Account No">
+                    <input
+                      type="text"
+                      value={formData.bankAccountNumber}
+                      onChange={(e) => setField('bankAccountNumber', e.target.value)}
+                      placeholder="Account No."
+                      className={inlineInputCls}
+                    />
+                  </InlineCell>
+                  <InlineCell label="IFSC">
+                    <input
+                      type="text"
+                      value={formData.bankIfsc}
+                      onChange={(e) => setField('bankIfsc', e.target.value.toUpperCase())}
+                      placeholder="IFSC Code"
+                      className={inlineInputCls}
+                    />
+                  </InlineCell>
+                  <InlineCell label="Upload Pic">
+                    <CompactFileUpload
+                      fileObj={formData.bankDocument}
+                      onSelect={(f) => handleFileRead('bankDocument', f)}
+                      onClear={() => setField('bankDocument', null)}
+                      onPreview={(f) => setPreviewDoc({ title: 'Bank Document', file: f })}
+                    />
+                  </InlineCell>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg border border-red-100 p-2 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-red-800">
+                    Salary Account
+                  </span>
+                  <YesNoPill value={formData.salaryAccountEnabled} onChange={(v) => setField('salaryAccountEnabled', v)} />
+                </div>
+                {formData.salaryAccountEnabled && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px' }}>
+                    <InlineCell label="Account No">
+                      <input
+                        type="text"
+                        value={formData.salaryAccountNumber}
+                        onChange={(e) => setField('salaryAccountNumber', e.target.value)}
+                        placeholder="Account No."
+                        className={inlineInputCls}
+                      />
+                    </InlineCell>
+                    <InlineCell label="IFSC Code">
+                      <input
+                        type="text"
+                        value={formData.salaryAccountIfsc}
+                        onChange={(e) => setField('salaryAccountIfsc', e.target.value.toUpperCase())}
+                        placeholder="IFSC Code"
+                        className={inlineInputCls}
+                      />
+                    </InlineCell>
+                    <InlineCell label="Upload Pic" className="col-span-2">
+                      <CompactFileUpload
+                        fileObj={formData.salaryAccountDocument}
+                        onSelect={(f) => handleFileRead('salaryAccountDocument', f)}
+                        onClear={() => setField('salaryAccountDocument', null)}
+                        onPreview={(f) => setPreviewDoc({ title: 'Salary Account Picture', file: f })}
+                      />
+                    </InlineCell>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* ROW 7: EMPLOYMENT STATUS (ACTIVE YES/NO + CONDITIONAL LEFT DATE & REASON) */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: '6px' }}>
+              <InlineCell label="Active">
+                <YesNoPill value={formData.isActive} onChange={(v) => setField('isActive', v)} />
+              </InlineCell>
+              {!formData.isActive && (
+                <>
+                  <InlineCell label="Left Date" required error={fieldErrors.leftDate}>
+                    <input
+                      type="date"
+                      value={formData.leftDate}
+                      onChange={(e) => setField('leftDate', e.target.value)}
+                      className={inlineInputCls}
+                    />
+                  </InlineCell>
+                  <InlineCell label="Reason">
+                    <input
+                      type="text"
+                      value={formData.leftReason}
+                      onChange={(e) => setField('leftReason', e.target.value)}
+                      placeholder="Enter reason"
+                      className={inlineInputCls}
+                    />
+                  </InlineCell>
+                </>
               )}
             </div>
-
-            {/* ROW 4: Punch ID / Code & Date of Joining */}
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
-                Punch ID / Code
-              </label>
-              <input
-                type="text"
-                value={formData.punch}
-                onChange={(e) => setFormData(prev => ({ ...prev, punch: e.target.value }))}
-                placeholder="e.g. 167"
-                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A', fontFamily: 'monospace' }}
-                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#1E293B', marginBottom: '6px' }}>
-                Date of Joining
-              </label>
-              <input
-                type="date"
-                value={formData.doj}
-                onChange={(e) => setFormData(prev => ({ ...prev, doj: e.target.value }))}
-                style={{ width: '100%', boxSizing: 'border-box', padding: '9px 12px', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1.5px solid #E2E8F0', fontSize: '13px', color: '#0F172A', cursor: 'pointer' }}
-                className="focus:outline-none focus:bg-white focus:ring-2 focus:ring-red-500/20 focus:border-red-500 transition"
-              />
-            </div>
           </div>
 
-          {/* Shift Division Multi-Shift Assignment (Up to 3 Shifts) */}
-          <div
-            style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA', borderRadius: '16px', padding: '16px' }}
-          >
-            <MultiShiftSelector
-              value={formData.assignedShifts}
-              onChange={(nextShifts) => {
-                const primary = nextShifts.find(a => a.isPrimary) || nextShifts[0];
-                setFormData(prev => ({
-                  ...prev,
-                  isDynamicShift: true,
-                  assignedShiftId: primary?.shiftId || prev.assignedShiftId,
-                  assignedShifts: nextShifts
-                }));
-              }}
-              shifts={shifts}
-              disabled={submitting}
-              hideDays={true}
-            />
-          </div>
-
-          {/* Provisioning Callout Card */}
-          <div
-            style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '16px', padding: '14px 16px' }}
-          >
-            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }} className="select-none">
-              <input
-                type="checkbox"
-                checked={formData.provisionImmediately}
-                onChange={(e) => setFormData(prev => ({ ...prev, provisionImmediately: e.target.checked }))}
-                className="w-4 h-4 accent-red-600 cursor-pointer"
-              />
-              <span style={{ color: '#991B1B', fontSize: '13px', fontWeight: 700 }}>
-                Provision Account Immediately
-              </span>
-            </label>
-            <p style={{ color: '#7F1D1D', fontSize: '12px', margin: '6px 0 0 26px', lineHeight: 1.45 }}>
-              Default password is phone number. Password change enforced on first login.
+          {/* Sticky Footer */}
+          <div className="px-4 py-2.5 bg-white border-t border-red-100 flex items-center justify-between gap-3 shrink-0">
+            <p className="text-[11px] text-slate-500 hidden sm:block">
+              {formData.passwordMode === 'same'
+                ? 'Default password = mobile number.'
+                : 'Custom login password will be provisioned.'}
             </p>
-          </div>
-          </div>
-
-          {/* Fixed / Pinned Sticky Footer Actions */}
-          <div
-            style={{
-              backgroundColor: '#FFFFFF',
-              borderTop: '1px solid #FEE2E2',
-              padding: '14px 24px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'flex-end',
-              gap: '12px',
-              flexShrink: 0
-            }}
-          >
-            <button
-              type="button"
-              onClick={closeModal}
-              disabled={submitting}
-              style={{
-                backgroundColor: '#FFFFFF',
-                color: '#7F1D1D',
-                border: '1.5px solid #FECACA',
-                padding: '9px 18px',
-                borderRadius: '10px',
-                fontSize: '13px',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
-              className="hover:bg-red-50 transition"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              id="btn-save-new-employee"
-              disabled={submitting}
-              style={{
-                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
-                color: '#FFFFFF',
-                border: 'none',
-                padding: '9px 22px',
-                borderRadius: '10px',
-                fontSize: '13px',
-                fontWeight: 800,
-                boxShadow: '0 8px 20px -4px rgba(220, 38, 38, 0.38)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                cursor: 'pointer'
-              }}
-              className="hover:opacity-95 active:scale-95 transition disabled:opacity-50"
-            >
-              {submitting ? (
-                <i className="fa-solid fa-spinner fa-spin text-xs"></i>
-              ) : (
-                <i className="fa-solid fa-check text-xs"></i>
-              )}
-              <span>Save &amp; Provision</span>
-            </button>
+            <div className="flex items-center gap-2.5 ml-auto">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={closeModal}
+                className="h-9 px-5 rounded-xl border border-red-200 bg-white hover:bg-red-50 text-red-700 text-xs font-bold cursor-pointer transition"
+              >
+                Exit
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+                className="h-9 px-6 rounded-xl hover:opacity-95 disabled:opacity-60 text-xs font-extrabold shadow-sm inline-flex items-center gap-2 cursor-pointer transition"
+              >
+                {submitting ? (
+                  <>
+                    <i className="fa-solid fa-spinner fa-spin"></i>
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <i className="fa-solid fa-user-check"></i>
+                    <span>Save &amp; Register Employee</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </form>
       </div>
+
+      {/* Document Preview Lightbox */}
+      {previewDoc?.file && (
+        <div
+          className="fixed inset-0 z-[10000] bg-slate-950/70 flex items-center justify-center p-4"
+          onClick={() => setPreviewDoc(null)}
+        >
+          <div
+            className="bg-white border border-red-200 border-t-4 border-t-red-600 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-2.5 border-b border-red-100 flex items-center justify-between">
+              <div>
+                <h4 className="text-sm font-extrabold text-slate-900">{previewDoc.title}</h4>
+                <p className="text-[11px] text-slate-500">{previewDoc.file.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewDoc(null)}
+                className="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 flex items-center justify-center cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+            <div className="p-4 flex-1 overflow-auto bg-slate-50 flex items-center justify-center">
+              {String(previewDoc.file.type || '').startsWith('image/') ? (
+                <img
+                  src={previewDoc.file.dataUrl}
+                  alt={previewDoc.file.name}
+                  className="max-h-[65vh] rounded-lg border border-slate-200 object-contain"
+                />
+              ) : String(previewDoc.file.type || '').includes('pdf') ? (
+                <iframe
+                  src={previewDoc.file.dataUrl}
+                  title={previewDoc.file.name}
+                  className="w-full h-[65vh] rounded-lg border border-slate-200"
+                />
+              ) : (
+                <a
+                  href={previewDoc.file.dataUrl}
+                  download={previewDoc.file.name}
+                  className="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold"
+                >
+                  Download {previewDoc.file.name}
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -69,12 +69,12 @@ export const ADMIN_SETUP_TABS = [
     keywords: ['employee', 'master', 'roster', 'staff', 'punch']
   },
   {
-    id: 'leaves',
-    label: 'Leave Management',
-    desc: 'Review, approve or reject employee leave requests',
-    icon: 'fa-solid fa-plane-departure',
+    id: 'dept-desig',
+    label: 'Dept & Designation',
+    desc: 'Define organization departments and staff designations',
+    icon: 'fa-solid fa-sitemap',
     perm: 'masterBiometric',
-    keywords: ['leave', 'holiday', 'cl', 'pl', 'sl', 'approval']
+    keywords: ['department', 'designation', 'title', 'setup']
   },
   {
     id: 'shifts',
@@ -159,11 +159,11 @@ export const ADMIN_SETUP_TABS = [
   },
   {
     id: 'devices',
-    label: 'Device Status',
+    label: 'Machine Status',
     desc: 'Monitor biometric terminals & live heartbeats',
     icon: 'fa-solid fa-server',
     perm: 'masterBiometric',
-    keywords: ['device', 'biometric', 'hardware', 'terminal', 'heartbeat']
+    keywords: ['machine', 'device', 'biometric', 'hardware', 'terminal', 'heartbeat']
   }
 ];
 

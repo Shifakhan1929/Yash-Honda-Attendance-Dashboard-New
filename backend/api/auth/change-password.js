@@ -26,9 +26,19 @@ module.exports = async function handler(req, res) {
     return sendJson(res, 405, { ok: false, error: 'Method Not Allowed. POST is required.' });
   }
 
-  // 1. Authenticate Token (Allowing accounts flagged with mustChangePassword)
+  // 1. Authenticate Token
   const authUser = await authenticateToken(req, res, { allowMustChangePassword: true });
   if (!authUser) return;
+
+  // Client rule: Employees/Managers cannot change or reset their own password.
+  // Only Admin, Owner, CEO, or SUPER_ADMIN may change passwords.
+  const actorRole = String(authUser.role || '').trim().toLowerCase();
+  if (!['admin', 'owner', 'ceo', 'super_admin'].includes(actorRole)) {
+    return sendJson(res, 403, {
+      ok: false,
+      error: 'Forbidden: Only Admin or Owner can change passwords. Please submit a request to your Admin.'
+    });
+  }
 
   // 2. Parse Request Body
   let body;

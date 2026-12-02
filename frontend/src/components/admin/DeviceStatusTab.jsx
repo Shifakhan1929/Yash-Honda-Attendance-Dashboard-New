@@ -150,7 +150,7 @@ export default function DeviceStatusTab() {
       const list = (res && Array.isArray(res.devices)) ? res.devices : [];
       try {
         sessionStorage.setItem(devicesCacheKey, JSON.stringify(list));
-      } catch {}
+      } catch { }
       return list;
     },
     staleTime: 60 * 1000
@@ -447,656 +447,612 @@ export default function DeviceStatusTab() {
         <BranchNameSubTab />
       ) : (
         <>
-      {/* Header Banner & Real-Time Status Capsule */}
-      <div
-        className="p-5 md:p-6 pr-12 rounded-3xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
-        style={{ background: '#FFFFFF', border: '1.5px solid #FECACA', borderTop: '4px solid #DC2626', boxShadow: '0 4px 16px rgba(220,38,38,0.06)' }}
-      >
-        <div className="flex items-center gap-4">
+          {/* Machine Directory Card */}
           <div
-            className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0"
-            style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', boxShadow: '0 6px 16px rgba(220,38,38,0.24)' }}
+            className="p-5 md:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-red-200/80 border-t-4 border-t-red-600 dark:border-white/10 shadow-sm space-y-4"
           >
-            <i className="fa-solid fa-server"></i>
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base font-extrabold text-slate-900">
-                Biometric Hardware &amp; Device Status
-              </h2>
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Live operational monitoring, heartbeat telemetry, and device registration for all physical BioMax and eSSL biometric terminals across dealerships.
-            </p>
-          </div>
-        </div>
+            {/* Filters and Search Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-red-100 dark:border-white/10">
+              <div className="relative flex-1 max-w-md">
+                <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-red-400"></i>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search by machine name, serial #, or branch..."
+                  className="w-full bg-slate-50/70 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100 transition"
+                />
+              </div>
 
-        {/* Quick Badges */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <div
-            className="px-3.5 py-1.5 rounded-xl flex items-center gap-2"
-            style={{ background: '#FFF5F5', border: '1px solid #FECACA' }}
-          >
-            <span className={`w-2 h-2 rounded-full ${metrics.onlineCount > 0 ? 'animate-pulse' : ''}`} style={{ background: metrics.onlineCount > 0 ? '#16A34A' : '#94A3B8' }}></span>
-            <div className="flex flex-col">
-              <span className="text-[9px] uppercase font-bold tracking-wider text-slate-500">Terminal Pulse</span>
-              <strong className="text-xs font-mono font-extrabold text-slate-900 leading-none">
-                {metrics.onlineCount} / {metrics.total} Online
-              </strong>
-            </div>
-          </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Status Filter */}
+                <div className="inline-flex items-center p-1 rounded-xl text-xs gap-1" style={{ background: '#FEF2F2', border: '1px solid #FECACA' }}>
+                  <button
+                    type="button"
+                    onClick={() => setStatusFilter('ALL')}
+                    className="px-3 py-1 rounded-lg font-bold transition cursor-pointer"
+                    style={
+                      statusFilter === 'ALL'
+                        ? { background: '#DC2626', color: '#FFFFFF' }
+                        : { background: '#FFFFFF', color: '#475569' }
+                    }
+                  >
+                    All ({devices.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStatusFilter('ONLINE')}
+                    className="px-3 py-1 rounded-lg font-bold transition cursor-pointer"
+                    style={
+                      statusFilter === 'ONLINE'
+                        ? { background: '#16A34A', color: '#FFFFFF' }
+                        : { background: '#FFFFFF', color: '#15803D' }
+                    }
+                  >
+                    Online ({metrics.onlineCount})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStatusFilter('OFFLINE')}
+                    className="px-3 py-1 rounded-lg font-bold transition cursor-pointer"
+                    style={
+                      statusFilter === 'OFFLINE'
+                        ? { background: '#B91C1C', color: '#FFFFFF' }
+                        : { background: '#FFFFFF', color: '#B91C1C' }
+                    }
+                  >
+                    Offline ({metrics.offlineCount})
+                  </button>
+                </div>
 
-          {canManageDevices && (
-            <>
-              <button
-                type="button"
-                onClick={() => setIsAddNoteOpen(true)}
-                className="px-3.5 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-                style={{ background: '#FFFFFF', color: '#B91C1C', border: '1.5px solid #DC2626' }}
-              >
-                <i className="fa-solid fa-plus text-[10px]"></i>
-                <span>Add a Note</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setFormError('');
-                  setIsAddModalOpen(true);
-                }}
-                className="px-3.5 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-                style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C', boxShadow: '0 4px 12px rgba(220,38,38,0.24)' }}
-              >
-                <i className="fa-solid fa-plus text-[10px]"></i>
-                <span>Add Machines</span>
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+                {/* Refresh Button */}
+                <button
+                  type="button"
+                  onClick={loadDevices}
+                  className="px-2.5 py-2 rounded-xl transition cursor-pointer flex items-center gap-1.5 text-xs font-bold"
+                  style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
+                  title="Refresh Telemetry"
+                >
+                  <i className={`fa-solid fa-arrows-rotate text-xs ${isLoading ? 'fa-spin' : ''}`}></i>
+                  <span>Refresh</span>
+                </button>
 
-      {/* Machine Directory Card */}
-      <div className="p-5 md:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm space-y-4">
-        {/* Filters and Search Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-white/10">
-          <div className="relative flex-1 max-w-md">
-            <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by machine name, serial #, or branch..."
-              className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
-            />
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Status Filter */}
-            <div className="inline-flex items-center p-1 rounded-xl text-xs gap-1" style={{ background: '#FEF2F2', border: '1px solid #FECACA' }}>
-              <button
-                type="button"
-                onClick={() => setStatusFilter('ALL')}
-                className="px-3 py-1 rounded-lg font-bold transition cursor-pointer"
-                style={
-                  statusFilter === 'ALL'
-                    ? { background: '#DC2626', color: '#FFFFFF' }
-                    : { background: '#FFFFFF', color: '#475569' }
-                }
-              >
-                All ({devices.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatusFilter('ONLINE')}
-                className="px-3 py-1 rounded-lg font-bold transition cursor-pointer"
-                style={
-                  statusFilter === 'ONLINE'
-                    ? { background: '#16A34A', color: '#FFFFFF' }
-                    : { background: '#FFFFFF', color: '#15803D' }
-                }
-              >
-                Online ({metrics.onlineCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatusFilter('OFFLINE')}
-                className="px-3 py-1 rounded-lg font-bold transition cursor-pointer"
-                style={
-                  statusFilter === 'OFFLINE'
-                    ? { background: '#B91C1C', color: '#FFFFFF' }
-                    : { background: '#FFFFFF', color: '#B91C1C' }
-                }
-              >
-                Offline ({metrics.offlineCount})
-              </button>
+                {canManageDevices && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddNoteOpen(true)}
+                      className="px-3 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                      style={{ background: '#FFFFFF', color: '#B91C1C', border: '1.5px solid #DC2626' }}
+                    >
+                      <i className="fa-solid fa-plus text-[10px]"></i>
+                      <span>Add Note</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormError('');
+                        setIsAddModalOpen(true);
+                      }}
+                      className="px-3 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                      style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C', boxShadow: '0 4px 12px rgba(220,38,38,0.24)' }}
+                    >
+                      <i className="fa-solid fa-plus text-[10px]"></i>
+                      <span>Add Machines</span>
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
 
-            {/* Refresh Button */}
-            <button
-              type="button"
-              onClick={loadDevices}
-              className="px-2.5 py-2 rounded-xl transition cursor-pointer flex items-center gap-1.5 text-xs font-bold"
-              style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
-              title="Refresh Telemetry"
-            >
-              <i className={`fa-solid fa-arrows-rotate text-xs ${isLoading ? 'fa-spin' : ''}`}></i>
-              <span>Refresh</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Devices Table */}
-        <div className="overflow-x-auto custom-scrollbar">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-100 dark:border-white/10 text-[10px] font-mono text-slate-400 uppercase">
-                <th className="py-2.5 pr-4">Machine Name &amp; ID</th>
-                <th className="py-2.5 pr-4">Serial Number</th>
-                <th className="py-2.5 pr-4">Location / Branch</th>
-                <th className="py-2.5 pr-4 text-center">Status</th>
-                <th className="py-2.5 pr-4">Last Heartbeat</th>
-                <th className="py-2.5 pr-4 text-right">Type</th>
-                <th className="py-2.5 px-3">Add Notes</th>
-                {canManageDevices && <th className="py-2.5 text-right pl-3">Actions</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] font-mono text-[11px]">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={canManageDevices ? 8 : 7} className="py-10 text-center text-slate-400">
-                    <i className="fa-solid fa-spinner fa-spin mr-2"></i>
-                    Loading registered biometric machines...
-                  </td>
-                </tr>
-              ) : error ? (
-                <tr>
-                  <td colSpan={canManageDevices ? 8 : 7} className="py-8 text-center text-rose-500 font-sans">
-                    <i className="fa-solid fa-circle-exclamation mr-1.5"></i>
-                    {error}
-                  </td>
-                </tr>
-              ) : filteredDevices.length === 0 ? (
-                <tr>
-                  <td colSpan={canManageDevices ? 8 : 7} className="py-10 text-center text-slate-400 font-sans">
-                    No biometric terminals match the specified criteria.
-                  </td>
-                </tr>
-              ) : (
-                filteredDevices.map(d => {
-                  const online = isDeviceOnline(d);
-                  const noteKey = d.deviceId || d.serialNumber;
-                  const savedNote = rowNotes[noteKey] || '';
-                  return (
-                    <tr key={d.deviceId || d.serialNumber} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition">
-                      {/* Name & Device ID */}
-                      <td className="py-3 pr-4">
-                        <div className="font-sans font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                          <i className="fa-solid fa-fingerprint text-cyan-500 text-xs"></i>
-                          <span>{d.deviceName || 'Biometric Terminal'}</span>
-                        </div>
-                        <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                          ID: {d.deviceId}
-                        </div>
+            {/* Devices Table */}
+            <div className="overflow-x-auto custom-scrollbar">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-white/10 text-[10px] font-mono text-slate-400 uppercase">
+                    <th className="py-2.5 pr-4">Machine Name</th>
+                    <th className="py-2.5 pr-4">Serial Number</th>
+                    <th className="py-2.5 pr-4">Location / Branch</th>
+                    <th className="py-2.5 pr-4 text-center">Status</th>
+                    <th className="py-2.5 pr-4">Last Heartbeat</th>
+                    <th className="py-2.5 pr-4 text-right">Type</th>
+                    <th className="py-2.5 px-3">Add Notes</th>
+                    {canManageDevices && <th className="py-2.5 text-right pl-3">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] font-mono text-[11px]">
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan={canManageDevices ? 8 : 7} className="py-10 text-center text-slate-400">
+                        <i className="fa-solid fa-spinner fa-spin mr-2"></i>
+                        Loading registered biometric machines...
                       </td>
-
-                      {/* Serial Number */}
-                      <td className="py-3 pr-4">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 font-mono font-bold text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10">
-                          {d.serialNumber || '—'}
-                        </span>
+                    </tr>
+                  ) : error ? (
+                    <tr>
+                      <td colSpan={canManageDevices ? 8 : 7} className="py-8 text-center text-rose-500 font-sans">
+                        <i className="fa-solid fa-circle-exclamation mr-1.5"></i>
+                        {error}
                       </td>
-
-                      {/* Location / Branch */}
-                      <td className="py-3 pr-4 font-sans">
-                        <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
-                          <i className="fa-solid fa-location-dot text-indigo-500 text-[10px]"></i>
-                          <span>{d.locationName || 'HQ'}</span>
-                        </span>
+                    </tr>
+                  ) : filteredDevices.length === 0 ? (
+                    <tr>
+                      <td colSpan={canManageDevices ? 8 : 7} className="py-10 text-center text-slate-400 font-sans">
+                        No biometric terminals match the specified criteria.
                       </td>
+                    </tr>
+                  ) : (
+                    filteredDevices.map(d => {
+                      const online = isDeviceOnline(d);
+                      const noteKey = d.deviceId || d.serialNumber;
+                      const savedNote = rowNotes[noteKey] || '';
+                      return (
+                        <tr key={d.deviceId || d.serialNumber} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition">
+                          {/* Machine Name */}
+                          <td className="py-3 pr-4">
+                            <div className="font-sans font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                              <i className="fa-solid fa-fingerprint text-red-600 text-xs"></i>
+                              <span>{d.deviceName || 'Biometric Terminal'}</span>
+                            </div>
+                          </td>
 
-                      {/* Working / Offline / Inactive Status */}
-                      <td className="py-3 pr-4 text-center">
-                        {d.status === 'inactive' ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                            <span>INACTIVE</span>
-                          </span>
-                        ) : online ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                            <span>ONLINE</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-400 border border-slate-200 dark:border-white/10">
-                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                            <span>OFFLINE</span>
-                          </span>
-                        )}
-                      </td>
+                          {/* Serial Number */}
+                          <td className="py-3 pr-4">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 font-mono font-bold text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10">
+                              {d.serialNumber || '—'}
+                            </span>
+                          </td>
 
-                      {/* Last Heartbeat */}
-                      <td className="py-3 pr-4 text-slate-500 dark:text-slate-400 font-sans text-xs">
-                        <div className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                          {formatHeartbeat(d.lastHeartbeatAt)}
-                        </div>
-                        {d.ipAddress && (
-                          <div className="text-[10px] font-mono text-slate-400">
-                            IP: {d.ipAddress}
-                          </div>
-                        )}
-                      </td>
+                          {/* Location / Branch */}
+                          <td className="py-3 pr-4 font-sans">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                              <i className="fa-solid fa-location-dot text-red-500 text-[10px]"></i>
+                              <span>{d.locationName || 'HQ'}</span>
+                            </span>
+                          </td>
 
-                      {/* Device Type */}
-                      <td className="py-3 pr-4 text-right">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/40">
-                          {d.deviceType || 'BioMax'}
-                        </span>
-                      </td>
-
-                      {/* Notes Status (Edit & Delete inside Half-Screen Notepad) */}
-                      <td className="py-3 px-3 font-sans min-w-[130px]">
-                        {savedNote ? (
-                          <button
-                            type="button"
-                            onClick={() => handleStartEditNote(d)}
-                            style={{
-                              backgroundColor: '#ECFDF5',
-                              color: '#047857',
-                              border: '1px solid #A7F3D0'
-                            }}
-                            className="px-2.5 py-1 rounded-full text-[10.5px] font-bold transition cursor-pointer inline-flex items-center gap-1.5 hover:opacity-85"
-                            title="Open note in notepad (Edit / Delete)"
-                          >
-                            <i className="fa-solid fa-note-sticky text-[9.5px]"></i>
-                            <span>Has a note</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleStartEditNote(d)}
-                            className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition cursor-pointer inline-flex items-center gap-1.5 hover:bg-red-100"
-                            style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
-                            title="Add Note in Notepad"
-                          >
-                            <i className="fa-solid fa-plus text-[9px]"></i>
-                            <span>Add Note</span>
-                          </button>
-                        )}
-                      </td>
-
-                      {/* Management Actions */}
-                      {canManageDevices && (
-                        <td className="py-3 text-right pl-3">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={d.status !== 'inactive'}
-                              onClick={() => handleToggleStatus(d)}
-                              className="inline-flex items-center gap-1.5 cursor-pointer select-none group"
-                              title={d.status === 'inactive' ? 'Deactivated — Click to Activate' : 'Activated — Click to Deactivate'}
-                              aria-label={d.status === 'inactive' ? 'Activate Biometric Machine' : 'Deactivate Biometric Machine'}
-                            >
-                              <span
-                                className="relative inline-flex items-center w-9 h-5 rounded-full transition-colors duration-200 shadow-2xs"
-                                style={{
-                                  backgroundColor: d.status === 'inactive' ? '#DC2626' : '#16A34A'
-                                }}
-                              >
-                                <span
-                                  className={`inline-block w-4 h-4 rounded-full bg-white shadow-sm transform transition-transform duration-200 ${
-                                    d.status === 'inactive' ? 'translate-x-[2px]' : 'translate-x-[18px]'
-                                  }`}
-                                />
+                          {/* Working / Offline / Inactive Status */}
+                          <td className="py-3 pr-4 text-center">
+                            {d.status === 'inactive' ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                <span>INACTIVE</span>
                               </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEdit(d)}
-                              className="w-7 h-7 rounded-lg transition cursor-pointer inline-flex items-center justify-center hover:opacity-85"
-                              style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
-                              title="Edit Machine Details"
-                              aria-label="Edit Machine Details"
-                            >
-                              <i className="fa-solid fa-pen-to-square text-xs"></i>
-                            </button>
-                            {['owner', 'ceo', 'super_admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
+                            ) : online ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                <span>ONLINE</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-400 border border-slate-200 dark:border-white/10">
+                                <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                                <span>OFFLINE</span>
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Last Heartbeat */}
+                          <td className="py-3 pr-4 text-slate-500 dark:text-slate-400 font-sans text-xs">
+                            <div className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                              {formatHeartbeat(d.lastHeartbeatAt)}
+                            </div>
+                          </td>
+
+                          {/* Device Type */}
+                          <td className="py-3 pr-4 text-right">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200/80 dark:border-red-800/40">
+                              {d.deviceType || 'BioMax'}
+                            </span>
+                          </td>
+
+                          {/* Notes Status (Edit & Delete inside Half-Screen Notepad) */}
+                          <td className="py-3 px-3 font-sans min-w-[130px]">
+                            {savedNote ? (
                               <button
                                 type="button"
-                                onClick={() => handleDeleteDevice(d)}
-                                className="w-7 h-7 rounded-lg transition cursor-pointer inline-flex items-center justify-center hover:opacity-85"
-                                style={{ background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }}
-                                title="Delete Biometric Machine"
-                                aria-label="Delete Biometric Machine"
+                                onClick={() => handleStartEditNote(d)}
+                                style={{
+                                  backgroundColor: '#ECFDF5',
+                                  color: '#047857',
+                                  border: '1px solid #A7F3D0'
+                                }}
+                                className="px-2.5 py-1 rounded-full text-[10.5px] font-bold transition cursor-pointer inline-flex items-center gap-1.5 hover:opacity-85"
+                                title="Open note in notepad (Edit / Delete)"
                               >
-                                <i className="fa-solid fa-trash-can text-xs"></i>
+                                <i className="fa-solid fa-note-sticky text-[9.5px]"></i>
+                                <span>Has a note</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditNote(d)}
+                                className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition cursor-pointer inline-flex items-center gap-1.5 hover:bg-red-100"
+                                style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                                title="Add Note in Notepad"
+                              >
+                                <i className="fa-solid fa-plus text-[9px]"></i>
+                                <span>Add Note</span>
                               </button>
                             )}
-                          </div>
-                        </td>
+                          </td>
+
+                          {/* Management Actions */}
+                          {canManageDevices && (
+                            <td className="py-3 text-right pl-3">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  role="switch"
+                                  aria-checked={d.status !== 'inactive'}
+                                  onClick={() => handleToggleStatus(d)}
+                                  className="inline-flex items-center gap-1.5 cursor-pointer select-none group"
+                                  title={d.status === 'inactive' ? 'Deactivated — Click to Activate' : 'Activated — Click to Deactivate'}
+                                  aria-label={d.status === 'inactive' ? 'Activate Biometric Machine' : 'Deactivate Biometric Machine'}
+                                >
+                                  <span
+                                    className="relative inline-flex items-center w-9 h-5 rounded-full shadow-2xs"
+                                    style={{
+                                      backgroundColor: d.status === 'inactive' ? '#DC2626' : '#16A34A',
+                                      transition: 'background-color 200ms ease'
+                                    }}
+                                  >
+                                    <span
+                                      className="inline-block w-4 h-4 rounded-full bg-white shadow-sm"
+                                      style={{
+                                        transform: d.status === 'inactive' ? 'translateX(2px)' : 'translateX(18px)',
+                                        transition: 'transform 200ms ease'
+                                      }}
+                                    />
+                                  </span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEdit(d)}
+                                  className="w-7 h-7 rounded-lg transition cursor-pointer inline-flex items-center justify-center hover:opacity-85"
+                                  style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                                  title="Edit Machine Details"
+                                  aria-label="Edit Machine Details"
+                                >
+                                  <i className="fa-solid fa-pen-to-square text-xs"></i>
+                                </button>
+                                {['owner', 'ceo', 'super_admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteDevice(d)}
+                                    className="w-7 h-7 rounded-lg transition cursor-pointer inline-flex items-center justify-center hover:opacity-85"
+                                    style={{ background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }}
+                                    title="Delete Biometric Machine"
+                                    aria-label="Delete Biometric Machine"
+                                  >
+                                    <i className="fa-solid fa-trash-can text-xs"></i>
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* ADD MACHINE MODAL */}
+          {isAddModalOpen && (
+            <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
+              <div className="bg-white dark:bg-[#151D2A] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all animate-scale-up">
+                <div className="px-6 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-white/[0.02]">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-cyan-500/10 text-cyan-600 flex items-center justify-center font-bold">
+                      <i className="fa-solid fa-server text-sm"></i>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">Register Biometric Machine</h3>
+                      <p className="text-[11px] text-slate-400">Add physical terminal to organizational registry</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsAddModalOpen(false)}
+                    className="w-7 h-7 rounded-lg flex items-center justify-center transition cursor-pointer"
+                    style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
+                  >
+                    <i className="fa-solid fa-xmark text-xs"></i>
+                  </button>
+                </div>
+
+                <form onSubmit={handleAddSubmit} className="p-6 space-y-4">
+                  {formError && (
+                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2">
+                      <i className="fa-solid fa-circle-exclamation mt-0.5 text-xs shrink-0"></i>
+                      <span>{formError}</span>
+                    </div>
+                  )}
+
+                  {/* Machine Name */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Machine Name <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.deviceName}
+                      onChange={(e) => setForm({ ...form, deviceName: e.target.value })}
+                      placeholder="e.g. Hadapsar Showroom Entrance BioMax"
+                      className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                    />
+                  </div>
+
+                  {/* Serial Number */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Hardware Serial Number <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.serialNumber}
+                      onChange={(e) => setForm({ ...form, serialNumber: e.target.value })}
+                      placeholder="e.g. BM60W-YASH-002"
+                      className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                    />
+                    <span className="text-[10px] text-slate-400 block">Must be unique per terminal.</span>
+                  </div>
+
+                  {/* Location / Branch */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Location / Branch
+                    </label>
+                    <select
+                      value={form.locationName}
+                      onChange={(e) => setForm({ ...form, locationName: e.target.value })}
+                      className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40 cursor-pointer"
+                    >
+                      {(orgBranches && orgBranches.length > 0
+                        ? orgBranches
+                        : ['Bigwing', 'Phursungi', 'Redwing', 'Wadki', 'Saswad', 'Urlikanchan', 'BT Gowde', 'Sasangenagar', 'Hairport']
+                      ).map(branch => (
+                        <option key={branch} value={branch}>{branch}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Device Type */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Terminal Protocol
+                    </label>
+                    <select
+                      value={form.deviceType}
+                      onChange={(e) => setForm({ ...form, deviceType: e.target.value })}
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40 cursor-pointer"
+                    >
+                      <option value="biomax">BioMax (ADMS Push)</option>
+                      <option value="essl">eSSL (SilkBio / eTimeTrack)</option>
+                      <option value="generic_adms">Generic ADMS Terminal</option>
+                      <option value="simulator">Software Simulator</option>
+                    </select>
+                  </div>
+
+                  {/* IP Address (Optional) */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Static IP Address <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={form.ipAddress}
+                      onChange={(e) => setForm({ ...form, ipAddress: e.target.value })}
+                      placeholder="e.g. 192.168.1.201"
+                      className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
+                    />
+                  </div>
+
+                  <div className="pt-2 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsAddModalOpen(false)}
+                      className="px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
+                      style={{ background: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="px-4 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C' }}
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                          <span>Registering...</span>
+                        </>
+                      ) : (
+                        <>
+                          <i className="fa-solid fa-check text-xs"></i>
+                          <span>Save Machine</span>
+                        </>
                       )}
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* ADD MACHINE MODAL */}
-      {isAddModalOpen && (
-        <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
-          <div className="bg-white dark:bg-[#151D2A] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all animate-scale-up">
-            <div className="px-6 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-white/[0.02]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-cyan-500/10 text-cyan-600 flex items-center justify-center font-bold">
-                  <i className="fa-solid fa-server text-sm"></i>
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Register Biometric Machine</h3>
-                  <p className="text-[11px] text-slate-400">Add physical terminal to organizational registry</p>
-                </div>
+                    </button>
+                  </div>
+                </form>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsAddModalOpen(false)}
-                className="w-7 h-7 rounded-lg flex items-center justify-center transition cursor-pointer"
-                style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
-              >
-                <i className="fa-solid fa-xmark text-xs"></i>
-              </button>
             </div>
+          )}
 
-            <form onSubmit={handleAddSubmit} className="p-6 space-y-4">
-              {formError && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2">
-                  <i className="fa-solid fa-circle-exclamation mt-0.5 text-xs shrink-0"></i>
-                  <span>{formError}</span>
+          {/* EDIT MACHINE MODAL */}
+          {isEditModalOpen && editingDevice && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
+              <div className="bg-white dark:bg-[#151D2A] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all animate-scale-up">
+                <div className="px-6 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-white/[0.02]">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center font-bold">
+                      <i className="fa-solid fa-pen-to-square text-sm"></i>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">Edit Biometric Machine</h3>
+                      <p className="text-[11px] text-slate-400 font-mono">SN: {editingDevice.serialNumber || editingDevice.deviceId}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { setIsEditModalOpen(false); setEditingDevice(null); }}
+                    className="w-8 h-8 rounded-xl flex items-center justify-center transition cursor-pointer"
+                    style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
+                  >
+                    <i className="fa-solid fa-xmark text-sm"></i>
+                  </button>
                 </div>
-              )}
 
-              {/* Machine Name */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Machine Name <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.deviceName}
-                  onChange={(e) => setForm({ ...form, deviceName: e.target.value })}
-                  placeholder="e.g. Hadapsar Showroom Entrance BioMax"
-                  className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
-                />
-              </div>
-
-              {/* Serial Number */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Hardware Serial Number <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.serialNumber}
-                  onChange={(e) => setForm({ ...form, serialNumber: e.target.value })}
-                  placeholder="e.g. BM60W-YASH-002"
-                  className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
-                />
-                <span className="text-[10px] text-slate-400 block">Must be unique per terminal.</span>
-              </div>
-
-              {/* Location / Branch */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Location / Branch
-                </label>
-                <select
-                  value={form.locationName}
-                  onChange={(e) => setForm({ ...form, locationName: e.target.value })}
-                  className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40 cursor-pointer"
-                >
-                  {(orgBranches && orgBranches.length > 0
-                    ? orgBranches
-                    : ['Bigwing', 'Phursungi', 'Redwing', 'Wadki', 'Saswad', 'Urlikanchan', 'BT Gowde', 'Sasangenagar', 'Hairport']
-                  ).map(branch => (
-                    <option key={branch} value={branch}>{branch}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Device Type */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Terminal Protocol
-                </label>
-                <select
-                  value={form.deviceType}
-                  onChange={(e) => setForm({ ...form, deviceType: e.target.value })}
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40 cursor-pointer"
-                >
-                  <option value="biomax">BioMax (ADMS Push)</option>
-                  <option value="essl">eSSL (SilkBio / eTimeTrack)</option>
-                  <option value="generic_adms">Generic ADMS Terminal</option>
-                  <option value="simulator">Software Simulator</option>
-                </select>
-              </div>
-
-              {/* IP Address (Optional) */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Static IP Address <span className="text-slate-400 font-normal">(Optional)</span>
-                </label>
-                <input
-                  type="text"
-                  value={form.ipAddress}
-                  onChange={(e) => setForm({ ...form, ipAddress: e.target.value })}
-                  placeholder="e.g. 192.168.1.201"
-                  className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
-                />
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
-                  style={{ background: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C' }}
-                >
-                  {isSubmitting ? (
-                    <>
-                      <i className="fa-solid fa-spinner fa-spin text-xs"></i>
-                      <span>Registering...</span>
-                    </>
-                  ) : (
-                    <>
-                      <i className="fa-solid fa-check text-xs"></i>
-                      <span>Save Machine</span>
-                    </>
+                <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
+                  {editError && (
+                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+                      <i className="fa-solid fa-circle-exclamation shrink-0"></i>
+                      <span>{editError}</span>
+                    </div>
                   )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
-      {/* EDIT MACHINE MODAL */}
-      {isEditModalOpen && editingDevice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
-          <div className="bg-white dark:bg-[#151D2A] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all animate-scale-up">
-            <div className="px-6 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-white/[0.02]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center font-bold">
-                  <i className="fa-solid fa-pen-to-square text-sm"></i>
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Edit Biometric Machine</h3>
-                  <p className="text-[11px] text-slate-400 font-mono">SN: {editingDevice.serialNumber || editingDevice.deviceId}</p>
-                </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                      Machine / Terminal Name <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editForm.deviceName}
+                      onChange={(e) => setEditForm({ ...editForm, deviceName: e.target.value })}
+                      placeholder="e.g. Workshop Gate A Terminal"
+                      className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                        Location / Branch
+                      </label>
+                      <select
+                        value={editForm.locationName}
+                        onChange={(e) => setEditForm({ ...editForm, locationName: e.target.value })}
+                        className="w-full bg-slate-50 dark:bg-[#1A2333] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      >
+                        <option value="Bigwing">Bigwing</option>
+                        <option value="Phursungi">Phursungi</option>
+                        <option value="Redwing">Redwing</option>
+                        <option value="Wadki">Wadki</option>
+                        <option value="Saswad">Saswad</option>
+                        <option value="Urlikanchan">Urlikanchan</option>
+                        <option value="BT Gowde">BT Gowde</option>
+                        <option value="Sasangenagar">Sasangenagar</option>
+                        <option value="Hairport">Hairport</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                        Operational Status
+                      </label>
+                      <select
+                        value={editForm.status}
+                        onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                        className="w-full bg-slate-50 dark:bg-[#1A2333] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      >
+                        <option value="active">Active (Operational)</option>
+                        <option value="inactive">Inactive (Deactivated)</option>
+                        <option value="maintenance">Maintenance</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                        Hardware Type
+                      </label>
+                      <select
+                        value={editForm.deviceType}
+                        onChange={(e) => setEditForm({ ...editForm, deviceType: e.target.value })}
+                        className="w-full bg-slate-50 dark:bg-[#1A2333] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      >
+                        <option value="biomax">BioMax Terminal</option>
+                        <option value="essl">eSSL SilkBio</option>
+                        <option value="generic_adms">Generic ADMS</option>
+                        <option value="simulator">Virtual Simulator</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                        Static IP Address
+                      </label>
+                      <input
+                        type="text"
+                        value={editForm.ipAddress}
+                        onChange={(e) => setEditForm({ ...editForm, ipAddress: e.target.value })}
+                        placeholder="e.g. 192.168.1.201"
+                        className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-2 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { setIsEditModalOpen(false); setEditingDevice(null); }}
+                      className="px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
+                      style={{ background: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isEditSubmitting}
+                      className="px-4 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C' }}
+                    >
+                      {isEditSubmitting ? (
+                        <>
+                          <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                          <span>Saving Changes...</span>
+                        </>
+                      ) : (
+                        <>
+                          <i className="fa-solid fa-check text-xs"></i>
+                          <span>Save Changes</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
               </div>
-              <button
-                type="button"
-                onClick={() => { setIsEditModalOpen(false); setEditingDevice(null); }}
-                className="w-8 h-8 rounded-xl flex items-center justify-center transition cursor-pointer"
-                style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
-              >
-                <i className="fa-solid fa-xmark text-sm"></i>
-              </button>
             </div>
+          )}
+          <DeviceNotesSection isAddOpen={isAddNoteOpen} onCloseAdd={() => setIsAddNoteOpen(false)} />
 
-            <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
-              {editError && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
-                  <i className="fa-solid fa-circle-exclamation shrink-0"></i>
-                  <span>{editError}</span>
-                </div>
-              )}
-
-              <div>
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
-                  Machine / Terminal Name <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editForm.deviceName}
-                  onChange={(e) => setEditForm({ ...editForm, deviceName: e.target.value })}
-                  placeholder="e.g. Workshop Gate A Terminal"
-                  className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
-                    Location / Branch
-                  </label>
-                  <select
-                    value={editForm.locationName}
-                    onChange={(e) => setEditForm({ ...editForm, locationName: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-[#1A2333] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-                  >
-                    <option value="Bigwing">Bigwing</option>
-                    <option value="Phursungi">Phursungi</option>
-                    <option value="Redwing">Redwing</option>
-                    <option value="Wadki">Wadki</option>
-                    <option value="Saswad">Saswad</option>
-                    <option value="Urlikanchan">Urlikanchan</option>
-                    <option value="BT Gowde">BT Gowde</option>
-                    <option value="Sasangenagar">Sasangenagar</option>
-                    <option value="Hairport">Hairport</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
-                    Operational Status
-                  </label>
-                  <select
-                    value={editForm.status}
-                    onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-[#1A2333] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-                  >
-                    <option value="active">Active (Operational)</option>
-                    <option value="inactive">Inactive (Deactivated)</option>
-                    <option value="maintenance">Maintenance</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
-                    Hardware Type
-                  </label>
-                  <select
-                    value={editForm.deviceType}
-                    onChange={(e) => setEditForm({ ...editForm, deviceType: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-[#1A2333] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-                  >
-                    <option value="biomax">BioMax Terminal</option>
-                    <option value="essl">eSSL SilkBio</option>
-                    <option value="generic_adms">Generic ADMS</option>
-                    <option value="simulator">Virtual Simulator</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
-                    Static IP Address
-                  </label>
-                  <input
-                    type="text"
-                    value={editForm.ipAddress}
-                    onChange={(e) => setEditForm({ ...editForm, ipAddress: e.target.value })}
-                    placeholder="e.g. 192.168.1.201"
-                    className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => { setIsEditModalOpen(false); setEditingDevice(null); }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
-                  style={{ background: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isEditSubmitting}
-                  className="px-4 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C' }}
-                >
-                  {isEditSubmitting ? (
-                    <>
-                      <i className="fa-solid fa-spinner fa-spin text-xs"></i>
-                      <span>Saving Changes...</span>
-                    </>
-                  ) : (
-                    <>
-                      <i className="fa-solid fa-check text-xs"></i>
-                      <span>Save Changes</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-        <DeviceNotesSection isAddOpen={isAddNoteOpen} onCloseAdd={() => setIsAddNoteOpen(false)} />
-
-        {/* Half-Screen Device Notepad Drawer */}
-        <HalfScreenNotepadDrawer
-          isOpen={Boolean(activeNoteDevice)}
-          title={activeNoteDevice ? `Device Notepad — ${activeNoteDevice.name}` : 'Device Notepad'}
-          subtitle={
-            activeNoteDevice
-              ? `${activeNoteDevice.locationName || 'Branch'} • SN: ${activeNoteDevice.serialNumber || activeNoteDevice.key}`
-              : ''
-          }
-          content={noteDraft}
-          onChangeContent={setNoteDraft}
-          hasExistingNote={Boolean(activeNoteDevice && rowNotes[activeNoteDevice.key])}
-          onSave={() => activeNoteDevice && handleSaveRowNote(activeNoteDevice.key)}
-          onDelete={() => activeNoteDevice && handleDeleteRowNote(activeNoteDevice.key)}
-          onClose={() => {
-            setActiveNoteDevice(null);
-            setNoteDraft('');
-          }}
-        />
+          {/* Half-Screen Device Notepad Drawer */}
+          <HalfScreenNotepadDrawer
+            isOpen={Boolean(activeNoteDevice)}
+            title={activeNoteDevice ? `Device Notepad — ${activeNoteDevice.name}` : 'Device Notepad'}
+            subtitle={
+              activeNoteDevice
+                ? `${activeNoteDevice.locationName || 'Branch'} • SN: ${activeNoteDevice.serialNumber || activeNoteDevice.key}`
+                : ''
+            }
+            content={noteDraft}
+            onChangeContent={setNoteDraft}
+            hasExistingNote={Boolean(activeNoteDevice && rowNotes[activeNoteDevice.key])}
+            onSave={() => activeNoteDevice && handleSaveRowNote(activeNoteDevice.key)}
+            onDelete={() => activeNoteDevice && handleDeleteRowNote(activeNoteDevice.key)}
+            onClose={() => {
+              setActiveNoteDevice(null);
+              setNoteDraft('');
+            }}
+          />
         </>
       )}
     </div>

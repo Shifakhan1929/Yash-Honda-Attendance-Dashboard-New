@@ -313,6 +313,42 @@ export async function resetUserPassword(payload) {
   });
 }
 
+export async function fetchProvisionedUsersList(orgKey = 'yashhonda') {
+  return await apiFetch(`/api/employees?orgKey=${encodeURIComponent(orgKey)}`);
+}
+
+export async function fetchDefinedDeptsAndDesigs(orgKey = 'yashhonda') {
+  return await apiFetch(`/api/departments?orgKey=${encodeURIComponent(orgKey)}`);
+}
+
+export async function createDefinedDeptOrDesig(payload) {
+  return await apiFetch('/api/departments', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function renameDefinedDeptOrDesig(payload) {
+  return await apiFetch('/api/departments', {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function deleteDefinedDeptOrDesig({ orgKey = 'yashhonda', type, name }) {
+  return await apiFetch(
+    `/api/departments?orgKey=${encodeURIComponent(orgKey)}&type=${encodeURIComponent(type)}&name=${encodeURIComponent(name)}`,
+    { method: 'DELETE' }
+  );
+}
+
+export async function factoryResetAllData(confirmText) {
+  return await apiFetch('/api/super-admin', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'factory_reset', confirmText })
+  });
+}
+
 /**
  * Reconcile pending biometric punches into attendance_monthly (Step 5.3).
  * POST /api/biometrics/reconcile

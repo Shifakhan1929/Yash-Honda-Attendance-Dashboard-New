@@ -382,16 +382,15 @@ export default function HolidayManagementTab() {
                   <th className="py-3 px-4">Holiday Name</th>
                   <th className="py-3 px-4">Date</th>
                   <th className="py-3 px-4">Applicable Branch</th>
-                  <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-red-100/70 dark:divide-white/5">
                 {loading ? (
-                  <tr><td colSpan={5} className="py-10 text-center text-slate-400"><i className="fa-solid fa-spinner fa-spin mr-2 text-red-600"></i>Loading holidays...</td></tr>
+                  <tr><td colSpan={4} className="py-10 text-center text-slate-400"><i className="fa-solid fa-spinner fa-spin mr-2 text-red-600"></i>Loading holidays...</td></tr>
                 ) : filteredHolidays.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-10 text-center text-slate-400">
+                    <td colSpan={4} className="py-10 text-center text-slate-400">
                       <div>No public holidays configured.</div>
                       {canManage && (
                         <button
@@ -409,22 +408,16 @@ export default function HolidayManagementTab() {
                 ) : (
                   filteredHolidays.map(h => (
                     <tr key={h.id} className="hover:bg-red-50/35 dark:hover:bg-white/[0.02] transition">
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-4">
                         <div className="font-bold text-slate-900 dark:text-white">{h.name}</div>
-                        {h.description && <div className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5">{h.description}</div>}
                       </td>
-                      <td className="py-3 px-4 font-mono font-bold text-slate-800 dark:text-slate-200">{h.holiday_date}</td>
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-4 font-mono font-bold text-slate-800 dark:text-slate-200">{h.holiday_date}</td>
+                      <td className="py-2.5 px-4">
                         <span className="px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200/80 dark:border-red-800/40 text-[10.5px] font-bold text-red-800 dark:text-red-300">
                           {h.branch === 'ALL' ? 'All Branches' : h.branch}
                         </span>
                       </td>
-                      <td className="py-3 px-4">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${h.is_active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'}`}>
-                          {h.is_active ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-2.5 px-4 text-right">
                         {canManage && (
                           <div className="inline-flex items-center gap-1.5">
                             <button type="button" onClick={() => openEditModal('holiday', h)} className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer" title="Edit Holiday">
@@ -451,24 +444,22 @@ export default function HolidayManagementTab() {
                   <th className="py-3 px-4">Date</th>
                   <th className="py-3 px-4">Type &amp; Hours</th>
                   <th className="py-3 px-4">Branch</th>
-                  <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-red-100/70 dark:divide-white/5">
                 {loading ? (
-                  <tr><td colSpan={6} className="py-10 text-center text-slate-400"><i className="fa-solid fa-spinner fa-spin mr-2 text-red-600"></i>Loading exception days...</td></tr>
+                  <tr><td colSpan={5} className="py-10 text-center text-slate-400"><i className="fa-solid fa-spinner fa-spin mr-2 text-red-600"></i>Loading exception days...</td></tr>
                 ) : filteredExceptions.length === 0 ? (
-                  <tr><td colSpan={6} className="py-10 text-center text-slate-400">No exception days configured.</td></tr>
+                  <tr><td colSpan={5} className="py-10 text-center text-slate-400">No exception days configured.</td></tr>
                 ) : (
                   filteredExceptions.map(ex => (
                     <tr key={ex.id} className="hover:bg-red-50/35 dark:hover:bg-white/[0.02] transition">
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-4">
                         <div className="font-bold text-slate-900 dark:text-white">{ex.name}</div>
-                        {ex.description && <div className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5">{ex.description}</div>}
                       </td>
-                      <td className="py-3 px-4 font-mono font-bold text-slate-800 dark:text-slate-200">{ex.exception_date}</td>
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-4 font-mono font-bold text-slate-800 dark:text-slate-200">{ex.exception_date}</td>
+                      <td className="py-2.5 px-4">
                         <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 text-amber-800 dark:text-amber-300 text-[10.5px] font-bold">
                           {EXCEPTION_TYPE_LABELS[ex.exception_type] || ex.exception_type}
                         </span>
@@ -478,17 +469,12 @@ export default function HolidayManagementTab() {
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-4">
                         <span className="px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200/80 text-[10.5px] font-bold text-red-800 dark:text-red-300">
                           {ex.branch === 'ALL' ? 'All Branches' : ex.branch}
                         </span>
                       </td>
-                      <td className="py-3 px-4">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${ex.is_active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'}`}>
-                          {ex.is_active ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-2.5 px-4 text-right">
                         {canManage && (
                           <div className="inline-flex items-center gap-1.5">
                             <button type="button" onClick={() => openEditModal('exception', ex)} className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer" title="Edit Exception Day">

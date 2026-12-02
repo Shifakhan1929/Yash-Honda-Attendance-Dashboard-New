@@ -10,7 +10,7 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
-import { resetUserPassword } from '../../api/apiClient';
+import { resetUserPassword, fetchProvisionedUsersList } from '../../api/apiClient';
 
 const MANAGER_SCOPES_KEY = 'yashAttSuite.managerScopes';
 const RBAC_CONFIG_KEY = 'yashAttSuite.rbacConfig';
@@ -374,11 +374,7 @@ export default function AccessTab() {
     } catch (e) {
       console.warn('Failed to parse manager scopes from localStorage', e);
     }
-    return {
-      'EMP-003': 'Workshop',
-      'mgr-sanjay-shinde': 'Workshop',
-      '9822000003': 'Workshop'
-    };
+    return {};
   });
 
   useEffect(() => {
@@ -387,28 +383,44 @@ export default function AccessTab() {
     }
   }, [cloudManagerScopes]);
 
-  const handleSetManagerScope = async (mgrId, locKey) => {
-    const updated = { ...managerScopes, [mgrId]: locKey };
-    setManagerScopes(updated);
-    try {
-      localStorage.setItem(MANAGER_SCOPES_KEY, JSON.stringify(updated));
-      if (saveRbacConfig) {
-        await saveRbacConfig(localMatrix, updated);
-      }
-      toast(`Manager facility scope updated to: ${locKey}`, 'success');
-    } catch (e) {
-      console.error('Failed to save manager scope', e);
-      toast('Failed to sync manager scope to server.', 'error');
-    }
-  };
-
-  const locationOptions = ['Bigwing', 'Phursungi', 'Redwing', 'Wadki', 'Saswad', 'Urlikanchan', 'BT Gowde', 'Sasangenagar', 'Hairport', 'All Locations'];
-
   // -------------------------------------------------------------
   // PROVISIONED USERS & ROSTER DIRECTORY STATE
   // -------------------------------------------------------------
   const [searchQuery, setSearchQuery] = useState('');
   const [resettingUserPhone, setResettingUserPhone] = useState(null);
+  const [revealedPasswordKeys, setRevealedPasswordKeys] = useState({});
+  const [passwordModalUser, setPasswordModalUser] = useState(null);
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [passwordModalError, setPasswordModalError] = useState('');
+
+  useEffect(() => {
+    if (!canEditRbac) return;
+    let cancelled = false;
+    fetchProvisionedUsersList(currentOrgKey || 'yashhonda')
+      .then((res) => {
+        if (cancelled || !res || !res.ok || !Array.isArray(res.users) || !setProvisionedUsers) return;
+        const normalized = res.users.map(u => ({
+          id: u.user_key || u.emp_key || u.phone,
+          userKey: u.user_key,
+          empKey: u.emp_key,
+          orgKey: u.org_key,
+          name: u.name,
+          phone: u.phone,
+          punch: u.punch,
+          role: u.role,
+          location: u.location,
+          dept: u.dept,
+          desig: u.desig,
+          mustChangePassword: Boolean(u.must_change_password),
+          adminVisiblePassword: u.adminVisiblePassword ?? null
+        }));
+        setProvisionedUsers(normalized);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [canEditRbac, currentOrgKey, setProvisionedUsers]);
 
   // Synchronize provisioned users with allRosterEmployees
   const mergedUsers = useMemo(() => {
@@ -483,45 +495,26 @@ export default function AccessTab() {
     });
   }, [mergedUsers, searchQuery]);
 
-  // Extract manager users for Card 2 (Manager Location Scoping)
-  const managerUsers = useMemo(() => {
-    const list = mergedUsers.filter(u => String(u.role).toLowerCase() === 'manager');
-    const hasSanjay = list.some(u => (u.phone === '9822000003' || u.name?.toLowerCase().includes('sanjay')));
-    if (!hasSanjay) {
-      return [
-        {
-          id: 'mgr-sanjay-shinde',
-          empKey: 'SYS-MGR-003',
-          name: 'Sanjay Shinde',
-          phone: '9822000003',
-          punch: '003',
-          role: 'Manager',
-          location: 'Workshop',
-          dept: 'Service Workshop'
-        },
-        ...list
-      ];
-    }
-    return list;
-  }, [mergedUsers]);
-
-  // Admin Reset User Password
-  const handleAdminResetPassword = async (user) => {
+  // Admin Change or Reset User Password
+  const handleAdminUpdatePassword = async (user, customPassword = '') => {
     if (!canEditRbac) {
-      toast('Only Owner or Admin can reset user passwords.', 'error');
+      toast('Only Owner or Admin can change user passwords.', 'error');
       return;
     }
 
     if (!user.phone) {
-      toast('Please assign a mobile number before resetting password.', 'error');
+      toast('Please assign a mobile number before managing password.', 'error');
       return;
     }
 
-    if (!window.confirm(`Reset password for ${user.name} back to mobile number (${user.phone})?`)) {
+    const cleanCustom = String(customPassword || '').trim();
+    if (cleanCustom && cleanCustom.length < 4) {
+      setPasswordModalError('Custom password must be at least 4 characters.');
       return;
     }
 
     setResettingUserPhone(user.phone);
+    setPasswordModalError('');
     try {
       const payload = {
         targetPhone: user.phone,
@@ -532,6 +525,7 @@ export default function AccessTab() {
         targetLocation: user.location,
         targetDept: user.dept,
         targetDesig: user.desig,
+        newPassword: cleanCustom || undefined,
         orgKey: currentOrgKey || 'yashhonda',
         actor: currentUser?.name || 'Administrator'
       };
@@ -539,24 +533,43 @@ export default function AccessTab() {
       const res = await resetUserPassword(payload);
 
       if (res && res.ok) {
-        // Update local state
+        const nextMustChange = Boolean(res.mustChangePassword);
+        const nextVisible = res.adminVisiblePassword ?? (cleanCustom || user.phone);
         if (setProvisionedUsers) {
           setProvisionedUsers(prev => {
-            return (prev || []).map(u => {
-              if (u.phone === user.phone || u.id === user.id) {
-                return { ...u, mustChangePassword: true };
-              }
-              return u;
-            });
+            const list = Array.isArray(prev) ? prev : [];
+            const idx = list.findIndex(u => u.phone === user.phone || u.id === user.id || u.empKey === user.empKey);
+            if (idx >= 0) {
+              return list.map((u, i) =>
+                i === idx
+                  ? { ...u, mustChangePassword: nextMustChange, adminVisiblePassword: nextVisible }
+                  : u
+              );
+            }
+            return [
+              ...list,
+              { ...user, mustChangePassword: nextMustChange, adminVisiblePassword: nextVisible }
+            ];
           });
         }
-        toast(`Password for ${user.name} reset to mobile number (${user.phone})! User must change password upon login.`, 'success');
+        toast(
+          cleanCustom
+            ? `Custom password updated for ${user.name}.`
+            : `Password for ${user.name} reset to Default (${user.phone}).`,
+          'success'
+        );
+        setPasswordModalUser(null);
+        setNewPasswordInput('');
       } else {
-        toast(res.error || 'Failed to reset password on server.', 'error');
+        const errText = res?.error || 'Failed to update password on server.';
+        setPasswordModalError(errText);
+        toast(errText, 'error');
       }
     } catch (err) {
-      console.error('Password reset error:', err);
-      toast('Failed to reset user password.', 'error');
+      console.error('Password update error:', err);
+      const errText = err?.message || 'Failed to update user password.';
+      setPasswordModalError(errText);
+      toast(errText, 'error');
     } finally {
       setResettingUserPhone(null);
     }
@@ -892,88 +905,6 @@ export default function AccessTab() {
             </div>
           </div>
 
-          {/* MANAGER LOCATION SCOPE ASSIGNMENT */}
-          <div
-            className="rounded-3xl p-4 sm:p-5 space-y-4"
-            style={{
-              background: '#FFFFFF',
-              border: '1.5px solid #FECACA',
-              borderTop: '4px solid #DC2626',
-              boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
-            }}
-          >
-            <div className="flex items-center justify-between pb-3" style={{ borderBottom: '1px solid #FEE2E2' }}>
-              <div className="flex items-center gap-2.5">
-                <span
-                  className="w-8 h-8 rounded-xl flex items-center justify-center text-sm shrink-0"
-                  style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
-                >
-                  <i className="fa-solid fa-location-crosshairs"></i>
-                </span>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 leading-tight">
-                    Manager Location Scoping
-                  </h3>
-                  <p className="text-[11px] sm:text-xs text-slate-500 font-normal mt-0.5">
-                    Restrict branch managers to view and manage only their assigned facility's staff
-                  </p>
-                </div>
-              </div>
-              <span
-                className="px-3 py-1 rounded-full text-xs font-semibold font-mono"
-                style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
-              >
-                Location RBAC
-              </span>
-            </div>
-
-            <div className="space-y-3" id="manager-scope-cards">
-              {managerUsers.length === 0 ? (
-                <div className="text-xs text-slate-400 py-3 italic">
-                  No branch managers provisioned. You can assign the Manager role in Employee Master or Add &amp; Provision Employee.
-                </div>
-              ) : (
-                managerUsers.map(mgr => {
-                  const mgrId = mgr.id || mgr.empKey || mgr.phone;
-                  const curLoc = managerScopes[mgrId] || mgr.location || 'Workshop';
-
-                  return (
-                    <div
-                      key={mgrId}
-                      className="p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                      style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA' }}
-                    >
-                      <div className="space-y-0.5">
-                        <div className="font-bold text-xs sm:text-sm text-slate-900 flex items-center gap-2">
-                          <i className="fa-solid fa-user-tie text-xs" style={{ color: '#DC2626' }}></i>
-                          <span>{mgr.name}</span>
-                        </div>
-                        <div className="text-xs text-slate-500 font-mono">
-                          Mobile: {mgr.phone || '—'} • Punch #{mgr.punch || '—'}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2.5">
-                        <label className="text-xs font-bold text-slate-700 whitespace-nowrap">
-                          Allowed Facility:
-                        </label>
-                        <select
-                          value={curLoc}
-                          onChange={(e) => handleSetManagerScope(mgrId, e.target.value)}
-                          className="rounded-xl px-3.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none transition cursor-pointer min-w-[140px]"
-                          style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }}
-                        >
-                          {locationOptions.map(l => (
-                            <option key={l} value={l}>{l}</option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
           {/* PROVISIONED USERS & PASSWORD RESET DIRECTORY */}
           <div
             className="rounded-3xl p-4 sm:p-5 space-y-4"
@@ -1090,15 +1021,15 @@ export default function AccessTab() {
                             <td className="py-2.5 px-3 font-sans">
                               {!hasPhone ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10">
-                                  <i className="fa-solid fa-phone-slash text-[9px]"></i> No Mobile Saved
+                                  <i className="fa-solid fa-phone-slash text-[9px]"></i> No Mobile
                                 </span>
                               ) : isDefault ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200">
-                                  <i className="fa-solid fa-triangle-exclamation text-[9px]"></i> Default (Must Change)
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200">
+                                  <i className="fa-solid fa-mobile-screen text-[9px]"></i> Default
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200">
-                                  <i className="fa-solid fa-check text-[9px]"></i> Custom Password
+                                  <i className="fa-solid fa-check text-[9px]"></i> Custom
                                 </span>
                               )}
                             </td>
@@ -1107,21 +1038,54 @@ export default function AccessTab() {
                               {!canEditRbac ? (
                                 <span className="text-[10px] text-slate-400 font-medium">View Only</span>
                               ) : hasPhone ? (
-                                <button
-                                  type="button"
-                                  disabled={resettingUserPhone === u.phone}
-                                  onClick={() => handleAdminResetPassword(u)}
-                                  style={{
-                                    backgroundColor: '#FEF2F2',
-                                    color: '#B91C1C',
-                                    border: '1px solid #FECACA'
-                                  }}
-                                  className="px-2.5 py-1 rounded-lg hover:opacity-90 text-[10.5px] font-bold transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50"
-                                  title="Reset password back to mobile number"
-                                >
-                                  <i className="fa-solid fa-arrow-rotate-left text-[9px]"></i>
-                                  <span>{resettingUserPhone === u.phone ? 'Resetting...' : 'Reset Password'}</span>
-                                </button>
+                                <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                                  {Boolean(revealedPasswordKeys[u.phone || u.id]) && (
+                                    <span
+                                      className="px-2 py-0.5 rounded-md font-mono text-[10.5px] font-bold"
+                                      style={{ backgroundColor: '#FFFBEB', color: '#92400E', border: '1px solid #FCD34D' }}
+                                    >
+                                      {isDefault
+                                        ? u.phone
+                                        : (u.adminVisiblePassword || 'Custom (Encrypted)')}
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const k = u.phone || u.id;
+                                      setRevealedPasswordKeys(prev => ({ ...prev, [k]: !prev[k] }));
+                                    }}
+                                    style={{
+                                      backgroundColor: '#FFFFFF',
+                                      color: '#334155',
+                                      border: '1px solid #CBD5E1'
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg hover:bg-slate-50 text-[10.5px] font-bold transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                                    title="Show or hide current password"
+                                  >
+                                    <i className={`fa-solid ${revealedPasswordKeys[u.phone || u.id] ? 'fa-eye-slash' : 'fa-eye'} text-[9.5px]`}></i>
+                                    <span>{revealedPasswordKeys[u.phone || u.id] ? 'Hide' : 'See Password'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={resettingUserPhone === u.phone}
+                                    onClick={() => {
+                                      setPasswordModalUser(u);
+                                      setNewPasswordInput('');
+                                      setPasswordModalError('');
+                                    }}
+                                    style={{
+                                      backgroundColor: '#FEF2F2',
+                                      color: '#B91C1C',
+                                      border: '1px solid #FECACA'
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg hover:opacity-90 text-[10.5px] font-bold transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap disabled:opacity-50"
+                                    title="Change password or reset to default mobile number"
+                                  >
+                                    <i className="fa-solid fa-key text-[9px]"></i>
+                                    <span>Change Password</span>
+                                  </button>
+                                </div>
                               ) : (
                                 <button
                                   type="button"
@@ -1148,6 +1112,92 @@ export default function AccessTab() {
             </div>
 
           </div>
+
+          {passwordModalUser && (
+            <div
+              style={{ zIndex: 9999 }}
+              className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+              onClick={() => !resettingUserPhone && setPasswordModalUser(null)}
+            >
+              <div
+                className="w-full max-w-md bg-white rounded-2xl border border-red-200 border-t-4 border-t-red-600 shadow-2xl p-5 space-y-4"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
+                      <i className="fa-solid fa-key text-sm"></i>
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-extrabold text-slate-900">
+                        Manage Password &mdash; {passwordModalUser.name}
+                      </h4>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Mobile (Default Password): <span className="font-mono font-bold text-slate-700">{passwordModalUser.phone}</span>
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPasswordModalUser(null)}
+                    className="w-7 h-7 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 flex items-center justify-center cursor-pointer"
+                  >
+                    <i className="fa-solid fa-xmark text-xs"></i>
+                  </button>
+                </div>
+
+                {passwordModalError && (
+                  <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+                    {passwordModalError}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Set Custom Password (min 4 chars)
+                  </label>
+                  <input
+                    type="text"
+                    value={newPasswordInput}
+                    onChange={(e) => setNewPasswordInput(e.target.value)}
+                    placeholder="Enter new custom password..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-red-100">
+                  <button
+                    type="button"
+                    disabled={Boolean(resettingUserPhone)}
+                    onClick={() => handleAdminUpdatePassword(passwordModalUser, '')}
+                    className="px-3 py-2 rounded-xl text-xs font-bold cursor-pointer hover:opacity-90 disabled:opacity-50"
+                    style={{ backgroundColor: '#FEF3C7', color: '#92400E', border: '1px solid #FCD34D' }}
+                  >
+                    Reset to Default ({passwordModalUser.phone})
+                  </button>
+                  <div className="flex items-center gap-2 ml-auto">
+                    <button
+                      type="button"
+                      disabled={Boolean(resettingUserPhone)}
+                      onClick={() => setPasswordModalUser(null)}
+                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(resettingUserPhone) || !newPasswordInput.trim()}
+                      onClick={() => handleAdminUpdatePassword(passwordModalUser, newPasswordInput)}
+                      className="px-4 py-2 rounded-xl text-xs font-extrabold text-white cursor-pointer hover:opacity-95 disabled:opacity-50"
+                      style={{ backgroundColor: '#DC2626' }}
+                    >
+                      {resettingUserPhone ? 'Saving...' : 'Save Custom Password'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
         );
 }

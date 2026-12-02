@@ -72,7 +72,8 @@ import {
   actionLeaveRequest,
   fetchRegularizations,
   createRegularizationRequest,
-  actionRegularizationRequest
+  actionRegularizationRequest,
+  fetchDefinedDeptsAndDesigs
 } from '../api/apiClient';
 import { recalculateEmployeeWithRules } from '../utils/attendanceCalculations';
 import { useRules } from './RulesContext';
@@ -396,13 +397,30 @@ export function OrgStoreProvider({ children }) {
     prevAuthRef.current = isAuth;
   }, [isAuth]);
 
+  const [definedDepartments, setDefinedDepartments] = useState([]);
+  const [definedDesignations, setDefinedDesignations] = useState([]);
+
+  const reloadDefinedDeptsAndDesigs = useCallback(async (orgOverride = null) => {
+    const targetOrg = (orgOverride || currentOrgKey || 'yashhonda').toLowerCase().trim();
+    try {
+      const res = await fetchDefinedDeptsAndDesigs(targetOrg);
+      if (res && res.ok) {
+        setDefinedDepartments((res.departments || []).map(d => (typeof d === 'string' ? d : d.name)).filter(Boolean));
+        setDefinedDesignations((res.designations || []).map(d => (typeof d === 'string' ? d : d.name)).filter(Boolean));
+        return res;
+      }
+    } catch {}
+    return null;
+  }, [currentOrgKey]);
+
   useEffect(() => {
     if (!isAuth || mustChangePassword) return;
     reloadFromCloud();
     reloadShifts();
     reloadLeaves();
     reloadRegularizations();
-  }, [isAuth, mustChangePassword, reloadFromCloud, reloadShifts, reloadLeaves, reloadRegularizations]);
+    reloadDefinedDeptsAndDesigs();
+  }, [isAuth, mustChangePassword, reloadFromCloud, reloadShifts, reloadLeaves, reloadRegularizations, reloadDefinedDeptsAndDesigs]);
 
   // Real-Time Attendance Synchronization via WebSocket (Master Step 5.9)
   // 1000ms debounce prevents full /api/state refetch storms on burst biometric punches
@@ -656,7 +674,7 @@ export function OrgStoreProvider({ children }) {
     if (Array.isArray(locs) && locs.length > 0) {
       return locs;
     }
-    return DEALERSHIP_LOCATIONS;
+    return ['Bigwing'];
   }, [orgStore, currentOrgKey]);
 
   const orgHolidays = useMemo(() => {
@@ -802,6 +820,12 @@ export function OrgStoreProvider({ children }) {
         assignedShifts: Array.isArray(newEmp.assignedShifts) ? newEmp.assignedShifts : undefined,
         salary: Number(newEmp.salary || newUser?.salary || 24000),
         doj: newEmp.doj || newUser?.doj,
+        dob: newEmp.dob || '',
+        dobMonth: newEmp.dobMonth || '',
+        emePerson: newEmp.emePerson || '',
+        emeContact: newEmp.emeContact || '',
+        password: newUser?.password || '',
+        extraMeta: newEmp.extraMeta || newEmp.extra_meta || {},
         provisionImmediately: Boolean(newUser)
       });
 
@@ -1052,6 +1076,9 @@ export function OrgStoreProvider({ children }) {
         reviewRegularization,
         cloudSyncState,
         activeDepartments,
+        definedDepartments,
+        definedDesignations,
+        reloadDefinedDeptsAndDesigs,
         allRosterEmployees,
         orgBranches,
         orgHolidays,

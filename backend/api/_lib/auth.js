@@ -361,15 +361,9 @@ async function authenticateToken(req, res, options = {}) {
     };
   }
 
-  // 4. Enforce must_change_password restriction
-  if (authoritativeUser.mustChangePassword && !options.allowMustChangePassword) {
-    sendJson(res, 403, {
-      ok: false,
-      error: 'Forbidden: Password change is required before accessing system resources.',
-      mustChangePassword: true
-    });
-    return null;
-  }
+  // 4. Default password (must_change_password = TRUE) is allowed to log in normally;
+  // only Admin/Owner may change passwords on request.
+  authoritativeUser.mustChangePassword = false;
 
   req.user = authoritativeUser;
   try {

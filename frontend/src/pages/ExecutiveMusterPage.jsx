@@ -753,10 +753,11 @@ export default function ExecutiveMusterPage() {
                 return (
                   <td
                     key={d}
-                    className={`w-10 px-0.5 py-0.5 text-center${todayCls} cursor-pointer`}
+                    className={`w-10 px-0.5 py-0.5 text-center${todayCls} cursor-pointer hover:bg-red-50/70 transition-colors`}
                     onClick={() => handleCellDrilldown(dayTotalEmps, `${scopeTitle} - Total Employees`, `Day ${d}`, { dayNum: d, branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees', mtdEmployees: scopeEmps })}
+                    title={`${scopeTitle} · Total Employees on Day ${d} (Click to drill down)`}
                   >
-                    <span className="inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded bg-white dark:bg-black/40 ring-1 ring-slate-300/60 dark:ring-white/15 text-slate-800 dark:text-slate-100 font-mono font-black text-[11.5px] hover:ring-red-400 transition">
+                    <span className="inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded bg-white dark:bg-black/40 ring-1 ring-slate-300/60 dark:ring-white/15 text-slate-800 dark:text-slate-100 font-mono font-black text-[11.5px] hover:scale-110 hover:ring-2 hover:ring-red-500 hover:shadow-xs transition-all duration-150">
                       {dayTotal}
                     </span>
                   </td>
@@ -764,8 +765,9 @@ export default function ExecutiveMusterPage() {
               })}
 
               <td
-                className="w-16 sticky right-14 z-10 bg-slate-50 dark:bg-[#111725] text-right px-2 font-black text-slate-900 dark:text-white border-l border-slate-200 dark:border-white/10 text-[11px] font-mono cursor-pointer hover:bg-white dark:hover:bg-white/5"
+                className="w-16 sticky right-14 z-10 bg-slate-50 dark:bg-[#111725] text-right px-2 font-black text-slate-900 dark:text-white border-l border-slate-200 dark:border-white/10 text-[11px] font-mono cursor-pointer hover:bg-red-50/70 hover:text-red-700 transition-colors"
                 onClick={() => handleCellDrilldown(scopeEmps, `${scopeTitle} - Total Employees`, 'MTD', { branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees' })}
+                title={`${scopeTitle} · Total Employees MTD (Click to drill down)`}
               >
                 {totHead.toLocaleString()}
               </td>
@@ -781,7 +783,7 @@ export default function ExecutiveMusterPage() {
               const mtdPct = ((mtdDistinct / (totHead || 1)) * 100).toFixed(1) + '%';
 
               return (
-                <tr key={m.key} className="h-6 hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition">
+                <tr key={m.key} className="h-6 hover:bg-red-50/40 dark:hover:bg-white/[0.02] transition-colors">
                   <td className="w-56 sticky left-0 z-10 bg-white dark:bg-slate-900 text-left px-3 font-sans font-semibold text-slate-900 dark:text-slate-100 border-r border-slate-200 dark:border-white/10 text-[11.5px] whitespace-nowrap">
                     <div className="flex items-center justify-between gap-2 w-full">
                       <div className="flex items-center gap-2 min-w-0">
@@ -829,11 +831,12 @@ export default function ExecutiveMusterPage() {
                     return (
                       <td
                         key={d}
-                        className={`w-10 px-0.5 py-0.5 text-center cursor-pointer${todayCellClass}`}
+                        className={`w-10 px-0.5 py-0.5 text-center cursor-pointer hover:bg-red-50/70 transition-colors${todayCellClass}`}
                         onClick={() => handleCellDrilldown(getDayEmployees(scopeEmps, m.key, d), `${scopeTitle} - ${m.label}`, `Day ${d}`, { dayNum: d, branchName: scopeTitle, categoryKey: m.key, categoryLabel: m.label, mtdEmployees: getMtdEmployees(scopeEmps, m.key) })}
+                        title={`${scopeTitle} · ${m.label} on Day ${d} (Click to drill down)`}
                       >
                         <div
-                          className={`inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded ${m.badgeBg} ${m.color} font-mono font-bold text-[11.5px] hover:ring-1 hover:ring-red-400 transition${isToday ? ' ring-1.5 ring-purple-500 shadow-xs' : ''}`}
+                          className={`inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded ${m.badgeBg} ${m.color} font-mono font-bold text-[11.5px] hover:scale-110 hover:ring-2 hover:ring-red-500 hover:shadow-xs transition-all duration-150${isToday ? ' ring-1.5 ring-purple-500 shadow-xs' : ''}`}
                         >
                           {val}
                         </div>
@@ -842,8 +845,9 @@ export default function ExecutiveMusterPage() {
                   })}
 
                   <td
-                    className="w-16 sticky right-14 z-10 bg-white dark:bg-slate-900 text-right px-2 font-bold text-slate-900 dark:text-white border-l border-slate-200 dark:border-white/10 text-[11px] font-mono cursor-pointer hover:bg-slate-50 dark:hover:bg-white/5"
+                    className="w-16 sticky right-14 z-10 bg-white dark:bg-slate-900 text-right px-2 font-bold text-slate-900 dark:text-white border-l border-slate-200 dark:border-white/10 text-[11px] font-mono cursor-pointer hover:bg-red-50/70 hover:text-red-700 transition-colors"
                     onClick={() => handleCellDrilldown(mtdEmps, `${scopeTitle} - ${m.label}`, 'MTD', { branchName: scopeTitle, categoryKey: m.key, categoryLabel: m.label, mtdEmployees: mtdEmps })}
+                    title={`${scopeTitle} · ${m.label} MTD (Click to drill down)`}
                   >
                     {mtdDistinct}
                   </td>
@@ -1119,7 +1123,7 @@ export default function ExecutiveMusterPage() {
                   onClick={() => handleCellDrilldown(getMtdEmployees(scopeEmps, 'PRESENT'), `${scopeName} - Present Staff`, 'MTD', { branchName: scopeName, categoryKey: 'PRESENT', categoryLabel: 'Present Staff (MTD)' })}
                   title={`${scopeName} Presenteeism: ${kpi.presRate.toFixed(1)}% (${kpi.totalPresentShifts} present shifts out of ${kpi.totalEligibleShifts} scheduled shifts) · Click to view present staff`}
                   style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA' }}
-                  className="group p-2.5 rounded-xl hover:border-red-500 hover:shadow-sm transition cursor-pointer"
+                  className="group p-2.5 rounded-xl hover:border-red-500 hover:bg-red-50/40 hover:-translate-y-0.5 hover:shadow-md transition-all duration-150 cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-1 mb-1">
                     <span className="text-[10.5px] font-bold text-slate-600 truncate">Presenteeism</span>
@@ -1139,7 +1143,7 @@ export default function ExecutiveMusterPage() {
                   onClick={() => openTopMoversDrill(scopeEmps, scopeName, TOP_METRICS[0])}
                   title={`${scopeName} Late Arrivals: ${kpi.totalLateIncidents} total late arrival punch incidents across ${kpi.lateStaffCount} unique staff members (${kpi.lateRate.toFixed(1)}% of present shifts) · Click to view ranked staff list`}
                   style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA' }}
-                  className="group p-2.5 rounded-xl hover:border-red-500 hover:shadow-sm transition cursor-pointer"
+                  className="group p-2.5 rounded-xl hover:border-red-500 hover:bg-red-50/40 hover:-translate-y-0.5 hover:shadow-md transition-all duration-150 cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-1 mb-1">
                     <span className="text-[10.5px] font-bold text-slate-600 truncate">Late Rate</span>
@@ -1159,7 +1163,7 @@ export default function ExecutiveMusterPage() {
                   onClick={() => openTopMoversDrill(scopeEmps, scopeName, { key: 'OT', label: 'Overtime Staff', color: 'indigo', dotColor: 'bg-indigo-500', reason: 'overtime days', badgeStyle: 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200 border border-indigo-200/80' })}
                   title={`${scopeName} Overtime: ${kpi.otStaffCount} active staff members recorded overtime during the month · Click to view staff`}
                   style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA' }}
-                  className="group p-2.5 rounded-xl hover:border-red-500 hover:shadow-sm transition cursor-pointer"
+                  className="group p-2.5 rounded-xl hover:border-red-500 hover:bg-red-50/40 hover:-translate-y-0.5 hover:shadow-md transition-all duration-150 cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-1 mb-1">
                     <span className="text-[10.5px] font-bold text-slate-600 truncate">Overtime Staff</span>
@@ -1179,7 +1183,7 @@ export default function ExecutiveMusterPage() {
                   onClick={() => handleCellDrilldown(scopeEmps, `Workforce · ${scopeName}`, `Active Staff Roster (${kpi.totalStaff} staff)`, { branchName: scopeName, categoryKey: 'TOTAL', categoryLabel: 'Total Headcount' })}
                   title={`${scopeName} Headcount: ${kpi.totalStaff} total on-roll staff members (${kpi.newJoinersCount} new joiners) · Click to view active roster`}
                   style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA' }}
-                  className="group p-2.5 rounded-xl hover:border-red-500 hover:shadow-sm transition cursor-pointer"
+                  className="group p-2.5 rounded-xl hover:border-red-500 hover:bg-red-50/40 hover:-translate-y-0.5 hover:shadow-md transition-all duration-150 cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-1 mb-1">
                     <span className="text-[10.5px] font-bold text-slate-600 truncate">Headcount</span>
@@ -1243,7 +1247,7 @@ export default function ExecutiveMusterPage() {
                         return (
                           <tr
                             key={fac.code}
-                            className={`border-b border-slate-100 dark:border-white/5 hover:bg-indigo-50/40 dark:hover:bg-white/[0.02] transition ${isAct ? 'bg-indigo-50/60 dark:bg-indigo-950/30 font-semibold' : ''
+                            className={`border-b border-slate-100 dark:border-white/5 hover:bg-red-50/45 dark:hover:bg-white/[0.02] transition-colors ${isAct ? 'bg-red-50/60 font-semibold' : ''
                               }`}
                           >
                             <td className="py-2 px-2 whitespace-nowrap">
@@ -1464,7 +1468,7 @@ export default function ExecutiveMusterPage() {
                             <button
                               type="button"
                               onClick={() => openTopMoversDrill(facCell.employees, facCell.name, m, facCell.ranked)}
-                              className={`min-w-[34px] px-2 py-0.5 rounded font-mono font-bold text-[10px] leading-tight cursor-pointer transition active:scale-95 inline-flex items-center justify-center ${m.badgeStyle}`}
+                              className={`min-w-[34px] px-2 py-0.5 rounded font-mono font-bold text-[10px] leading-tight cursor-pointer hover:scale-105 hover:ring-2 hover:ring-red-400 transition-all duration-150 active:scale-95 inline-flex items-center justify-center ${m.badgeStyle}`}
                               title={`${facCell.name}: ${facCell.count} unique staff with ${m.reason} (${facCell.totalHits} total ${m.reason}) · Click to view ranked staff breakdown`}
                             >
                               <span>{facCell.count} ({facCell.totalHits})</span>

@@ -224,7 +224,7 @@ export function AuthProvider({ children }) {
       }
 
       const user = res.user;
-      const isMustChange = Boolean(res.mustChangePassword);
+      const isMustChange = false;
 
       // Store token & session state
       setAuthToken(res.token);

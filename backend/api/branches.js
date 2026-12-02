@@ -13,17 +13,7 @@ const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode } = require('./_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES, requireOwnerForDelete } = require('./_lib/auth');
 
-const DEFAULT_BRANCHES = [
-  'Bigwing',
-  'Phursungi',
-  'Redwing',
-  'Wadki',
-  'Saswad',
-  'Urlikanchan',
-  'BT Gowde',
-  'Sasangenagar',
-  'Hairport'
-];
+const DEFAULT_BRANCHES = ['Bigwing'];
 
 const CANONICAL_LOC_MAP = {
   'BW': 'Bigwing',

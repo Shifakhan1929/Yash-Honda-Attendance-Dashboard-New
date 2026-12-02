@@ -7,7 +7,8 @@ const {
 } = require('../_lib/db');
 const {
   hashPassword,
-  isTrustworthyPassword
+  isTrustworthyPassword,
+  encryptAdminViewPassword
 } = require('../_lib/security');
 const {
   authenticateToken,
@@ -37,8 +38,14 @@ module.exports = async function handler(req, res) {
   const authUser = await authenticateToken(req, res);
   if (!authUser) return;
 
-  // 2. Enforce RBAC Permission: accessMgt_resetPassword (Admin, CEO, HR)
-  // Server-side authorization derived strictly from verified database state, ignoring body claims.
+  // 2. Enforce Admin/Owner/Super Admin only
+  const requesterRoleLower = String(authUser.role || '').trim().toLowerCase();
+  if (!['admin', 'owner', 'ceo', 'super_admin'].includes(requesterRoleLower)) {
+    return sendJson(res, 403, {
+      ok: false,
+      error: 'Forbidden: Only Admin or Owner can change or reset passwords.'
+    });
+  }
   if (!checkPermission(req, res, 'accessMgt_resetPassword')) {
     return;
   }
@@ -52,6 +59,14 @@ module.exports = async function handler(req, res) {
 
   const targetPhoneInput = String(body.targetPhone || '').replace(/\D/g, '').trim();
   const targetEmpKey = String(body.targetEmpKey || body.empKey || '').trim();
+  const customNewPassword = body.newPassword !== undefined ? String(body.newPassword).trim() : '';
+  const hasCustomPassword = Boolean(customNewPassword);
+  if (hasCustomPassword && customNewPassword.length < 4) {
+    return sendJson(res, 400, {
+      ok: false,
+      error: 'Custom password must be at least 4 characters.'
+    });
+  }
   // Used only by the non-PostgreSQL fallback below; the PostgreSQL branch resolves
   // the display name from the employee/user record instead.
   const targetName = String(body.targetName || body.name || '').trim() || 'Employee';
@@ -160,8 +175,11 @@ module.exports = async function handler(req, res) {
           throw err;
         }
 
-        // Securely hash the temporary password (registered mobile number) using scrypt
-        const passwordHash = await hashPassword(registeredPhone);
+        // Securely hash either custom password (if Admin/Owner set one) or registered mobile number (default)
+        const passwordPlain = hasCustomPassword ? customNewPassword : registeredPhone;
+        const passwordHash = await hashPassword(passwordPlain);
+        const passwordValueToStore = hasCustomPassword ? encryptAdminViewPassword(passwordPlain) : '[RESET_REQUIRED]';
+        const nextMustChange = !hasCustomPassword;
         const targetOrgKey = (existingUser && existingUser.org_key) || (empRow && empRow.org_key) || orgKey;
         const resolvedName = (existingUser && existingUser.name) || (empRow && empRow.name) || 'Employee';
         const resolvedEmpKey = (existingUser && existingUser.emp_key) || (empRow && empRow.emp_key) || targetEmpKey;
@@ -170,13 +188,13 @@ module.exports = async function handler(req, res) {
         if (existingUser) {
           await tx.query(
             `UPDATE provisioned_users
-             SET password_value = '[RESET_REQUIRED]',
-                 password_hash = $1,
-                 must_change_password = TRUE,
+             SET password_value = $1,
+                 password_hash = $2,
+                 must_change_password = $3,
                  token_version = COALESCE(token_version, 1) + 1,
                  updated_at = NOW()
-             WHERE user_key = $2`,
-            [passwordHash, existingUser.user_key]
+             WHERE user_key = $4`,
+            [passwordValueToStore, passwordHash, nextMustChange, existingUser.user_key]
           );
         } else {
           await tx.query(
@@ -186,13 +204,13 @@ module.exports = async function handler(req, res) {
                must_change_password, token_version, created_at, updated_at
              ) VALUES (
                $1, $2, $3, $4, $5, $6, 'Employee', 'Employee',
-               $7, $8, $9, $10, $11, '[RESET_REQUIRED]', $12,
-               TRUE, 1, NOW(), NOW()
+               $7, $8, $9, $10, $11, $13, $12,
+               $14, 1, NOW(), NOW()
              )
              ON CONFLICT (user_key) DO UPDATE SET
-               password_value = '[RESET_REQUIRED]',
+               password_value = EXCLUDED.password_value,
                password_hash = EXCLUDED.password_hash,
-               must_change_password = TRUE,
+               must_change_password = EXCLUDED.must_change_password,
                token_version = COALESCE(provisioned_users.token_version, 1) + 1,
                updated_at = NOW()`,
             [
@@ -207,7 +225,9 @@ module.exports = async function handler(req, res) {
               String(empRow.desig || 'Staff').trim(),
               String(empRow.doj || '').trim(),
               Number(empRow.salary || 0) || 0,
-              passwordHash
+              passwordHash,
+              passwordValueToStore,
+              nextMustChange
             ]
           );
         }
@@ -240,9 +260,12 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 200, {
         ok: true,
         dbConfigured: true,
-        mustChangePassword: true,
+        mustChangePassword: !hasCustomPassword,
+        adminVisiblePassword: hasCustomPassword ? customNewPassword : resetPhone,
         resetTo: resetPhone,
-        message: 'Password has been reset to the employee\'s registered mobile number. Password change is required on next login.'
+        message: hasCustomPassword
+          ? `Custom password updated for ${targetName}.`
+          : 'Password reset to registered mobile number (Default).'
       });
     } catch (err) {
       const sanitized = sanitizeError(err);

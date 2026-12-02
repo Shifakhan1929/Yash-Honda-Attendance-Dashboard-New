@@ -2,16 +2,21 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useOrgStore } from '../../context/OrgStoreContext';
 import { useModal } from '../../context/ModalContext';
-import { fetchSuperAdminOverview, toggleSuperAdminMfa } from '../../api/apiClient';
+import { fetchSuperAdminOverview, toggleSuperAdminMfa, factoryResetAllData } from '../../api/apiClient';
 
 export default function SuperAdminTab() {
   const { currentUser } = useAuth();
+  const { reloadFromCloud, reloadShifts, reloadDefinedDeptsAndDesigs } = useOrgStore();
   const { toast } = useModal();
 
   const [data, setData] = useState({ profile: null, organizations: [], admins: [], auditLogs: [] });
   const [loading, setLoading] = useState(true);
   const [mfaSecretReveal, setMfaSecretReveal] = useState('');
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [resetConfirmText, setResetConfirmText] = useState('');
+  const [resetting, setResetting] = useState(false);
 
   const isSuper = String(currentUser?.role || '').trim().toUpperCase() === 'SUPER_ADMIN';
 
@@ -56,18 +61,56 @@ export default function SuperAdminTab() {
     }
   };
 
+  const handleFactoryReset = async (e) => {
+    e.preventDefault();
+    if (resetting) return;
+    if (resetConfirmText.trim() !== 'RESET ALL DATA') {
+      toast('Please type RESET ALL DATA to confirm.', 'warning');
+      return;
+    }
+
+    setResetting(true);
+    try {
+      const res = await factoryResetAllData(resetConfirmText.trim());
+      if (res && res.ok) {
+        toast(res.message || 'All operational data erased and settings reset to default.', 'success');
+        setShowResetModal(false);
+        setResetConfirmText('');
+        await loadOverview();
+        if (reloadFromCloud) await reloadFromCloud();
+        if (reloadShifts) await reloadShifts();
+        if (reloadDefinedDeptsAndDesigs) await reloadDefinedDeptsAndDesigs();
+      } else {
+        toast(res?.error || 'Factory reset failed.', 'error');
+      }
+    } catch (err) {
+      toast(err?.message || 'Error during factory reset.', 'error');
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const mfaEnabled = Boolean(data.profile?.mfa_enabled);
+
   return (
     <div id="admin-pane-super-admin" className="flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
-      <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-red-200 dark:border-slate-700 border-t-4 border-t-red-600 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Top Console Header */}
+      <div
+        className="p-5 rounded-2xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA', borderTop: '4px solid #DC2626' }}
+      >
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-red-600 text-white flex items-center justify-center text-lg shadow-xs shrink-0">
+          <div
+            className="w-11 h-11 rounded-xl flex items-center justify-center text-lg shadow-xs shrink-0"
+            style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+          >
             <i className="fa-solid fa-crown" aria-hidden="true"></i>
           </div>
           <div>
-            <h2 className="text-base font-black text-slate-900 dark:text-white">
+            <h2 className="text-base font-black" style={{ color: '#0F172A' }}>
               Platform Owner Console ({data.profile?.name || currentUser?.name})
             </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300">
+            <p className="text-xs" style={{ color: '#475569' }}>
               SUPER_ADMIN Governance &bull; Discreet Platform Access
             </p>
           </div>
@@ -76,84 +119,113 @@ export default function SuperAdminTab() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => handleToggleMfa(!data.profile?.mfa_enabled)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer inline-flex items-center gap-1.5 shadow-xs ${
-              data.profile?.mfa_enabled
-                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/70'
-                : 'bg-red-600 text-white border-red-600 hover:bg-red-700'
-            }`}
+            onClick={() => handleToggleMfa(!mfaEnabled)}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 shadow-xs hover:opacity-90"
+            style={
+              mfaEnabled
+                ? { backgroundColor: '#ECFDF5', color: '#047857', border: '1.5px solid #6EE7B7' }
+                : { backgroundColor: '#DC2626', color: '#FFFFFF', border: '1.5px solid #B91C1C' }
+            }
           >
             <i className="fa-solid fa-shield-halved" aria-hidden="true"></i>
-            <span>{data.profile?.mfa_enabled ? 'TOTP MFA Enabled (Disable)' : 'Enable TOTP MFA'}</span>
+            <span>{mfaEnabled ? 'TOTP MFA Enabled (Disable)' : 'Enable TOTP MFA'}</span>
           </button>
           <button
             type="button"
             onClick={loadOverview}
             title="Refresh Super Admin overview"
             aria-label="Refresh Super Admin overview"
-            className="px-3 py-2 rounded-xl border border-red-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 hover:bg-red-50 dark:hover:bg-slate-700 text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
+            className="px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 shadow-xs hover:opacity-90"
+            style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1.5px solid #FECACA' }}
           >
-            <i className={`fa-solid fa-rotate ${loading ? 'fa-spin text-red-600 dark:text-red-400' : ''}`} aria-hidden="true"></i>
+            <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`} style={{ color: '#DC2626' }} aria-hidden="true"></i>
             <span>Refresh</span>
           </button>
         </div>
       </div>
 
+      {/* One-time MFA Secret Banner */}
       {mfaSecretReveal && (
-        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-xs text-amber-950 dark:text-amber-100 space-y-1.5">
+        <div
+          className="p-4 rounded-2xl text-xs space-y-1.5"
+          style={{ backgroundColor: '#FFFBEB', border: '1.5px solid #FCD34D', color: '#78350F' }}
+        >
           <div className="flex items-center justify-between gap-2">
-            <div className="font-bold flex items-center gap-1.5">
-              <i className="fa-solid fa-key" aria-hidden="true"></i>
+            <div className="font-bold flex items-center gap-1.5" style={{ color: '#78350F' }}>
+              <i className="fa-solid fa-key" style={{ color: '#B45309' }} aria-hidden="true"></i>
               <span>Save Your One-Time TOTP MFA Secret (Hex):</span>
             </div>
             <button
               type="button"
               onClick={() => setMfaSecretReveal('')}
-              className="px-2 py-0.5 rounded-lg border border-amber-400/70 text-amber-900 dark:text-amber-100 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-[11px] font-bold cursor-pointer"
+              className="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer hover:opacity-90"
+              style={{ backgroundColor: '#FEF3C7', color: '#92400E', border: '1px solid #F59E0B' }}
             >
               Hide
             </button>
           </div>
-          <div className="font-mono font-black select-all text-sm break-all">{mfaSecretReveal}</div>
+          <div className="font-mono font-black select-all text-sm break-all" style={{ color: '#451A03' }}>
+            {mfaSecretReveal}
+          </div>
         </div>
       )}
 
+      {/* Organizations & Business Admins */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-red-200/80 dark:border-slate-700 shadow-xs space-y-3">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-red-900 dark:text-red-300 flex items-center gap-1.5">
-            <i className="fa-solid fa-building" aria-hidden="true"></i>
+        <div
+          className="p-4 rounded-2xl shadow-xs space-y-3"
+          style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }}
+        >
+          <h3 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5" style={{ color: '#991B1B' }}>
+            <i className="fa-solid fa-building" style={{ color: '#DC2626' }} aria-hidden="true"></i>
             <span>Organizations ({data.organizations.length})</span>
           </h3>
           <div className="space-y-2">
             {data.organizations.length === 0 ? (
-              <div className="text-xs text-slate-500 dark:text-slate-400 py-2">No organizations found.</div>
+              <div className="text-xs py-2" style={{ color: '#64748B' }}>No organizations found.</div>
             ) : (
               data.organizations.map(o => (
-                <div key={o.org_key} className="p-2.5 rounded-xl bg-red-50/70 dark:bg-slate-800/80 border border-red-200 dark:border-slate-700 flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-900 dark:text-white">{o.label}</span>
-                  <span className="font-mono font-semibold text-red-700 dark:text-red-300">{o.org_key}</span>
+                <div
+                  key={o.org_key}
+                  className="p-2.5 rounded-xl flex items-center justify-between text-xs"
+                  style={{ backgroundColor: '#FFF5F5', border: '1px solid #FECACA' }}
+                >
+                  <span className="font-bold" style={{ color: '#0F172A' }}>{o.label}</span>
+                  <span className="font-mono font-semibold" style={{ color: '#B91C1C' }}>{o.org_key}</span>
                 </div>
               ))
             )}
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-red-200/80 dark:border-slate-700 shadow-xs space-y-3">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-red-900 dark:text-red-300 flex items-center gap-1.5">
-            <i className="fa-solid fa-user-shield" aria-hidden="true"></i>
+        <div
+          className="p-4 rounded-2xl shadow-xs space-y-3"
+          style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }}
+        >
+          <h3 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5" style={{ color: '#991B1B' }}>
+            <i className="fa-solid fa-user-shield" style={{ color: '#DC2626' }} aria-hidden="true"></i>
             <span>Business Administrators ({data.admins.length})</span>
           </h3>
           <div className="space-y-2 max-h-64 overflow-y-auto">
             {data.admins.length === 0 ? (
-              <div className="text-xs text-slate-500 dark:text-slate-400 py-2">No administrators found.</div>
+              <div className="text-xs py-2" style={{ color: '#64748B' }}>No administrators found.</div>
             ) : (
               data.admins.map(a => (
-                <div key={a.user_key} className="p-2.5 rounded-xl bg-red-50/70 dark:bg-slate-800/80 border border-red-200 dark:border-slate-700 flex items-center justify-between text-xs">
+                <div
+                  key={a.user_key}
+                  className="p-2.5 rounded-xl flex items-center justify-between text-xs"
+                  style={{ backgroundColor: '#FFF5F5', border: '1px solid #FECACA' }}
+                >
                   <div>
-                    <div className="font-bold text-slate-900 dark:text-white">{a.name}</div>
-                    <div className="text-[11px] font-mono text-slate-600 dark:text-slate-300">{a.org_key} &bull; {a.phone}</div>
+                    <div className="font-bold" style={{ color: '#0F172A' }}>{a.name}</div>
+                    <div className="text-[11px] font-mono" style={{ color: '#475569' }}>{a.org_key} &bull; {a.phone}</div>
                   </div>
-                  <span className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">{a.role_key || a.role}</span>
+                  <span
+                    className="px-2 py-0.5 rounded text-[10px] font-bold"
+                    style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+                  >
+                    {a.role_key || a.role}
+                  </span>
                 </div>
               ))
             )}
@@ -161,14 +233,18 @@ export default function SuperAdminTab() {
         </div>
       </div>
 
-      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-red-200/80 dark:border-slate-700 shadow-xs space-y-3">
-        <h3 className="text-xs font-extrabold uppercase tracking-wider text-red-900 dark:text-red-300 flex items-center gap-1.5">
-          <i className="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+      {/* Audit Logs */}
+      <div
+        className="p-4 rounded-2xl shadow-xs space-y-3"
+        style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }}
+      >
+        <h3 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5" style={{ color: '#991B1B' }}>
+          <i className="fa-solid fa-clock-rotate-left" style={{ color: '#DC2626' }} aria-hidden="true"></i>
           <span>Recent System Audit Logs ({data.auditLogs.length})</span>
         </h3>
         <div className="overflow-x-auto max-h-72 overflow-y-auto">
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-red-50 dark:bg-slate-800 text-[10px] uppercase font-bold text-red-900 dark:text-slate-200">
+            <thead style={{ backgroundColor: '#FEF2F2', color: '#991B1B' }} className="text-[10px] uppercase font-bold">
               <tr>
                 <th className="py-2 px-3">Action</th>
                 <th className="py-2 px-3">Actor</th>
@@ -176,20 +252,22 @@ export default function SuperAdminTab() {
                 <th className="py-2 px-3">Time</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-red-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-red-100">
               {data.auditLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-4 px-3 text-center text-slate-500 dark:text-slate-400">
+                  <td colSpan={4} className="py-4 px-3 text-center" style={{ color: '#64748B' }}>
                     No audit logs recorded yet.
                   </td>
                 </tr>
               ) : (
                 data.auditLogs.map(l => (
                   <tr key={l.id}>
-                    <td className="py-2 px-3 font-mono font-bold text-slate-900 dark:text-white">{l.action}</td>
-                    <td className="py-2 px-3 text-slate-700 dark:text-slate-300">{l.actor}</td>
-                    <td className="py-2 px-3 font-mono text-slate-600 dark:text-slate-300">{l.target_key}</td>
-                    <td className="py-2 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-400">{new Date(l.created_at).toLocaleString()}</td>
+                    <td className="py-2 px-3 font-mono font-bold" style={{ color: '#0F172A' }}>{l.action}</td>
+                    <td className="py-2 px-3" style={{ color: '#334155' }}>{l.actor}</td>
+                    <td className="py-2 px-3 font-mono" style={{ color: '#475569' }}>{l.target_key}</td>
+                    <td className="py-2 px-3 font-mono text-[11px]" style={{ color: '#475569' }}>
+                      {new Date(l.created_at).toLocaleString()}
+                    </td>
                   </tr>
                 ))
               )}
@@ -197,6 +275,111 @@ export default function SuperAdminTab() {
           </table>
         </div>
       </div>
+
+      {/* Factory Reset / Erase Whole Data (SUPER_ADMIN Only) */}
+      <div
+        className="p-5 rounded-2xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        style={{ backgroundColor: '#FFF5F5', border: '1.5px solid #FCA5A5', borderLeft: '5px solid #DC2626' }}
+      >
+        <div className="space-y-1">
+          <h3 className="text-sm font-black flex items-center gap-2" style={{ color: '#991B1B' }}>
+            <i className="fa-solid fa-triangle-exclamation" style={{ color: '#DC2626' }} aria-hidden="true"></i>
+            <span>Factory Reset &mdash; Erase Whole Data</span>
+          </h3>
+          <p className="text-xs" style={{ color: '#7F1D1D' }}>
+            Erases all employees, attendance records, punches, devices, holidays, non-default shifts, custom groups/RBAC, and Admin/Manager/Employee accounts, restoring default settings while keeping Super Admin &amp; Owner login active.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setResetConfirmText('');
+            setShowResetModal(true);
+          }}
+          className="px-4 py-2.5 rounded-xl text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-2 shrink-0 shadow-xs hover:opacity-95"
+          style={{ backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }}
+        >
+          <i className="fa-solid fa-trash-can" aria-hidden="true"></i>
+          <span>Erase Whole Data</span>
+        </button>
+      </div>
+
+      {/* Factory Reset Confirmation Modal */}
+      {showResetModal && (
+        <div
+          style={{ zIndex: 9999 }}
+          className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs"
+          onClick={() => !resetting && setShowResetModal(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl border border-red-200 border-t-4 border-t-red-600 shadow-2xl p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }}
+                >
+                  <i className="fa-solid fa-triangle-exclamation text-base"></i>
+                </div>
+                <div>
+                  <h4 className="text-sm font-extrabold" style={{ color: '#0F172A' }}>
+                    Confirm Factory Reset
+                  </h4>
+                  <p className="text-xs mt-1" style={{ color: '#475569' }}>
+                    This will permanently erase all operational data and restore default settings. Super Admin &amp; Owner accounts will remain active.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => setShowResetModal(false)}
+                className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
+                style={{ backgroundColor: '#FEF2F2', color: '#B91C1C' }}
+              >
+                <i className="fa-solid fa-xmark text-xs"></i>
+              </button>
+            </div>
+
+            <form onSubmit={handleFactoryReset} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold mb-1" style={{ color: '#334155' }}>
+                  Type <span className="font-mono font-black" style={{ color: '#DC2626' }}>RESET ALL DATA</span> to confirm:
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  value={resetConfirmText}
+                  onChange={(e) => setResetConfirmText(e.target.value)}
+                  placeholder="RESET ALL DATA"
+                  className="w-full px-3 py-2 rounded-xl border border-red-200 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-red-500"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-red-100">
+                <button
+                  type="button"
+                  disabled={resetting}
+                  onClick={() => setShowResetModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold cursor-pointer"
+                  style={{ backgroundColor: '#FFFFFF', color: '#475569' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={resetting || resetConfirmText.trim() !== 'RESET ALL DATA'}
+                  className="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                  style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+                >
+                  {resetting ? 'Erasing All Data...' : 'Confirm Factory Reset'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

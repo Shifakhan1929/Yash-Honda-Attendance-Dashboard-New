@@ -37,21 +37,7 @@ async function handleListShifts(req, res, authUser) {
     return sendJson(res, 200, {
       ok: true,
       orgKey: reqOrgKey,
-      shifts: [
-        {
-          shift_id: 'shift_general',
-          org_key: reqOrgKey,
-          name: 'General Shift',
-          start_time: '09:30',
-          end_time: '18:30',
-          required_hours: 9.0,
-          break_minutes: 60,
-          break_policy: 'inclusive',
-          is_active: true,
-          is_default: true,
-          assigned_count: 0
-        }
-      ]
+      shifts: []
     });
   }
 
@@ -396,13 +382,6 @@ async function handleDeleteShift(req, res, authUser) {
       const shift = shiftRes.rows[0];
       if (!shift) {
         return sendJson(res, 404, { ok: false, error: `Shift "${shiftId}" not found for organization "${orgKey}".` });
-      }
-
-      if (shift.is_default) {
-        return sendJson(res, 400, {
-          ok: false,
-          error: `Cannot delete the default shift "${shift.name}". Set another shift as default before deleting this one.`
-        });
       }
 
       // Check assigned employees count across employee_shifts and org_employees

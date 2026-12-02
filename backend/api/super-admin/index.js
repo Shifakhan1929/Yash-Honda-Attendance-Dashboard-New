@@ -6,7 +6,7 @@
  */
 
 const { sendJson, parseRequestBody } = require('../_lib/http');
-const { query: pgQuery, queryOne: pgQueryOne, getDatabaseMode } = require('../_lib/db');
+const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode } = require('../_lib/db');
 const { authenticateToken, isSuperAdmin } = require('../_lib/auth');
 const { generateTotpSecret } = require('../_lib/security');
 
@@ -101,6 +101,70 @@ module.exports = async function handler(req, res) {
           [actor, authUser.userKey]
         ).catch(() => {});
         return sendJson(res, 200, { ok: true, mfaEnabled: false, message: 'MFA disabled.' });
+      }
+    }
+
+    if (action === 'factory_reset') {
+      const confirmText = String(body.confirmText || '').trim();
+      if (confirmText !== 'RESET ALL DATA') {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Confirmation phrase "RESET ALL DATA" is required.'
+        });
+      }
+
+      try {
+        await pgTransaction(async (tx) => {
+          const tablesToClear = [
+            'employee_shift_schedules',
+            'employee_shifts',
+            'org_regularization_requests',
+            'org_leave_requests',
+            'attendance_monthly',
+            'raw_biometric_punches',
+            'dat_import_batches',
+            'ingest_batches',
+            'period_locks',
+            'device_status_notes',
+            'biometric_devices',
+            'org_holidays',
+            'org_exception_days',
+            'org_employees',
+            'audit_logs'
+          ];
+
+          for (const tbl of tablesToClear) {
+            await tx.query(`DELETE FROM ${tbl}`).catch(() => {});
+          }
+
+          await tx.query('DELETE FROM org_shifts').catch(() => {});
+          await tx.query(
+            `DELETE FROM provisioned_users
+             WHERE COALESCE(is_platform_super_admin, FALSE) = FALSE
+               AND LOWER(COALESCE(role_key, role, '')) NOT IN ('super_admin', 'owner')`
+          );
+          await tx.query(
+            `UPDATE organizations
+             SET company_profile = '{}'::jsonb,
+                 locations = '["Bigwing"]'::jsonb,
+                 updated_at = NOW()`
+          );
+          await tx.query(
+            `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+             VALUES ('yashhonda', 'FACTORY_RESET', $1, 'ALL_SYSTEM_DATA', $2::jsonb, NOW())`,
+            [actor, JSON.stringify({ resetBy: authUser.userKey, resetAt: new Date().toISOString() })]
+          );
+        });
+
+        return sendJson(res, 200, {
+          ok: true,
+          message: 'Factory reset complete. All operational data erased and settings restored to default.'
+        });
+      } catch (err) {
+        return sendJson(res, 500, {
+          ok: false,
+          error: 'Factory reset failed: ' + err.message
+        });
       }
     }
 

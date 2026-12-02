@@ -19,7 +19,7 @@ import WhatsAppTab from '../components/admin/WhatsAppTab';
 import DeviceStatusTab from '../components/admin/DeviceStatusTab';
 import ShiftManagementTab from '../components/admin/ShiftManagementTab';
 import HolidayManagementTab from '../components/admin/HolidayManagementTab';
-import LeaveManagementTab from '../components/admin/LeaveManagementTab';
+import DeptDesignationTab from '../components/admin/DeptDesignationTab';
 
 export default function AdminPanelPage() {
   const {
@@ -243,8 +243,8 @@ export default function AdminPanelPage() {
         {/* SUBTAB 1: MASTER BIOMETRIC DATABASE */}
         {effectiveAdminTab === 'master' && <EmployeeMasterTab />}
 
-        {/* SUBTAB: LEAVE MANAGEMENT & APPROVALS */}
-        {effectiveAdminTab === 'leaves' && <LeaveManagementTab />}
+        {/* SUBTAB: DEPT & DESIGNATION */}
+        {effectiveAdminTab === 'dept-desig' && <DeptDesignationTab />}
 
         {/* SUBTAB: SHIFT MANAGEMENT & POLICIES */}
         {effectiveAdminTab === 'shifts' && <ShiftManagementTab />}

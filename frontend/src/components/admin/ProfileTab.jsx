@@ -713,8 +713,8 @@ export default function ProfileTab() {
                 >
                   {currentUser?.mustChangePassword ? (
                     <>
-                      <i className="fa-solid fa-triangle-exclamation text-amber-600"></i>
-                      <span>Default Password (Must Change)</span>
+                      <i className="fa-solid fa-key text-amber-600"></i>
+                      <span>Default Password</span>
                     </>
                   ) : (
                     <>
@@ -870,137 +870,6 @@ export default function ProfileTab() {
                     <span className="text-[10px] font-bold text-slate-400 block uppercase">Registered Corporate Address</span>
                     <span className="font-medium text-slate-800 dark:text-slate-200 leading-relaxed block">{activeCompany.regAddress}</span>
                   </div>
-                </div>
-              </div>
-
-              {/* Operating Dealership Facilities Card */}
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5 text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
-                    <i className="fa-solid fa-location-dot text-rose-500"></i>
-                    <span>Operating Dealership Facilities ({(activeCompany.facilities || []).length})</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => openFacilityModal()}
-                    className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 transition cursor-pointer"
-                  >
-                    + Add New Branch
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                  {(activeCompany.facilities || []).map(fac => (
-                    <div
-                      key={fac.id}
-                      className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 space-y-2 relative group hover:border-indigo-400 transition"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h4 className="font-bold text-xs text-slate-900 dark:text-white flex items-center gap-1.5">
-                            <i className="fa-solid fa-building text-indigo-500 text-[11px]"></i>
-                            <span>{fac.name}</span>
-                          </h4>
-                          <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 block mt-0.5">
-                            {fac.type}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition">
-                          <button
-                            type="button"
-                            onClick={() => openFacilityModal(fac.id)}
-                            className="w-7 h-7 rounded-lg bg-white dark:bg-white/10 text-slate-500 hover:text-indigo-600 flex items-center justify-center text-xs transition"
-                            title="Edit facility"
-                          >
-                            <i className="fa-solid fa-pencil text-[10px]"></i>
-                          </button>
-                          {['owner', 'ceo', 'super_admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteFacility(fac.id, fac.name)}
-                              className="w-7 h-7 rounded-lg bg-white dark:bg-white/10 text-slate-500 hover:text-rose-600 flex items-center justify-center text-xs transition"
-                              title="Delete facility"
-                            >
-                              <i className="fa-solid fa-trash-can text-[10px]"></i>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      <p className="text-[11px] text-slate-500 leading-relaxed">{fac.addr}</p>
-
-                      <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-1 border-t border-slate-200/60 dark:border-white/5">
-                        <span><i className="fa-solid fa-phone mr-1"></i>{fac.phone}</span>
-                        <span><i className="fa-solid fa-fingerprint mr-1"></i>{fac.punches}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Key Executive Leadership & Contacts Card */}
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5 text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
-                    <i className="fa-solid fa-user-tie text-emerald-500"></i>
-                    <span>Key Executive Leadership &amp; Contacts ({(activeCompany.executives || []).length})</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => openExecutiveModal()}
-                    className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 transition cursor-pointer"
-                  >
-                    + Add Executive
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-                  {(activeCompany.executives || []).map(exec => (
-                    <div
-                      key={exec.id}
-                      className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 space-y-2 relative group hover:border-emerald-400 transition text-xs"
-                    >
-                      <div className="flex items-start justify-between gap-1">
-                        <div>
-                          <h4 className="font-bold text-slate-900 dark:text-white text-xs">{exec.name}</h4>
-                          <span className="text-[10px] text-slate-500 block">{exec.role}</span>
-                        </div>
-                        <span className="px-2 py-0.5 rounded text-[9px] font-extrabold uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-mono shrink-0">
-                          {exec.badge}
-                        </span>
-                      </div>
-
-                      <div className="space-y-1 text-[10.5px] text-slate-500 pt-1 border-t border-slate-200/60 dark:border-white/5">
-                        <div className="flex items-center gap-1.5 truncate">
-                          <i className="fa-solid fa-phone text-[9px] text-slate-400"></i>
-                          <span className="font-mono">{exec.phone}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 truncate">
-                          <i className="fa-solid fa-envelope text-[9px] text-slate-400"></i>
-                          <span className="truncate">{exec.email}</span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-end gap-1 pt-1 opacity-80 group-hover:opacity-100 transition">
-                        <button
-                          type="button"
-                          onClick={() => openExecutiveModal(exec.id)}
-                          className="px-2 py-0.5 rounded text-[10px] text-slate-600 hover:text-indigo-600 font-semibold"
-                        >
-                          Edit
-                        </button>
-                        {['owner', 'ceo', 'super_admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteExecutive(exec.id, exec.name)}
-                            className="px-2 py-0.5 rounded text-[10px] text-slate-400 hover:text-rose-600 font-semibold"
-                          >
-                            Delete
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
                 </div>
               </div>
 

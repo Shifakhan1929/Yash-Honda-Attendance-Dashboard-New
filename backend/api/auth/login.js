@@ -264,7 +264,7 @@ module.exports = async function handler(req, res) {
         name: user.name || 'Staff Member',
         role: resolvedRole,
         empKey: user.emp_key || '',
-        mustChangePassword: Boolean(user.must_change_password),
+        mustChangePassword: false,
         tokenVersion: Number(user.token_version || 1)
       };
 
@@ -290,13 +290,13 @@ module.exports = async function handler(req, res) {
         // Non-blocking audit failure
       }
 
-      // Return sanitized response
+      // Return sanitized response (never force password change on first login)
       return sendJson(res, 200, {
         ok: true,
         token,
         expiresIn,
-        mustChangePassword: Boolean(user.must_change_password),
-        user: sanitizeUserForResponse(user)
+        mustChangePassword: false,
+        user: { ...sanitizeUserForResponse(user), mustChangePassword: false }
       });
     } catch (err) {
       console.error('[auth/login] PostgreSQL authentication error:', err);

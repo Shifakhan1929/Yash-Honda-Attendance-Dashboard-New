@@ -28,7 +28,7 @@ const {
   SOVEREIGN_ROLES,
   requireOwnerForDelete
 } = require('./_lib/auth');
-const { hashPassword } = require('./_lib/security');
+const { hashPassword, encryptAdminViewPassword, decryptAdminViewPassword } = require('./_lib/security');
 const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-resolver');
 
 /**
@@ -62,7 +62,7 @@ async function handleListEmployees(req, res) {
       ),
       pgQuery(
         `SELECT user_key, org_key, emp_key, name, phone, punch, role, role_key,
-                location, dept, desig, doj, salary, must_change_password, created_at, updated_at
+                location, dept, desig, doj, salary, password_value, must_change_password, created_at, updated_at
          FROM provisioned_users
          WHERE org_key = $1`,
         [orgKey]
@@ -77,8 +77,19 @@ async function handleListEmployees(req, res) {
     ]);
 
     const empList = Array.isArray(empRows) ? empRows : (empRows?.rows || []);
-    const userList = Array.isArray(userRows) ? userRows : (userRows?.rows || []);
+    const rawUserList = Array.isArray(userRows) ? userRows : (userRows?.rows || []);
     const esList = Array.isArray(empShiftRows) ? empShiftRows : (empShiftRows?.rows || []);
+    const canSeePasswords = ['admin', 'owner', 'ceo', 'super_admin'].includes(String(authUser.role || '').trim().toLowerCase());
+    const userList = rawUserList.map(({ password_value, ...rest }) => {
+      if (!canSeePasswords) return rest;
+      const visible = rest.must_change_password
+        ? (rest.phone || null)
+        : (decryptAdminViewPassword(password_value) || null);
+      return {
+        ...rest,
+        adminVisiblePassword: visible
+      };
+    });
 
     const esMap = new Map();
     for (const r of esList) {
@@ -157,6 +168,19 @@ async function handleCreateEmployee(req, res) {
   const source = String(body.source || '').trim();
   const emePerson = String(body.emePerson || body.eme_person || '').trim();
   const emeContact = String(body.emeContact || body.eme_contact || '').trim();
+  const customPassword = String(body.password || '').trim();
+  const rawExtraMeta = (body.extraMeta && typeof body.extraMeta === 'object' && !Array.isArray(body.extraMeta))
+    ? body.extraMeta
+    : (body.extra_meta && typeof body.extra_meta === 'object' && !Array.isArray(body.extra_meta) ? body.extra_meta : {});
+  const isInactiveCreate = String(rawExtraMeta.status || 'active').toLowerCase() === 'inactive' || Boolean(rawExtraMeta.terminated);
+  const createExtraMeta = {
+    ...rawExtraMeta,
+    status: isInactiveCreate ? 'inactive' : 'active',
+    terminated: isInactiveCreate,
+    terminationType: isInactiveCreate ? (rawExtraMeta.leftDate ? 'specific_date' : 'full_month') : 'active',
+    terminationDate: isInactiveCreate ? String(rawExtraMeta.leftDate || rawExtraMeta.terminationDate || '').trim() : '',
+    auditNotes: isInactiveCreate ? String(rawExtraMeta.leftReason || rawExtraMeta.auditNotes || '').trim() : String(rawExtraMeta.auditNotes || '').trim()
+  };
   const rawRole = String(body.role || 'Employee').trim();
   const ROLE_KEY_MAP = {
     admin: { role: 'Admin', roleKey: 'Admin' },
@@ -287,7 +311,7 @@ async function handleCreateEmployee(req, res) {
         $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
         $18, $19, TRUE,
         $20, $21,
-        '{}'::jsonb, '{}'::jsonb, NOW(), NOW()
+        '{}'::jsonb, $22::jsonb, NOW(), NOW()
       ) RETURNING *;
     `;
     const createdEmp = await pgQueryOne(insertEmpSql, [
@@ -311,7 +335,8 @@ async function handleCreateEmployee(req, res) {
       shift,
       salary,
       Boolean(validatedMultiShifts ? true : isDynamicShift),
-      assignedShiftId
+      assignedShiftId,
+      JSON.stringify(createExtraMeta)
     ]);
 
     // 4b. Sync employee_shifts table (supports 1 to 3 shifts)
@@ -330,11 +355,14 @@ async function handleCreateEmployee(req, res) {
         [roleKey]
       ).catch(() => {});
       const userKey = `phone_${cleanPhone}`;
+      const passwordToHash = customPassword || cleanPhone;
+      const mustChangePassword = !customPassword;
+      const passwordValueToStore = customPassword ? encryptAdminViewPassword(customPassword) : '[RESET_REQUIRED]';
       let passwordHash = null;
       try {
-        passwordHash = await hashPassword(cleanPhone);
+        passwordHash = await hashPassword(passwordToHash);
       } catch (e) {
-        console.warn('[employees] Failed to hash default password:', e);
+        console.warn('[employees] Failed to hash password:', e);
       }
 
       const insertUserSql = `
@@ -344,8 +372,8 @@ async function handleCreateEmployee(req, res) {
           must_change_password, created_at, updated_at
         ) VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8,
-          $9, $10, $11, $12, $13, '[MIGRATED]', $14,
-          TRUE, NOW(), NOW()
+          $9, $10, $11, $12, $13, $16, $14,
+          $15, NOW(), NOW()
         )
         ON CONFLICT (user_key) DO UPDATE SET
           org_key = EXCLUDED.org_key,
@@ -359,7 +387,9 @@ async function handleCreateEmployee(req, res) {
           desig = EXCLUDED.desig,
           doj = EXCLUDED.doj,
           salary = EXCLUDED.salary,
+          password_value = EXCLUDED.password_value,
           password_hash = COALESCE(EXCLUDED.password_hash, provisioned_users.password_hash),
+          must_change_password = EXCLUDED.must_change_password,
           updated_at = NOW()
         RETURNING user_key, org_key, emp_key, name, phone, punch, role, location, dept, desig, doj, salary;
       `;
@@ -377,7 +407,9 @@ async function handleCreateEmployee(req, res) {
         desig,
         doj,
         salary,
-        passwordHash
+        passwordHash,
+        mustChangePassword,
+        passwordValueToStore
       ]);
     }
 

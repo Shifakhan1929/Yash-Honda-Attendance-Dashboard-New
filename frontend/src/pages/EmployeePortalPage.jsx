@@ -1,6 +1,6 @@
 // Employee Self-Service (ESS) PWA Portal matching dashboard-v1.html lines 3195-3385 & 1069720-1070500
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useOrgStore } from '../context/OrgStoreContext';
 import { useAuth } from '../context/AuthContext';
 import { useRules } from '../context/RulesContext';
@@ -45,6 +45,21 @@ export default function EmployeePortalPage() {
     }
   }, [portalNavOrigin]);
   const [essDisplayMode, setEssDisplayMode] = useState('table'); // 'table' | 'leaves'
+
+  // Employee Directory (Google-style live search) State
+  const [isDirectoryOpen, setIsDirectoryOpen] = useState(false);
+  const [directoryQuery, setDirectoryQuery] = useState('');
+  const [selectedDirectoryEmp, setSelectedDirectoryEmp] = useState(null);
+  const [highlightedIdx, setHighlightedIdx] = useState(0);
+  const [copiedPhone, setCopiedPhone] = useState(false);
+  const directoryInputRef = useRef(null);
+
+  useEffect(() => {
+    if (isDirectoryOpen) {
+      const t = setTimeout(() => directoryInputRef.current?.focus(), 60);
+      return () => clearTimeout(t);
+    }
+  }, [isDirectoryOpen]);
 
   // Leave Management State
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
@@ -297,6 +312,75 @@ export default function EmployeePortalPage() {
     if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
     return (parts[0] ? parts[0].slice(0, 2) : 'EP').toUpperCase();
   }, [currentEmp]);
+
+  // Directory Search: Ranked Google-style live suggestions from live org roster
+  const directoryList = useMemo(() => {
+    return (allRosterEmployees || [])
+      .filter(e => e && e.name && e.extraMeta?.isActive !== false && e.active !== false)
+      .map(e => ({
+        key: String(e.empKey || e.id || e.punc || e.name),
+        name: String(e.name || '').trim(),
+        punch: String(e.punc || e.sl || '').trim(),
+        phone: String(e.phone || e.mobile || e.mob || '').trim(),
+        dept: String(e._deptName || e.dept || '').trim(),
+        desig: String(e.desig || '').trim(),
+        loc: String(e.loc || '').trim()
+      }));
+  }, [allRosterEmployees]);
+
+  const directorySuggestions = useMemo(() => {
+    const q = directoryQuery.trim().toLowerCase();
+    if (!q) return directoryList.slice(0, 8);
+
+    const scored = [];
+    for (const emp of directoryList) {
+      const nameL = emp.name.toLowerCase();
+      const punchL = emp.punch.toLowerCase();
+      const deptL = emp.dept.toLowerCase();
+      const desigL = emp.desig.toLowerCase();
+      const locL = emp.loc.toLowerCase();
+      const phoneL = emp.phone.toLowerCase();
+
+      let score = 0;
+      if (nameL.startsWith(q)) score = 100;
+      else if (nameL.split(/\s+/).some(w => w.startsWith(q))) score = 80;
+      else if (nameL.includes(q)) score = 60;
+      else if (punchL === q) score = 55;
+      else if (punchL.includes(q)) score = 45;
+      else if (desigL.includes(q) || deptL.includes(q) || locL.includes(q)) score = 30;
+      else if (phoneL.includes(q)) score = 20;
+
+      if (score > 0) scored.push({ emp, score });
+    }
+
+    scored.sort((a, b) => b.score - a.score || a.emp.name.localeCompare(b.emp.name));
+    return scored.slice(0, 12).map(s => s.emp);
+  }, [directoryList, directoryQuery]);
+
+  const openDirectory = () => {
+    setDirectoryQuery('');
+    setSelectedDirectoryEmp(null);
+    setHighlightedIdx(0);
+    setCopiedPhone(false);
+    setIsDirectoryOpen(true);
+  };
+
+  const handleSelectDirectoryEmp = (emp) => {
+    setSelectedDirectoryEmp(emp);
+    setDirectoryQuery(emp.name);
+    setCopiedPhone(false);
+  };
+
+  const handleCopyPhone = async (phone) => {
+    if (!phone) return;
+    try {
+      await navigator.clipboard.writeText(phone);
+      setCopiedPhone(true);
+      setTimeout(() => setCopiedPhone(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   // Employee's Leave Requests
   const employeeLeaves = useMemo(() => {
@@ -572,33 +656,15 @@ export default function EmployeePortalPage() {
                 <i className="fa-solid fa-arrow-right text-xs text-slate-700 ml-0.5"></i>
               </button>
 
-              {/* 3. Apply for Leave - Placed directly after See Attendance Report */}
+              {/* 3. Employee Directory */}
               <button
                 type="button"
-                onClick={() => {
-                  const todayStr = `${targetYear}-${String(selectedMonthIdx + 1).padStart(2, '0')}-${String(todayDayNum).padStart(2, '0')}`;
-                  setLeaveForm({
-                    leaveType: 'Casual Leave',
-                    fromDate: todayStr,
-                    toDate: todayStr,
-                    durationType: 'FULL_DAY',
-                    halfDaySession: 'FIRST_HALF',
-                    reason: ''
-                  });
-                  setLeaveError('');
-                  setLeaveSuccess('');
-                  setIsLeaveModalOpen(true);
-                }}
-                id="ess-btn-apply-leave"
-                className="w-full py-3.5 px-6 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-98 text-white font-extrabold text-sm tracking-wide backdrop-blur-md border border-white/25 shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                onClick={openDirectory}
+                id="ess-btn-directory"
+                className="w-full py-3.5 px-6 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-98 text-white font-bold text-sm tracking-wide border border-white/35 backdrop-blur-md shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
-                <i className="fa-solid fa-plane-departure text-sm text-emerald-300"></i>
-                <span>Apply for leave</span>
-                {employeeLeaves.filter(l => l.status === 'PENDING').length > 0 && (
-                  <span className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950">
-                    {employeeLeaves.filter(l => l.status === 'PENDING').length} Pending
-                  </span>
-                )}
+                <i className="fa-solid fa-address-book text-sm"></i>
+                <span>Employee Directory</span>
               </button>
             </div>
           </div>
@@ -710,23 +776,6 @@ export default function EmployeePortalPage() {
                 >
                   <i className="fa-solid fa-table-list text-[11px]"></i>
                   <span>Table</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEssDisplayMode('leaves')}
-                  id="ess-toggle-leaves-btn"
-                  style={essDisplayMode === 'leaves' ? {
-                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
-                    color: '#FFFFFF',
-                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
-                  } : {
-                    backgroundColor: 'transparent',
-                    color: '#475569'
-                  }}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-                >
-                  <i className="fa-solid fa-plane-departure text-[11px]"></i>
-                  <span>My Leaves ({employeeLeaves.length})</span>
                 </button>
               </div>
             </div>
@@ -1044,6 +1093,275 @@ export default function EmployeePortalPage() {
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* ================= MODAL: EMPLOYEE DIRECTORY (GOOGLE-STYLE AUTO-SEARCH) ================= */}
+      {isDirectoryOpen && (
+        <div
+          id="ess-directory-modal"
+          className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-12 md:pt-20 bg-slate-950/65 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsDirectoryOpen(false);
+          }}
+        >
+          <div
+            style={{ backgroundColor: '#FFFFFF', maxWidth: '520px' }}
+            className="w-full rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
+          >
+            {/* Header */}
+            <div
+              style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+              className="px-5 py-3.5 flex items-center justify-between"
+            >
+              <div className="flex items-center gap-2.5">
+                <i className="fa-solid fa-address-book text-base"></i>
+                <div>
+                  <h3 className="text-sm font-extrabold tracking-tight leading-none">
+                    Employee Directory
+                  </h3>
+                  <p className="text-[11px] opacity-85 mt-0.5">
+                    Search colleague by name, punch ID, branch or department
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsDirectoryOpen(false)}
+                style={{ backgroundColor: 'rgba(255,255,255,0.2)', color: '#FFFFFF' }}
+                className="w-7 h-7 rounded-lg flex items-center justify-center hover:opacity-90 cursor-pointer"
+                title="Close directory"
+              >
+                <i className="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            {/* Google-Style Search Bar */}
+            <div className="p-4 border-b border-slate-100" style={{ backgroundColor: '#F8FAFC' }}>
+              <div
+                style={{ backgroundColor: '#FFFFFF' }}
+                className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus-within:border-red-500 shadow-xs transition-colors"
+              >
+                <i className="fa-solid fa-magnifying-glass text-slate-400 text-sm"></i>
+                <input
+                  ref={directoryInputRef}
+                  id="ess-directory-search-input"
+                  type="text"
+                  value={directoryQuery}
+                  onChange={(e) => {
+                    setDirectoryQuery(e.target.value);
+                    setSelectedDirectoryEmp(null);
+                    setHighlightedIdx(0);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setIsDirectoryOpen(false);
+                    } else if (e.key === 'ArrowDown' && directorySuggestions.length > 0) {
+                      e.preventDefault();
+                      setHighlightedIdx(prev => (prev + 1) % directorySuggestions.length);
+                    } else if (e.key === 'ArrowUp' && directorySuggestions.length > 0) {
+                      e.preventDefault();
+                      setHighlightedIdx(prev => (prev - 1 + directorySuggestions.length) % directorySuggestions.length);
+                    } else if (e.key === 'Enter' && directorySuggestions.length > 0 && !selectedDirectoryEmp) {
+                      e.preventDefault();
+                      handleSelectDirectoryEmp(directorySuggestions[highlightedIdx] || directorySuggestions[0]);
+                    }
+                  }}
+                  placeholder="Type employee name to get phone number..."
+                  style={{ color: '#0F172A', backgroundColor: 'transparent' }}
+                  className="flex-1 text-sm font-medium outline-none placeholder:text-slate-400"
+                />
+                {directoryQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDirectoryQuery('');
+                      setSelectedDirectoryEmp(null);
+                      setHighlightedIdx(0);
+                      directoryInputRef.current?.focus();
+                    }}
+                    className="text-slate-400 hover:text-slate-700 px-1 cursor-pointer"
+                    title="Clear search"
+                  >
+                    <i className="fa-solid fa-circle-xmark text-sm"></i>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Body: Selected Employee Contact Card OR Live Auto-Search Suggestions */}
+            <div className="max-h-96 overflow-y-auto">
+              {selectedDirectoryEmp ? (
+                <div className="p-5 space-y-4">
+                  <div className="flex items-center gap-3.5">
+                    <div
+                      style={{ backgroundColor: '#FEE2E2', color: '#DC2626' }}
+                      className="w-12 h-12 rounded-full font-black text-base flex items-center justify-center shrink-0 border border-red-200"
+                    >
+                      {selectedDirectoryEmp.name
+                        .split(' ')
+                        .map(n => n[0])
+                        .join('')
+                        .slice(0, 2)
+                        .toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 style={{ color: '#0F172A' }} className="text-base font-extrabold truncate">
+                          {selectedDirectoryEmp.name}
+                        </h4>
+                        {selectedDirectoryEmp.punch && (
+                          <span
+                            style={{ backgroundColor: '#F1F5F9', color: '#475569' }}
+                            className="px-2 py-0.5 rounded text-[11px] font-mono font-bold"
+                          >
+                            #{selectedDirectoryEmp.punch}
+                          </span>
+                        )}
+                      </div>
+                      <p style={{ color: '#64748B' }} className="text-xs mt-0.5 truncate">
+                        {[selectedDirectoryEmp.desig, selectedDirectoryEmp.dept, selectedDirectoryEmp.loc]
+                          .filter(Boolean)
+                          .join(' • ') || 'Staff Member'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Highlighted Phone Number Display */}
+                  <div
+                    style={{ backgroundColor: '#F8FAFC' }}
+                    className="p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <span style={{ color: '#64748B' }} className="text-[10px] font-bold uppercase tracking-wider block">
+                        Mobile Number
+                      </span>
+                      <span
+                        id="ess-directory-selected-phone"
+                        style={{ color: selectedDirectoryEmp.phone ? '#0F172A' : '#94A3B8' }}
+                        className="text-xl font-mono font-black tracking-wide"
+                      >
+                        {selectedDirectoryEmp.phone || 'Not Available'}
+                      </span>
+                    </div>
+                    {selectedDirectoryEmp.phone && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyPhone(selectedDirectoryEmp.phone)}
+                        style={{
+                          backgroundColor: copiedPhone ? '#DCFCE7' : '#FFFFFF',
+                          color: copiedPhone ? '#15803D' : '#334155'
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                      >
+                        <i className={`fa-solid ${copiedPhone ? 'fa-check' : 'fa-copy'}`}></i>
+                        <span>{copiedPhone ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Quick Communicate Actions */}
+                  {selectedDirectoryEmp.phone && (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <a
+                        href={`tel:${selectedDirectoryEmp.phone}`}
+                        style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+                        className="py-2.5 px-4 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm hover:opacity-95"
+                      >
+                        <i className="fa-solid fa-phone"></i>
+                        <span>Call Now</span>
+                      </a>
+                      <a
+                        href={`https://wa.me/${selectedDirectoryEmp.phone.replace(/\D/g, '').length === 10 ? '91' + selectedDirectoryEmp.phone.replace(/\D/g, '') : selectedDirectoryEmp.phone.replace(/\D/g, '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ backgroundColor: '#16A34A', color: '#FFFFFF' }}
+                        className="py-2.5 px-4 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm hover:opacity-95"
+                      >
+                        <i className="fa-brands fa-whatsapp text-sm"></i>
+                        <span>WhatsApp</span>
+                      </a>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedDirectoryEmp(null);
+                      setDirectoryQuery('');
+                      directoryInputRef.current?.focus();
+                    }}
+                    style={{ color: '#DC2626', backgroundColor: '#FEF2F2' }}
+                    className="w-full py-2 rounded-xl text-xs font-bold hover:opacity-90 cursor-pointer"
+                  >
+                    Search another employee
+                  </button>
+                </div>
+              ) : directorySuggestions.length === 0 ? (
+                <div className="p-8 text-center">
+                  <i className="fa-solid fa-user-slash text-2xl text-slate-300 mb-2"></i>
+                  <p style={{ color: '#0F172A' }} className="text-sm font-bold">
+                    No matching employee found
+                  </p>
+                  <p style={{ color: '#64748B' }} className="text-xs mt-0.5">
+                    Try searching with another name, punch ID, or branch.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  <div className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/70">
+                    {directoryQuery.trim() ? `Suggestions (${directorySuggestions.length})` : 'Quick Directory'}
+                  </div>
+                  {directorySuggestions.map((emp, idx) => {
+                    const isActive = idx === highlightedIdx;
+                    return (
+                      <button
+                        key={emp.key}
+                        type="button"
+                        onClick={() => handleSelectDirectoryEmp(emp)}
+                        onMouseEnter={() => setHighlightedIdx(idx)}
+                        style={{
+                          backgroundColor: isActive ? '#FEF2F2' : '#FFFFFF'
+                        }}
+                        className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            style={{
+                              backgroundColor: isActive ? '#DC2626' : '#F1F5F9',
+                              color: isActive ? '#FFFFFF' : '#334155'
+                            }}
+                            className="w-8 h-8 rounded-full text-xs font-extrabold flex items-center justify-center shrink-0"
+                          >
+                            {emp.name
+                              .split(' ')
+                              .map(n => n[0])
+                              .join('')
+                              .slice(0, 2)
+                              .toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <div style={{ color: '#0F172A' }} className="text-sm font-bold truncate">
+                              {emp.name}
+                            </div>
+                            <div style={{ color: '#64748B' }} className="text-[11px] truncate">
+                              {[emp.punch ? `#${emp.punch}` : '', emp.desig, emp.loc].filter(Boolean).join(' • ')}
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          style={{ color: emp.phone ? '#DC2626' : '#94A3B8' }}
+                          className="text-xs font-mono font-bold shrink-0"
+                        >
+                          {emp.phone || 'No Phone'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

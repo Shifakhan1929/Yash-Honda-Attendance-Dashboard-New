@@ -60,6 +60,7 @@ const routes = {
   '/api/biometrics/devices/heartbeat': require('./api/biometrics/devices').heartbeatHandler,
   '/api/employees': require('./api/employees'),
   '/api/branches': require('./api/branches'),
+  '/api/departments': require('./api/departments'),
   '/api/holidays': require('./api/holidays'),
   '/api/shifts': require('./api/shifts'),
   '/api/leaves': require('./api/leaves'),
