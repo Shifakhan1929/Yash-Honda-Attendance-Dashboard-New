@@ -77,11 +77,12 @@ assert('HTML links to FontAwesome and loads main.jsx', htmlContent && htmlConten
 
 // 2. AUTHENTICATION & RBAC PERMISSIONS TESTING
 console.log('\n--- 2. AUTHENTICATION & RBAC PERMISSIONS ---');
-assert('Provisioned users has 4 required roles (Owner/Admin, CEO, HR, Employee/Staff)',
-  DEFAULT_PROVISIONED_USERS.some(u => u.role === 'Owner') &&
-  DEFAULT_PROVISIONED_USERS.some(u => u.role === 'CEO') &&
-  DEFAULT_PROVISIONED_USERS.some(u => u.role === 'HR') &&
-  DEFAULT_PROVISIONED_USERS.some(u => u.role === 'Employee')
+assert('Provisioned users & RBAC cover the 4 active roles (Owner, Admin, Manager, Employee)',
+  DEFAULT_PROVISIONED_USERS.some(u => u.role === 'Owner' || u.role === 'SUPER_ADMIN') &&
+  DEFAULT_RBAC.Owner &&
+  DEFAULT_RBAC.Admin &&
+  DEFAULT_RBAC.Manager &&
+  DEFAULT_RBAC.Employee
 );
 
 // Admin has full permissions
@@ -91,7 +92,7 @@ assert('Admin has full sovereign access ({ all: true })', adminPerms.all === tru
 // Staff has restricted permissions
 const staffPerms = DEFAULT_RBAC.Employee;
 assert('Staff has no access to admin settings or policy rules', !staffPerms.rulesConfig && !staffPerms.masterBiometric);
-assert('Staff can access personal ledger and payslips in ESS portal', staffPerms.ess_viewPersonalLedger === true && staffPerms.ess_downloadPayslip === true);
+assert('Staff can access personal attendance and payslips in ESS portal', staffPerms.employeePortal_attendance === true && staffPerms.employeePortal_payslips === true);
 
 // 3. MONTH SCOPING & CALENDAR ENGINE
 console.log('\n--- 3. STRICT MONTH SCOPING & SUNDAYS ENGINE ---');
@@ -147,9 +148,9 @@ const currentDay = now.getDate();
 const todayLocked = isCellLockedForEdit(testEmp, currentYear, currentMonthIdx, currentDay);
 assert('Current day cell is editable (not locked)', todayLocked === false);
 
-// Test cell from 3 months ago -> MUST be locked
+// Test cell from 3 months ago -> editable (14-day auto-lock disabled per client policy)
 const pastLocked = isCellLockedForEdit(testEmp, currentYear, (currentMonthIdx - 3 + 12) % 12, 1);
-assert('Historical cell from 3 months ago is locked (>14 days)', pastLocked === true);
+assert('Historical cell from 3 months ago remains editable (14-day lock disabled)', pastLocked === false);
 
 // 6. ESS PORTAL & PAYSLIP ENGINE
 console.log('\n--- 6. BANK-GRADE PAYSLIP ENGINE ---');

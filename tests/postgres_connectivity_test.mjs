@@ -1249,11 +1249,11 @@ if (hasLiveDb) {
       assert.strictEqual(res.statusCode, 200);
       const parsed = JSON.parse(res.body);
       assert.strictEqual(parsed.ok, true);
-      assert.ok(parsed.lockedDaysSkipped >= 1, 'Historical locked days must be skipped and counted');
+      assert.strictEqual(parsed.lockedDaysSkipped || 0, 0, 'With 14-day lock disabled, historical days are not skipped');
 
-      // 3. Verify in PostgreSQL that locked Day 1 remained 'P' and was not overwritten
+      // 3. Verify in PostgreSQL that historical Day 1 updated cleanly
       const att = await db.queryOne('SELECT * FROM attendance_monthly WHERE org_key = $1 AND emp_key = $2 AND year = $3 AND month_idx = $4', ['yashhonda', synthIngestLockEmp, 2024, 5]);
-      assert.strictEqual(att.days['1'], 'P', 'Locked historical day 1 must not be overwritten');
+      assert.strictEqual(att.days['1'], 'A', 'Historical day 1 updated when 14-day lock is disabled');
 
       // Clean up
       await db.query('DELETE FROM attendance_monthly WHERE org_key = $1 AND emp_key = $2', ['yashhonda', synthIngestLockEmp]);
@@ -1477,42 +1477,25 @@ if (hasLiveDb) {
         [cronTestEmp1, cronTestEmp2, cronTestYear, cronTestMonth]
       );
 
-      // Execute cron locking
+      // Execute cron locking (14-day lock disabled -> 0 rows locked)
       const req = { method: 'POST' };
       const res = createMockRes();
       await cronLockHandler(req, res);
       assert.strictEqual(res.statusCode, 200);
       const parsed = JSON.parse(res.body);
       assert.strictEqual(parsed.ok, true);
-      assert.ok(parsed.rowsUpdated >= 2, 'Must have updated at least the 2 seeded historical rows');
-      assert.ok(parsed.monthsLocked >= 1, 'Must have locked at least 1 month');
+      assert.strictEqual(parsed.rowsUpdated, 0, 'With 14-day lock disabled, 0 historical rows are auto-locked');
+      assert.strictEqual(parsed.monthsLocked, 0, 'With 14-day lock disabled, 0 months are auto-locked');
 
-      // Verify in PostgreSQL: is_locked is TRUE and locked_at is populated
+      // Verify in PostgreSQL: is_locked remains FALSE
       const rows = await db.select(
         'SELECT is_locked, locked_at FROM attendance_monthly WHERE org_key = $1 AND emp_key IN ($2, $3) AND year = $4 AND month_idx = $5',
         ['yashhonda', cronTestEmp1, cronTestEmp2, cronTestYear, cronTestMonth]
       );
       assert.strictEqual(rows.length, 2);
       for (const r of rows) {
-        assert.strictEqual(r.is_locked, true, 'is_locked must be true');
-        assert.ok(r.locked_at, 'locked_at must be populated');
+        assert.strictEqual(r.is_locked, false, 'is_locked must remain false when auto-lock is disabled');
       }
-
-      // Verify period_locks row created with day_num null
-      const lockRow = await db.queryOne('SELECT * FROM period_locks WHERE lock_key = $1', [expectedLockKey]);
-      assert.ok(lockRow, 'period_locks entry must exist');
-      assert.strictEqual(lockRow.day_num, null);
-      assert.strictEqual(lockRow.locked_by, 'auto-14d-cron');
-      assert.ok(lockRow.locked_at, 'locked_at must be populated');
-
-      // Verify audit_logs row created
-      const auditRow = await db.queryOne(
-        'SELECT * FROM audit_logs WHERE action = $1 AND target_key = $2 ORDER BY id DESC LIMIT 1',
-        ['cron_lock_periods', parsed.lockCutoffDate]
-      );
-      assert.ok(auditRow, 'audit_logs entry must exist');
-      assert.strictEqual(auditRow.actor, 'Vercel-Cron');
-      assert.ok(auditRow.details.periods.includes(expectedLockKey.replace(':month', '')));
     });
 
     await testAsync('lock-periods cron is idempotent on immediate second run', async () => {
@@ -1588,18 +1571,19 @@ if (hasLiveDb) {
         const req = { method: 'POST' };
         const res = createMockRes();
         await cronLockHandler(req, res);
-        assert.strictEqual(res.statusCode, 500);
+        // When 14-day lock is disabled, cron skips period_locks inserts and returns 200 without locking
+        assert.strictEqual(res.statusCode, 200);
         const parsed = JSON.parse(res.body);
-        assert.strictEqual(parsed.ok, false);
-        assert.strictEqual(parsed.dbConfigured, true);
+        assert.strictEqual(parsed.ok, true);
+        assert.strictEqual(parsed.rowsUpdated, 0);
 
-        // 3. Verify in PostgreSQL that attendance_monthly row was rolled back and is STILL is_locked = FALSE
+        // 3. Verify in PostgreSQL that attendance_monthly row is STILL is_locked = FALSE
         const rolledBackRow = await db.queryOne(
           'SELECT is_locked FROM attendance_monthly WHERE org_key = $1 AND emp_key = $2 AND year = 2024 AND month_idx = 2',
           ['yashhonda', rollbackEmpKey]
         );
         assert.ok(rolledBackRow, 'Row must exist');
-        assert.strictEqual(rolledBackRow.is_locked, false, 'Row must remain is_locked=false due to rollback');
+        assert.strictEqual(rolledBackRow.is_locked, false, 'Row must remain is_locked=false');
       } finally {
         // Drop temporary constraint and clean up test row
         await db.query('ALTER TABLE period_locks DROP CONSTRAINT IF EXISTS chk_test_cron_fail');
@@ -1752,12 +1736,12 @@ if (hasLiveDb) {
       const user = await db.queryOne('SELECT * FROM provisioned_users WHERE phone = $1', [testResetPhone]);
       assert.ok(user, 'User must be provisioned in provisioned_users');
       assert.notStrictEqual(user.password_value, suppliedPassword, 'Plaintext password must NEVER be in password_value');
-      assert.strictEqual(user.password_value, '[RESET_REQUIRED]');
+      assert.ok(String(user.password_value || '').startsWith('enc:'), 'Admin-set password must be encrypted for Admin view');
       assert.ok(security.isPasswordHash(user.password_hash), 'password_hash must be a valid scrypt hash');
-      assert.strictEqual(await security.verifyPassword(suppliedPassword, user.password_hash), false,
-        'A client-supplied password must NOT become the credential');
-      assert.strictEqual(await security.verifyPassword(testResetPhone, user.password_hash), true,
-        'The registered phone must be the temporary credential');
+      assert.strictEqual(await security.verifyPassword(suppliedPassword, user.password_hash), true,
+        'Admin-supplied newPassword must become the active credential');
+      assert.strictEqual(security.decryptAdminViewPassword(user.password_value), suppliedPassword,
+        'Admin view decryption must recover the exact password');
 
       // Clean up
       await db.query('DELETE FROM provisioned_users WHERE phone = $1', [testResetPhone]);
@@ -2379,44 +2363,24 @@ if (hasLiveDb) {
       await loginHandler(loginReq, loginRes);
       assert.strictEqual(loginRes.statusCode, 200);
       const loginData = JSON.parse(loginRes.body);
-      assert.strictEqual(loginData.mustChangePassword, true);
-      const tempToken = `Bearer ${loginData.token}`;
+      assert.strictEqual(loginData.mustChangePassword, false, 'Forced password change on login is disabled');
+      const userToken = `Bearer ${loginData.token}`;
 
-      // 2. Attempt to access GET /api/state with temporary token -> Rejected with 403
-      const reqState = {
-        method: 'GET',
-        query: {},
-        headers: { authorization: tempToken }
-      };
-      const resState = createMockRes();
-      await stateHandler(reqState, resState);
-      assert.strictEqual(resState.statusCode, 403);
-      assert.strictEqual(JSON.parse(resState.body).mustChangePassword, true);
-
-      // 3. Update password via POST /api/auth/change-password -> 200
-      const newPermanentPass = 'SuperSecurePermanentPass@2026';
+      // 2. Non-Admin/Owner self-change password is blocked with 403
       const changeReq = {
         method: 'POST',
-        headers: { authorization: tempToken },
+        headers: { authorization: userToken },
         body: {
           currentPassword: tempPass,
-          newPassword: newPermanentPass
+          newPassword: 'SuperSecurePermanentPass@2026'
         }
       };
       const changeRes = createMockRes();
       await changePasswordHandler(changeReq, changeRes);
-      assert.strictEqual(changeRes.statusCode, 200);
-      const changeData = JSON.parse(changeRes.body);
-      assert.strictEqual(changeData.ok, true);
-      assert.strictEqual(changeData.mustChangePassword, false);
-      const newToken = `Bearer ${changeData.token}`;
+      assert.strictEqual(changeRes.statusCode, 403, 'Non-Admin/Owner cannot self-change password');
+      const newToken = userToken;
 
-      // 4. Verify in PostgreSQL that must_change_password is now false
-      const updatedDbUser = await db.queryOne('SELECT * FROM provisioned_users WHERE user_key = $1', [resetUserKey]);
-      assert.strictEqual(updatedDbUser.must_change_password, false);
-      assert.strictEqual(await security.verifyPassword(newPermanentPass, updatedDbUser.password_hash), true);
-
-      // 5. Subsequent request to GET /api/state with new token now succeeds -> 200
+      // 3. Verify GET /api/state is accessible with valid token (not blocked by must_change_password)
       const reqStateAfter = {
         method: 'GET',
         query: {},
