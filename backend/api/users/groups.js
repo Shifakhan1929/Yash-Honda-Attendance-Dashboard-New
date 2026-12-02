@@ -177,7 +177,14 @@ module.exports = async function handler(req, res) {
         }
       }
 
+      const seenEmpKeys = new Set();
+      const seenPhones = new Set();
+
       for (const row of (result.rows || [])) {
+        if (row.emp_key) seenEmpKeys.add(String(row.emp_key).trim());
+        const cleanP = String(row.phone || '').replace(/\D/g, '');
+        if (cleanP) seenPhones.add(cleanP);
+
         const effectiveRole = row.role_key || row.role || 'Employee';
         const grp = classifyGroup(effectiveRole, customGroups);
         if (grp === 'owner' && requesterRoleLower !== 'super_admin' && requesterRoleLower !== 'owner' && requesterRoleLower !== 'ceo') {
@@ -201,6 +208,38 @@ module.exports = async function handler(req, res) {
           group: grp,
           status: isInactive ? 'inactive' : 'active',
           updatedAt: row.updated_at
+        });
+      }
+
+      // Include roster employees from org_employees who aren't yet in provisioned_users
+      const empRowsRes = await pgQuery(
+        `SELECT emp_key, name, phone, punc, email, desig, dept_name, loc, extra_meta, updated_at
+         FROM org_employees
+         WHERE org_key = $1
+         ORDER BY name ASC`,
+        [orgKey]
+      );
+      for (const emp of (empRowsRes.rows || [])) {
+        const eKey = String(emp.emp_key || '').trim();
+        const ePhone = String(emp.phone || '').replace(/\D/g, '');
+        if (eKey && seenEmpKeys.has(eKey)) continue;
+        if (ePhone && seenPhones.has(ePhone)) continue;
+        const meta = emp.extra_meta || {};
+        const isInactive = Boolean(meta.terminated) || String(meta.status || '').toLowerCase() === 'inactive';
+        groups.employee.push({
+          userKey: `emp:${eKey}`,
+          empKey: eKey,
+          punch: emp.punc || '',
+          name: emp.name || 'Employee',
+          phone: emp.phone || '',
+          email: emp.email || '',
+          desig: emp.desig || 'Staff',
+          dept: emp.dept_name || 'General',
+          location: emp.loc || 'HQ',
+          role: 'Employee',
+          group: 'employee',
+          status: isInactive ? 'inactive' : 'active',
+          updatedAt: emp.updated_at
         });
       }
 
@@ -334,7 +373,46 @@ module.exports = async function handler(req, res) {
           'SELECT * FROM provisioned_users WHERE org_key = $1 AND user_key = $2 LIMIT 1 FOR UPDATE',
           [orgKey, targetUserKey]
         );
-        const targetUser = userRes.rows[0];
+        let targetUser = userRes.rows[0];
+        if (!targetUser && targetUserKey.startsWith('emp:')) {
+          const empKey = targetUserKey.slice(4);
+          const empRes = await tx.query(
+            'SELECT emp_key, name, phone, punc, dept_name, desig, loc, doj, salary FROM org_employees WHERE org_key = $1 AND emp_key = $2 LIMIT 1',
+            [orgKey, empKey]
+          );
+          const empRow = empRes.rows[0];
+          if (empRow) {
+            const cleanPhone = String(empRow.phone || '').replace(/\D/g, '');
+            const provKey = cleanPhone ? `phone_${cleanPhone}` : `emp_${empKey}`;
+            const defaultHash = cleanPhone ? await hashPassword(cleanPhone) : null;
+            await tx.query(
+              `INSERT INTO roles (role_key, label, title, is_super_admin, is_immutable)
+               VALUES ($1, $1, $1, FALSE, FALSE)
+               ON CONFLICT (role_key) DO NOTHING`,
+              [newRole]
+            );
+            const insRes = await tx.query(
+              `INSERT INTO provisioned_users (
+                 user_key, org_key, emp_key, name, phone, punch,
+                 role, role_key, location, dept, desig, doj, salary,
+                 password_value, password_hash, must_change_password, updated_at
+               ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, '[MIGRATED]', $14, TRUE, NOW())
+               ON CONFLICT (user_key) DO UPDATE SET role = EXCLUDED.role, role_key = EXCLUDED.role_key, updated_at = NOW()
+               RETURNING *`,
+              [
+                provKey, orgKey, empRow.emp_key, empRow.name || 'Employee', cleanPhone, empRow.punc || '',
+                newRole, newRole, empRow.loc || 'HQ', empRow.dept_name || 'General', empRow.desig || 'Staff',
+                empRow.doj || '', Number(empRow.salary || 0) || 0, defaultHash
+              ]
+            );
+            targetUser = insRes.rows[0];
+            return sendJson(res, 200, {
+              ok: true,
+              message: `Moved ${targetUser.name} to ${targetGroup.toUpperCase()} group.`,
+              user: { userKey: targetUser.user_key, name: targetUser.name, role: newRole, group: targetGroup }
+            });
+          }
+        }
         if (!targetUser) {
           return sendJson(res, 404, { ok: false, error: 'Target user not found in organization.' });
         }

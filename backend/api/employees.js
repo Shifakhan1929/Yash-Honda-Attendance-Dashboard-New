@@ -25,7 +25,8 @@ const {
   checkPermission,
   enforceOrgAccess,
   hasPermission,
-  SOVEREIGN_ROLES
+  SOVEREIGN_ROLES,
+  requireOwnerForDelete
 } = require('./_lib/auth');
 const { hashPassword } = require('./_lib/security');
 const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-resolver');
@@ -711,6 +712,7 @@ async function handleUpdateEmployee(req, res) {
  * DELETE /api/employees
  */
 async function handleDeleteEmployee(req, res) {
+  if (!requireOwnerForDelete(req, res, 'employees')) return;
   const authUser = await authenticateToken(req, res);
   if (!authUser) {
     return;

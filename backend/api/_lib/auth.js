@@ -32,9 +32,10 @@ const RBAC_PERMISSIONS = {
   CEO: { all: true },
   Manager: new Set([
     'dayWise', 'dayWise_drilldown', 'dayWise_facilities',
-    'essPortal', 'ess_viewPersonalLedger',
+    'essPortal', 'ess_viewPersonalLedger', 'ess_downloadPayslip',
     'masterBiometric', 'masterBio_view',
-    'monthMatrix', 'monthMatrix_changeReq', 'monthMatrix_view'
+    'monthMatrix', 'monthMatrix_view',
+    'companyProfile', 'profile_view'
   ]),
   Employee: new Set([
     'essPortal', 'ess_downloadPayslip', 'ess_requestRegularization', 'ess_viewPersonalLedger'
@@ -48,6 +49,23 @@ const SUPER_ADMIN_ROLES = new Set(['super_admin']);
 function isSuperAdmin(user) {
   if (!user) return false;
   return SUPER_ADMIN_ROLES.has(String(user.role || '').trim().toLowerCase());
+}
+
+function isOwnerOrSuperAdmin(user) {
+  if (!user) return false;
+  const r = String(user.role || '').trim().toLowerCase();
+  return r === 'owner' || r === 'ceo' || r === 'super_admin';
+}
+
+function requireOwnerForDelete(req, res, entityLabel = 'records') {
+  if (!isOwnerOrSuperAdmin(req.user)) {
+    sendJson(res, 403, {
+      ok: false,
+      error: `Forbidden: Only Owner has permission to delete ${entityLabel}.`
+    });
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -540,5 +558,7 @@ module.exports = {
   POWER_ROLES,
   SOVEREIGN_ROLES,
   SUPER_ADMIN_ROLES,
-  isSuperAdmin
+  isSuperAdmin,
+  isOwnerOrSuperAdmin,
+  requireOwnerForDelete
 };

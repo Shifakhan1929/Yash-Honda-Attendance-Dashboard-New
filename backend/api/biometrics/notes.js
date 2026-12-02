@@ -10,7 +10,7 @@
 
 const { sendJson, parseRequestBody } = require('../_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, getDatabaseMode } = require('../_lib/db');
-const { authenticateToken, checkPermission, enforceOrgAccess, hasPermission, SOVEREIGN_ROLES } = require('../_lib/auth');
+const { authenticateToken, checkPermission, enforceOrgAccess, hasPermission, SOVEREIGN_ROLES, requireOwnerForDelete } = require('../_lib/auth');
 
 function isAuthorizedToManageNotes(authUser) {
   if (!authUser) return false;
@@ -135,6 +135,7 @@ module.exports = async function handler(req, res) {
   }
 
   if (req.method === 'DELETE') {
+    if (!requireOwnerForDelete(req, res, 'device notes')) return;
     const noteId = Number(body.id || body.noteId || req.query.id);
     if (!noteId || isNaN(noteId)) {
       return sendJson(res, 400, { ok: false, error: 'Valid note ID is required.' });

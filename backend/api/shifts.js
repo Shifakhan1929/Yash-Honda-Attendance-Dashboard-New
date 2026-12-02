@@ -15,7 +15,7 @@
 
 const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode, getSanitizedDbInfo } = require('./_lib/db');
-const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES } = require('./_lib/auth');
+const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES, requireOwnerForDelete } = require('./_lib/auth');
 const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-resolver');
 const { executeReconciliation } = require('./_lib/reconciliation-service');
 const { getIstToday, formatDateIso } = require('./_lib/locks');
@@ -367,6 +367,7 @@ async function handleUpdateShift(req, res, authUser) {
  * Delete shift with assignment prevention check
  */
 async function handleDeleteShift(req, res, authUser) {
+  if (!requireOwnerForDelete(req, res, 'shifts')) return;
   if (!SOVEREIGN_ROLES.has(authUser.role) && !checkPermission(req, res, 'rules_edit')) {
     return;
   }
@@ -693,6 +694,7 @@ async function handleShiftSchedule(req, res, authUser) {
   }
 
   if (req.method === 'DELETE') {
+    if (!requireOwnerForDelete(req, res, 'shift schedules')) return;
     await pgQuery(
       'DELETE FROM employee_shift_schedules WHERE org_key = $1 AND emp_key = $2 AND schedule_date = $3::date',
       [orgKey, empKey, scheduleDate]

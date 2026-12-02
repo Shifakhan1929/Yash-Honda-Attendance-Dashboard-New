@@ -593,30 +593,32 @@ export default function ShiftManagementTab() {
                         <span>Edit</span>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(shift)}
-                        disabled={shift.is_default || assignedCount > 0}
-                        style={
-                          shift.is_default || assignedCount > 0
-                            ? { background: '#F1F5F9', color: '#94A3B8', border: '1px solid #E2E8F0' }
-                            : { background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }
-                        }
-                        className={`px-3 py-2 rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 ${shift.is_default || assignedCount > 0
-                          ? 'cursor-not-allowed'
-                          : 'hover:opacity-90 cursor-pointer'
-                          }`}
-                        title={
-                          shift.is_default
-                            ? 'Cannot delete default shift'
-                            : assignedCount > 0
-                              ? 'Cannot delete shift with assigned staff'
-                              : 'Delete Shift'
-                        }
-                      >
-                        <i className="fa-solid fa-trash-can text-xs"></i>
-                        <span>Delete</span>
-                      </button>
+                      {['owner', 'ceo', 'super_admin'].includes(String(userRole || '').trim().toLowerCase()) && (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(shift)}
+                          disabled={shift.is_default || assignedCount > 0}
+                          style={
+                            shift.is_default || assignedCount > 0
+                              ? { background: '#F1F5F9', color: '#94A3B8', border: '1px solid #E2E8F0' }
+                              : { background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }
+                          }
+                          className={`px-3 py-2 rounded-xl text-xs font-bold transition inline-flex items-center gap-1.5 ${shift.is_default || assignedCount > 0
+                            ? 'cursor-not-allowed'
+                            : 'hover:opacity-90 cursor-pointer'
+                            }`}
+                          title={
+                            shift.is_default
+                              ? 'Cannot delete default shift'
+                              : assignedCount > 0
+                                ? 'Cannot delete shift with assigned staff'
+                                : 'Delete Shift'
+                          }
+                        >
+                          <i className="fa-solid fa-trash-can text-xs"></i>
+                          <span>Delete</span>
+                        </button>
+                      )}
                     </>
                   )}
                 </div>

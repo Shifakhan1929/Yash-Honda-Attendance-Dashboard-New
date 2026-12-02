@@ -223,6 +223,12 @@ export const RBAC_SECTIONS = [
   }
 ];
 
+export function isOwnerUser(user) {
+  if (!user) return false;
+  const r = String(user.role || '').trim().toLowerCase();
+  return r === 'owner' || r === 'ceo' || r === 'super_admin';
+}
+
 export const DEFAULT_RBAC = {
   Owner: { all: true },
   Admin: { all: true },
@@ -230,7 +236,6 @@ export const DEFAULT_RBAC = {
     dayWise: true, dayWise_facilities: true, dayWise_drilldown: true, dayWise_scrubber: true,
     muster: true, muster_grid: true,
     setupMaster: true, setupMaster_view: true,
-    approvals: true, approvals_requests: true, approvals_actions: true,
     companyProfile: true, companyProfile_facilities: true, companyProfile_contacts: true,
     employeePortal: true, employeePortal_attendance: true, employeePortal_payslips: true, employeePortal_password: true
   },

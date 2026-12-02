@@ -26,7 +26,8 @@ const {
   authenticateToken,
   checkPermission,
   enforceOrgAccess,
-  SOVEREIGN_ROLES
+  SOVEREIGN_ROLES,
+  requireOwnerForDelete
 } = require('../_lib/auth');
 const {
   parseBiometricDat
@@ -76,6 +77,7 @@ module.exports = async function handler(req, res) {
   }
 
   if (req.method === 'DELETE') {
+    if (!requireOwnerForDelete(req, res, 'DAT import batches')) return;
     const batchId = Number(req.query && (req.query.batchId || req.query.id));
     const rawOrg = (req.query && req.query.orgKey) ? String(req.query.orgKey).trim() : authUser.orgKey;
     const orgKey = enforceOrgAccess(req, res, rawOrg || 'yashhonda');

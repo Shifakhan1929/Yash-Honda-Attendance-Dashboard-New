@@ -759,16 +759,18 @@ export default function DeviceStatusTab() {
                             >
                               <i className="fa-solid fa-pen-to-square text-xs"></i>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteDevice(d)}
-                              className="w-7 h-7 rounded-lg transition cursor-pointer inline-flex items-center justify-center hover:opacity-85"
-                              style={{ background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }}
-                              title="Delete Biometric Machine"
-                              aria-label="Delete Biometric Machine"
-                            >
-                              <i className="fa-solid fa-trash-can text-xs"></i>
-                            </button>
+                            {['owner', 'ceo', 'super_admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteDevice(d)}
+                                className="w-7 h-7 rounded-lg transition cursor-pointer inline-flex items-center justify-center hover:opacity-85"
+                                style={{ background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }}
+                                title="Delete Biometric Machine"
+                                aria-label="Delete Biometric Machine"
+                              >
+                                <i className="fa-solid fa-trash-can text-xs"></i>
+                              </button>
+                            )}
                           </div>
                         </td>
                       )}

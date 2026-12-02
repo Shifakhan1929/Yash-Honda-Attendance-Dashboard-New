@@ -947,21 +947,23 @@ export default function IngestionTab() {
                             {b.created_at ? new Date(b.created_at).toLocaleString() : '—'}
                           </td>
                           <td className="py-2 px-3 text-right">
-                            <button
-                              type="button"
-                              disabled={deletingBatchId === b.id}
-                              onClick={() => handleDeleteDatBatch(b)}
-                              style={{
-                                backgroundColor: '#FEF2F2',
-                                color: '#DC2626',
-                                border: '1px solid #FECACA'
-                              }}
-                              className="px-2.5 py-1 rounded-lg text-[11px] font-bold hover:bg-red-100 cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
-                              title="Delete this .dat batch and rebuild affected attendance"
-                            >
-                              <i className={`fa-solid ${deletingBatchId === b.id ? 'fa-spinner fa-spin' : 'fa-trash-can'}`}></i>
-                              <span>{deletingBatchId === b.id ? 'Deleting…' : 'Delete / Undo'}</span>
-                            </button>
+                            {['owner', 'ceo', 'super_admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
+                              <button
+                                type="button"
+                                disabled={deletingBatchId === b.id}
+                                onClick={() => handleDeleteDatBatch(b)}
+                                style={{
+                                  backgroundColor: '#FEF2F2',
+                                  color: '#DC2626',
+                                  border: '1px solid #FECACA'
+                                }}
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-bold hover:bg-red-100 cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
+                                title="Delete this .dat batch and rebuild affected attendance"
+                              >
+                                <i className={`fa-solid ${deletingBatchId === b.id ? 'fa-spinner fa-spin' : 'fa-trash-can'}`}></i>
+                                <span>{deletingBatchId === b.id ? 'Deleting…' : 'Delete / Undo'}</span>
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -1412,18 +1414,20 @@ export default function IngestionTab() {
                   }}
                 />
               </label>
-              <button
-                type="button"
-                onClick={handleClearOrg}
-                style={{
-                  backgroundColor: '#FEF2F2',
-                  color: '#B91C1C',
-                  border: '1px solid #FECACA'
-                }}
-                className="inline-flex items-center gap-2 hover:bg-red-100 text-[13px] font-bold px-4 py-2 rounded-xl transition cursor-pointer"
-              >
-                <i className="fa-solid fa-trash-can"></i> Delete <span id="clear-org-name">{orgLabel}</span> data
-              </button>
+              {['owner', 'ceo', 'super_admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
+                <button
+                  type="button"
+                  onClick={handleClearOrg}
+                  style={{
+                    backgroundColor: '#FEF2F2',
+                    color: '#B91C1C',
+                    border: '1px solid #FECACA'
+                  }}
+                  className="inline-flex items-center gap-2 hover:bg-red-100 text-[13px] font-bold px-4 py-2 rounded-xl transition cursor-pointer"
+                >
+                  <i className="fa-solid fa-trash-can"></i> Delete <span id="clear-org-name">{orgLabel}</span> data
+                </button>
+              )}
             </div>
           </section>
         </div>

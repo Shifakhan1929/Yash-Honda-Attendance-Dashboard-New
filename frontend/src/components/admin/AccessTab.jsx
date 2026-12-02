@@ -168,7 +168,7 @@ export const ACCESS_DEFAULT_RBAC = {
     setupRules: false, setupRules_timings: false, setupRules_thresholds: false, setupRules_ot: false, setupRules_latecut: false, setupRules_autowo: false,
     accessMgt: false, accessMgt_view: false, accessMgt_resetPass: false, accessMgt_scopes: false, accessMgt_editRbac: false,
     payrollExport: false, payrollExport_calc: false, payrollExport_payslips: false, payrollExport_export: false,
-    approvals: true, approvals_requests: true, approvals_actions: true, approvals_reopen: false,
+    approvals: false, approvals_requests: false, approvals_actions: false, approvals_reopen: false,
     companyProfile: true, companyProfile_facilities: true, companyProfile_contacts: true,
     employeePortal: true, employeePortal_attendance: true, employeePortal_payslips: true, employeePortal_password: true
   },

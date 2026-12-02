@@ -32,7 +32,8 @@ const {
   enforceOrgAccess,
   hasPermission,
   POWER_ROLES,
-  SOVEREIGN_ROLES
+  SOVEREIGN_ROLES,
+  requireOwnerForDelete
 } = require('../_lib/auth');
 
 const ALLOWED_DEVICE_TYPES = new Set(['essl', 'biomax', 'generic_adms', 'simulator']);
@@ -745,6 +746,7 @@ async function handler(req, res) {
   if (req.method === 'DELETE') {
     const authUser = await authenticateToken(req, res);
     if (!authUser) return;
+    if (!requireOwnerForDelete(req, res, 'biometric devices')) return;
     const out = await handleDeleteDevice(req, res, authUser);
     invalidateDeviceCache(authUser.orgKey);
     if (req.query && req.query.orgKey) invalidateDeviceCache(req.query.orgKey);

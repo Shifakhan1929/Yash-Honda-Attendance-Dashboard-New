@@ -331,24 +331,26 @@ export default function BranchNameSubTab() {
                               <span>Rename</span>
                             </button>
 
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteBranch(branch)}
-                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1 cursor-pointer"
-                              style={
-                                canDelete
-                                  ? { background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }
-                                  : { background: '#F8FAFC', color: '#64748B', border: '1px solid #CBD5E1' }
-                              }
-                              title={
-                                canDelete
-                                  ? `Delete ${branch.name}`
-                                  : `Cannot delete: ${branch.totalEmployees} employee(s), ${branch.deviceCount} device(s) assigned`
-                              }
-                            >
-                              <i className="fa-solid fa-trash-can text-[10px]"></i>
-                              <span>Delete</span>
-                            </button>
+                            {['owner', 'ceo', 'super_admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteBranch(branch)}
+                                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1 cursor-pointer"
+                                style={
+                                  canDelete
+                                    ? { background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }
+                                    : { background: '#F8FAFC', color: '#64748B', border: '1px solid #CBD5E1' }
+                                }
+                                title={
+                                  canDelete
+                                    ? `Delete ${branch.name}`
+                                    : `Cannot delete: ${branch.totalEmployees} employee(s), ${branch.deviceCount} device(s) assigned`
+                                }
+                              >
+                                <i className="fa-solid fa-trash-can text-[10px]"></i>
+                                <span>Delete</span>
+                              </button>
+                            )}
                           </div>
                         ) : (
                           <span className="text-[10.5px] text-slate-400">Read-only</span>

@@ -275,16 +275,18 @@ export default function DeviceNotesSection({ isAddOpen, onCloseAdd }) {
                         <i className="fa-solid fa-pen-to-square text-[10px]"></i>
                         <span>Edit</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteNote(note)}
-                        className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition cursor-pointer inline-flex items-center gap-1"
-                        style={{ background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }}
-                        title="Delete Note"
-                      >
-                        <i className="fa-solid fa-trash-can text-[10px]"></i>
-                        <span>Delete</span>
-                      </button>
+                      {['owner', 'ceo', 'super_admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteNote(note)}
+                          className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition cursor-pointer inline-flex items-center gap-1"
+                          style={{ background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }}
+                          title="Delete Note"
+                        >
+                          <i className="fa-solid fa-trash-can text-[10px]"></i>
+                          <span>Delete</span>
+                        </button>
+                      )}
                     </>
                   )}
                 </div>

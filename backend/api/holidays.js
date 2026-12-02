@@ -9,7 +9,7 @@
 
 const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, getDatabaseMode } = require('./_lib/db');
-const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES } = require('./_lib/auth');
+const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES, requireOwnerForDelete } = require('./_lib/auth');
 const { syncHolidayToAttendanceMonthly, seedStandardIndianHolidays } = require('./_lib/holiday-sync');
 
 const VALID_EXCEPTION_TYPES = new Set(['special_working_day', 'special_holiday', 'modified_working_hours']);
@@ -304,6 +304,7 @@ module.exports = async function handler(req, res) {
   }
 
   if (req.method === 'DELETE') {
+    if (!requireOwnerForDelete(req, res, 'holidays and exception days')) return;
     const id = Number(body.id || req.query.id);
     if (!id || isNaN(id)) return sendJson(res, 400, { ok: false, error: 'Valid record ID is required.' });
 

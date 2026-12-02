@@ -914,14 +914,16 @@ export default function ProfileTab() {
                           >
                             <i className="fa-solid fa-pencil text-[10px]"></i>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteFacility(fac.id, fac.name)}
-                            className="w-7 h-7 rounded-lg bg-white dark:bg-white/10 text-slate-500 hover:text-rose-600 flex items-center justify-center text-xs transition"
-                            title="Delete facility"
-                          >
-                            <i className="fa-solid fa-trash-can text-[10px]"></i>
-                          </button>
+                          {['owner', 'ceo', 'super_admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteFacility(fac.id, fac.name)}
+                              className="w-7 h-7 rounded-lg bg-white dark:bg-white/10 text-slate-500 hover:text-rose-600 flex items-center justify-center text-xs transition"
+                              title="Delete facility"
+                            >
+                              <i className="fa-solid fa-trash-can text-[10px]"></i>
+                            </button>
+                          )}
                         </div>
                       </div>
 
@@ -987,13 +989,15 @@ export default function ProfileTab() {
                         >
                           Edit
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteExecutive(exec.id, exec.name)}
-                          className="px-2 py-0.5 rounded text-[10px] text-slate-400 hover:text-rose-600 font-semibold"
-                        >
-                          Delete
-                        </button>
+                        {['owner', 'ceo', 'super_admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteExecutive(exec.id, exec.name)}
+                            className="px-2 py-0.5 rounded text-[10px] text-slate-400 hover:text-rose-600 font-semibold"
+                          >
+                            Delete
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}

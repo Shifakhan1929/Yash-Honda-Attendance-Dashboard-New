@@ -759,7 +759,7 @@ export default function StaffOverrideEditModal() {
             className="px-5 py-4 sm:px-7 flex items-center justify-between gap-3 shrink-0"
           >
             <div className="flex items-center gap-2 flex-wrap">
-              {isSovereign && (
+              {['owner', 'ceo', 'super_admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
                 <button
                   type="button"
                   onClick={handleDelete}

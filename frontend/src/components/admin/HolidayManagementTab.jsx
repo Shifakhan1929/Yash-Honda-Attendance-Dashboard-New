@@ -430,9 +430,11 @@ export default function HolidayManagementTab() {
                             <button type="button" onClick={() => openEditModal('holiday', h)} className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer" title="Edit Holiday">
                               <i className="fa-solid fa-pen-to-square"></i>
                             </button>
-                            <button type="button" onClick={() => handleDelete('holiday', h)} className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer" title="Delete Holiday">
-                              <i className="fa-solid fa-trash-can"></i>
-                            </button>
+                            {['owner', 'ceo', 'super_admin'].includes(String(userRole || '').trim().toLowerCase()) && (
+                              <button type="button" onClick={() => handleDelete('holiday', h)} className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer" title="Delete Holiday">
+                                <i className="fa-solid fa-trash-can"></i>
+                              </button>
+                            )}
                           </div>
                         )}
                       </td>
@@ -492,9 +494,11 @@ export default function HolidayManagementTab() {
                             <button type="button" onClick={() => openEditModal('exception', ex)} className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer" title="Edit Exception Day">
                               <i className="fa-solid fa-pen-to-square"></i>
                             </button>
-                            <button type="button" onClick={() => handleDelete('exception', ex)} className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer" title="Delete Exception Day">
-                              <i className="fa-solid fa-trash-can"></i>
-                            </button>
+                            {['owner', 'ceo', 'super_admin'].includes(String(userRole || '').trim().toLowerCase()) && (
+                              <button type="button" onClick={() => handleDelete('exception', ex)} className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer" title="Delete Exception Day">
+                                <i className="fa-solid fa-trash-can"></i>
+                              </button>
+                            )}
                           </div>
                         )}
                       </td>
