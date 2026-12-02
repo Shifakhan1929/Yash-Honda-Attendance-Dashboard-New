@@ -383,6 +383,13 @@ module.exports = async function handler(req, res) {
         }
 
         await tx.query(
+          `INSERT INTO roles (role_key, label, title, is_super_admin, is_immutable)
+           VALUES ($1, $1, $1, FALSE, FALSE)
+           ON CONFLICT (role_key) DO NOTHING`,
+          [newRole]
+        );
+
+        await tx.query(
           `UPDATE provisioned_users
            SET role = $1,
                role_key = $1,
@@ -488,6 +495,13 @@ module.exports = async function handler(req, res) {
           };
 
           await client.query(
+            `INSERT INTO roles (role_key, label, title, is_super_admin, is_immutable)
+             VALUES ($1, $1, $2, FALSE, FALSE)
+             ON CONFLICT (role_key) DO NOTHING`,
+            [roleName, description || `Custom ${roleName} group`]
+          );
+
+          await client.query(
             `UPDATE organizations
              SET company_profile = $1::jsonb,
                  updated_at = CURRENT_TIMESTAMP
@@ -556,6 +570,13 @@ module.exports = async function handler(req, res) {
             error: `A user with mobile ${phone} already exists (${existing.rows[0].name}).`
           });
         }
+
+        await client.query(
+          `INSERT INTO roles (role_key, label, title, is_super_admin, is_immutable)
+           VALUES ($1, $1, $1, FALSE, FALSE)
+           ON CONFLICT (role_key) DO NOTHING`,
+          [roleToAssign]
+        );
 
         await client.query(
           `INSERT INTO provisioned_users (

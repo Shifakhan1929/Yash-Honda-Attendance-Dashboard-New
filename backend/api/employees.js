@@ -322,6 +322,12 @@ async function handleCreateEmployee(req, res) {
     // 5. Optionally provision user account
     let createdUser = null;
     if (provisionImmediately) {
+      await pgQueryOne(
+        `INSERT INTO roles (role_key, label, title, is_super_admin, is_immutable)
+         VALUES ($1, $1, $1, FALSE, FALSE)
+         ON CONFLICT (role_key) DO NOTHING`,
+        [roleKey]
+      ).catch(() => {});
       const userKey = `phone_${cleanPhone}`;
       let passwordHash = null;
       try {
