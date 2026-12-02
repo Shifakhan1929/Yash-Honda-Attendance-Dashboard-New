@@ -744,11 +744,11 @@ async function handleUpdateEmployee(req, res) {
  * DELETE /api/employees
  */
 async function handleDeleteEmployee(req, res) {
-  if (!requireOwnerForDelete(req, res, 'employees')) return;
   const authUser = await authenticateToken(req, res);
   if (!authUser) {
     return;
   }
+  if (!requireOwnerForDelete(req, res, 'employees')) return;
 
   // Capability check
   if (!checkPermission(req, res, 'masterBio_editStaff')) {
