@@ -87,7 +87,7 @@ export const ADMIN_SETUP_TABS = [
   },
   {
     id: 'departments',
-    label: 'Department',
+    label: 'Departments',
     desc: 'Define & manage organization departments',
     icon: 'fa-solid fa-building',
     perm: 'masterBiometric',
@@ -95,7 +95,7 @@ export const ADMIN_SETUP_TABS = [
   },
   {
     id: 'designations',
-    label: 'Designation',
+    label: 'Designations',
     desc: 'Define & manage staff designations & roles',
     icon: 'fa-solid fa-id-badge',
     perm: 'masterBiometric',
@@ -111,7 +111,7 @@ export const ADMIN_SETUP_TABS = [
   },
   {
     id: 'shifts',
-    label: 'Shift Division',
+    label: 'Shifts & Timings',
     desc: 'Manage shift timings, grace periods & multi-shift rosters',
     icon: 'fa-solid fa-business-time',
     perm: 'rulesConfig',
@@ -119,7 +119,7 @@ export const ADMIN_SETUP_TABS = [
   },
   {
     id: 'holidays',
-    label: 'Holiday',
+    label: 'Holidays',
     desc: 'Manage public holidays & special exception days',
     icon: 'fa-solid fa-calendar-days',
     perm: 'companyProfile',
