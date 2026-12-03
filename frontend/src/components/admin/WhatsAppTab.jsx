@@ -340,18 +340,13 @@ export default function WhatsAppTab() {
           }}
         >
           <div className="flex items-center gap-4">
-            <div
-              className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0"
-              style={{
-                background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
-                color: '#FFFFFF',
-                boxShadow: '0 6px 16px rgba(220, 38, 38, 0.28)'
-              }}
-            >
-              <i className="fa-brands fa-whatsapp"></i>
-            </div>
             <div>
-              <h2 className="text-base font-extrabold text-slate-900">WhatsApp Alerts</h2>
+              <h2
+                className="font-extrabold text-slate-900 tracking-tight"
+                style={{ fontSize: '1.37rem', lineHeight: 1.25 }}
+              >
+                WhatsApp Alerts
+              </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 Turn automatic attendance alerts on or off and send announcements to staff.
               </p>
