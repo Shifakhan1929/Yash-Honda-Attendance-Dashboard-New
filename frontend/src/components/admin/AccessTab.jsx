@@ -930,7 +930,8 @@ export default function AccessTab() {
               </table>
             </div>
           </div>
-
         </div>
-        );
+      </div>
+    </div>
+  );
 }
