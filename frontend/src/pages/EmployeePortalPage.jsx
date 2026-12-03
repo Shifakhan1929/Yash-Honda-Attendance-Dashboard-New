@@ -124,12 +124,48 @@ export default function EmployeePortalPage() {
     return getEmployeeDayBiometric(currentEmp, todayDayNum, rules, isTodaySun);
   }, [currentEmp, todayDayNum, rules, isTodaySun]);
 
+  const resolveEssDayStatus = (bio, rawCode) => {
+    const cleanRaw = String(rawCode || '').trim().toUpperCase();
+    const hasIn = Boolean(bio?.inTime);
+    const hasOut = Boolean(bio?.outTime);
+    if (hasIn && !hasOut) {
+      return (!cleanRaw || cleanRaw === 'P' || cleanRaw === 'MP') ? 'MP' : cleanRaw;
+    }
+    if (!hasIn && hasOut) {
+      return (!cleanRaw || cleanRaw === 'P' || cleanRaw === 'MP') ? 'MP' : cleanRaw;
+    }
+    if (hasIn && hasOut) {
+      if (bio?.status && bio.status !== '-' && bio.status !== 'MP') return bio.status;
+      if (cleanRaw && cleanRaw !== '-' && cleanRaw !== 'MP') return cleanRaw;
+      const mins = Number(bio?.durationMin || 0);
+      if (mins > 0) {
+        const fullMin = Number(rules?.fullDayMinHours || 7.5) * 60;
+        const halfMin = Number(rules?.halfDayMinHours || 4.0) * 60;
+        if (mins >= fullMin) return 'P';
+        if (mins >= halfMin) return 'HD';
+        return 'A';
+      }
+      return 'P';
+    }
+    return bio?.status || cleanRaw || '-';
+  };
+
   const todayRaw = String((currentEmp?.days || {})[String(todayDayNum)] || (currentEmp?.days || {})[todayDayNum] || todayBio.status || '').trim();
-  const todayStatus = (todayBio.status || todayRaw || (todayBio.inTime ? 'Present' : '-')).toUpperCase();
+  const todayStatus = resolveEssDayStatus(todayBio, todayRaw).toUpperCase();
 
   // Dynamic status-based background and theme colors matching reference UI
   const todayTheme = useMemo(() => {
-    if (/^P\b|PRESENT/.test(todayStatus)) {
+    if (/^MP\b|MISSING/.test(todayStatus)) {
+      return {
+        style: {
+          background: 'radial-gradient(ellipse at 30% 20%, #0284c7 0%, #0369a1 45%, #075985 100%)'
+        },
+        badgeColorHex: '#0369a1',
+        statusText: 'MP (MISSING PUNCH)',
+        titleText: 'Punch-in recorded',
+        subtitleText: todayBio.inTime ? `Punch In: ${todayBio.inTime} • Awaiting Punch Out` : 'Single punch logged'
+      };
+    } else if (/^P\b|PRESENT/.test(todayStatus)) {
       return {
         style: {
           background: 'radial-gradient(ellipse at 30% 20%, #10b981 0%, #059669 45%, #047857 100%)'
@@ -270,7 +306,7 @@ export default function EmployeePortalPage() {
 
       const rawCode = String((currentEmp?.days || {})[String(d)] || (currentEmp?.days || {})[d] || '').trim();
       const bio = getEmployeeDayBiometric(currentEmp, d, rules, isSun);
-      const displayStatus = bio.status || rawCode || (bio.inTime || bio.outTime ? 'P' : '-');
+      const displayStatus = resolveEssDayStatus(bio, rawCode);
       const uSt = displayStatus.toUpperCase();
 
       if (/\b(PL|CL|SL|EL|L|LEAVE|HDL)\b/i.test(uSt)) {
@@ -633,18 +669,7 @@ export default function EmployeePortalPage() {
 
             {/* Action Stack */}
             <div className="pt-2 space-y-2.5">
-              {/* 1. Request Regularization */}
-              <button
-                type="button"
-                onClick={() => openModal('regularizationModal', { employee: currentEmp })}
-                id="ess-btn-req-reg"
-                className="w-full py-3.5 px-6 rounded-2xl bg-emerald-950/25 hover:bg-emerald-950/40 active:scale-98 text-white font-semibold text-sm tracking-wide border border-emerald-400/50 backdrop-blur-md shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <i className="fa-solid fa-rotate-left text-sm text-emerald-300"></i>
-                <span>Request regularization</span>
-              </button>
-
-              {/* 2. See Attendance Report */}
+              {/* See Attendance Report */}
               <button
                 type="button"
                 onClick={() => setActiveEssScreen('report')}

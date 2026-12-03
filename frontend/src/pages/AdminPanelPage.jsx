@@ -41,8 +41,9 @@ export default function AdminPanelPage() {
   const { rbacConfig, setRbacConfig, provisionedUsers, currentUser, hasRbacPermission } = useAuth();
   const { openModal, toast } = useModal();
 
-  // Local state for RBAC expanded sections
+  // Local state for RBAC expanded sections & Setup hub search
   const [expandedSections, setExpandedSections] = useState({});
+  const [setupSearch, setSetupSearch] = useState('');
   const showHub = adminHubOpen;
   const setShowHub = setAdminHubOpen;
 
@@ -134,26 +135,49 @@ export default function AdminPanelPage() {
               </div>
             </div>
 
-            {canAddEmployee && (
-              <button
-                type="button"
-                onClick={() => openModal('addEmployee')}
-                style={{
-                  background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
-                  color: '#FFFFFF',
-                  boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.38)'
-                }}
-                className="px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-2 cursor-pointer hover:opacity-95 active:scale-95 self-start sm:self-auto"
-              >
-                <i className="fa-solid fa-user-plus text-xs"></i>
-                <span>Add Employee</span>
-              </button>
-            )}
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="relative w-full sm:w-64">
+                <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input
+                  type="text"
+                  id="setup-hub-search"
+                  value={setupSearch}
+                  onChange={(e) => setSetupSearch(e.target.value)}
+                  placeholder="Search setup pages..."
+                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-red-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-red-500"
+                />
+              </div>
+              {canAddEmployee && (
+                <button
+                  type="button"
+                  onClick={() => openModal('addEmployee')}
+                  style={{
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.38)'
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-2 cursor-pointer hover:opacity-95 active:scale-95 self-start sm:self-auto"
+                >
+                  <i className="fa-solid fa-user-plus text-xs"></i>
+                  <span>Add Employee</span>
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Full-Page Sub-Tabs Grid (4 cards per row on desktop) */}
           <div id="admin-setup-cards-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {availableAdminTabs.map(tab => (
+            {availableAdminTabs
+              .filter(tab => {
+                const q = setupSearch.trim().toLowerCase();
+                if (!q) return true;
+                return (
+                  tab.label.toLowerCase().includes(q) ||
+                  tab.desc.toLowerCase().includes(q) ||
+                  (tab.keywords || []).some(k => k.toLowerCase().includes(q))
+                );
+              })
+              .map(tab => (
               <button
                 key={tab.id}
                 id={`admin-tab-btn-${tab.id}`}

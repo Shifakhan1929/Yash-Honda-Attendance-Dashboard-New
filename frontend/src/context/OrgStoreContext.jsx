@@ -785,8 +785,9 @@ export function OrgStoreProvider({ children }) {
   // Delete employee directly from PostgreSQL
   const deleteEmployeeMaster = useCallback(async (empKey) => {
     const orgKey = currentOrgKey || 'yashhonda';
+    const targetKey = String(empKey || '').trim();
     try {
-      const res = await deleteEmployee(empKey, orgKey);
+      const res = await deleteEmployee(targetKey, orgKey);
       if (res && res.ok) {
         setOrgStore(prev => {
           const copy = JSON.parse(JSON.stringify(prev));
@@ -796,13 +797,24 @@ export function OrgStoreProvider({ children }) {
           org.departments.forEach(dept => {
             dept.employees = (dept.employees || []).filter(emp => {
               const k = getEmployeeKey(emp);
-              return k !== empKey && String(emp.punc) !== String(empKey);
+              return (
+                k !== targetKey &&
+                String(emp.punc || '') !== targetKey &&
+                String(emp.emp_key || '') !== targetKey &&
+                String(emp.empKey || '') !== targetKey &&
+                String(emp.id || '') !== targetKey
+              );
             });
             dept.count = `${dept.employees.length} Members`;
           });
           return copy;
         });
-        await reloadFromCloud();
+        try {
+          sessionStorage.removeItem(`yash_state_cache_${orgKey}`);
+          if (stateCacheRef.current) delete stateCacheRef.current[orgKey];
+        } catch {}
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(orgKey) }).catch(() => {});
+        reloadFromCloud().catch(() => {});
       }
       return res;
     } catch (err) {
