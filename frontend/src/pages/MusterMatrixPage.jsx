@@ -615,13 +615,13 @@ export default function MusterMatrixPage() {
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
+              <h1
+                className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight"
+                style={{ fontSize: '1.375rem', lineHeight: 1.25 }}
+              >
                 Department-Wise Sheet Matrix
               </h1>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-              Department muster matrix
-            </p>
           </div>
         </div>
 
