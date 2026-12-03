@@ -100,106 +100,53 @@ export default function AdminPanelPage() {
     setShowHub(false);
   };
 
-  const SETUP_CATEGORIES = [
-    {
-      id: 'people',
-      title: 'People & Organization',
-      tabIds: ['master', 'departments', 'designations', 'branches', 'profile']
-    },
-    {
-      id: 'attendance',
-      title: 'Attendance, Shifts & Data',
-      tabIds: ['shifts', 'holidays', 'rules', 'ingest', 'bulk-data']
-    },
-    {
-      id: 'security',
-      title: 'Access, Security & Integrations',
-      tabIds: ['access', 'user-groups', 'password-manager', 'device-status', 'whatsapp', 'portal']
-    }
-  ];
-
   if (showHub) {
-    const q = setupSearch.trim().toLowerCase();
-    const filteredTabs = availableAdminTabs.filter(tab => {
-      if (!q) return true;
-      return (
-        tab.label.toLowerCase().includes(q) ||
-        tab.desc.toLowerCase().includes(q) ||
-        (tab.keywords || []).some(k => k.toLowerCase().includes(q))
-      );
-    });
-
-    const superAdminTab = filteredTabs.find(t => t.id === 'super-admin');
-    const regularTabs = filteredTabs.filter(t => t.id !== 'super-admin');
-    const assignedIds = new Set(SETUP_CATEGORIES.flatMap(c => c.tabIds));
-    const otherTabs = regularTabs.filter(t => !assignedIds.has(t.id));
-
-    const categorySections = [
-      ...SETUP_CATEGORIES.map(cat => ({
-        id: cat.id,
-        title: cat.title,
-        tabs: cat.tabIds
-          .map(id => regularTabs.find(t => t.id === id))
-          .filter(Boolean)
-      })),
-      ...(otherTabs.length > 0 ? [{ id: 'other', title: 'Other Settings', tabs: otherTabs }] : [])
-    ].filter(sec => sec.tabs.length > 0);
-
     return (
       <div id="module-admin-panel" style={{ backgroundColor: '#FFFBFB' }} className="flex-1 min-h-0 flex flex-col overflow-y-auto custom-scrollbar relative z-10 w-full h-full">
-        <div className="w-full max-w-6xl mx-auto px-4 md:px-6 py-5" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="w-full max-w-7xl mx-auto px-4 md:px-6 py-4 space-y-4">
           {/* Setup Hub Header Card */}
           <div
             style={{
               backgroundColor: '#FFFFFF',
-              border: '1px solid #FECACA',
-              borderTop: '3px solid #DC2626',
-              boxShadow: '0 4px 16px -6px rgba(185, 28, 28, 0.10)'
+              border: '1.5px solid #FECACA',
+              borderTop: '4px solid #DC2626',
+              boxShadow: '0 10px 28px -12px rgba(220, 38, 38, 0.14)'
             }}
-            className="rounded-2xl px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            className="rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
             <div className="flex items-center gap-3">
               <div
                 style={{
                   background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
-                  boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                  boxShadow: '0 6px 16px rgba(220, 38, 38, 0.28)'
                 }}
-                className="w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0"
+                className="w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0"
               >
                 <i className="fa-solid fa-sliders text-sm"></i>
               </div>
               <div>
-                <h1 style={{ color: '#0F172A' }} className="text-lg sm:text-xl font-black tracking-tight">
-                  Enterprise Setup
-                </h1>
+                <div className="flex items-center gap-2">
+                  <h1 style={{ color: '#0F172A' }} className="text-lg font-black tracking-tight">
+                    Enterprise Setup
+                  </h1>
+                </div>
+                <p style={{ color: '#64748B' }} className="text-[11px] mt-0.5">
+                  Select a section below to open and manage its settings
+                </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2.5 flex-wrap">
-              <div
-                className="flex items-center gap-2 rounded-xl border border-red-200 bg-white focus-within:border-red-500 transition w-full sm:w-64"
-                style={{ padding: '0 12px' }}
-              >
-                <i className="fa-solid fa-magnifying-glass text-slate-400 text-xs shrink-0" aria-hidden="true"></i>
+              <div className="relative w-full sm:w-64">
+                <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
                 <input
                   type="text"
                   id="setup-hub-search"
                   value={setupSearch}
                   onChange={(e) => setSetupSearch(e.target.value)}
                   placeholder="Search setup pages..."
-                  className="w-full bg-transparent text-xs text-slate-900 focus:outline-none"
-                  style={{ border: 'none', boxShadow: 'none', padding: '8px 0', outline: 'none' }}
+                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-red-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-red-500"
                 />
-                {setupSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setSetupSearch('')}
-                    aria-label="Clear setup search"
-                    className="text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
-                  >
-                    <i className="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
-                  </button>
-                )}
               </div>
               {canAddEmployee && (
                 <button
@@ -208,9 +155,9 @@ export default function AdminPanelPage() {
                   style={{
                     background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
                     color: '#FFFFFF',
-                    boxShadow: '0 6px 14px -4px rgba(220, 38, 38, 0.35)'
+                    boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.38)'
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-2 cursor-pointer hover:opacity-95 active:scale-95"
+                  className="px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-2 cursor-pointer hover:opacity-95 active:scale-95 self-start sm:self-auto"
                 >
                   <i className="fa-solid fa-user-plus text-xs"></i>
                   <span>Add Employee</span>
@@ -219,140 +166,78 @@ export default function AdminPanelPage() {
             </div>
           </div>
 
-          {/* Featured Platform Super Admin Banner Card */}
-          {superAdminTab && (
-            <button
-              id={`admin-tab-btn-${superAdminTab.id}`}
-              type="button"
-              onClick={() => handleOpenSubTab(superAdminTab.id)}
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: '2px solid #991B1B',
-                boxShadow: '0 6px 20px -8px rgba(153, 27, 27, 0.22)'
-              }}
-              className="w-full group text-left rounded-2xl px-5 py-3.5 transition-all duration-200 hover:-translate-y-0.5 cursor-pointer flex items-center justify-between gap-4"
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div
-                  style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
-                  className="w-10 h-10 rounded-xl flex items-center justify-center text-base shrink-0"
-                >
-                  <i className={superAdminTab.icon}></i>
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 style={{ color: '#0F172A' }} className="text-base font-extrabold tracking-tight">
-                      {superAdminTab.label}
-                    </h2>
-                    {superAdminTab.badge && (
+          {/* Full-Page Sub-Tabs Grid (4 cards per row on desktop) */}
+          <div id="admin-setup-cards-grid" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {availableAdminTabs
+              .filter(tab => {
+                const q = setupSearch.trim().toLowerCase();
+                if (!q) return true;
+                return (
+                  tab.label.toLowerCase().includes(q) ||
+                  tab.desc.toLowerCase().includes(q) ||
+                  (tab.keywords || []).some(k => k.toLowerCase().includes(q))
+                );
+              })
+              .map(tab => (
+              <button
+                key={tab.id}
+                id={`admin-tab-btn-${tab.id}`}
+                type="button"
+                onClick={() => handleOpenSubTab(tab.id)}
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  border: tab.id === 'super-admin' ? '2px solid #991B1B' : '1.5px solid #FECACA',
+                  boxShadow: tab.id === 'super-admin'
+                    ? '0 8px 24px -10px rgba(153, 27, 27, 0.28)'
+                    : '0 6px 20px -10px rgba(220, 38, 38, 0.14)'
+                }}
+                className="group text-left rounded-2xl p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-red-500 cursor-pointer flex flex-col justify-between gap-2.5"
+              >
+                <div className="flex items-start justify-between gap-2.5 w-full">
+                  <div
+                    style={{
+                      backgroundColor: '#FEF2F2',
+                      border: '1px solid #FECACA',
+                      color: '#DC2626'
+                    }}
+                    className="w-9 h-9 rounded-xl flex items-center justify-center text-sm shrink-0 transition-transform duration-200 group-hover:scale-105"
+                  >
+                    <i className={tab.icon}></i>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {tab.badge && (
                       <span
-                        style={{ backgroundColor: '#FEE2E2', color: '#991B1B', border: '1px solid #FECACA' }}
-                        className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold"
+                        style={{ backgroundColor: '#FEE2E2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                        className="px-2 py-0.5 rounded-full text-[8.5px] font-mono font-bold"
                       >
-                        {superAdminTab.badge}
+                        {tab.badge}
                       </span>
                     )}
+                    <span
+                      style={{
+                        backgroundColor: '#FFF5F5',
+                        border: '1px solid #FECACA',
+                        color: '#DC2626'
+                      }}
+                      className="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] transition-transform duration-200 group-hover:translate-x-0.5"
+                    >
+                      <i className="fa-solid fa-arrow-right"></i>
+                    </span>
                   </div>
-                  <p style={{ color: '#64748B' }} className="text-xs mt-0.5 truncate">
-                    {superAdminTab.desc}
+                </div>
+
+                <div>
+                  <h2 style={{ color: '#0F172A' }} className="text-base font-extrabold tracking-tight leading-snug">
+                    {tab.label}
+                  </h2>
+                  <p style={{ color: '#64748B' }} className="text-xs mt-1 leading-snug line-clamp-2">
+                    {tab.desc}
                   </p>
                 </div>
-              </div>
-              <span
-                style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C' }}
-                className="w-8 h-8 rounded-xl flex items-center justify-center text-xs shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
-              >
-                <i className="fa-solid fa-chevron-right"></i>
-              </span>
-            </button>
-          )}
-
-          {/* Categorized Setup Panels */}
-          {categorySections.length === 0 ? (
-            <div
-              className="rounded-2xl bg-white p-8 text-center text-xs font-semibold text-slate-500"
-              style={{ border: '1px solid #FECACA' }}
-            >
-              No setup sections match "{setupSearch}".
-            </div>
-          ) : (
-            categorySections.map(section => (
-              <section
-                key={section.id}
-                className="bg-white rounded-2xl overflow-hidden"
-                style={{ border: '1px solid #FECACA', boxShadow: '0 4px 16px -6px rgba(185, 28, 28, 0.08)' }}
-              >
-                <div
-                  className="px-5 py-2.5 flex items-center justify-between"
-                  style={{
-                    background: 'linear-gradient(90deg, #FEF2F2 0%, #FFFFFF 65%)',
-                    borderBottom: '1px solid #FECACA'
-                  }}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: '#DC2626' }}></span>
-                    <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
-                      {section.title}
-                    </h2>
-                  </div>
-                  <span
-                    className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold"
-                    style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }}
-                  >
-                    {section.tabs.length}
-                  </span>
-                </div>
-
-                <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {section.tabs.map(tab => (
-                    <button
-                      key={tab.id}
-                      id={`admin-tab-btn-${tab.id}`}
-                      type="button"
-                      onClick={() => handleOpenSubTab(tab.id)}
-                      className="group text-left rounded-xl p-3 transition-all duration-150 hover:bg-[#FFF5F5] cursor-pointer flex items-center justify-between gap-3"
-                      style={{
-                        backgroundColor: '#FFFFFF',
-                        border: '1px solid #F1F5F9'
-                      }}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          style={{
-                            backgroundColor: '#FEF2F2',
-                            border: '1px solid #FECACA',
-                            color: '#DC2626'
-                          }}
-                          className="w-9 h-9 rounded-xl flex items-center justify-center text-sm shrink-0 transition-transform duration-150 group-hover:scale-105"
-                        >
-                          <i className={tab.icon}></i>
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-bold text-slate-900 truncate">
-                              {tab.label}
-                            </span>
-                            {tab.badge && (
-                              <span
-                                style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }}
-                                className="px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold shrink-0"
-                              >
-                                {tab.badge}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-slate-500 truncate mt-0.5">
-                            {tab.desc}
-                          </p>
-                        </div>
-                      </div>
-                      <i className="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-red-500 group-hover:translate-x-0.5 transition shrink-0"></i>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            ))
-          )}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     );
