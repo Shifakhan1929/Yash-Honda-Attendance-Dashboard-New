@@ -368,11 +368,16 @@ export default function AddEmployeeModal() {
     const errors = {};
 
     if (!cleanName || cleanName.length < 2) errors.name = 'Required (min 2 chars)';
+    if (!formData.dob || Number.isNaN(Date.parse(formData.dob))) errors.dob = 'DOB required';
     if (!cleanPhone || cleanPhone.length !== 10) errors.phone = '10-digit mobile required';
     if (!formData.doj || Number.isNaN(Date.parse(formData.doj))) errors.doj = 'DOJ required';
+    if (!formData.punch.trim()) errors.punch = 'Punch ID required';
     if (!formData.loc.trim()) errors.loc = 'Required';
     if (!formData.dept.trim()) errors.dept = 'Required';
     if (!formData.desig.trim()) errors.desig = 'Required';
+    if (!Array.isArray(formData.assignedShifts) || formData.assignedShifts.length === 0 || !formData.assignedShifts[0]?.shiftId) {
+      errors.shift = 'At least 1 shift required';
+    }
     if (formData.passwordMode === 'change' && formData.customPassword.trim().length < 4) {
       errors.customPassword = 'Min 4 chars';
     }
@@ -395,7 +400,7 @@ export default function AddEmployeeModal() {
     setSubmitting(true);
 
     try {
-      const punchId = formData.punch.trim() || String(Math.floor(100 + Math.random() * 900));
+      const punchId = formData.punch.trim();
       const cleanDept = formData.dept.trim();
       const cleanDesig = formData.desig.trim();
       const cleanLoc = formData.loc.trim();
@@ -529,19 +534,36 @@ export default function AddEmployeeModal() {
         style={{ width: '97vw', maxWidth: '1440px', maxHeight: '95vh' }}
         className="bg-white border border-red-200 border-t-4 border-t-red-600 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
       >
-        {/* Compact Header */}
-        <div className="px-4 py-2 bg-white border-b border-red-100 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
+        {/* Highlighted Master Employee Header */}
+        <div
+          className="px-5 py-3 border-b border-red-200 flex items-center justify-between shrink-0"
+          style={{ background: 'linear-gradient(90deg, #FEF2F2 0%, #FFFFFF 100%)' }}
+        >
+          <div className="flex items-center gap-3">
             <div
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs shrink-0"
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-white text-sm shrink-0 shadow-sm"
               style={{ background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)' }}
             >
               <i className="fa-solid fa-user-plus"></i>
             </div>
-            <h2 className="text-sm font-extrabold text-slate-900 leading-tight">
-              Employee Profile
-            </h2>
+            <div>
+              <h2 className="text-lg sm:text-xl font-black tracking-tight text-red-700 leading-tight">
+                Master Employee Card
+              </h2>
+              <p className="text-xs font-semibold text-slate-600">
+                Register new staff profile &amp; biometric punch mapping
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={closeModal}
+            className="w-8 h-8 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 flex items-center justify-center cursor-pointer"
+            aria-label="Close"
+          >
+            <i className="fa-solid fa-xmark text-sm"></i>
+          </button>
         </div>
 
         {/* Single-Page Compact Form */}
@@ -565,7 +587,7 @@ export default function AddEmployeeModal() {
                   className={inlineInputCls}
                 />
               </InlineCell>
-              <InlineCell label="DOB">
+              <InlineCell label="DOB" required error={fieldErrors.dob}>
                 <input
                   type="date"
                   value={formData.dob}
@@ -635,7 +657,7 @@ export default function AddEmployeeModal() {
                   ))}
                 </select>
               </InlineCell>
-              <InlineCell label="Punch ID">
+              <InlineCell label="Punch ID" required error={fieldErrors.punch}>
                 <input
                   type="text"
                   value={formData.punch}
@@ -719,27 +741,37 @@ export default function AddEmployeeModal() {
               <div className="bg-white rounded-md border border-red-100 px-2.5 py-1.5 space-y-1">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[10px] font-extrabold uppercase tracking-tight text-red-900">
-                    Shift
+                    Shift <span className="text-red-600">*</span>
                   </span>
-                  {formData.assignedShifts.length < 3 && activeShifts.some(s => !formData.assignedShifts.some(a => a.shiftId === s.shift_id)) && (
+                  {formData.assignedShifts.length < 3 && (
                     <button
                       type="button"
                       onClick={() => {
+                        if (activeShifts.length === 0) {
+                          toast('No active shifts defined. Please create a shift in Shift Division first.', 'warning');
+                          return;
+                        }
                         const used = new Set(formData.assignedShifts.map(a => a.shiftId));
                         const nextShift = activeShifts.find(s => !used.has(s.shift_id));
-                        if (!nextShift) return;
+                        if (!nextShift) {
+                          toast(`Only ${activeShifts.length} active shift(s) defined. Create another shift in Shift Division to assign up to 3 distinct shifts.`, 'warning');
+                          return;
+                        }
                         setField('assignedShifts', [
                           ...formData.assignedShifts,
                           { shiftId: nextShift.shift_id, isPrimary: false, applicableDays: [0, 1, 2, 3, 4, 5, 6] }
                         ]);
                       }}
-                      style={{ backgroundColor: '#F8FAFC', color: '#475569', border: '1px solid #E2E8F0' }}
+                      style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
                       className="px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer hover:opacity-90"
                     >
                       + Add Shift
                     </button>
                   )}
                 </div>
+                {fieldErrors.shift && (
+                  <div className="text-[10px] font-bold text-red-600">{fieldErrors.shift}</div>
+                )}
                 <div className="space-y-1">
                   {formData.assignedShifts.map((assign, idx) => (
                     <div key={assign.shiftId || idx} className="flex items-center gap-1.5">
