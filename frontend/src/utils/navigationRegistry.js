@@ -118,20 +118,12 @@ export const ADMIN_SETUP_TABS = [
     keywords: ['shift', 'shift division', 'timing', 'schedule', 'grace']
   },
   {
-    id: 'holidays',
-    label: 'Holidays',
-    desc: 'Manage public holidays & special exception days',
-    icon: 'fa-solid fa-calendar-days',
-    perm: 'companyProfile',
-    keywords: ['holiday', 'public holiday', 'exception', 'special working day', 'calendar']
-  },
-  {
-    id: 'ingest',
-    label: 'Data Ingestion',
-    desc: 'Import biometric Excel & DAT attendance logs',
-    icon: 'fa-solid fa-file-import',
-    perm: 'dataIngestion',
-    keywords: ['ingest', 'import', 'upload', 'excel', 'dat', 'biometric']
+    id: 'devices',
+    label: 'Machine Status',
+    desc: 'Monitor biometric terminals & live heartbeats',
+    icon: 'fa-solid fa-server',
+    perm: 'masterBiometric',
+    keywords: ['machine', 'device', 'biometric', 'hardware', 'terminal', 'heartbeat']
   },
   {
     id: 'rules',
@@ -190,12 +182,20 @@ export const ADMIN_SETUP_TABS = [
     keywords: ['whatsapp', 'alerts', 'notifications', 'triggers', 'meta']
   },
   {
-    id: 'devices',
-    label: 'Machine Status',
-    desc: 'Monitor biometric terminals & live heartbeats',
-    icon: 'fa-solid fa-server',
-    perm: 'masterBiometric',
-    keywords: ['machine', 'device', 'biometric', 'hardware', 'terminal', 'heartbeat']
+    id: 'holidays',
+    label: 'Holidays',
+    desc: 'Manage public holidays & special exception days',
+    icon: 'fa-solid fa-calendar-days',
+    perm: 'companyProfile',
+    keywords: ['holiday', 'public holiday', 'exception', 'special working day', 'calendar']
+  },
+  {
+    id: 'ingest',
+    label: 'Data Ingestion',
+    desc: 'Import biometric Excel & DAT attendance logs',
+    icon: 'fa-solid fa-file-import',
+    perm: 'dataIngestion',
+    keywords: ['ingest', 'import', 'upload', 'excel', 'dat', 'biometric']
   }
 ];
 
