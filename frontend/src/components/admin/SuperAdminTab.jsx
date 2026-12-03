@@ -431,15 +431,29 @@ export default function SuperAdminTab() {
           </div>
 
           {showLogFilter && (
-            <div className="relative">
-              <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400"></i>
+            <div
+              className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white focus-within:border-red-400 transition"
+              style={{ padding: '0 14px' }}
+            >
+              <i className="fa-solid fa-magnifying-glass text-slate-400 shrink-0" aria-hidden="true"></i>
               <input
                 type="text"
                 value={logSearch}
                 onChange={(e) => setLogSearch(e.target.value)}
                 placeholder="Filter by action, actor, or target..."
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-red-400"
+                className="w-full bg-transparent focus:outline-none"
+                style={{ border: 'none', boxShadow: 'none', padding: '10px 0', outline: 'none' }}
               />
+              {logSearch && (
+                <button
+                  type="button"
+                  onClick={() => setLogSearch('')}
+                  aria-label="Clear log filter"
+                  className="text-slate-400 hover:text-slate-600 cursor-pointer shrink-0 p-1"
+                >
+                  <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+              )}
             </div>
           )}
 
