@@ -253,8 +253,13 @@ export default function SuperAdminTab() {
           font-size: 16px !important;
           line-height: 1.4 !important;
         }
+        #module-admin-panel #admin-pane-super-admin .sa-cards-stack {
+          display: flex !important;
+          flex-direction: column !important;
+          gap: 32px !important;
+        }
       `}</style>
-      <div className="max-w-6xl mx-auto w-full flex flex-col gap-7 pb-12">
+      <div className="max-w-6xl mx-auto w-full sa-cards-stack pb-12" style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
 
         {/* Top Console Header Card */}
         <div
