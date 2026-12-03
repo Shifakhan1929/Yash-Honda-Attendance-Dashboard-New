@@ -1317,49 +1317,28 @@ export default function IngestionTab() {
                   background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
                   color: '#FFFFFF',
                   boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)',
-                  minWidth: '165px',
-                  height: '40px'
+                  minWidth: '130px',
+                  height: '38px'
                 }}
-                className="inline-flex items-center justify-center gap-2 text-xs font-extrabold px-4 rounded-xl transition cursor-pointer hover:opacity-95"
+                className="inline-flex items-center justify-center gap-2 text-xs font-extrabold px-4 rounded-xl transition cursor-pointer hover:opacity-95 whitespace-nowrap"
               >
                 <i className="fa-solid fa-file-export"></i> Export JSON
               </button>
-              <label
-                style={{
-                  backgroundColor: '#FFFFFF',
-                  color: '#B91C1C',
-                  border: '1px solid #FECACA',
-                  minWidth: '165px',
-                  height: '40px'
-                }}
-                className="inline-flex items-center justify-center gap-2 hover:bg-red-50 text-xs font-bold px-4 rounded-xl cursor-pointer transition"
-              >
-                <i className="fa-solid fa-file-import"></i> Import JSON
-                <input
-                  type="file"
-                  accept=".json"
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      handleImportJson(e.target.files[0]);
-                    }
-                  }}
-                />
-              </label>
               {['owner', 'ceo', 'super_admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
                 <button
                   type="button"
                   onClick={handleClearOrg}
+                  title={`Delete ${orgLabel} data`}
                   style={{
                     backgroundColor: '#FEF2F2',
                     color: '#B91C1C',
                     border: '1px solid #FECACA',
-                    minWidth: '165px',
-                    height: '40px'
+                    minWidth: '130px',
+                    height: '38px'
                   }}
-                  className="inline-flex items-center justify-center gap-2 hover:bg-red-100 text-xs font-bold px-4 rounded-xl transition cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 hover:bg-red-100 text-xs font-bold px-4 rounded-xl transition cursor-pointer whitespace-nowrap"
                 >
-                  <i className="fa-solid fa-trash-can"></i> Delete <span id="clear-org-name">{orgLabel}</span> data
+                  <i className="fa-solid fa-trash-can"></i> Delete Data
                 </button>
               )}
             </div>
