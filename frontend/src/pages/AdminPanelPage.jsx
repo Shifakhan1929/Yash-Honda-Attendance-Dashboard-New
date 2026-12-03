@@ -111,11 +111,17 @@ export default function AdminPanelPage() {
   if (showHub) {
     return (
       <div id="module-admin-panel" style={{ backgroundColor: '#FFFBFB' }} className="flex-1 min-h-0 flex flex-col overflow-y-auto custom-scrollbar relative z-10 w-full h-full">
+        <style>{`
+          #module-admin-panel .setup-hub-search-wrap { width: 100%; }
+          @media (min-width: 640px) {
+            #module-admin-panel .setup-hub-search-wrap { width: 40% !important; }
+          }
+        `}</style>
         <div className="w-full max-w-7xl mx-auto px-4 md:px-6 py-4 space-y-4">
           {/* Setup Hub Action Bar */}
           <div className="flex items-center justify-between gap-2.5 flex-wrap">
             <div
-              className="flex items-center gap-2 rounded-xl border border-red-200 bg-white focus-within:border-red-500 transition w-full sm:w-[40%] shadow-2xs"
+              className="setup-hub-search-wrap flex items-center gap-2 rounded-xl border border-red-200 bg-white focus-within:border-red-500 transition shadow-2xs"
               style={{ padding: '0 12px' }}
             >
               <i className="fa-solid fa-magnifying-glass text-slate-400 text-xs shrink-0" aria-hidden="true"></i>
