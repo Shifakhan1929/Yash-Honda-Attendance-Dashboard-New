@@ -144,6 +144,12 @@ module.exports = async function handler(req, res) {
           return sendJson(res, 409, { ok: false, error: `Mobile number "${ownerPhone}" is already assigned to "${dupPhone.name}".` });
         }
 
+        await pgQuery(
+          `INSERT INTO roles (role_key, label, title, is_super_admin, is_immutable)
+           VALUES ('Owner', 'Owner', 'Dealership Owner', FALSE, TRUE)
+           ON CONFLICT (role_key) DO NOTHING`
+        ).catch(() => {});
+
         if (ownerPassword) {
           const passwordHash = await hashPassword(ownerPassword);
           const encPass = encryptAdminViewPassword(ownerPassword);
