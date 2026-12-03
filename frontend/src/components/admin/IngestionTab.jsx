@@ -725,7 +725,7 @@ export default function IngestionTab() {
   return (
     <div id="admin-pane-ingest" style={{ backgroundColor: '#FFFBFB' }} className="flex-1 flex-col overflow-y-auto custom-scrollbar relative">
       <div id="module-ingestion" className="flex-1 flex-col overflow-visible relative">
-        <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+        <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8" style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
           {/* Header Banner */}
           <div
             style={{
@@ -734,14 +734,14 @@ export default function IngestionTab() {
               borderTop: '4px solid #DC2626',
               boxShadow: '0 10px 28px -12px rgba(220, 38, 38, 0.14)'
             }}
-            className="rounded-2xl p-5 sm:p-6"
+            className="rounded-2xl px-6 py-5"
           >
-            <h2 className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
+            <h2
+              className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900"
+              style={{ fontSize: '1.375rem', lineHeight: 1.25 }}
+            >
               Import a muster into <span id="ing-org-title" className="text-red-600">{orgLabel}</span>
             </h2>
-            <p className="text-[13.5px] text-slate-600 mt-1.5 leading-relaxed max-w-2xl">
-              Upload Excel (.xlsx/.xls), CSV, PDF or any tabular roster. Columns are auto-detected and mapped, duplicates are skipped by Punch / Employee ID, and the dashboards rebuild from the new data.
-            </p>
           </div>
 
           {/* Step 1: Upload file */}
@@ -757,7 +757,7 @@ export default function IngestionTab() {
               <span className="w-7 h-7 rounded-full bg-red-600 text-white text-xs font-extrabold flex items-center justify-center shadow-sm shadow-red-600/25">
                 1
               </span>
-              <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">Upload file</h3>
+              <h3 className="text-base font-extrabold text-slate-900 tracking-tight">Upload file</h3>
             </div>
 
             {/* Dropzone */}
@@ -833,78 +833,6 @@ export default function IngestionTab() {
                     </option>
                   ))}
                 </select>
-              </div>
-            )}
-
-            {/* Biometric Terminal & PostgreSQL Punch Engine Card */}
-            <div className="mt-4 p-4 rounded-xl bg-red-50/60 border border-red-200 flex items-center justify-between flex-wrap gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center text-sm shadow-sm shadow-red-600/25">
-                  <i className="fa-solid fa-fingerprint"></i>
-                </div>
-                <div>
-                  <strong className="text-xs font-extrabold text-slate-900 block">
-                    PostgreSQL Biometric Punch Engine
-                  </strong>
-                  <span className="text-[11px] text-slate-600">
-                    Import hardware attendance ledger (.dat/.txt) and run reconciliation
-                  </span>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="file"
-                  ref={datFileInputRef}
-                  accept=".dat,.txt"
-                  className="hidden"
-                  onChange={handleUploadDat}
-                />
-                <button
-                  type="button"
-                  onClick={() => datFileInputRef.current?.click()}
-                  disabled={datUploading}
-                  style={{
-                    backgroundColor: '#FFFFFF',
-                    color: '#B91C1C',
-                    border: '1px solid #FECACA'
-                  }}
-                  className="px-3.5 py-2 rounded-xl hover:bg-red-50 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                  title="Upload eSSL / BioMax raw .dat attendance ledger"
-                >
-                  <i className={`fa-solid ${datUploading ? 'fa-spinner fa-spin' : 'fa-upload'} text-xs`}></i>
-                  <span>{datUploading ? 'Uploading...' : 'Upload .DAT File'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleReconcile}
-                  disabled={reconciling}
-                  style={{
-                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
-                    color: '#FFFFFF',
-                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
-                  }}
-                  className="px-4 py-2 rounded-xl disabled:opacity-60 text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer hover:opacity-95"
-                  title="Reconcile unmapped & pending punches into monthly muster"
-                >
-                  <i className={`fa-solid ${reconciling ? 'fa-spinner fa-spin' : 'fa-arrows-rotate'} text-xs`}></i>
-                  <span>{reconciling ? 'Reconciling...' : 'Run Reconciliation'}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Reconciliation Feedback Details */}
-            {reconcileResult && (
-              <div className="mt-3 p-3.5 rounded-xl bg-white border border-red-200 text-xs font-mono space-y-1">
-                <div className="flex items-center justify-between text-emerald-700 font-bold">
-                  <span>Reconciliation Status: SUCCESS</span>
-                  <span className="text-[10px] text-slate-500 font-normal">Org: {reconcileResult.orgKey || currentOrgKey}</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-1 text-slate-700">
-                  <div>Punches: <strong>{reconcileResult.reconciledPunches || 0}</strong></div>
-                  <div>Employees: <strong>{reconcileResult.employeesUpdated || 0}</strong></div>
-                  <div>Days Locked: <strong>{reconcileResult.lockedDaysSkipped || 0}</strong></div>
-                  <div>Overrides: <strong>{reconcileResult.manualOverridesPreserved || 0}</strong></div>
-                </div>
               </div>
             )}
 
@@ -1376,21 +1304,23 @@ export default function IngestionTab() {
               <span className="w-8 h-8 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center text-xs">
                 <i className="fa-solid fa-arrows-rotate"></i>
               </span>
-              <h3 className="text-sm font-extrabold text-slate-900">Backup &amp; transfer</h3>
+              <h3 className="text-base font-extrabold text-slate-900">Backup &amp; transfer</h3>
             </div>
-            <p className="text-[12.5px] text-slate-600 mb-4">
+            <p className="text-[13px] text-slate-600 mb-4">
               Export all organization datasets to a JSON file, or restore them on another device.
             </p>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={handleExportJson}
                 style={{
                   background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
                   color: '#FFFFFF',
-                  boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                  boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)',
+                  minWidth: '165px',
+                  height: '40px'
                 }}
-                className="inline-flex items-center gap-2 text-[13px] font-extrabold px-4 py-2 rounded-xl transition cursor-pointer hover:opacity-95"
+                className="inline-flex items-center justify-center gap-2 text-xs font-extrabold px-4 rounded-xl transition cursor-pointer hover:opacity-95"
               >
                 <i className="fa-solid fa-file-export"></i> Export JSON
               </button>
@@ -1398,9 +1328,11 @@ export default function IngestionTab() {
                 style={{
                   backgroundColor: '#FFFFFF',
                   color: '#B91C1C',
-                  border: '1px solid #FECACA'
+                  border: '1px solid #FECACA',
+                  minWidth: '165px',
+                  height: '40px'
                 }}
-                className="inline-flex items-center gap-2 hover:bg-red-50 text-[13px] font-bold px-4 py-2 rounded-xl cursor-pointer transition"
+                className="inline-flex items-center justify-center gap-2 hover:bg-red-50 text-xs font-bold px-4 rounded-xl cursor-pointer transition"
               >
                 <i className="fa-solid fa-file-import"></i> Import JSON
                 <input
@@ -1421,9 +1353,11 @@ export default function IngestionTab() {
                   style={{
                     backgroundColor: '#FEF2F2',
                     color: '#B91C1C',
-                    border: '1px solid #FECACA'
+                    border: '1px solid #FECACA',
+                    minWidth: '165px',
+                    height: '40px'
                   }}
-                  className="inline-flex items-center gap-2 hover:bg-red-100 text-[13px] font-bold px-4 py-2 rounded-xl transition cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 hover:bg-red-100 text-xs font-bold px-4 rounded-xl transition cursor-pointer"
                 >
                   <i className="fa-solid fa-trash-can"></i> Delete <span id="clear-org-name">{orgLabel}</span> data
                 </button>
