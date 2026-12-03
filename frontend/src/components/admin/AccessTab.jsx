@@ -932,6 +932,5 @@ export default function AccessTab() {
           </div>
         </div>
       </div>
-    </div>
   );
 }
