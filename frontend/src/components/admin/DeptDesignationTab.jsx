@@ -149,7 +149,14 @@ function MasterListCard({
 }
 
 export default function DeptDesignationTab({ mode = 'all' }) {
-  const { currentOrgKey, reloadDefinedDeptsAndDesigs, reloadFromCloud } = useOrgStore();
+  const {
+    currentOrgKey,
+    definedDepartments,
+    definedDesignations,
+    allRosterEmployees,
+    reloadDefinedDeptsAndDesigs,
+    reloadFromCloud
+  } = useOrgStore();
   const { currentUser, canDelete: authCanDelete } = useAuth();
   const { toast } = useModal();
 
@@ -157,15 +164,44 @@ export default function DeptDesignationTab({ mode = 'all' }) {
   const canManage = ['owner', 'ceo', 'admin', 'super_admin'].includes(roleLower);
   const canDelete = Boolean(authCanDelete || ['owner', 'ceo', 'super_admin'].includes(roleLower));
 
-  const [departments, setDepartments] = useState([]);
-  const [designations, setDesignations] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const instantDepts = useMemo(() => {
+    const counts = new Map();
+    (allRosterEmployees || []).forEach(e => {
+      const k = String(e._deptName || e.dept_name || e.dept || '').trim().toLowerCase();
+      if (k) counts.set(k, (counts.get(k) || 0) + 1);
+    });
+    return (definedDepartments || []).map(name => ({
+      name,
+      employeeCount: counts.get(String(name).trim().toLowerCase()) || 0
+    }));
+  }, [definedDepartments, allRosterEmployees]);
+
+  const instantDesigs = useMemo(() => {
+    const counts = new Map();
+    (allRosterEmployees || []).forEach(e => {
+      const k = String(e.desig || '').trim().toLowerCase();
+      if (k) counts.set(k, (counts.get(k) || 0) + 1);
+    });
+    return (definedDesignations || []).map(name => ({
+      name,
+      employeeCount: counts.get(String(name).trim().toLowerCase()) || 0
+    }));
+  }, [definedDesignations, allRosterEmployees]);
+
+  const [departments, setDepartments] = useState(instantDepts);
+  const [designations, setDesignations] = useState(instantDesigs);
+  const [loading, setLoading] = useState(() => instantDepts.length === 0 && instantDesigs.length === 0);
   const [modalState, setModalState] = useState(null); // { mode: 'add'|'rename', type: 'department'|'designation', oldName?: string }
   const [nameInput, setNameInput] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  useEffect(() => {
+    if (instantDepts.length > 0) setDepartments(prev => (prev.length > 0 ? prev : instantDepts));
+    if (instantDesigs.length > 0) setDesignations(prev => (prev.length > 0 ? prev : instantDesigs));
+  }, [instantDepts, instantDesigs]);
+
+  const loadData = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setLoading(true);
     try {
       const res = await fetchDefinedDeptsAndDesigs(currentOrgKey || 'yashhonda');
       if (res && res.ok) {
@@ -180,7 +216,7 @@ export default function DeptDesignationTab({ mode = 'all' }) {
   }, [currentOrgKey, toast]);
 
   useEffect(() => {
-    loadData();
+    loadData(instantDepts.length === 0 && instantDesigs.length === 0);
   }, [loadData]);
 
   const handleSave = async (e) => {

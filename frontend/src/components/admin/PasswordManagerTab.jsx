@@ -1,20 +1,186 @@
 // Dedicated Setup Sub-tab: Password Manager
-// Allows logged-in users to update their own password cleanly.
+// Allows logged-in users to update their own password and allows Owner/Admin to manage user passwords & resets.
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useOrgStore } from '../../context/OrgStoreContext';
 import { useModal } from '../../context/ModalContext';
+import { resetUserPassword, fetchProvisionedUsersList } from '../../api/apiClient';
 
 export default function PasswordManagerTab() {
-  const { currentUser, changeUserPassword } = useAuth();
-  const { toast } = useModal();
+  const { currentUser, changeUserPassword, provisionedUsers, setProvisionedUsers } = useAuth();
+  const { allRosterEmployees, currentOrgKey } = useOrgStore();
+  const { openModal, toast } = useModal();
 
+  const userRole = String(currentUser?.role || '').trim();
+  const isSovereign = ['SUPER_ADMIN', 'Owner', 'CEO', 'Admin'].includes(userRole);
+
+  // Personal Change Password State
   const [currentPass, setCurrentPass] = useState('');
   const [newPass, setNewPass] = useState('');
   const [confirmPass, setConfirmPass] = useState('');
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Provisioned User Directory & Password Reset State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [resettingUserPhone, setResettingUserPhone] = useState(null);
+  const [revealedPasswordKeys, setRevealedPasswordKeys] = useState({});
+  const [passwordModalUser, setPasswordModalUser] = useState(null);
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [passwordModalError, setPasswordModalError] = useState('');
+
+  useEffect(() => {
+    if (!isSovereign) return;
+    let cancelled = false;
+    fetchProvisionedUsersList(currentOrgKey || 'yashhonda')
+      .then((res) => {
+        if (cancelled || !res || !res.ok || !Array.isArray(res.users) || !setProvisionedUsers) return;
+        const normalized = res.users.map(u => ({
+          id: u.user_key || u.emp_key || u.phone,
+          userKey: u.user_key,
+          empKey: u.emp_key,
+          orgKey: u.org_key,
+          name: u.name,
+          phone: u.phone,
+          punch: u.punch,
+          role: u.role,
+          location: u.location,
+          dept: u.dept,
+          desig: u.desig,
+          mustChangePassword: Boolean(u.must_change_password),
+          adminVisiblePassword: u.adminVisiblePassword ?? null
+        }));
+        setProvisionedUsers(normalized);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [isSovereign, currentOrgKey, setProvisionedUsers]);
+
+  const mergedUsers = useMemo(() => {
+    const map = new Map();
+    (provisionedUsers || []).forEach(u => {
+      const key = String(u.phone || u.id || u.empKey);
+      map.set(key, { ...u });
+    });
+    (allRosterEmployees || []).forEach(emp => {
+      const empId = String(emp.id || emp.empKey || emp.sl);
+      const phone = emp.phone ? String(emp.phone).trim() : '';
+      const existing = phone ? map.get(phone) : map.get(empId);
+      if (existing) {
+        map.set(phone || empId, {
+          ...existing,
+          name: emp.name || existing.name,
+          punch: emp.punc || emp.sl || existing.punch,
+          dept: emp._deptName || emp.dept || existing.dept,
+          desig: emp.desig || existing.desig,
+          location: emp.loc || existing.location
+        });
+      } else {
+        const entryKey = phone || empId;
+        map.set(entryKey, {
+          id: empId,
+          empKey: empId,
+          name: emp.name,
+          phone: phone || '',
+          punch: emp.punc || emp.sl || '—',
+          role: emp.role || 'Employee',
+          location: emp.loc || 'HQ',
+          dept: emp._deptName || emp.dept || 'General',
+          desig: emp.desig || 'Staff',
+          mustChangePassword: true,
+          orgKey: currentOrgKey || 'yashhonda'
+        });
+      }
+    });
+
+    const viewerRoleUpper = userRole.toUpperCase();
+    const canSeeOwner = viewerRoleUpper === 'SUPER_ADMIN' || viewerRoleUpper === 'OWNER' || viewerRoleUpper === 'CEO';
+    return Array.from(map.values()).filter(u => {
+      const r = String(u.role || '').trim().toUpperCase();
+      if (r === 'SUPER_ADMIN') return false;
+      if (!canSeeOwner && (r === 'OWNER' || r === 'CEO')) return false;
+      return true;
+    });
+  }, [provisionedUsers, allRosterEmployees, currentOrgKey, userRole]);
+
+  const filteredUsers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return mergedUsers;
+    return mergedUsers.filter(u => (
+      (u.name && u.name.toLowerCase().includes(q)) ||
+      (u.phone && u.phone.toLowerCase().includes(q)) ||
+      (u.punch && String(u.punch).toLowerCase().includes(q)) ||
+      (u.dept && u.dept.toLowerCase().includes(q)) ||
+      (u.desig && u.desig.toLowerCase().includes(q)) ||
+      (u.role && u.role.toLowerCase().includes(q)) ||
+      (u.location && u.location.toLowerCase().includes(q))
+    ));
+  }, [mergedUsers, searchQuery]);
+
+  const handleAdminUpdatePassword = async (user, customPassword = '') => {
+    if (!isSovereign) {
+      toast('Only Owner or Admin can change user passwords.', 'error');
+      return;
+    }
+    if (!user.phone) {
+      toast('Please assign a mobile number before managing password.', 'error');
+      return;
+    }
+    const cleanCustom = String(customPassword || '').trim();
+    if (cleanCustom && cleanCustom.length < 4) {
+      setPasswordModalError('Custom password must be at least 4 characters.');
+      return;
+    }
+    setResettingUserPhone(user.phone);
+    setPasswordModalError('');
+    try {
+      const res = await resetUserPassword({
+        targetPhone: user.phone,
+        targetName: user.name,
+        targetEmpKey: user.empKey || user.id,
+        targetPunch: user.punch,
+        targetRole: user.role,
+        targetLocation: user.location,
+        targetDept: user.dept,
+        targetDesig: user.desig,
+        newPassword: cleanCustom || undefined,
+        orgKey: currentOrgKey || 'yashhonda',
+        actor: currentUser?.name || 'Administrator'
+      });
+      if (res && res.ok) {
+        const nextMustChange = Boolean(res.mustChangePassword);
+        const nextVisible = res.adminVisiblePassword ?? (cleanCustom || user.phone);
+        if (setProvisionedUsers) {
+          setProvisionedUsers(prev => {
+            const list = Array.isArray(prev) ? prev : [];
+            const idx = list.findIndex(u => u.phone === user.phone || u.id === user.id || u.empKey === user.empKey);
+            if (idx >= 0) {
+              return list.map((u, i) => (i === idx ? { ...u, mustChangePassword: nextMustChange, adminVisiblePassword: nextVisible } : u));
+            }
+            return [...list, { ...user, mustChangePassword: nextMustChange, adminVisiblePassword: nextVisible }];
+          });
+        }
+        toast(
+          cleanCustom ? `Custom password updated for ${user.name}.` : `Password for ${user.name} reset to Default (${user.phone}).`,
+          'success'
+        );
+        setPasswordModalUser(null);
+        setNewPasswordInput('');
+      } else {
+        const errText = res?.error || 'Failed to update password on server.';
+        setPasswordModalError(errText);
+        toast(errText, 'error');
+      }
+    } catch (err) {
+      const errText = err?.message || 'Failed to update user password.';
+      setPasswordModalError(errText);
+      toast(errText, 'error');
+    } finally {
+      setResettingUserPhone(null);
+    }
+  };
 
   const hasMinLen = newPass.length >= 6;
   const hasLetter = /[a-zA-Z]/.test(newPass);
@@ -57,7 +223,7 @@ export default function PasswordManagerTab() {
 
   return (
     <div id="subtab-password-manager" className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6">
-      <div className="max-w-2xl mx-auto space-y-5">
+      <div className="max-w-6xl mx-auto space-y-5">
         <div
           className="bg-white rounded-2xl p-5 shadow-xs flex items-center gap-3.5"
           style={{ border: '1.5px solid #FECACA', borderTop: '4px solid #DC2626' }}
@@ -71,95 +237,349 @@ export default function PasswordManagerTab() {
           <div>
             <h2 className="text-base font-extrabold text-slate-900">Password Manager</h2>
             <p className="text-xs text-slate-500">
-              Update login password for {currentUser?.name || 'your account'} ({currentUser?.phone || ''})
+              Update your login password and manage provisioned user account passwords
             </p>
           </div>
         </div>
 
+        {/* Personal Change Password Card */}
         <form
           onSubmit={handleSubmit}
           className="bg-white rounded-2xl p-5 shadow-xs space-y-4"
           style={{ border: '1.5px solid #FECACA' }}
         >
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Current Password</label>
-            <div className="relative">
-              <input
-                type={showCurrent ? 'text' : 'password'}
-                value={currentPass}
-                onChange={(e) => setCurrentPass(e.target.value)}
-                placeholder="Enter current password"
-                className="w-full px-3 py-2 pr-10 rounded-xl border border-red-200 text-xs text-slate-900 focus:outline-none focus:border-red-500"
-              />
-              <button
-                type="button"
-                onClick={() => setShowCurrent(v => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                aria-label="Toggle current password visibility"
-              >
-                <i className={`fa-solid ${showCurrent ? 'fa-eye-slash' : 'fa-eye'} text-xs`}></i>
-              </button>
+          <h3 className="text-sm font-extrabold text-slate-900">
+            Change My Password ({currentUser?.name || 'Account'})
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Current Password</label>
+              <div className="relative">
+                <input
+                  type={showCurrent ? 'text' : 'password'}
+                  value={currentPass}
+                  onChange={(e) => setCurrentPass(e.target.value)}
+                  placeholder="Enter current password"
+                  className="w-full px-3 py-2 pr-10 rounded-xl border border-red-200 text-xs text-slate-900 focus:outline-none focus:border-red-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrent(v => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  aria-label="Toggle current password visibility"
+                >
+                  <i className={`fa-solid ${showCurrent ? 'fa-eye-slash' : 'fa-eye'} text-xs`}></i>
+                </button>
+              </div>
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">New Password</label>
-            <div className="relative">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">New Password</label>
+              <div className="relative">
+                <input
+                  type={showNew ? 'text' : 'password'}
+                  value={newPass}
+                  onChange={(e) => setNewPass(e.target.value)}
+                  placeholder="Enter new password"
+                  className="w-full px-3 py-2 pr-10 rounded-xl border border-red-200 text-xs text-slate-900 focus:outline-none focus:border-red-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNew(v => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  aria-label="Toggle new password visibility"
+                >
+                  <i className={`fa-solid ${showNew ? 'fa-eye-slash' : 'fa-eye'} text-xs`}></i>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Confirm New Password</label>
               <input
                 type={showNew ? 'text' : 'password'}
-                value={newPass}
-                onChange={(e) => setNewPass(e.target.value)}
-                placeholder="Enter new password"
-                className="w-full px-3 py-2 pr-10 rounded-xl border border-red-200 text-xs text-slate-900 focus:outline-none focus:border-red-500"
+                value={confirmPass}
+                onChange={(e) => setConfirmPass(e.target.value)}
+                placeholder="Re-enter new password"
+                className="w-full px-3 py-2 rounded-xl border border-red-200 text-xs text-slate-900 focus:outline-none focus:border-red-500"
               />
-              <button
-                type="button"
-                onClick={() => setShowNew(v => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                aria-label="Toggle new password visibility"
-              >
-                <i className={`fa-solid ${showNew ? 'fa-eye-slash' : 'fa-eye'} text-xs`}></i>
-              </button>
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Confirm New Password</label>
-            <input
-              type={showNew ? 'text' : 'password'}
-              value={confirmPass}
-              onChange={(e) => setConfirmPass(e.target.value)}
-              placeholder="Re-enter new password"
-              className="w-full px-3 py-2 rounded-xl border border-red-200 text-xs text-slate-900 focus:outline-none focus:border-red-500"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
-            <span className={`px-2.5 py-1.5 rounded-lg border font-semibold ${hasMinLen ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
-              6+ chars
-            </span>
-            <span className={`px-2.5 py-1.5 rounded-lg border font-semibold ${hasLetter ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
-              Letter
-            </span>
-            <span className={`px-2.5 py-1.5 rounded-lg border font-semibold ${hasDigit ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
-              Number
-            </span>
-            <span className={`px-2.5 py-1.5 rounded-lg border font-semibold ${matches ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
-              Matches
-            </span>
-          </div>
-
-          <div className="flex justify-end pt-2 border-t border-red-100">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-red-100">
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span className={`px-2.5 py-1 rounded-lg border font-semibold ${hasMinLen ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
+                6+ chars
+              </span>
+              <span className={`px-2.5 py-1 rounded-lg border font-semibold ${hasLetter ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
+                Letter
+              </span>
+              <span className={`px-2.5 py-1 rounded-lg border font-semibold ${hasDigit ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
+                Number
+              </span>
+              <span className={`px-2.5 py-1 rounded-lg border font-semibold ${matches ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
+                Matches
+              </span>
+            </div>
             <button
               type="submit"
               disabled={saving}
               style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
-              className="px-5 py-2.5 rounded-xl text-xs font-extrabold hover:opacity-95 transition cursor-pointer disabled:opacity-60"
+              className="px-5 py-2 rounded-xl text-xs font-extrabold hover:opacity-95 transition cursor-pointer disabled:opacity-60"
             >
               {saving ? 'Updating...' : 'Update Password'}
             </button>
           </div>
         </form>
+
+        {/* Provisioned User Accounts & Password Resets Directory (Owner / Admin) */}
+        {isSovereign && (
+          <div
+            className="rounded-3xl p-4 sm:p-5 space-y-4 bg-white"
+            style={{ border: '1.5px solid #FECACA', borderTop: '4px solid #DC2626' }}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3" style={{ borderBottom: '1px solid #FEE2E2' }}>
+              <div className="flex items-center gap-2.5">
+                <div
+                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
+                >
+                  <i className="fa-solid fa-users-gear text-sm"></i>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-base font-extrabold text-slate-900">
+                      Provisioned User Accounts &amp; Password Resets
+                    </h3>
+                    <span
+                      className="px-2.5 py-0.5 rounded-full text-xs font-bold"
+                      style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                    >
+                      {filteredUsers.length} of {mergedUsers.length} Employees
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 w-full sm:w-auto">
+                <div className="relative w-full sm:w-64">
+                  <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search name, mobile, punch #..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs text-slate-900 focus:outline-none"
+                    style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA' }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openModal && openModal('addEmployeeModal')}
+                  style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C' }}
+                  className="px-3.5 py-1.5 rounded-xl hover:opacity-95 text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <i className="fa-solid fa-user-plus text-xs"></i>
+                  <span>+ Add &amp; Provision</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="text-xs uppercase font-bold" style={{ backgroundColor: '#FEF2F2', color: '#991B1B', borderBottom: '1px solid #FECACA' }}>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Employee Name</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Mobile (Login ID)</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Role</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Location</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Status</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {filteredUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" className="py-6 text-center text-slate-400 text-xs">
+                        No provisioned users matched your search.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredUsers.map(u => {
+                      const rowKey = u.phone || u.id || u.empKey;
+                      const isRevealed = Boolean(revealedPasswordKeys[rowKey]);
+                      const displayPassword = u.adminVisiblePassword || (u.mustChangePassword ? u.phone : 'Custom');
+                      const isCustomHidden = !u.adminVisiblePassword && !u.mustChangePassword;
+                      const isPendingSync = u.mustChangePassword;
+                      const isResetting = resettingUserPhone === u.phone;
+
+                      return (
+                        <tr key={rowKey} className="hover:bg-slate-50 transition-colors">
+                          <td className="py-2.5 px-3">
+                            <div className="font-bold text-slate-900">{u.name}</div>
+                            <div className="text-xs text-slate-400">{u.dept || 'General'} &bull; #{u.punch || '—'}</div>
+                          </td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-700">{u.phone || '—'}</td>
+                          <td className="py-2.5 px-3">
+                            <span className="px-2 py-0.5 rounded text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                              {u.role || 'Employee'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600">{u.location || 'HQ'}</td>
+                          <td className="py-2.5 px-3">
+                            {!u.phone ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-500">
+                                No Mobile
+                              </span>
+                            ) : isPendingSync ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                                Default (Phone)
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                                Custom Set
+                              </span>
+                            )}
+                            {u.phone && (
+                              <div className="flex items-center gap-1.5 mt-1">
+                                <span className="text-xs text-slate-400">Pass:</span>
+                                <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-xs">
+                                  {isRevealed ? displayPassword : (isCustomHidden ? '••••••' : '••••••••')}
+                                </code>
+                                <button
+                                  type="button"
+                                  onClick={() => setRevealedPasswordKeys(prev => ({ ...prev, [rowKey]: !prev[rowKey] }))}
+                                  className="text-slate-400 hover:text-indigo-500 transition cursor-pointer"
+                                  title={isRevealed ? 'Hide Password' : 'Reveal Password'}
+                                >
+                                  <i className={`fa-solid ${isRevealed ? 'fa-eye-slash' : 'fa-eye'} text-xs`}></i>
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            {u.phone ? (
+                              <button
+                                type="button"
+                                disabled={isResetting}
+                                onClick={() => {
+                                  setPasswordModalError('');
+                                  setNewPasswordInput('');
+                                  setPasswordModalUser(u);
+                                }}
+                                style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                                className="px-2.5 py-1 rounded-lg hover:opacity-90 text-xs font-bold transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                <i className={`fa-solid ${isResetting ? 'fa-spinner fa-spin' : 'fa-key'} text-xs`}></i>
+                                <span>{isResetting ? 'Saving...' : 'Change Password'}</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => openModal && openModal('staffOverrideEditModal', { employee: u })}
+                                style={{ backgroundColor: '#FFF5F5', color: '#B91C1C', border: '1px solid #FECACA' }}
+                                className="px-2.5 py-1 rounded-lg hover:bg-red-50 text-xs font-bold transition inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <i className="fa-solid fa-plus text-xs"></i>
+                                <span>Assign Mobile</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {passwordModalUser && (
+          <div
+            style={{ zIndex: 9999 }}
+            className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+            onClick={() => !resettingUserPhone && setPasswordModalUser(null)}
+          >
+            <div
+              className="w-full max-w-md bg-white rounded-2xl border border-red-200 border-t-4 border-t-red-600 shadow-2xl p-5 space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
+                    <i className="fa-solid fa-key text-sm"></i>
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-extrabold text-slate-900">
+                      Manage Password &mdash; {passwordModalUser.name}
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Mobile (Default Password): <span className="font-bold text-slate-700">{passwordModalUser.phone}</span>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPasswordModalUser(null)}
+                  className="w-7 h-7 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 flex items-center justify-center cursor-pointer"
+                >
+                  <i className="fa-solid fa-xmark text-xs"></i>
+                </button>
+              </div>
+
+              {passwordModalError && (
+                <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+                  {passwordModalError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Set Custom Password (min 4 chars)
+                </label>
+                <input
+                  type="text"
+                  value={newPasswordInput}
+                  onChange={(e) => setNewPasswordInput(e.target.value)}
+                  placeholder="Enter new custom password..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-red-100">
+                <button
+                  type="button"
+                  disabled={Boolean(resettingUserPhone)}
+                  onClick={() => handleAdminUpdatePassword(passwordModalUser, '')}
+                  className="px-3 py-2 rounded-xl text-xs font-bold cursor-pointer hover:opacity-90 disabled:opacity-50"
+                  style={{ backgroundColor: '#FEF3C7', color: '#92400E', border: '1px solid #FCD34D' }}
+                >
+                  Reset to Default ({passwordModalUser.phone})
+                </button>
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    disabled={Boolean(resettingUserPhone)}
+                    onClick={() => setPasswordModalUser(null)}
+                    className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(resettingUserPhone) || !newPasswordInput.trim()}
+                    onClick={() => handleAdminUpdatePassword(passwordModalUser, newPasswordInput)}
+                    className="px-4 py-2 rounded-xl text-xs font-extrabold text-white cursor-pointer hover:opacity-95 disabled:opacity-50"
+                    style={{ backgroundColor: '#DC2626' }}
+                  >
+                    {resettingUserPhone ? 'Saving...' : 'Save Custom Password'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

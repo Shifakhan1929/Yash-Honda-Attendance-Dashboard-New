@@ -530,11 +530,16 @@ export default function StaffOverrideEditModal() {
               <i className="fa-solid fa-user-pen"></i>
             </div>
             <div>
-              <h2 className="text-lg sm:text-xl font-black tracking-tight text-red-700 leading-tight">
-                Master Employee Card &mdash; {form.name || emp.name}
-              </h2>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-lg sm:text-xl font-black tracking-tight text-red-700 leading-tight">
+                  Edit Employee Profile
+                </h2>
+                <span className="px-3 py-0.5 rounded-full text-xs font-extrabold bg-red-600 text-white shadow-2xs">
+                  {form.name || emp.name}
+                </span>
+              </div>
               <p className="text-xs font-semibold text-slate-600">
-                Edit staff profile, biometric punch ID &amp; shift allocation
+                Update staff details, biometric punch ID, shifts &amp; password
               </p>
             </div>
           </div>
@@ -598,34 +603,8 @@ export default function StaffOverrideEditModal() {
               </InlineCell>
             </div>
 
-            {/* ROW 2: PASSWORD, TYPE, EMERGENCY, RELATION, PUNCH ID */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '6px' }}>
-              <InlineCell label="Password">
-                {canEditPassword ? (
-                  <>
-                    <select
-                      value={passwordActionMode}
-                      onChange={(e) => setPasswordActionMode(e.target.value)}
-                      className={`${inlineInputCls} ${passwordActionMode === 'custom' ? 'w-20 shrink-0' : ''}`}
-                    >
-                      <option value="keep">Keep Current</option>
-                      <option value="default">Reset to Mobile</option>
-                      <option value="custom">Change</option>
-                    </select>
-                    {passwordActionMode === 'custom' && (
-                      <input
-                        type="text"
-                        value={customPasswordInput}
-                        onChange={(e) => setCustomPasswordInput(e.target.value)}
-                        placeholder="New password"
-                        className={inlineInputCls}
-                      />
-                    )}
-                  </>
-                ) : (
-                  <span className="text-[11px] text-slate-400">Admin managed</span>
-                )}
-              </InlineCell>
+            {/* ROW 2: TYPE, EMERGENCY, RELATION, PUNCH ID */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px' }}>
               <InlineCell label="Type" required>
                 <select
                   value={form.role}
@@ -978,8 +957,8 @@ export default function StaffOverrideEditModal() {
               </div>
             </div>
 
-            {/* ROW 7: EMPLOYMENT STATUS */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: '6px' }}>
+            {/* ROW 7: EMPLOYMENT STATUS & CHANGE PASSWORD (LAST SECTION) */}
+            <div style={{ display: 'grid', gridTemplateColumns: form.isActive ? '1fr 1.5fr' : '1fr 1fr 1.5fr 1.5fr', gap: '6px' }}>
               <InlineCell label="Active">
                 <YesNoPill value={form.isActive} onChange={(v) => setField('isActive', v)} />
               </InlineCell>
@@ -1004,6 +983,32 @@ export default function StaffOverrideEditModal() {
                   </InlineCell>
                 </>
               )}
+              <InlineCell label="Change Password">
+                {canEditPassword ? (
+                  <>
+                    <select
+                      value={passwordActionMode}
+                      onChange={(e) => setPasswordActionMode(e.target.value)}
+                      className={`${inlineInputCls} ${passwordActionMode === 'custom' ? 'w-28 shrink-0' : ''}`}
+                    >
+                      <option value="keep">Keep Current</option>
+                      <option value="default">Reset to Mobile</option>
+                      <option value="custom">Set New Password</option>
+                    </select>
+                    {passwordActionMode === 'custom' && (
+                      <input
+                        type="text"
+                        value={customPasswordInput}
+                        onChange={(e) => setCustomPasswordInput(e.target.value)}
+                        placeholder="New password (min 4 chars)"
+                        className={inlineInputCls}
+                      />
+                    )}
+                  </>
+                ) : (
+                  <span className="text-[11px] text-slate-400">Admin managed</span>
+                )}
+              </InlineCell>
             </div>
           </div>
 
