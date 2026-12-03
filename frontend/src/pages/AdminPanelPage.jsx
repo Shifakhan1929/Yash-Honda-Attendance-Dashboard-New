@@ -45,6 +45,7 @@ export default function AdminPanelPage() {
   // Local state for RBAC expanded sections & Setup hub search
   const [expandedSections, setExpandedSections] = useState({});
   const [setupSearch, setSetupSearch] = useState('');
+  const [profileMode, setProfileMode] = useState('company');
   const showHub = adminHubOpen;
   const setShowHub = setAdminHubOpen;
 
@@ -96,7 +97,14 @@ export default function AdminPanelPage() {
   const activeTabObj = availableAdminTabs.find(t => t.id === effectiveAdminTab) || availableAdminTabs[0];
 
   const handleOpenSubTab = (tabId) => {
+    if (tabId === 'profile') setProfileMode('company');
     switchAdminTab(tabId);
+    setShowHub(false);
+  };
+
+  const handleOpenMyProfile = () => {
+    setProfileMode('personal');
+    switchAdminTab('profile');
     setShowHub(false);
   };
 
@@ -131,21 +139,39 @@ export default function AdminPanelPage() {
                 </button>
               )}
             </div>
-            {canAddEmployee && (
+            <div className="flex items-center gap-2">
+              {canAddEmployee && (
+                <button
+                  type="button"
+                  onClick={() => openModal('addEmployee')}
+                  style={{
+                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
+                    color: '#FFFFFF',
+                    boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.38)'
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-2 cursor-pointer hover:opacity-95 active:scale-95"
+                >
+                  <i className="fa-solid fa-user-plus text-xs"></i>
+                  <span>Add Employee</span>
+                </button>
+              )}
               <button
+                id="btn-setup-my-profile"
                 type="button"
-                onClick={() => openModal('addEmployee')}
+                onClick={handleOpenMyProfile}
+                title="My Profile"
+                aria-label="My Profile"
                 style={{
-                  background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
-                  color: '#FFFFFF',
-                  boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.38)'
+                  backgroundColor: '#FFFFFF',
+                  border: '1.5px solid #FECACA',
+                  color: '#DC2626',
+                  boxShadow: '0 4px 12px -4px rgba(220, 38, 38, 0.16)'
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-2 cursor-pointer hover:opacity-95 active:scale-95"
+                className="w-9 h-9 rounded-xl hover:bg-red-50 transition flex items-center justify-center cursor-pointer active:scale-95 shrink-0"
               >
-                <i className="fa-solid fa-user-plus text-xs"></i>
-                <span>Add Employee</span>
+                <i className="fa-solid fa-user text-sm"></i>
               </button>
-            )}
+            </div>
           </div>
 
           {/* Full-Page Sub-Tabs Grid (4 cards per row on desktop) */}
@@ -295,7 +321,7 @@ export default function AdminPanelPage() {
         {effectiveAdminTab === 'super-admin' && isSuperAdmin && <SuperAdminTab />}
 
         {/* SUBTAB 5: COMPANY PROFILE & FACILITIES */}
-        {effectiveAdminTab === 'profile' && <ProfileTab />}
+        {effectiveAdminTab === 'profile' && <ProfileTab mode={profileMode} />}
 
         {/* SUBTAB 6: ESS PORTAL SETTINGS */}
         {effectiveAdminTab === 'portal' && <PortalTab />}

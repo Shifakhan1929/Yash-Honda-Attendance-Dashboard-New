@@ -54,16 +54,22 @@ export const DEFAULT_COMPANY_PROFILES = {
   }
 };
 
-export default function ProfileTab() {
+export default function ProfileTab({ mode }) {
   const { currentUser, changeUserPassword, setCurrentUser, provisionedUsers, setProvisionedUsers } = useAuth();
   const { toast } = useModal();
   const { currentOrgKey, allRosterEmployees, selectedMonthIdx } = useOrgStore();
 
   const userRole = currentUser?.role || 'Admin';
-  const isSovereign = ['Admin', 'Owner', 'CEO'].includes(userRole);
+  const isSovereign = ['SUPER_ADMIN', 'Admin', 'Owner', 'CEO'].includes(userRole);
 
   // Sub-navigation state ('personal' | 'company' | 'payslips' | 'password')
-  const [activeSubSection, setActiveSubSection] = useState('personal');
+  const [activeSubSection, setActiveSubSection] = useState(mode === 'company' ? 'company' : 'personal');
+
+  useEffect(() => {
+    if (mode === 'personal' || mode === 'company') {
+      setActiveSubSection(mode);
+    }
+  }, [mode]);
 
   // -------------------------------------------------------------
   // SECTION 1: PERSONAL PROFILE STATE
@@ -432,57 +438,17 @@ export default function ProfileTab() {
     <div id="admin-pane-profile" style={{ backgroundColor: '#FFFBFB' }} className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative p-4 sm:p-6">
       <div className="max-w-5xl mx-auto w-full space-y-6">
 
-        {/* PROFILE HEADER & SUB-NAVIGATION */}
+        {/* PROFILE HEADER */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 pr-12 border-b border-slate-200/80 dark:border-white/10">
           <div className="space-y-1">
             <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
-              Profile &amp; Account Settings
+              {activeSubSection === 'company' ? 'Company Profile' : 'My Profile'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              View personal credentials, inspect company facilities, or update your password.
+              {activeSubSection === 'company'
+                ? 'Manage dealership identity, facilities, and executive contacts.'
+                : 'View and manage your personal credentials and account details.'}
             </p>
-          </div>
-
-          {/* Sub-Navigation Pills */}
-          <div
-            style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECACA' }}
-            className="inline-flex items-center p-1 rounded-xl self-start sm:self-auto gap-1"
-          >
-            <button
-              type="button"
-              id="prof-btn-personal"
-              onClick={() => setActiveSubSection('personal')}
-              style={activeSubSection === 'personal' ? {
-                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
-                color: '#FFFFFF',
-                boxShadow: '0 2px 8px rgba(220, 38, 38, 0.25)'
-              } : {
-                backgroundColor: 'transparent',
-                color: '#475569'
-              }}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"
-            >
-              My Profile
-            </button>
-
-            {isSovereign && (
-              <button
-                type="button"
-                id="prof-btn-company"
-                onClick={() => setActiveSubSection('company')}
-                style={activeSubSection === 'company' ? {
-                  background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
-                  color: '#FFFFFF',
-                  boxShadow: '0 2px 8px rgba(220, 38, 38, 0.25)'
-                } : {
-                  backgroundColor: 'transparent',
-                  color: '#475569'
-                }}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"
-              >
-                Company Profile
-              </button>
-            )}
           </div>
         </div>
 
