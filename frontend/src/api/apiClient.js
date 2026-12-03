@@ -872,6 +872,27 @@ export async function fetchAdmsCommandHistory(orgKey = 'yashhonda', deviceSn = '
   return await apiFetch(`/api/biometrics/adms-sync?${params.toString()}`);
 }
 
+export async function fetchAdmsStagingUsers(orgKey = 'yashhonda') {
+  const params = new URLSearchParams();
+  params.set('action', 'staging');
+  if (orgKey) params.set('orgKey', orgKey);
+  return await apiFetch(`/api/biometrics/adms-sync?${params.toString()}`);
+}
+
+export async function confirmAdmsSelectedSync(payload = {}) {
+  return await apiFetch('/api/biometrics/adms-sync', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'confirm_selected', ...payload })
+  });
+}
+
+export async function cancelAdmsStaging(orgKey = 'yashhonda') {
+  return await apiFetch('/api/biometrics/adms-sync', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'cancel_staging', orgKey })
+  });
+}
+
 /**
  * Download Smart Employee Master Excel Template (.xlsx) pre-filled with existing employees.
  * GET /api/employees/bulk-template

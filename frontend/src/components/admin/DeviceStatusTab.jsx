@@ -4,7 +4,17 @@ import { QUERY_KEYS } from '../../lib/queryClient';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
-import { fetchBiometricDevices, registerBiometricDevice, updateBiometricDevice, deleteBiometricDevice, triggerAdmsHistoricalSync, fetchAdmsCommandHistory } from '../../api/apiClient';
+import {
+  fetchBiometricDevices,
+  registerBiometricDevice,
+  updateBiometricDevice,
+  deleteBiometricDevice,
+  triggerAdmsHistoricalSync,
+  fetchAdmsCommandHistory,
+  fetchAdmsStagingUsers,
+  confirmAdmsSelectedSync,
+  cancelAdmsStaging
+} from '../../api/apiClient';
 import DeviceNotesSection from './DeviceNotesSection';
 import HalfScreenNotepadDrawer from './HalfScreenNotepadDrawer';
 
@@ -16,6 +26,12 @@ export default function DeviceStatusTab() {
   const [isAddNoteOpen, setIsAddNoteOpen] = useState(false);
   const [isSyncingAdms, setIsSyncingAdms] = useState(false);
   const [syncBanner, setSyncBanner] = useState(null);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [isFetchingStaging, setIsFetchingStaging] = useState(false);
+  const [stagingUsers, setStagingUsers] = useState([]);
+  const [selectedPins, setSelectedPins] = useState([]);
+  const [stagingSearch, setStagingSearch] = useState('');
+  const [isConfirmingSync, setIsConfirmingSync] = useState(false);
   const devicesCacheKey = `yashhonda_devices_cache_${currentOrgKey || 'yashhonda'}`;
   const [devices, setDevices] = useState(() => {
     try {
@@ -88,36 +104,121 @@ export default function DeviceStatusTab() {
     setNoteDraft('');
   }, [notesStorageKey]);
 
+  const loadStagingUsersSnapshot = async () => {
+    const res = await fetchAdmsStagingUsers(currentOrgKey || 'yashhonda').catch(() => null);
+    if (res && res.ok) {
+      const users = res.users || [];
+      setStagingUsers(users);
+      setSelectedPins((prev) => {
+        if (prev.length > 0) return prev;
+        return users.filter((u) => u.alreadyExists).map((u) => String(u.pin));
+      });
+      return res;
+    }
+    return null;
+  };
+
   const handleTriggerAdmsSync = async () => {
     setIsSyncingAdms(true);
+    setStagingUsers([]);
+    setSelectedPins([]);
+    setStagingSearch('');
+    setSyncModalOpen(true);
+    setIsFetchingStaging(true);
     setSyncBanner({
       phase: 'syncing',
-      message: 'Processing... Syncing data from biometric machine... Please wait.'
+      message: 'Processing... Fetching registered users from biometric machine...'
     });
     try {
-      const now = new Date();
-      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const res = await triggerAdmsHistoricalSync({
         orgKey: currentOrgKey || 'yashhonda',
-        startTime: '2026-11-01 00:00:00',
-        endTime: `${todayStr} 23:59:59`
+        action: 'start_preview'
       });
       if (!res || !res.ok) {
         setSyncBanner(null);
-        toast(res?.error || 'Failed to queue biometric data sync.', 'error');
+        setIsFetchingStaging(false);
+        setSyncModalOpen(false);
+        toast(res?.error || 'Failed to request users from biometric machine.', 'error');
         setIsSyncingAdms(false);
         return;
       }
 
-      toast('Syncing... Waiting for biometric machine to push data.', 'info');
+      // Poll staging users every 2.5s (up to 45s) until USERINFO arrives
+      for (let attempt = 0; attempt < 18; attempt++) {
+        await new Promise((r) => setTimeout(r, 2500));
+        const st = await loadStagingUsersSnapshot();
+        const cmds = st?.commands || [];
+        const userinfoPending = cmds.some((c) => {
+          const stLow = String(c.status || '').toLowerCase();
+          return (stLow === 'pending' || stLow === 'sent') && String(c.command_text || '').includes('USERINFO');
+        });
+        if ((st?.users || []).length > 0 && !userinfoPending) {
+          break;
+        }
+      }
+      setIsFetchingStaging(false);
+      setSyncBanner(null);
+    } catch (err) {
+      setSyncBanner(null);
+      setIsFetchingStaging(false);
+      setSyncModalOpen(false);
+      toast(err.message || 'Failed to fetch machine users.', 'error');
+    } finally {
+      setIsSyncingAdms(false);
+    }
+  };
 
-      // Poll command queue up to 15 times (45s) for real-time completion feedback
+  const handleCancelSyncModal = async () => {
+    setSyncModalOpen(false);
+    setIsFetchingStaging(false);
+    setStagingUsers([]);
+    setSelectedPins([]);
+    setSyncBanner(null);
+    await cancelAdmsStaging(currentOrgKey || 'yashhonda').catch(() => {});
+  };
+
+  const handleConfirmSelectedSync = async () => {
+    if (selectedPins.length === 0) {
+      toast('Please tick at least one employee to sync.', 'error');
+      return;
+    }
+    setIsConfirmingSync(true);
+    try {
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const res = await confirmAdmsSelectedSync({
+        orgKey: currentOrgKey || 'yashhonda',
+        selectedPins,
+        startTime: '2026-11-01 00:00:00',
+        endTime: `${todayStr} 23:59:59`
+      });
+      if (!res || !res.ok) {
+        toast(res?.error || 'Failed to sync selected employees.', 'error');
+        setIsConfirmingSync(false);
+        return;
+      }
+
+      setSyncModalOpen(false);
+      setIsConfirmingSync(false);
+      setSyncBanner({
+        phase: 'syncing',
+        message: `Processing... Syncing attendance for ${selectedPins.length} selected employee(s)... Please wait.`
+      });
+      toast(`Syncing attendance for ${selectedPins.length} selected employee(s)...`, 'info');
+
+      if (typeof reloadFromCloud === 'function') {
+        await reloadFromCloud();
+      }
+
       let completed = false;
       for (let attempt = 0; attempt < 15; attempt++) {
         await new Promise((r) => setTimeout(r, 3000));
         const hist = await fetchAdmsCommandHistory(currentOrgKey || 'yashhonda').catch(() => null);
         const cmds = hist?.commands || [];
-        const hasPending = cmds.some((c) => c.status === 'PENDING' || c.status === 'SENT');
+        const hasPending = cmds.some((c) => {
+          const stLow = String(c.status || '').toLowerCase();
+          return stLow === 'pending' || stLow === 'sent';
+        });
         if (cmds.length > 0 && !hasPending) {
           completed = true;
           break;
@@ -134,20 +235,19 @@ export default function DeviceStatusTab() {
       if (completed) {
         setSyncBanner({
           phase: 'done',
-          message: 'Sync Complete! Attendance & employee data updated on dashboard.'
+          message: `Sync Complete! ${selectedPins.length} selected employee(s) & attendance updated on dashboard.`
         });
-        toast('Sync Complete! Attendance & employee data updated.', 'success');
+        toast('Sync Complete! Selected employees & attendance updated.', 'success');
       } else {
         setSyncBanner({
           phase: 'waiting',
-          message: 'Sync request queued. Data will appear automatically as soon as the machine connects.'
+          message: `Saved ${selectedPins.length} selected employee(s). Attendance will finish syncing as soon as the machine completes its push.`
         });
       }
     } catch (err) {
       setSyncBanner(null);
-      toast(err.message || 'Failed to sync data.', 'error');
-    } finally {
-      setIsSyncingAdms(false);
+      setIsConfirmingSync(false);
+      toast(err.message || 'Failed to sync selected employees.', 'error');
     }
   };
 
@@ -1105,6 +1205,203 @@ export default function DeviceStatusTab() {
               </div>
             </div>
           )}
+          {/* Machine Employee Selection Popup Card (Selective Sync) */}
+          {syncModalOpen && (() => {
+            const q = stagingSearch.trim().toLowerCase();
+            const filteredStaged = stagingUsers.filter((u) => {
+              if (!q) return true;
+              return (
+                String(u.name || '').toLowerCase().includes(q) ||
+                String(u.pin || '').toLowerCase().includes(q)
+              );
+            });
+            const allFilteredSelected =
+              filteredStaged.length > 0 &&
+              filteredStaged.every((u) => selectedPins.includes(String(u.pin)));
+
+            return (
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+                <div
+                  className="bg-white dark:bg-slate-900 rounded-2xl border border-red-200 border-t-4 border-t-red-600 shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
+                >
+                  {/* Header */}
+                  <div className="px-5 py-4 border-b border-red-100 flex items-center justify-between gap-3 bg-red-50/40">
+                    <div>
+                      <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                        Select Employees to Sync from Machine
+                      </h3>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        Only ticked employees and their attendance (Nov 1 – Today) will be saved to dashboard. Unselected users are ignored.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCancelSyncModal}
+                      className="w-8 h-8 rounded-full bg-white border border-red-200 text-red-600 hover:bg-red-50 flex items-center justify-center cursor-pointer shrink-0"
+                      aria-label="Close"
+                    >
+                      <i className="fa-solid fa-xmark text-sm"></i>
+                    </button>
+                  </div>
+
+                  {/* Body */}
+                  <div className="p-4 flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+                    {isFetchingStaging && stagingUsers.length === 0 ? (
+                      <div className="py-12 flex flex-col items-center justify-center gap-3 text-center">
+                        <i className="fa-solid fa-spinner fa-spin text-2xl text-red-600"></i>
+                        <div className="text-sm font-bold text-slate-800">
+                          Processing... Fetching registered users from biometric machine...
+                        </div>
+                        <p className="text-xs text-slate-500 max-w-sm">
+                          Waiting for the connected BioMax terminal to respond. You can also click Refresh List below.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={loadStagingUsersSnapshot}
+                          className="px-3.5 py-1.5 rounded-lg text-xs font-bold border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
+                        >
+                          Refresh List
+                        </button>
+                      </div>
+                    ) : stagingUsers.length === 0 ? (
+                      <div className="py-10 flex flex-col items-center justify-center gap-3 text-center">
+                        <i className="fa-solid fa-plug-circle-exclamation text-2xl text-amber-500"></i>
+                        <div className="text-sm font-bold text-slate-800">
+                          No users received from machine yet
+                        </div>
+                        <p className="text-xs text-slate-500 max-w-sm">
+                          Make sure the biometric machine is powered on and connected to the internet, then click Refresh List.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={loadStagingUsersSnapshot}
+                          className="px-3.5 py-1.5 rounded-lg text-xs font-bold border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
+                        >
+                          Refresh List
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        {/* Search & Bulk Select Bar */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="relative flex-1">
+                            <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i>
+                            <input
+                              type="text"
+                              value={stagingSearch}
+                              onChange={(e) => setStagingSearch(e.target.value)}
+                              placeholder="Search machine users by name or Punch ID..."
+                              className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-red-400"
+                            />
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-700">
+                              {selectedPins.length} / {stagingUsers.length} selected
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (allFilteredSelected) {
+                                  const dropSet = new Set(filteredStaged.map((u) => String(u.pin)));
+                                  setSelectedPins((prev) => prev.filter((p) => !dropSet.has(p)));
+                                } else {
+                                  const addSet = new Set([...selectedPins, ...filteredStaged.map((u) => String(u.pin))]);
+                                  setSelectedPins(Array.from(addSet));
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                            >
+                              {allFilteredSelected ? 'Clear Shown' : 'Select All'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={loadStagingUsersSnapshot}
+                              className="px-2.5 py-1 rounded-lg text-xs font-bold border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
+                              title="Refresh machine user list"
+                            >
+                              <i className="fa-solid fa-arrows-rotate"></i>
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Checklist Table */}
+                        <div className="flex-1 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+                          {filteredStaged.map((u) => {
+                            const pinStr = String(u.pin);
+                            const checked = selectedPins.includes(pinStr);
+                            return (
+                              <label
+                                key={pinStr}
+                                className={`flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer transition ${
+                                  checked ? 'bg-red-50/50' : 'hover:bg-slate-50'
+                                }`}
+                              >
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => {
+                                      setSelectedPins((prev) =>
+                                        prev.includes(pinStr)
+                                          ? prev.filter((p) => p !== pinStr)
+                                          : [...prev, pinStr]
+                                      );
+                                    }}
+                                    className="w-4 h-4 rounded accent-red-600 cursor-pointer shrink-0"
+                                  />
+                                  <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-xs font-bold text-slate-700 shrink-0">
+                                    #{pinStr}
+                                  </span>
+                                  <span className="text-xs font-bold text-slate-900 truncate">
+                                    {u.name}
+                                  </span>
+                                </div>
+                                {u.alreadyExists && (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                                    On Dashboard
+                                  </span>
+                                )}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Footer */}
+                  <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleCancelSyncModal}
+                      style={{ backgroundColor: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
+                      className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer hover:bg-slate-100"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleConfirmSelectedSync}
+                      disabled={selectedPins.length === 0 || isConfirmingSync}
+                      style={{
+                        background: selectedPins.length === 0 ? '#94A3B8' : 'linear-gradient(135deg, #DC2626, #B91C1C)',
+                        color: '#FFFFFF'
+                      }}
+                      className="px-5 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:cursor-not-allowed flex items-center gap-2"
+                    >
+                      <i className={`fa-solid ${isConfirmingSync ? 'fa-spinner fa-spin' : 'fa-check'}`}></i>
+                      <span>
+                        {isConfirmingSync
+                          ? 'Saving & Syncing...'
+                          : `Save & Sync Data (${selectedPins.length})`}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           <DeviceNotesSection isAddOpen={isAddNoteOpen} onCloseAdd={() => setIsAddNoteOpen(false)} />
 
           {/* Half-Screen Device Notepad Drawer */}

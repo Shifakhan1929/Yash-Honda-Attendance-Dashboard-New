@@ -35,8 +35,54 @@ async function ensureAdmsQueueTable() {
       completed_at TIMESTAMPTZ DEFAULT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_adms_cmd_sn_status ON adms_command_queue (device_sn, status, cmd_id);
+
+    CREATE TABLE IF NOT EXISTS adms_staging_users (
+      org_key VARCHAR(50) NOT NULL DEFAULT 'yashhonda',
+      device_sn VARCHAR(100) DEFAULT '',
+      pin VARCHAR(64) NOT NULL,
+      name VARCHAR(255) NOT NULL DEFAULT '',
+      fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (org_key, pin)
+    );
+
+    CREATE TABLE IF NOT EXISTS adms_sync_sessions (
+      org_key VARCHAR(50) PRIMARY KEY,
+      status VARCHAR(32) NOT NULL DEFAULT 'IDLE',
+      allowed_pins JSONB DEFAULT '[]'::jsonb,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `).catch(() => {});
   tableEnsured = true;
+}
+
+async function getSyncSession(orgKey) {
+  await ensureAdmsQueueTable();
+  if (getDatabaseMode() === 'mock') {
+    return { org_key: orgKey, status: 'IDLE', allowed_pins: [] };
+  }
+  const row = await pgQueryOne(
+    `SELECT org_key, status, allowed_pins, updated_at FROM adms_sync_sessions WHERE org_key = $1 LIMIT 1`,
+    [orgKey]
+  ).catch(() => null);
+  return row || { org_key: orgKey, status: 'IDLE', allowed_pins: [] };
+}
+
+async function upsertStagingUser({ orgKey, deviceSn = '', pin, name = '' }) {
+  await ensureAdmsQueueTable();
+  if (getDatabaseMode() === 'mock') return;
+  const cleanPin = String(pin || '').trim();
+  if (!cleanPin) return;
+  const cleanName = String(name || '').trim() || `Employee_${cleanPin}`;
+  await pgQuery(
+    `INSERT INTO adms_staging_users (org_key, device_sn, pin, name, fetched_at)
+     VALUES ($1, $2, $3, $4, NOW())
+     ON CONFLICT (org_key, pin)
+     DO UPDATE SET
+       name = CASE WHEN EXCLUDED.name <> '' THEN EXCLUDED.name ELSE adms_staging_users.name END,
+       device_sn = COALESCE(NULLIF(EXCLUDED.device_sn, ''), adms_staging_users.device_sn),
+       fetched_at = NOW()`,
+    [orgKey, String(deviceSn || ''), cleanPin, cleanName]
+  );
 }
 
 function readRawBody(req) {
@@ -181,15 +227,8 @@ async function deviceCmdHandler(req, res) {
   }
 }
 
-/**
- * Queue historical sync commands (USERINFO + ATTLOG) for a device serial number.
- */
-async function queueHistoricalSyncCommands({ orgKey = 'yashhonda', deviceSn, startTime = DEFAULT_START_TIME, endTime = getTodayEndTimeIst(), actor = 'Admin' }) {
+async function queueCommandList({ orgKey = 'yashhonda', deviceSn, commands = [], actor = 'Admin' }) {
   await ensureAdmsQueueTable();
-  const commands = [
-    'DATA QUERY USERINFO',
-    `DATA QUERY ATTLOG StartTime=${startTime}\tEndTime=${endTime}`
-  ];
   const queued = [];
 
   for (const cmdText of commands) {
@@ -215,6 +254,21 @@ async function queueHistoricalSyncCommands({ orgKey = 'yashhonda', deviceSn, sta
 }
 
 /**
+ * Queue historical sync commands (USERINFO + ATTLOG) for a device serial number.
+ */
+async function queueHistoricalSyncCommands({ orgKey = 'yashhonda', deviceSn, startTime = DEFAULT_START_TIME, endTime = getTodayEndTimeIst(), actor = 'Admin' }) {
+  return queueCommandList({
+    orgKey,
+    deviceSn,
+    commands: [
+      'DATA QUERY USERINFO',
+      `DATA QUERY ATTLOG StartTime=${startTime}\tEndTime=${endTime}`
+    ],
+    actor
+  });
+}
+
+/**
  * Authenticated Admin API: GET / POST /api/biometrics/adms-sync
  */
 async function adminQueueHandler(req, res) {
@@ -231,6 +285,7 @@ async function adminQueueHandler(req, res) {
   await ensureAdmsQueueTable();
 
   if (req.method === 'GET') {
+    const action = String((req.query && req.query.action) || '').trim().toLowerCase();
     const sn = extractSn(req);
     const rowsRes = sn
       ? await pgQuery(
@@ -247,6 +302,40 @@ async function adminQueueHandler(req, res) {
            ORDER BY cmd_id DESC LIMIT 50`,
           [orgKey]
         );
+
+    if (action === 'staging') {
+      const [session, stagedRes, existingRes] = await Promise.all([
+        getSyncSession(orgKey),
+        pgQuery(
+          `SELECT device_sn, pin, name, fetched_at
+           FROM adms_staging_users
+           WHERE org_key = $1
+           ORDER BY LENGTH(pin) ASC, pin ASC`,
+          [orgKey]
+        ),
+        pgQuery(
+          `SELECT punc, emp_key, name FROM org_employees WHERE org_key = $1`,
+          [orgKey]
+        )
+      ]);
+      const existingPins = new Set(
+        (existingRes.rows || []).map(r => String(r.punc || '').trim()).filter(Boolean)
+      );
+      const users = (stagedRes.rows || []).map(u => ({
+        pin: u.pin,
+        name: u.name,
+        deviceSn: u.device_sn,
+        fetchedAt: u.fetched_at,
+        alreadyExists: existingPins.has(String(u.pin || '').trim())
+      }));
+      return sendJson(res, 200, {
+        ok: true,
+        sessionStatus: session?.status || 'IDLE',
+        users,
+        commands: rowsRes.rows || []
+      });
+    }
+
     return sendJson(res, 200, { ok: true, commands: rowsRes.rows || [] });
   }
 
@@ -257,10 +346,22 @@ async function adminQueueHandler(req, res) {
     }
 
     const body = await parseRequestBody(req).catch(() => ({}));
+    const action = String(body.action || 'start_preview').trim().toLowerCase();
     const startTime = String(body.startTime || DEFAULT_START_TIME).trim();
     const endTime = String(body.endTime || getTodayEndTimeIst()).trim();
     const targetSn = String(body.serialNumber || body.sn || '').trim();
     const actor = String(authUser.name || authUser.userKey || 'Admin');
+
+    if (action === 'cancel_staging') {
+      await pgQuery(`DELETE FROM adms_staging_users WHERE org_key = $1`, [orgKey]);
+      await pgQuery(
+        `INSERT INTO adms_sync_sessions (org_key, status, allowed_pins, updated_at)
+         VALUES ($1, 'IDLE', '[]'::jsonb, NOW())
+         ON CONFLICT (org_key) DO UPDATE SET status = 'IDLE', allowed_pins = '[]'::jsonb, updated_at = NOW()`,
+        [orgKey]
+      );
+      return sendJson(res, 200, { ok: true, message: 'Sync preview cancelled. No data saved.' });
+    }
 
     let deviceSns = [];
     if (targetSn) {
@@ -273,19 +374,117 @@ async function adminQueueHandler(req, res) {
       deviceSns = (devRes.rows || []).map(d => d.serial_number).filter(Boolean);
     }
 
+    if (action === 'confirm_selected') {
+      const selectedPins = Array.isArray(body.selectedPins)
+        ? Array.from(new Set(body.selectedPins.map(p => String(p || '').trim()).filter(Boolean)))
+        : [];
+      if (selectedPins.length === 0) {
+        return sendJson(res, 400, { ok: false, error: 'Please select at least one employee to sync.' });
+      }
+
+      const stagedRes = await pgQuery(
+        `SELECT device_sn, pin, name FROM adms_staging_users WHERE org_key = $1 AND pin = ANY($2::text[])`,
+        [orgKey, selectedPins]
+      );
+      const devLocRes = await pgQuery(
+        `SELECT serial_number, location_name FROM biometric_devices WHERE org_key = $1`,
+        [orgKey]
+      );
+      const devLocMap = new Map((devLocRes.rows || []).map(d => [d.serial_number, d.location_name || null]));
+      const stagedMap = new Map((stagedRes.rows || []).map(r => [String(r.pin).trim(), r]));
+
+      const maxSlRes = await pgQueryOne(
+        `SELECT COALESCE(MAX(sl), 0) AS max_sl FROM org_employees WHERE org_key = $1`,
+        [orgKey]
+      ).catch(() => ({ max_sl: 0 }));
+      let nextSl = parseInt(maxSlRes?.max_sl || '0', 10) + 1;
+
+      let createdCount = 0;
+      for (const pin of selectedPins) {
+        const staged = stagedMap.get(pin);
+        const empKey = `punc_${pin}`;
+        const empName = (staged && staged.name) ? staged.name : `Employee_${pin}`;
+        const loc = (staged && staged.device_sn && devLocMap.get(staged.device_sn)) || null;
+        const ins = await pgQuery(
+          `INSERT INTO org_employees (
+             org_key, emp_key, sl, punc, name, dept_id, dept_name, badge_color,
+             desig, loc, phone, email, doj, shift, salary, new_joiner,
+             extra_meta, created_at, updated_at
+           ) VALUES (
+             $1, $2, $3, $4, $5, 'dept-unassigned', 'UNASSIGNED', 'bg-slate-600',
+             NULL, $6, NULL, NULL, NULL, NULL, 0, FALSE,
+             $7::jsonb, NOW(), NOW()
+           )
+           ON CONFLICT (org_key, emp_key) DO UPDATE SET
+             name = CASE WHEN org_employees.name LIKE 'Employee_%' AND EXCLUDED.name <> '' THEN EXCLUDED.name ELSE org_employees.name END,
+             updated_at = NOW()
+           RETURNING emp_key`,
+          [orgKey, empKey, nextSl, pin, empName, loc, JSON.stringify({ status: 'active', selectedFromMachine: true })]
+        );
+        if (ins.rows?.length) {
+          createdCount++;
+          nextSl++;
+        }
+      }
+
+      // Clear staging & set SYNCING_SELECTED so unselected users/punches are never saved
+      await pgQuery(`DELETE FROM adms_staging_users WHERE org_key = $1`, [orgKey]);
+      await pgQuery(
+        `INSERT INTO adms_sync_sessions (org_key, status, allowed_pins, updated_at)
+         VALUES ($1, 'SYNCING_SELECTED', $2::jsonb, NOW())
+         ON CONFLICT (org_key) DO UPDATE SET status = 'SYNCING_SELECTED', allowed_pins = $2::jsonb, updated_at = NOW()`,
+        [orgKey, JSON.stringify(selectedPins)]
+      );
+
+      const allQueued = [];
+      for (const sn of deviceSns) {
+        const q = await queueCommandList({
+          orgKey,
+          deviceSn: sn,
+          commands: [`DATA QUERY ATTLOG StartTime=${startTime}\tEndTime=${endTime}`],
+          actor
+        });
+        allQueued.push(...q);
+      }
+
+      return sendJson(res, 200, {
+        ok: true,
+        selectedCount: selectedPins.length,
+        createdCount,
+        devices: deviceSns,
+        queued: allQueued,
+        message: `Synced ${selectedPins.length} selected employee(s) and queued attendance (${startTime} to ${endTime}).`
+      });
+    }
+
     if (deviceSns.length === 0) {
       return sendJson(res, 400, { ok: false, error: 'No active biometric devices found with a serial number.' });
     }
 
+    // action === 'start_preview': clear staging, set STAGING_USERS, queue ONLY USERINFO
+    await pgQuery(`DELETE FROM adms_staging_users WHERE org_key = $1`, [orgKey]);
+    await pgQuery(
+      `INSERT INTO adms_sync_sessions (org_key, status, allowed_pins, updated_at)
+       VALUES ($1, 'STAGING_USERS', '[]'::jsonb, NOW())
+       ON CONFLICT (org_key) DO UPDATE SET status = 'STAGING_USERS', allowed_pins = '[]'::jsonb, updated_at = NOW()`,
+      [orgKey]
+    );
+
     const allQueued = [];
     for (const sn of deviceSns) {
-      const q = await queueHistoricalSyncCommands({ orgKey, deviceSn: sn, startTime, endTime, actor });
+      const q = await queueCommandList({
+        orgKey,
+        deviceSn: sn,
+        commands: ['DATA QUERY USERINFO'],
+        actor
+      });
       allQueued.push(...q);
     }
 
     return sendJson(res, 200, {
       ok: true,
-      message: `Queued ADMS historical sync (USERINFO + ATTLOG ${startTime} to ${endTime}) for ${deviceSns.length} device(s).`,
+      mode: 'staging_users',
+      message: `Fetching registered users from ${deviceSns.length} device(s)...`,
       devices: deviceSns,
       queued: allQueued
     });
@@ -299,5 +498,7 @@ module.exports = {
   getRequestHandler,
   deviceCmdHandler,
   adminQueueHandler,
-  queueHistoricalSyncCommands
+  queueHistoricalSyncCommands,
+  getSyncSession,
+  upsertStagingUser
 };

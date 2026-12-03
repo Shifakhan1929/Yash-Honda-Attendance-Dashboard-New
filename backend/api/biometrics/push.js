@@ -23,6 +23,7 @@ const { getDatabaseMode, getSanitizedDbInfo, queryOne: pgQueryOne, query: pgQuer
 const { parseBiometricDat } = require('../_lib/biometric-parser');
 const { executeReconciliation } = require('../_lib/reconciliation-service');
 const { broadcastToOrg } = require('../_lib/ws-server');
+const { getSyncSession, upsertStagingUser } = require('./adms-commands');
 
 function parseUserInfoPayload(rawPayload) {
   if (!rawPayload || typeof rawPayload !== 'string') return [];
@@ -308,10 +309,39 @@ module.exports = async function handler(req, res) {
 
     // 4.0 Handle USERINFO table pushes (BioMax ADMS)
     const tableParam = String((req.query && req.query.table) || '').trim().toUpperCase();
+    const syncSession = await getSyncSession(device.org_key).catch(() => ({ status: 'IDLE', allowed_pins: [] }));
+    const allowedPinSet = new Set(
+      (Array.isArray(syncSession?.allowed_pins) ? syncSession.allowed_pins : [])
+        .map(p => String(p || '').trim())
+        .filter(Boolean)
+    );
+
     if (tableParam === 'USERINFO' || (!parsedJson && rawPayload && /(?:^|\n)\s*USER\s+PIN=/i.test(rawPayload))) {
       const parsedUsers = parseUserInfoPayload(rawPayload);
       let syncedUsers = 0;
+
+      if (syncSession.status === 'STAGING_USERS') {
+        for (const u of parsedUsers) {
+          await upsertStagingUser({
+            orgKey: device.org_key,
+            deviceSn: device.serial_number,
+            pin: u.pin,
+            name: u.name
+          });
+          syncedUsers++;
+        }
+        if (wantsJson) {
+          return sendJson(res, 200, { ok: true, table: 'USERINFO', stagedUsers: syncedUsers });
+        }
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'text/plain');
+        return res.end(`OK: ${syncedUsers}`);
+      }
+
       for (const u of parsedUsers) {
+        if (syncSession.status === 'SYNCING_SELECTED' && allowedPinSet.size > 0 && !allowedPinSet.has(String(u.pin || '').trim())) {
+          continue;
+        }
         await ensureMachineEmployee({
           orgKey: device.org_key,
           pin: u.pin,
@@ -402,6 +432,10 @@ module.exports = async function handler(req, res) {
 
       let matchedEmpKey = puncToEmpMap.get(enroll) || null;
       if (!matchedEmpKey) {
+        // During selective sync or staging, NEVER auto-create or store punches for unselected employees
+        if (syncSession.status === 'STAGING_USERS' || syncSession.status === 'SYNCING_SELECTED') {
+          continue;
+        }
         matchedEmpKey = await ensureMachineEmployee({
           orgKey: device.org_key,
           pin: enroll,
