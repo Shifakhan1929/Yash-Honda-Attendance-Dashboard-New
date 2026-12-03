@@ -863,7 +863,7 @@ export default function MusterMatrixPage() {
                 NO.
               </th>
               <th style={{ width: '52px', left: '36px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-extrabold box-border leading-tight">
-                EMP ID
+                ID
               </th>
               <th style={{ width: '150px', left: '88px', backgroundColor: '#FFFFFF', color: '#0F172A', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-2 py-2 text-left border-r border-slate-200 dark:border-white/10 font-extrabold box-border">
                 EMPLOYEE NAME
