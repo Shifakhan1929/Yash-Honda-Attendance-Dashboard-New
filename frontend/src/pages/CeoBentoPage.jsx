@@ -283,114 +283,55 @@ export default function CeoBentoPage() {
   return (
     <div id="module-ceo-bento" className={`yh-ceo ${layoutMode === 'mobile' ? 'is-mobile-preview' : 'is-desktop-preview'}`}>
 
-      {/* Ribbon */}
-      <div className="yh-ceo-ribbon">
-        <div className="yh-ceo-brand">
-          <div className="yh-ceo-crown"><i className="fa-solid fa-crown" /></div>
-          <div>
-            <div className="yh-ceo-title">Owner Executive View</div>
-            <div className="yh-ceo-subtitle">
-              Yash Honda · {monthMeta.name} {year} · {totalStaff} staff · live from PostgreSQL
-            </div>
-          </div>
-        </div>
-        <div
-          className="yh-view-toggle"
-          role="group"
-          aria-label="Layout mode"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            padding: '4px',
-            marginLeft: 'auto',
-            borderRadius: '9999px',
-            backgroundColor: '#FFFFFF',
-            border: '1px solid #E2E8F0',
-            boxShadow: '0 2px 6px rgba(15, 23, 42, 0.08)'
-          }}
-        >
-          <button
-            type="button"
-            className={`yh-view-pill${layoutMode === 'mobile' ? ' is-active' : ''}`}
-            onClick={() => setLayoutMode('mobile')}
-            title="Mobile preview layout"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '6px 14px',
-              borderRadius: '9999px',
-              fontSize: '12px',
-              fontWeight: 700,
-              border: 'none',
-              cursor: 'pointer',
-              backgroundColor: layoutMode === 'mobile' ? '#0F172A' : 'transparent',
-              color: layoutMode === 'mobile' ? '#FFFFFF' : '#64748B',
-              boxShadow: layoutMode === 'mobile' ? '0 2px 6px rgba(15, 23, 42, 0.22)' : 'none',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <i className="fa-solid fa-mobile-screen-button" style={{ fontSize: 11 }} />
-            <span>Mobile</span>
-          </button>
-          <button
-            type="button"
-            className={`yh-view-pill${layoutMode === 'desktop' ? ' is-active' : ''}`}
-            onClick={() => setLayoutMode('desktop')}
-            title="Desktop layout"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '6px 14px',
-              borderRadius: '9999px',
-              fontSize: '12px',
-              fontWeight: 700,
-              border: 'none',
-              cursor: 'pointer',
-              backgroundColor: layoutMode === 'desktop' ? '#0F172A' : 'transparent',
-              color: layoutMode === 'desktop' ? '#FFFFFF' : '#64748B',
-              boxShadow: layoutMode === 'desktop' ? '0 2px 6px rgba(15, 23, 42, 0.22)' : 'none',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <i className="fa-solid fa-desktop" style={{ fontSize: 11 }} />
-            <span>Desktop</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Day scrubber + Day/MTD switch */}
+      {/* Day scrubber + Day/MTD switch + Mobile/Desktop switch */}
       <div className="yh-ceo-scrub">
         <div className="yh-ceo-scrubrow">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <button type="button" className="yh-scrub-btn" onClick={() => applyDay(dayNum - 1)} disabled={dayNum <= 1} title="Previous day">
-              <i className="fa-solid fa-chevron-left" style={{ fontSize: 10 }} />
+              <i className="fa-solid fa-chevron-left" style={{ fontSize: '0.65rem' }} />
             </button>
             <div className="yh-scrub-date">
-              <i className="fa-regular fa-calendar" style={{ color: '#94A3B8', fontSize: 11 }} />
+              <i className="fa-regular fa-calendar" style={{ color: '#DC2626', fontSize: '0.75rem' }} />
               <span>{String(dayNum).padStart(2, '0')} {monthMeta.short} {year}</span>
               <span className="yh-dow-badge">{dow}</span>
             </div>
             <button type="button" className="yh-scrub-btn" onClick={() => applyDay(dayNum + 1)} disabled={dayNum >= daysInMonth} title="Next day">
-              <i className="fa-solid fa-chevron-right" style={{ fontSize: 10 }} />
+              <i className="fa-solid fa-chevron-right" style={{ fontSize: '0.65rem' }} />
             </button>
           </div>
 
-          <div className="yh-mode-switch">
-            <button type="button" className={`yh-mode-pill${mode === 'day' ? ' is-active' : ''}`} onClick={() => setMode('day')}>
-              <span>Day</span>
-            </button>
-            <button type="button" className={`yh-mode-pill${mode === 'mtd' ? ' is-active' : ''}`} onClick={() => setMode('mtd')}>
-              <i className="fa-solid fa-chart-simple" style={{ fontSize: 9.5, marginRight: 4 }} />
-              <span>MTD Data</span>
-            </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div className="yh-mode-switch">
+              <button type="button" className={`yh-mode-pill${mode === 'day' ? ' is-active' : ''}`} onClick={() => setMode('day')}>
+                <span>Day</span>
+              </button>
+              <button type="button" className={`yh-mode-pill${mode === 'mtd' ? ' is-active' : ''}`} onClick={() => setMode('mtd')}>
+                <i className="fa-solid fa-chart-simple" style={{ fontSize: '0.65rem', marginRight: 4 }} />
+                <span>MTD Data</span>
+              </button>
+            </div>
+
+            <div className="yh-view-toggle" role="group" aria-label="Layout mode">
+              <button
+                type="button"
+                className={`yh-view-pill${layoutMode === 'mobile' ? ' is-active' : ''}`}
+                onClick={() => setLayoutMode('mobile')}
+                title="Mobile preview layout"
+              >
+                <i className="fa-solid fa-mobile-screen-button" style={{ fontSize: '0.7rem' }} />
+                <span>Mobile</span>
+              </button>
+              <button
+                type="button"
+                className={`yh-view-pill${layoutMode === 'desktop' ? ' is-active' : ''}`}
+                onClick={() => setLayoutMode('desktop')}
+                title="Desktop layout"
+              >
+                <i className="fa-solid fa-desktop" style={{ fontSize: '0.7rem' }} />
+                <span>Desktop</span>
+              </button>
+            </div>
           </div>
-        </div>
-        <div className="yh-ceo-metasub">
-          <span>{mode === 'day' ? 'Realtime daily biometric logs' : `Month-to-date · 01 – ${String(dayNum).padStart(2, '0')} ${monthMeta.short}`}</span>
-          <span className="yh-ceo-live">{mode === 'day' ? 'Live punches' : 'Aggregated'}</span>
         </div>
       </div>
 
