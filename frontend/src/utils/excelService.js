@@ -3,6 +3,139 @@
 import { MONTHS, CURRENT_YEAR } from './constants.js';
 import { getCalendarDaysInfo, formatMasterDate, isEmployeeNewJoiner, getEmployeeDayBiometric, isFutureDate } from './dateHelpers.js';
 
+export function canExportData(role) {
+  const r = String(role || '').trim().toLowerCase();
+  return r === 'owner' || r === 'admin' || r === 'super_admin';
+}
+
+async function writeStyledAoaWorkbook(aoa, { sheetName = 'Report', filename = 'Report.xlsx', headerRowIndex = 4 }) {
+  try {
+    const ExcelJS = await ensureExcelJs();
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Yash Honda Attendance Suite';
+    wb.created = new Date();
+    const ws = wb.addWorksheet(sheetName, { views: [{ state: 'frozen', ySplit: headerRowIndex }] });
+
+    const maxCols = Math.max(1, ...aoa.map(r => (Array.isArray(r) ? r.length : 1)));
+
+    aoa.forEach((rowVals, idx) => {
+      const rowNum = idx + 1;
+      const row = ws.addRow(rowVals);
+      if (rowNum === 1 && rowVals.length > 0) {
+        if (maxCols > 1) ws.mergeCells(1, 1, 1, maxCols);
+        row.height = 28;
+        const c = row.getCell(1);
+        c.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDC2626' } };
+        c.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+      } else if (rowNum === 2 && rowVals.length > 0) {
+        if (maxCols > 1) ws.mergeCells(2, 1, 2, maxCols);
+        row.height = 20;
+        const c = row.getCell(1);
+        c.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF475569' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF2F2' } };
+        c.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+      } else if (rowNum === headerRowIndex) {
+        row.height = 24;
+        row.eachCell((cell) => {
+          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+          cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FF334155' } },
+            bottom: { style: 'medium', color: { argb: 'FFDC2626' } },
+            left: { style: 'thin', color: { argb: 'FF334155' } },
+            right: { style: 'thin', color: { argb: 'FF334155' } }
+          };
+        });
+      } else if (rowNum > headerRowIndex) {
+        row.height = 20;
+        const isStripe = (rowNum - headerRowIndex) % 2 === 0;
+        row.eachCell({ includeEmpty: true }, (cell, colNum) => {
+          cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF0F172A' } };
+          cell.fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: isStripe ? 'FFF8FAFC' : 'FFFFFFFF' }
+          };
+          cell.alignment = {
+            vertical: 'middle',
+            horizontal: colNum <= 6 ? 'left' : 'center'
+          };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
+          };
+        });
+      }
+    });
+
+    for (let c = 1; c <= maxCols; c++) {
+      let maxLen = 10;
+      for (let r = headerRowIndex - 1; r < aoa.length; r++) {
+        const val = aoa[r]?.[c - 1];
+        if (val != null) {
+          maxLen = Math.max(maxLen, String(val).length + 3);
+        }
+      }
+      ws.getColumn(c).width = Math.min(Math.max(maxLen, 8), 32);
+    }
+
+    if (aoa.length > headerRowIndex) {
+      ws.autoFilter = {
+        from: { row: headerRowIndex, column: 1 },
+        to: { row: aoa.length, column: maxCols }
+      };
+    }
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    return true;
+  } catch (err) {
+    console.warn('[excelService] Styled ExcelJS export failed, falling back to XLSX:', err);
+    return false;
+  }
+}
+
+export async function exportStyledTableToExcel({
+  title = 'Yash Honda Attendance Report',
+  subtitle = '',
+  headers = [],
+  rows = [],
+  sheetName = 'Report',
+  filename = 'Report.xlsx'
+}) {
+  const safeFilename = filename.replace(/\.csv$/i, '.xlsx');
+  const aoa = [
+    [title],
+    [subtitle || `Generated: ${new Date().toLocaleString()}`],
+    [],
+    headers,
+    ...rows
+  ];
+  const ok = await writeStyledAoaWorkbook(aoa, { sheetName, filename: safeFilename, headerRowIndex: 4 });
+  if (!ok) {
+    const XLSX = await ensureXlsx();
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    XLSX.writeFile(wb, safeFilename);
+  }
+  return { success: true, count: rows.length, filename: safeFilename };
+}
+
 export function ensureExcelJs() {
   if (typeof window !== 'undefined' && window.ExcelJS) {
     return Promise.resolve(window.ExcelJS);
@@ -397,10 +530,17 @@ export async function exportMasterBiometricToExcel({
     });
   });
 
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Master Biometrics');
-  XLSX.writeFile(wb, filename);
+  const styledOk = await writeStyledAoaWorkbook(aoa, {
+    sheetName: 'Master Biometrics',
+    filename,
+    headerRowIndex: 4
+  });
+  if (!styledOk) {
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Master Biometrics');
+    XLSX.writeFile(wb, filename);
+  }
   return { success: true, count: allEmps.length, filename };
 }
 
@@ -502,9 +642,16 @@ export async function exportDateRangeReportToExcel({
     });
   });
 
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Date Range Attendance');
-  XLSX.writeFile(wb, filename);
+  const styledOk = await writeStyledAoaWorkbook(aoa, {
+    sheetName: 'Date Range Attendance',
+    filename,
+    headerRowIndex: 4
+  });
+  if (!styledOk) {
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Date Range Attendance');
+    XLSX.writeFile(wb, filename);
+  }
   return { success: true, count: totalStaffCount, filename };
 }

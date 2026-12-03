@@ -16,7 +16,7 @@ import {
   isEmployeeNewJoiner,
   resolveCellAttendanceStatus
 } from '../utils/dateHelpers';
-import { exportDepartmentMatrixToExcel } from '../utils/excelService';
+import { exportDepartmentMatrixToExcel, canExportData } from '../utils/excelService';
 
 function getStatusBg(code) {
   const c = String(code || '').toUpperCase().trim();
@@ -834,30 +834,32 @@ export default function MusterMatrixPage() {
             <span>Tour Guide</span>
           </button>
 
-          <button
-            id="btnExportDeptMatrix"
-            type="button"
-            onClick={async () => {
-              try {
-                toast('Generating formatted studio Excel report…', 'info');
-                const res = await exportDepartmentMatrixToExcel({
-                  activeDepartments,
-                  selectedMonthIdx,
-                  currentOrgKey,
-                  orgLabel: currentOrgConfig?.label || 'Yash Honda'
-                });
-                toast(`Exported Department Muster (${res.count} staff) to Excel`, 'success');
-              } catch (err) {
-                console.error(err);
-                toast('Excel export failed: ' + err.message, 'error');
-              }
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-200/90 dark:border-emerald-800/40 shadow-2xs transition cursor-pointer"
-            title="Export Department Sheet Matrix to Excel (.xlsx)"
-          >
-            <i className="fa-solid fa-file-excel text-emerald-600 text-xs"></i>
-            <span>Export Sheet</span>
-          </button>
+          {canExportData(userRole) && (
+            <button
+              id="btnExportDeptMatrix"
+              type="button"
+              onClick={async () => {
+                try {
+                  toast('Generating formatted studio Excel report…', 'info');
+                  const res = await exportDepartmentMatrixToExcel({
+                    activeDepartments,
+                    selectedMonthIdx,
+                    currentOrgKey,
+                    orgLabel: currentOrgConfig?.label || 'Yash Honda'
+                  });
+                  toast(`Exported Department Muster (${res.count} staff) to Excel`, 'success');
+                } catch (err) {
+                  console.error(err);
+                  toast('Excel export failed: ' + err.message, 'error');
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold border border-emerald-200/90 dark:border-emerald-800/40 shadow-2xs transition cursor-pointer"
+              title="Export Department Sheet Matrix to Excel (.xlsx)"
+            >
+              <i className="fa-solid fa-file-excel text-emerald-600 text-xs"></i>
+              <span>Export Sheet</span>
+            </button>
+          )}
         </div>
       </div>
 

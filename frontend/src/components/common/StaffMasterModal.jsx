@@ -3,10 +3,14 @@
 import React, { useState, useMemo } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
+import { useAuth } from '../../context/AuthContext';
 import { DEALERSHIP_LOCATIONS } from '../../utils/constants';
+import { canExportData } from '../../utils/excelService';
 
 export default function StaffMasterModal() {
   const { activeModal, closeModal, openModal, toast } = useModal();
+  const { currentUser } = useAuth();
+  const allowExport = canExportData(currentUser?.role);
   const { allRosterEmployees, activeDepartments, updateEmployeeMaster, orgBranches } = useOrgStore();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -137,20 +141,22 @@ export default function StaffMasterModal() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleExportBackup}
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: '1px solid #FECACA',
-                color: '#991B1B'
-              }}
-              className="px-3 py-1.5 rounded-xl hover:bg-red-50 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-              title="Export Manual Overrides Backup JSON"
-            >
-              <i style={{ color: '#DC2626' }} className="fa-solid fa-download text-[10px]"></i>
-              <span>Export Backup</span>
-            </button>
+            {allowExport && (
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #FECACA',
+                  color: '#991B1B'
+                }}
+                className="px-3 py-1.5 rounded-xl hover:bg-red-50 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                title="Export Manual Overrides Backup JSON"
+              >
+                <i style={{ color: '#DC2626' }} className="fa-solid fa-download text-[10px]"></i>
+                <span>Export Backup</span>
+              </button>
+            )}
             <label
               style={{
                 backgroundColor: '#FFFFFF',

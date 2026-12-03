@@ -216,7 +216,7 @@ export const MODAL_QUICK_ACTIONS = [
     desc: 'Download Monthly Register or Custom Date-Range Excel',
     icon: 'fa-solid fa-file-excel',
     keywords: ['export', 'excel', 'xlsx', 'download', 'report'],
-    checkVisible: ({ isEmployee }) => !isEmployee
+    checkVisible: ({ userRole }) => ['owner', 'admin', 'super_admin'].includes(String(userRole || '').trim().toLowerCase())
   },
   {
     id: 'modal-approval-queue',

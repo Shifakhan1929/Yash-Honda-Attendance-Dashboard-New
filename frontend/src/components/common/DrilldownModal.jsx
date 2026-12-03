@@ -12,9 +12,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useRules } from '../../context/RulesContext';
+import { useAuth } from '../../context/AuthContext';
 import { MONTHS, CURRENT_YEAR, friendlyLocName } from '../../utils/constants';
 import { getCalendarDaysInfo, getEmployeeKey, resolveEmployeeShiftForDate } from '../../utils/dateHelpers';
 import { getEmployeeDayBiometric } from '../../utils/attendanceCalculations';
+import { canExportData, exportStyledTableToExcel } from '../../utils/excelService';
 
 const DOW_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -187,6 +189,8 @@ function downloadCsv(filename, rows) {
 
 export default function DrilldownModal() {
   const { activeModal, closeModal, openModal } = useModal();
+  const { currentUser } = useAuth();
+  const allowExport = canExportData(currentUser?.role);
   const { allRosterEmployees, currentActiveDay, currentOrgKey, selectedMonthIdx, selectedYear, shifts, openEmployeeFromPortal } = useOrgStore();
   const { rules } = useRules();
 
@@ -824,28 +828,36 @@ export default function DrilldownModal() {
                 {toast ? <span style={{ marginLeft: 10, color: 'var(--brand-red)', fontWeight: 700 }}>{toast}</span> : null}
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <button
-                  type="button"
-                  className="yh-dd-btn"
-                  onClick={() => copyRows([
-                    ['#', 'Employee', 'Punch ID', 'Department', 'Designation', 'Location', 'Day Status', 'In', 'Out', 'Hours', 'TPD', 'Late', 'Absent', 'Early', 'Late Cut', 'Total'],
-                    ...listRowsForExport
-                  ], 'Staff list')}
-                >
-                  <i className="fa-regular fa-copy" style={{ color: '#64748B' }} />
-                  <span>Copy to Clipboard</span>
-                </button>
-                <button
-                  type="button"
-                  className="yh-dd-btn yh-dd-btn-primary"
-                  onClick={() => downloadCsv(exportFileName, [
-                    ['#', 'Employee', 'Punch ID', 'Department', 'Designation', 'Location', 'Day Status', 'In', 'Out', 'Hours', 'TPD', 'Late', 'Absent', 'Early', 'Late Cut', 'Total'],
-                    ...listRowsForExport
-                  ])}
-                >
-                  <i className="fa-solid fa-file-excel" />
-                  <span>Export to Excel</span>
-                </button>
+                {allowExport && (
+                  <>
+                    <button
+                      type="button"
+                      className="yh-dd-btn"
+                      onClick={() => copyRows([
+                        ['#', 'Employee', 'Punch ID', 'Department', 'Designation', 'Location', 'Day Status', 'In', 'Out', 'Hours', 'TPD', 'Late', 'Absent', 'Early', 'Late Cut', 'Total'],
+                        ...listRowsForExport
+                      ], 'Staff list')}
+                    >
+                      <i className="fa-regular fa-copy" style={{ color: '#64748B' }} />
+                      <span>Copy to Clipboard</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="yh-dd-btn yh-dd-btn-primary"
+                      onClick={() => exportStyledTableToExcel({
+                        title: `Yash Honda — ${activeList?.label || 'Attendance Drilldown'}`,
+                        subtitle: `Month: ${monthMeta.name} ${year} · Staff: ${listRowsForExport.length}`,
+                        headers: ['#', 'Employee', 'Punch ID', 'Department', 'Designation', 'Location', 'Day Status', 'In', 'Out', 'Hours', 'TPD', 'Late', 'Absent', 'Early', 'Late Cut', 'Total'],
+                        rows: listRowsForExport,
+                        sheetName: 'Staff Attendance',
+                        filename: exportFileName
+                      })}
+                    >
+                      <i className="fa-solid fa-file-excel" />
+                      <span>Export to Excel</span>
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </>
@@ -865,24 +877,33 @@ export default function DrilldownModal() {
                   <span>Biometric Ledger</span>
                 </span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="yh-dd-btn"
-                  onClick={() => copyRows([['Date', 'Status', 'In', 'Out', 'Hours', 'Remarks'], ...ledgerRowsForExport], 'Ledger')}
-                >
-                  <i className="fa-regular fa-copy" style={{ color: 'var(--brand-red)' }} />
-                  <span>Copy Ledger</span>
-                </button>
-                <button
-                  type="button"
-                  className="yh-dd-btn yh-dd-btn-emerald"
-                  onClick={() => downloadCsv(exportFileName, [['Date', 'Status', 'In', 'Out', 'Hours', 'Remarks'], ...ledgerRowsForExport])}
-                >
-                  <i className="fa-solid fa-file-excel" />
-                  <span>Export 31-Day Ledger</span>
-                </button>
-              </div>
+              {allowExport && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="yh-dd-btn"
+                    onClick={() => copyRows([['Date', 'Status', 'In', 'Out', 'Hours', 'Remarks'], ...ledgerRowsForExport], 'Ledger')}
+                  >
+                    <i className="fa-regular fa-copy" style={{ color: 'var(--brand-red)' }} />
+                    <span>Copy Ledger</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="yh-dd-btn yh-dd-btn-emerald"
+                    onClick={() => exportStyledTableToExcel({
+                      title: `Yash Honda — ${employee.name || 'Employee'} 31-Day Biometric Ledger`,
+                      subtitle: `Punch ID: #${employee.punc || employee.sl || '-'} · ${monthMeta.name} ${year}`,
+                      headers: ['Date', 'Status', 'In', 'Out', 'Hours', 'Remarks'],
+                      rows: ledgerRowsForExport,
+                      sheetName: '31-Day Ledger',
+                      filename: exportFileName
+                    })}
+                  >
+                    <i className="fa-solid fa-file-excel" />
+                    <span>Export 31-Day Ledger</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Identity card */}

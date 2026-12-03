@@ -6,10 +6,11 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useRules } from '../../context/RulesContext';
+import { useAuth } from '../../context/AuthContext';
 import { MONTHS, CURRENT_YEAR } from '../../utils/constants';
 import { getCalendarDaysInfo, getEmployeeKey, resolveEmployeeShiftForDate } from '../../utils/dateHelpers';
 import { getEmployeeDayBiometric, recalculateEmployeeWithRules } from '../../utils/attendanceCalculations';
-import { ensureExcelJs } from '../../utils/excelService';
+import { ensureExcelJs, canExportData } from '../../utils/excelService';
 
 function getStatusBadgeStyle(status) {
   const s = String(status || '').toUpperCase().trim();
@@ -42,6 +43,8 @@ function getStatusBadgeStyle(status) {
 
 export default function FacilityRosterModal() {
   const { activeModal, closeModal, openModal, toast } = useModal();
+  const { currentUser } = useAuth();
+  const allowExport = canExportData(currentUser?.role);
   const {
     allRosterEmployees,
     selectedMonthIdx,
@@ -568,36 +571,38 @@ export default function FacilityRosterModal() {
             <strong style={{ color: '#0F172A' }}>{rows.length}</strong> employees &bull; Month-to-Date totals (01–{String(dMax).padStart(2, '0')} {curMonth.short})
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleCopyToClipboard}
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: '1px solid #FECACA',
-                color: '#991B1B'
-              }}
-              className="px-4 py-2 rounded-xl hover:bg-red-50 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-            >
-              <i style={{ color: '#DC2626' }} className="fa-regular fa-copy text-xs"></i>
-              <span>Copy to Clipboard</span>
-            </button>
+          {allowExport && (
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleCopyToClipboard}
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #FECACA',
+                  color: '#991B1B'
+                }}
+                className="px-4 py-2 rounded-xl hover:bg-red-50 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              >
+                <i style={{ color: '#DC2626' }} className="fa-regular fa-copy text-xs"></i>
+                <span>Copy to Clipboard</span>
+              </button>
 
-            <button
-              type="button"
-              disabled={exporting}
-              onClick={handleExportExcel}
-              style={{
-                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
-                color: '#FFFFFF',
-                boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.4)'
-              }}
-              className="px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50 hover:opacity-95"
-            >
-              <i className={`fa-solid ${exporting ? 'fa-spinner fa-spin' : 'fa-file-excel'} text-xs`}></i>
-              <span>{exporting ? 'Exporting...' : 'Export to Excel'}</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                disabled={exporting}
+                onClick={handleExportExcel}
+                style={{
+                  background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
+                  color: '#FFFFFF',
+                  boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.4)'
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50 hover:opacity-95"
+              >
+                <i className={`fa-solid ${exporting ? 'fa-spinner fa-spin' : 'fa-file-excel'} text-xs`}></i>
+                <span>{exporting ? 'Exporting...' : 'Export to Excel'}</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

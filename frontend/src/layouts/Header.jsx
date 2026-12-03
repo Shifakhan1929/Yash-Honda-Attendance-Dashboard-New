@@ -6,7 +6,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { usePreferences } from '../../src/context/PreferencesContext';
 import { useModal } from '../../src/context/ModalContext';
 import { MONTHS } from '../../src/utils/constants';
-import { exportDepartmentMatrixToExcel } from '../../src/utils/excelService';
+import { exportDepartmentMatrixToExcel, canExportData } from '../../src/utils/excelService';
 import NavigationBar from './NavigationBar';
 import MonthPickerPopover from '../components/common/MonthPickerPopover';
 
@@ -213,22 +213,24 @@ export default function Header() {
             )}
           </button>
 
-          {/* Export Report Button */}
-          <button
-            id="btn-header-export-report"
-            type="button"
-            onClick={() => openModal('exportReportModal')}
-            title="Export Attendance Reports (Monthly & Date-Range)"
-            style={{
-              background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
-              color: '#FFFFFF',
-              boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.4)'
-            }}
-            className="text-xs font-bold px-3.5 py-1.5 rounded-xl transition-all duration-300 ease-spring flex items-center gap-1.5 cursor-pointer active:scale-95 hover:opacity-95"
-          >
-            <i className="fa-solid fa-file-excel text-[10.5px]"></i>
-            <span>Export Report</span>
-          </button>
+          {/* Export Report Button (Owner, Admin, Super Admin only) */}
+          {canExportData(currentUser?.role) && (
+            <button
+              id="btn-header-export-report"
+              type="button"
+              onClick={() => openModal('exportReportModal')}
+              title="Export Attendance Reports (Monthly & Date-Range)"
+              style={{
+                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
+                color: '#FFFFFF',
+                boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.4)'
+              }}
+              className="text-xs font-bold px-3.5 py-1.5 rounded-xl transition-all duration-300 ease-spring flex items-center gap-1.5 cursor-pointer active:scale-95 hover:opacity-95"
+            >
+              <i className="fa-solid fa-file-excel text-[10.5px]"></i>
+              <span>Export Report</span>
+            </button>
+          )}
         </div>
       </div>
 

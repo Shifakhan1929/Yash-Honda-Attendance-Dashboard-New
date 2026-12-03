@@ -4,15 +4,18 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useRules } from '../../context/RulesContext';
+import { useAuth } from '../../context/AuthContext';
 import { MONTHS, CURRENT_YEAR } from '../../utils/constants';
 import {
   exportDepartmentMatrixToExcel,
   exportMasterBiometricToExcel,
-  exportDateRangeReportToExcel
+  exportDateRangeReportToExcel,
+  canExportData
 } from '../../utils/excelService';
 
 export default function ExportReportModal() {
   const { activeModal, closeModal, toast } = useModal();
+  const { currentUser } = useAuth();
   const {
     activeDepartments,
     allRosterEmployees,
@@ -23,7 +26,7 @@ export default function ExportReportModal() {
   } = useOrgStore();
   const { rules } = useRules();
 
-  const isOpen = activeModal?.id === 'exportReportModal';
+  const isOpen = activeModal?.id === 'exportReportModal' && canExportData(currentUser?.role);
 
   // Tabs: 'monthly' | 'range'
   const [activeTab, setActiveTab] = useState('monthly');
