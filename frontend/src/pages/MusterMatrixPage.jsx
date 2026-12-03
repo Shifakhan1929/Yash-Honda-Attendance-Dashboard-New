@@ -684,14 +684,11 @@ export default function MusterMatrixPage() {
             id="toggle-hide-p-btn"
             type="button"
             onClick={() => setHidePStatus(prev => !prev)}
-            className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 shadow-2xs transition cursor-pointer ${hidePStatus
-              ? 'border-amber-300 dark:border-amber-600/50 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 ring-1 ring-amber-400/30 shadow-xs'
-              : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5'
-              }`}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
             title={hidePStatus ? 'Click to show "P" (Present) attendance marks' : 'Click to hide "P" (Present) marks and highlight exceptions'}
           >
-            <i className={`fa-solid ${hidePStatus ? 'fa-eye text-amber-700 dark:text-amber-400' : 'fa-eye-slash text-slate-400'} text-xs`}></i>
-            <span>{hidePStatus ? 'Show "P" (Hidden)' : 'Hide "P"'}</span>
+            <i className={`fa-solid ${hidePStatus ? 'fa-eye text-red-600 dark:text-red-400' : 'fa-eye-slash text-slate-400'} text-xs`}></i>
+            <span>{hidePStatus ? 'Show "P"' : 'Hide "P"'}</span>
           </button>
 
           {/* KPI Summary Dropdown Icon (Roster, Present, Absent, etc.) */}
