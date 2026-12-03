@@ -630,10 +630,10 @@ export default function ExecutiveMusterPage() {
       >
         <table className="w-full text-center border-collapse table-fixed select-none" style={{ minWidth: `${224 + totalDays * 40 + 120}px` }}>
           {/* Header Row */}
-          <thead className="bg-slate-100 dark:bg-[#151D2A] border-b border-slate-200 dark:border-white/10 shadow-xs">
+          <thead className="bg-white dark:bg-[#151D2A] border-b-2 border-[#B91C1C] dark:border-red-700 shadow-xs">
             <tr className="h-11 min-h-[44px]">
-              <th className="w-56 sticky left-0 z-30 bg-slate-100 dark:bg-[#151D2A] text-left px-3.5 py-2 font-sans font-extrabold text-slate-900 dark:text-white border-r border-b border-slate-200 dark:border-white/10 text-xs align-middle">
-                <span className="truncate block tracking-tight uppercase">OPERATIONAL METRIC</span>
+              <th className="w-56 sticky left-0 z-30 bg-white dark:bg-[#151D2A] text-left px-3.5 py-2 font-sans font-extrabold text-slate-600 dark:text-white border-r border-b-2 border-slate-200 border-b-[#B91C1C] dark:border-white/10 text-xs align-middle">
+                <span className="truncate block tracking-wider uppercase">OPERATIONAL METRIC</span>
               </th>
 
               {Array.from({ length: totalDays }, (_, i) => i + 1).map(d => {
@@ -642,28 +642,28 @@ export default function ExecutiveMusterPage() {
                 const isToday = d === istToday.day && selectedMonthIdx === istToday.monthIdx && yearToUse === istToday.year;
                 const isFuture = isFutureDate(yearToUse, selectedMonthIdx, d);
 
-                let colClass = 'bg-slate-100/70 dark:bg-slate-800/50';
+                let colClass = 'bg-white dark:bg-slate-800/50';
                 let dayClass = 'text-slate-600 dark:text-slate-400 font-bold';
                 let numClass = 'text-slate-900 dark:text-slate-100 font-bold text-[12px] font-mono leading-tight';
 
                 if (isToday) {
-                  colClass = 'bg-purple-100/90 dark:bg-purple-950/70 border-x-2 border-purple-500';
-                  dayClass = 'text-purple-700 dark:text-purple-300 font-extrabold';
-                  numClass = 'w-5 h-5 rounded-full bg-purple-600 text-white flex items-center justify-center shadow-xs font-black text-[11px] mx-auto';
+                  colClass = 'bg-[#DC2626] dark:bg-red-700';
+                  dayClass = 'text-white font-extrabold';
+                  numClass = 'text-white font-black text-[12px] font-mono leading-tight';
                 } else if (isFuture) {
-                  colClass = 'bg-slate-50/80 dark:bg-black/25';
+                  colClass = 'bg-slate-50/40 dark:bg-black/25';
                   dayClass = 'text-slate-400 dark:text-slate-500 font-bold';
                   numClass = 'text-slate-400 dark:text-slate-500 font-bold text-[12px] font-mono leading-tight';
                 } else if (isSun) {
-                  colClass = 'bg-rose-50/80 dark:bg-rose-950/30';
-                  dayClass = 'text-rose-600 dark:text-rose-400 font-bold';
-                  numClass = 'text-rose-700 dark:text-rose-300 font-bold text-[12px] font-mono leading-tight';
+                  colClass = 'bg-[#FFF5F5] dark:bg-rose-950/30';
+                  dayClass = 'text-[#DC2626] dark:text-rose-400 font-bold';
+                  numClass = 'text-[#B91C1C] dark:text-rose-300 font-bold text-[12px] font-mono leading-tight';
                 }
 
                 return (
                   <th
                     key={d}
-                    className={`w-10 px-0.5 py-1.5 font-sans border-r border-b border-slate-200 dark:border-white/10 ${colClass}`}
+                    className={`w-10 px-0.5 py-1.5 font-sans border-r border-b-2 border-slate-100 border-b-[#B91C1C] dark:border-white/10 ${colClass}`}
                   >
                     <div className="flex flex-col items-center justify-center gap-0.5">
                       <span className={`text-[9.5px] uppercase tracking-wider leading-tight ${dayClass}`}>
@@ -678,13 +678,13 @@ export default function ExecutiveMusterPage() {
               })}
 
               <th
-                className="w-16 sticky right-14 z-20 bg-slate-100 dark:bg-[#151D2A] text-right px-2.5 py-2 font-sans font-extrabold text-slate-900 dark:text-white border-l border-b border-slate-200 dark:border-white/10 text-xs cursor-help align-middle"
+                className="w-16 sticky right-14 z-20 bg-[#FFF5F5] dark:bg-[#151D2A] text-right px-2.5 py-2 font-sans font-extrabold text-[#991B1B] dark:text-white border-l-2 border-l-[#DC2626] border-b-2 border-b-[#B91C1C] dark:border-white/10 text-xs cursor-help align-middle"
                 title="Month-to-Date total count"
               >
                 MTD
               </th>
               <th
-                className="w-14 sticky right-0 z-20 bg-slate-100 dark:bg-[#151D2A] text-right pr-3 py-2 font-sans font-bold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-white/10 text-xs cursor-help align-middle"
+                className="w-14 sticky right-0 z-20 bg-white dark:bg-[#151D2A] text-right pr-3 py-2 font-sans font-bold text-slate-600 dark:text-slate-300 border-b-2 border-b-[#B91C1C] dark:border-white/10 text-xs cursor-help align-middle"
                 title="Month-to-Date capacity %"
               >
                 %
@@ -693,21 +693,21 @@ export default function ExecutiveMusterPage() {
           </thead>
 
           {/* Table Body */}
-          <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+          <tbody className="divide-y divide-slate-100 dark:divide-white/5 bg-white dark:bg-slate-900">
             {/* ROW 1: TOTAL EMPLOYEES */}
-            <tr className="h-6 bg-slate-50/60 dark:bg-white/[0.03]">
-              <td className="w-56 sticky left-0 z-10 bg-slate-50 dark:bg-[#111725] text-left px-3 font-sans text-slate-900 dark:text-slate-100 border-r border-slate-200 dark:border-white/10 text-[11.5px] whitespace-nowrap">
+            <tr className="h-6 bg-white dark:bg-white/[0.03] hover:bg-[#FFF5F5]/60 transition-colors">
+              <td className="w-56 sticky left-0 z-10 bg-white dark:bg-[#111725] text-left px-3 font-sans text-slate-900 dark:text-slate-100 border-r border-slate-200 dark:border-white/10 text-[11.5px] whitespace-nowrap">
                 <div className="flex items-center justify-between gap-2 w-full">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-2 h-2 rounded-full shrink-0 bg-slate-500"></span>
-                    <span className="font-black text-[12px] tracking-tight truncate">Total Employees</span>
+                    <span className="w-2 h-2 rounded-[3px] shrink-0 bg-slate-500"></span>
+                    <span className="font-black text-[12px] tracking-tight truncate uppercase">Total Employees</span>
                   </div>
                   {isMaster ? (
-                    <span className="shrink-0 text-[9px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 font-mono text-slate-500 dark:text-slate-300 font-bold tracking-wide">
+                    <span className="shrink-0 text-[9px] px-2 py-0.5 rounded-full bg-[#FEE2E2] dark:bg-white/10 font-mono text-[#B91C1C] dark:text-slate-300 font-bold tracking-wide">
                       ALL
                     </span>
                   ) : (
-                    <span className="shrink-0 text-[9px] px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 font-mono font-bold tracking-wide ring-1 ring-indigo-500/15">
+                    <span className="shrink-0 text-[9px] px-2 py-0.5 rounded-full bg-[#FEE2E2] dark:bg-red-950/60 text-[#B91C1C] dark:text-red-300 font-mono font-bold tracking-wide ring-1 ring-[#FECACA]">
                       {scopeBadge}
                     </span>
                   )}
@@ -720,7 +720,7 @@ export default function ExecutiveMusterPage() {
 
                 if (isFuture || !scopeHasData) {
                   return (
-                    <td key={d} className="w-10 px-0.5 py-0.5 text-center bg-slate-50/20 dark:bg-black/5">
+                    <td key={d} className={`w-10 px-0.5 py-0.5 text-center ${isToday ? 'bg-[#FEF2F2]' : 'bg-white'} dark:bg-black/5`}>
                       <span className="text-slate-300 dark:text-slate-700 font-mono text-[10.5px]">-</span>
                     </td>
                   );
@@ -748,7 +748,7 @@ export default function ExecutiveMusterPage() {
                     s.has('TERMINATED')
                   );
                 });
-                const todayCls = isToday ? ' border-x-2 border-purple-300 dark:border-purple-800/80 bg-purple-100/70 dark:bg-purple-950/40' : ' bg-slate-100/70 dark:bg-white/[0.06]';
+                const todayCls = isToday ? ' bg-[#FEF2F2] dark:bg-red-950/40' : ' bg-white dark:bg-white/[0.06]';
 
                 return (
                   <td
@@ -757,7 +757,7 @@ export default function ExecutiveMusterPage() {
                     onClick={() => handleCellDrilldown(dayTotalEmps, `${scopeTitle} - Total Employees`, `Day ${d}`, { dayNum: d, branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees', mtdEmployees: scopeEmps })}
                     title={`${scopeTitle} · Total Employees on Day ${d} (Click to drill down)`}
                   >
-                    <span className="inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded bg-white dark:bg-black/40 ring-1 ring-slate-300/60 dark:ring-white/15 text-slate-800 dark:text-slate-100 font-mono font-black text-[11.5px] hover:scale-110 hover:ring-2 hover:ring-red-500 hover:shadow-xs transition-all duration-150">
+                    <span className="inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded bg-slate-50 dark:bg-black/40 ring-1 ring-slate-200 dark:ring-white/15 text-slate-900 dark:text-slate-100 font-mono font-black text-[11.5px] hover:scale-110 hover:ring-2 hover:ring-red-500 hover:shadow-xs transition-all duration-150">
                       {dayTotal}
                     </span>
                   </td>
@@ -765,13 +765,13 @@ export default function ExecutiveMusterPage() {
               })}
 
               <td
-                className="w-16 sticky right-14 z-10 bg-slate-50 dark:bg-[#111725] text-right px-2 font-black text-slate-900 dark:text-white border-l border-slate-200 dark:border-white/10 text-[11px] font-mono cursor-pointer hover:bg-red-50/70 hover:text-red-700 transition-colors"
+                className="w-16 sticky right-14 z-10 bg-[#FFF8F8] dark:bg-[#111725] text-right px-2 font-black text-slate-900 dark:text-white border-l-2 border-l-[#DC2626] text-[11px] font-mono cursor-pointer hover:bg-red-50 hover:text-red-700 transition-colors"
                 onClick={() => handleCellDrilldown(scopeEmps, `${scopeTitle} - Total Employees`, 'MTD', { branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees' })}
                 title={`${scopeTitle} · Total Employees MTD (Click to drill down)`}
               >
                 {totHead.toLocaleString()}
               </td>
-              <td className="w-14 sticky right-0 z-10 bg-slate-50 dark:bg-[#111725] text-right pr-2.5 font-bold text-slate-500 text-[11px] font-mono">
+              <td className="w-14 sticky right-0 z-10 bg-white dark:bg-[#111725] text-right pr-2.5 font-bold text-slate-600 text-[11px] font-mono">
                 100%
               </td>
             </tr>
@@ -783,19 +783,19 @@ export default function ExecutiveMusterPage() {
               const mtdPct = ((mtdDistinct / (totHead || 1)) * 100).toFixed(1) + '%';
 
               return (
-                <tr key={m.key} className="h-6 hover:bg-red-50/40 dark:hover:bg-white/[0.02] transition-colors">
-                  <td className="w-56 sticky left-0 z-10 bg-white dark:bg-slate-900 text-left px-3 font-sans font-semibold text-slate-900 dark:text-slate-100 border-r border-slate-200 dark:border-white/10 text-[11.5px] whitespace-nowrap">
+                <tr key={m.key} className="h-6 bg-white hover:bg-[#FFF5F5]/60 dark:hover:bg-white/[0.02] transition-colors">
+                  <td className="w-56 sticky left-0 z-10 bg-white dark:bg-slate-900 text-left px-3 font-sans font-semibold text-slate-800 dark:text-slate-100 border-r border-slate-200 dark:border-white/10 text-[11.5px] whitespace-nowrap">
                     <div className="flex items-center justify-between gap-2 w-full">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className={`w-2 h-2 rounded-full shrink-0 ${m.dotColor}`}></span>
-                        <span className="font-bold text-[12px] tracking-tight truncate">{m.label}</span>
+                        <span className={`w-2 h-2 rounded-[3px] shrink-0 ${m.dotColor}`}></span>
+                        <span className="font-bold text-[11.5px] tracking-tight truncate uppercase">{m.label}</span>
                       </div>
                       {isMaster ? (
-                        <span className="shrink-0 text-[9px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 font-mono text-slate-500 dark:text-slate-300 font-bold tracking-wide">
+                        <span className="shrink-0 text-[9px] px-2 py-0.5 rounded-full bg-[#FEE2E2] dark:bg-white/10 font-mono text-[#B91C1C] dark:text-slate-300 font-bold tracking-wide">
                           ALL
                         </span>
                       ) : (
-                        <span className="shrink-0 text-[9px] px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 font-mono font-bold tracking-wide ring-1 ring-indigo-500/15">
+                        <span className="shrink-0 text-[9px] px-2 py-0.5 rounded-full bg-[#FEE2E2] dark:bg-red-950/60 text-[#B91C1C] dark:text-red-300 font-mono font-bold tracking-wide ring-1 ring-[#FECACA]">
                           {scopeBadge}
                         </span>
                       )}
@@ -809,7 +809,7 @@ export default function ExecutiveMusterPage() {
 
                     if (isFuture || !scopeHasData) {
                       return (
-                        <td key={d} className="w-10 px-0.5 py-0.5 text-center bg-slate-50/20 dark:bg-black/5">
+                        <td key={d} className={`w-10 px-0.5 py-0.5 text-center ${isToday ? 'bg-[#FEF2F2]' : 'bg-white'} dark:bg-black/5`}>
                           <span className="text-slate-300 dark:text-slate-700 font-mono text-[10.5px]">-</span>
                         </td>
                       );
@@ -817,7 +817,7 @@ export default function ExecutiveMusterPage() {
 
                     const val = (dayCounts[m.key] && dayCounts[m.key][d]) || 0;
                     const todayCellClass = isToday
-                      ? ' bg-purple-100/70 dark:bg-purple-950/40 border-x-2 border-purple-300 dark:border-purple-800/80 font-black'
+                      ? ' bg-[#FEF2F2] dark:bg-red-950/40 font-black'
                       : '';
 
                     if (val === 0 && !scopeHasData) {
@@ -836,7 +836,7 @@ export default function ExecutiveMusterPage() {
                         title={`${scopeTitle} · ${m.label} on Day ${d} (Click to drill down)`}
                       >
                         <div
-                          className={`inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded ${m.badgeBg} ${m.color} font-mono font-bold text-[11.5px] hover:scale-110 hover:ring-2 hover:ring-red-500 hover:shadow-xs transition-all duration-150${isToday ? ' ring-1.5 ring-purple-500 shadow-xs' : ''}`}
+                          className={`inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded ${m.badgeBg} ${m.color} font-mono font-bold text-[11.5px] hover:scale-110 hover:ring-2 hover:ring-red-500 hover:shadow-xs transition-all duration-150${isToday ? ' ring-1 ring-[#FCA5A5] shadow-xs' : ''}`}
                         >
                           {val}
                         </div>
@@ -845,11 +845,11 @@ export default function ExecutiveMusterPage() {
                   })}
 
                   <td
-                    className="w-16 sticky right-14 z-10 bg-white dark:bg-slate-900 text-right px-2 font-bold text-slate-900 dark:text-white border-l border-slate-200 dark:border-white/10 text-[11px] font-mono cursor-pointer hover:bg-red-50/70 hover:text-red-700 transition-colors"
+                    className="w-16 sticky right-14 z-10 bg-[#FFF8F8] dark:bg-slate-900 text-right px-2 font-black border-l-2 border-l-[#DC2626] text-[11px] font-mono cursor-pointer hover:bg-red-50 transition-colors"
                     onClick={() => handleCellDrilldown(mtdEmps, `${scopeTitle} - ${m.label}`, 'MTD', { branchName: scopeTitle, categoryKey: m.key, categoryLabel: m.label, mtdEmployees: mtdEmps })}
                     title={`${scopeTitle} · ${m.label} MTD (Click to drill down)`}
                   >
-                    {mtdDistinct}
+                    <span className={`${m.color}`}>{mtdDistinct}</span>
                   </td>
                   <td className="w-14 sticky right-0 z-10 bg-white dark:bg-slate-900 text-right pr-2.5 font-bold text-slate-500 text-[11px] font-mono">
                     {mtdPct}
@@ -1098,16 +1098,25 @@ export default function ExecutiveMusterPage() {
       {/* ================= SUB-VIEW 3B: SCROLLABLE ALL LOCATIONS CONSECUTIVE ================= */}
       <main id="view-exec-opt2" className="flex-1 p-3 md:px-6 flex flex-col gap-3.5 max-w-[100vw] pb-20">
         {/* 1. MASTER ENTERPRISE CONSOLIDATED SECTION */}
-        <section className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-white/10 shadow-xs flex flex-col shrink-0 overflow-hidden">
-          <div className="sticky top-0 z-20 px-4 py-1.5 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-gradient-to-r from-indigo-50/95 via-white/95 to-white/95 dark:from-[#181D2E]/95 dark:to-slate-900/95 backdrop-blur-md rounded-t-xl">
+        <section
+          className="bg-white dark:bg-slate-900 rounded-xl shadow-xs flex flex-col shrink-0 overflow-hidden"
+          style={{ border: '1px solid #FECACA', boxShadow: '0 4px 16px -6px rgba(185, 28, 28, 0.12)' }}
+        >
+          <div
+            className="sticky top-0 z-20 px-4 py-2 flex items-center justify-between rounded-t-xl"
+            style={{
+              background: 'linear-gradient(90deg, #991B1B 0%, #DC2626 48%, #B91C1C 100%)',
+              borderBottom: '1px solid #991B1B'
+            }}
+          >
             <div className="flex items-center space-x-2.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 ring-2 ring-indigo-500/20"></span>
-              <h2 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
+              <h2 className="text-xs font-black uppercase tracking-wider text-white">
                 MASTER ENTERPRISE CONSOLIDATED
               </h2>
               <span
                 id="l-master-sum"
-                className="text-[10px] px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold font-mono"
+                className="text-[10px] px-2.5 py-0.5 rounded-full font-bold font-mono"
+                style={{ backgroundColor: '#FFFFFF', color: '#B91C1C' }}
               >
                 {facilities.length} {facilities.length === 1 ? 'FACILITY' : 'FACILITIES'} &bull; {totalStaff} STAFF
               </span>
@@ -1122,18 +1131,29 @@ export default function ExecutiveMusterPage() {
           <section
             key={fac.code}
             id={`section-exec-l${fac.slot}`}
-            className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-white/10 shadow-xs flex flex-col shrink-0 overflow-hidden"
+            className="bg-white dark:bg-slate-900 rounded-xl shadow-xs flex flex-col shrink-0 overflow-hidden"
+            style={{ border: '1px solid #FECACA', boxShadow: '0 2px 10px -4px rgba(185, 28, 28, 0.08)' }}
           >
-            <div className="sticky top-0 z-20 px-4 py-1.5 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50/95 dark:bg-[#151D2A]/95 backdrop-blur-md rounded-t-xl">
+            <div
+              className="sticky top-0 z-20 px-4 py-1.5 flex items-center justify-between rounded-t-xl"
+              style={{
+                background: 'linear-gradient(90deg, #FEF2F2 0%, #FFFFFF 65%)',
+                borderBottom: '1px solid #FECACA'
+              }}
+            >
               <div className="flex items-center space-x-2.5">
-                <h2 className="text-xs font-bold text-slate-900 dark:text-white">
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: '#DC2626' }}></span>
+                <h2 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wide">
                   {fac.name}
                 </h2>
-                <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-300 font-bold">
+                <span
+                  className="text-[10px] px-2.5 py-0.5 rounded-full font-bold font-mono"
+                  style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }}
+                >
                   {fac.badge}
                 </span>
               </div>
-              <span className="text-xs font-mono text-slate-400">
+              <span className="text-xs font-mono font-semibold" style={{ color: '#991B1B' }}>
                 Staff: {fac.staff}
               </span>
             </div>
