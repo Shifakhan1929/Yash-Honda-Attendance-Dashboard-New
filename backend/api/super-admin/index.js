@@ -28,7 +28,7 @@ module.exports = async function handler(req, res) {
   if (req.method === 'GET') {
     try {
       const [orgsRes, adminsRes, logsRes, meRes] = await Promise.all([
-        pgQuery('SELECT org_key, label, locations, updated_at FROM organizations ORDER BY org_key ASC'),
+        pgQuery("SELECT org_key, label, locations, updated_at FROM organizations WHERE org_key = 'yashhonda' ORDER BY org_key ASC"),
         pgQuery(
           `SELECT user_key, org_key, name, phone, role, role_key, location, dept, desig, updated_at
            FROM provisioned_users
@@ -237,6 +237,9 @@ module.exports = async function handler(req, res) {
       try {
         await pgTransaction(async (tx) => {
           const tablesToClear = [
+            'adms_command_queue',
+            'adms_staging_users',
+            'adms_sync_sessions',
             'employee_shift_schedules',
             'employee_shifts',
             'org_regularization_requests',

@@ -7,21 +7,19 @@ import { useModal } from '../../context/ModalContext';
 import { useRules } from '../../context/RulesContext';
 import {
   fetchSuperAdminOverview,
-  toggleSuperAdminMfa,
   factoryResetAllData,
   deleteSuperAdminSettings,
   editSuperAdminOwner
 } from '../../api/apiClient';
 
 export default function SuperAdminTab() {
-  const { currentUser, saveRbacConfig } = useAuth();
+  const { currentUser } = useAuth();
   const { reloadFromCloud, reloadShifts, reloadDefinedDeptsAndDesigs } = useOrgStore();
   const { loadOrgRules } = useRules();
   const { toast } = useModal();
 
   const [data, setData] = useState({ profile: null, owner: null, organizations: [], admins: [], auditLogs: [] });
   const [loading, setLoading] = useState(true);
-  const [mfaSecretReveal, setMfaSecretReveal] = useState('');
   const [showResetModal, setShowResetModal] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState('');
   const [resetting, setResetting] = useState(false);
@@ -66,21 +64,6 @@ export default function SuperAdminTab() {
   }, [loadOverview]);
 
   if (!isSuper) return null;
-
-  const handleToggleMfa = async (enable) => {
-    try {
-      const res = await toggleSuperAdminMfa(enable);
-      if (res && res.ok) {
-        toast(res.message || 'MFA setting updated.', 'success');
-        setMfaSecretReveal(res.mfaSecret || '');
-        await loadOverview();
-      } else {
-        toast(res?.error || 'Failed to update MFA.', 'error');
-      }
-    } catch (err) {
-      toast(err?.message || 'Error updating MFA.', 'error');
-    }
-  };
 
   const handleSaveOwner = async (e) => {
     e.preventDefault();
@@ -174,8 +157,6 @@ export default function SuperAdminTab() {
     }
   };
 
-  const mfaEnabled = Boolean(data.profile?.mfa_enabled);
-
   return (
     <div id="admin-pane-super-admin" className="flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
       {/* Top Console Header */}
@@ -194,29 +175,16 @@ export default function SuperAdminTab() {
             <h2 className="text-base font-black" style={{ color: '#0F172A' }}>
               Platform Owner Console ({data.profile?.name || currentUser?.name})
             </h2>
-            <p className="text-xs" style={{ color: '#475569' }}>
-              SUPER_ADMIN Governance &bull; Discreet Platform Access
-            </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 pr-10">
           <button
             type="button"
-            onClick={() => handleToggleMfa(!mfaEnabled)}
-            className="px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 shadow-xs hover:opacity-90"
-            style={
-              mfaEnabled
-                ? { backgroundColor: '#ECFDF5', color: '#047857', border: '1.5px solid #6EE7B7' }
-                : { backgroundColor: '#DC2626', color: '#FFFFFF', border: '1.5px solid #B91C1C' }
-            }
-          >
-            <i className="fa-solid fa-shield-halved" aria-hidden="true"></i>
-            <span>{mfaEnabled ? 'TOTP MFA Enabled (Disable)' : 'Enable TOTP MFA'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={loadOverview}
+            onClick={async () => {
+              await loadOverview();
+              toast('Super Admin console refreshed.', 'success');
+            }}
             title="Refresh Super Admin overview"
             aria-label="Refresh Super Admin overview"
             className="px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 shadow-xs hover:opacity-90"
@@ -228,92 +196,36 @@ export default function SuperAdminTab() {
         </div>
       </div>
 
-      {/* One-time MFA Secret Banner */}
-      {mfaSecretReveal && (
-        <div
-          className="p-4 rounded-2xl text-xs space-y-1.5"
-          style={{ backgroundColor: '#FFFBEB', border: '1.5px solid #FCD34D', color: '#78350F' }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="font-bold flex items-center gap-1.5" style={{ color: '#78350F' }}>
-              <i className="fa-solid fa-key" style={{ color: '#B45309' }} aria-hidden="true"></i>
-              <span>Save Your One-Time TOTP MFA Secret (Hex):</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setMfaSecretReveal('')}
-              className="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer hover:opacity-90"
-              style={{ backgroundColor: '#FEF3C7', color: '#92400E', border: '1px solid #F59E0B' }}
+      {/* Single Organization: Yash Honda */}
+      <div
+        className="p-4 rounded-2xl shadow-xs space-y-3"
+        style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }}
+      >
+        <h3 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5" style={{ color: '#991B1B' }}>
+          <i className="fa-solid fa-building" style={{ color: '#DC2626' }} aria-hidden="true"></i>
+          <span>Organization</span>
+        </h3>
+        <div className="space-y-2">
+          {data.organizations.length === 0 ? (
+            <div
+              className="p-2.5 rounded-xl flex items-center justify-between text-xs"
+              style={{ backgroundColor: '#FFF5F5', border: '1px solid #FECACA' }}
             >
-              Hide
-            </button>
-          </div>
-          <div className="font-mono font-black select-all text-sm break-all" style={{ color: '#451A03' }}>
-            {mfaSecretReveal}
-          </div>
-        </div>
-      )}
-
-      {/* Organizations & Business Admins */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div
-          className="p-4 rounded-2xl shadow-xs space-y-3"
-          style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }}
-        >
-          <h3 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5" style={{ color: '#991B1B' }}>
-            <i className="fa-solid fa-building" style={{ color: '#DC2626' }} aria-hidden="true"></i>
-            <span>Organizations ({data.organizations.length})</span>
-          </h3>
-          <div className="space-y-2">
-            {data.organizations.length === 0 ? (
-              <div className="text-xs py-2" style={{ color: '#64748B' }}>No organizations found.</div>
-            ) : (
-              data.organizations.map(o => (
-                <div
-                  key={o.org_key}
-                  className="p-2.5 rounded-xl flex items-center justify-between text-xs"
-                  style={{ backgroundColor: '#FFF5F5', border: '1px solid #FECACA' }}
-                >
-                  <span className="font-bold" style={{ color: '#0F172A' }}>{o.label}</span>
-                  <span className="font-mono font-semibold" style={{ color: '#B91C1C' }}>{o.org_key}</span>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        <div
-          className="p-4 rounded-2xl shadow-xs space-y-3"
-          style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }}
-        >
-          <h3 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5" style={{ color: '#991B1B' }}>
-            <i className="fa-solid fa-user-shield" style={{ color: '#DC2626' }} aria-hidden="true"></i>
-            <span>Business Administrators ({data.admins.length})</span>
-          </h3>
-          <div className="space-y-2 max-h-64 overflow-y-auto">
-            {data.admins.length === 0 ? (
-              <div className="text-xs py-2" style={{ color: '#64748B' }}>No administrators found.</div>
-            ) : (
-              data.admins.map(a => (
-                <div
-                  key={a.user_key}
-                  className="p-2.5 rounded-xl flex items-center justify-between text-xs"
-                  style={{ backgroundColor: '#FFF5F5', border: '1px solid #FECACA' }}
-                >
-                  <div>
-                    <div className="font-bold" style={{ color: '#0F172A' }}>{a.name}</div>
-                    <div className="text-[11px] font-mono" style={{ color: '#475569' }}>{a.org_key} &bull; {a.phone}</div>
-                  </div>
-                  <span
-                    className="px-2 py-0.5 rounded text-[10px] font-bold"
-                    style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
-                  >
-                    {a.role_key || a.role}
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
+              <span className="font-bold" style={{ color: '#0F172A' }}>Yash Honda</span>
+              <span className="font-mono font-semibold" style={{ color: '#B91C1C' }}>yashhonda</span>
+            </div>
+          ) : (
+            data.organizations.slice(0, 1).map(o => (
+              <div
+                key={o.org_key}
+                className="p-2.5 rounded-xl flex items-center justify-between text-xs"
+                style={{ backgroundColor: '#FFF5F5', border: '1px solid #FECACA' }}
+              >
+                <span className="font-bold" style={{ color: '#0F172A' }}>{o.label}</span>
+                <span className="font-mono font-semibold" style={{ color: '#B91C1C' }}>{o.org_key}</span>
+              </div>
+            ))
+          )}
         </div>
       </div>
 
