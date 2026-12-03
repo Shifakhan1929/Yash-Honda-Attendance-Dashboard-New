@@ -207,15 +207,29 @@ export default function CeoDrilldownDrawer({
         {level === 1 && (
           <>
             <div className="px-5 py-3 border-b border-slate-100 dark:border-white/5 shrink-0 bg-slate-50/50 dark:bg-slate-800/30">
-              <div className="relative">
-                <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <div
+                className="flex items-center gap-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 focus-within:border-red-400 transition"
+                style={{ padding: '0 12px' }}
+              >
+                <i className="fa-solid fa-magnifying-glass text-slate-400 text-xs shrink-0" aria-hidden="true"></i>
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search candidate by name or punch #..."
-                  className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+                  className="w-full text-xs bg-transparent text-slate-900 dark:text-white focus:outline-none"
+                  style={{ border: 'none', boxShadow: 'none', padding: '8px 0', outline: 'none' }}
                 />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    aria-label="Clear search"
+                    className="text-slate-400 hover:text-slate-600 cursor-pointer shrink-0 p-1"
+                  >
+                    <i className="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
+                  </button>
+                )}
               </div>
             </div>
 
