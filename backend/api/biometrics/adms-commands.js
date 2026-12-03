@@ -12,7 +12,10 @@ const { query: pgQuery, queryOne: pgQueryOne, getDatabaseMode } = require('../_l
 const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES } = require('../_lib/auth');
 
 const DEFAULT_START_TIME = '2026-11-01 00:00:00';
-const DEFAULT_END_TIME = '2026-12-03 23:59:59';
+function getTodayEndTimeIst() {
+  const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  return `${istNow.toISOString().slice(0, 10)} 23:59:59`;
+}
 
 let tableEnsured = false;
 async function ensureAdmsQueueTable() {
@@ -181,7 +184,7 @@ async function deviceCmdHandler(req, res) {
 /**
  * Queue historical sync commands (USERINFO + ATTLOG) for a device serial number.
  */
-async function queueHistoricalSyncCommands({ orgKey = 'yashhonda', deviceSn, startTime = DEFAULT_START_TIME, endTime = DEFAULT_END_TIME, actor = 'Admin' }) {
+async function queueHistoricalSyncCommands({ orgKey = 'yashhonda', deviceSn, startTime = DEFAULT_START_TIME, endTime = getTodayEndTimeIst(), actor = 'Admin' }) {
   await ensureAdmsQueueTable();
   const commands = [
     'DATA QUERY USERINFO',
@@ -255,7 +258,7 @@ async function adminQueueHandler(req, res) {
 
     const body = await parseRequestBody(req).catch(() => ({}));
     const startTime = String(body.startTime || DEFAULT_START_TIME).trim();
-    const endTime = String(body.endTime || DEFAULT_END_TIME).trim();
+    const endTime = String(body.endTime || getTodayEndTimeIst()).trim();
     const targetSn = String(body.serialNumber || body.sn || '').trim();
     const actor = String(authUser.name || authUser.userKey || 'Admin');
 

@@ -95,10 +95,12 @@ export default function DeviceStatusTab() {
       message: 'Processing... Syncing data from biometric machine... Please wait.'
     });
     try {
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const res = await triggerAdmsHistoricalSync({
         orgKey: currentOrgKey || 'yashhonda',
         startTime: '2026-11-01 00:00:00',
-        endTime: '2026-12-03 23:59:59'
+        endTime: `${todayStr} 23:59:59`
       });
       if (!res || !res.ok) {
         setSyncBanner(null);
