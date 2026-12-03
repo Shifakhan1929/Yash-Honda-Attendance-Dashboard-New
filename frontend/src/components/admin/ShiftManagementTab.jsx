@@ -643,60 +643,6 @@ export default function ShiftManagementTab() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Working Hours
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="1"
-                    max="24"
-                    value={shiftForm.requiredHours}
-                    onChange={(e) => setShiftForm({ ...shiftForm, requiredHours: parseFloat(e.target.value) || 9.0 })}
-                    className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-red-200/80 dark:border-white/10 rounded-xl text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Grace (Mins)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="120"
-                    value={shiftForm.graceMinutes}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value, 10);
-                      setShiftForm({
-                        ...shiftForm,
-                        graceMinutes: isNaN(val) ? 0 : val,
-                        earlyGraceMinutes: isNaN(val) ? 0 : val
-                      });
-                    }}
-                    className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-red-200/80 dark:border-white/10 rounded-xl text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Break (Mins)
-                  </label>
-                  <input
-                    type="number"
-                    step="5"
-                    min="0"
-                    max="180"
-                    value={shiftForm.breakMinutes}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value, 10);
-                      setShiftForm({ ...shiftForm, breakMinutes: isNaN(val) ? 0 : val });
-                    }}
-                    className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-red-200/80 dark:border-white/10 rounded-xl text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Break Policy
