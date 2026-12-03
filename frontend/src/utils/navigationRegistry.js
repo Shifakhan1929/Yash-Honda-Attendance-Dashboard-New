@@ -69,6 +69,14 @@ export const ADMIN_SETUP_TABS = [
     keywords: ['employee', 'master', 'roster', 'staff', 'punch']
   },
   {
+    id: 'bulk-data',
+    label: 'Bulk Data',
+    desc: 'Download smart master template & bulk upload employees',
+    icon: 'fa-solid fa-file-excel',
+    perm: 'masterBiometric',
+    keywords: ['bulk', 'excel', 'template', 'upload', 'employee', 'import']
+  },
+  {
     id: 'departments',
     label: 'Department',
     desc: 'Define & manage organization departments',

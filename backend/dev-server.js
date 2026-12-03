@@ -59,6 +59,9 @@ const routes = {
   '/api/biometrics/devices': require('./api/biometrics/devices'),
   '/api/biometrics/devices/heartbeat': require('./api/biometrics/devices').heartbeatHandler,
   '/api/employees': require('./api/employees'),
+  '/api/employees/bulk-template': require('./api/employees-bulk').bulkTemplateHandler,
+  '/api/employees/bulk-preview': require('./api/employees-bulk').bulkPreviewHandler,
+  '/api/employees/bulk-upload': require('./api/employees-bulk').bulkUploadHandler,
   '/api/branches': require('./api/branches'),
   '/api/departments': require('./api/departments'),
   '/api/holidays': require('./api/holidays'),
@@ -75,12 +78,13 @@ const routes = {
   '/api/biometrics/notes': require('./api/biometrics/notes'),
   '/api/biometrics/simulate-punch': require('./api/biometrics/simulate-punch'),
   '/api/biometrics/push': require('./api/biometrics/push'),
+  '/api/biometrics/adms-sync': require('./api/biometrics/adms-commands').adminQueueHandler,
   '/iclock/cdata': require('./api/biometrics/push'),
   '/iclock/cdata.aspx': require('./api/biometrics/push'),
-  '/iclock/getrequest': (req, res) => { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); res.end('OK'); },
-  '/iclock/getrequest.aspx': (req, res) => { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); res.end('OK'); },
-  '/iclock/devicecmd': (req, res) => { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); res.end('OK'); },
-  '/iclock/devicecmd.aspx': (req, res) => { res.statusCode = 200; res.setHeader('Content-Type', 'text/plain'); res.end('OK'); }
+  '/iclock/getrequest': require('./api/biometrics/adms-commands').getRequestHandler,
+  '/iclock/getrequest.aspx': require('./api/biometrics/adms-commands').getRequestHandler,
+  '/iclock/devicecmd': require('./api/biometrics/adms-commands').deviceCmdHandler,
+  '/iclock/devicecmd.aspx': require('./api/biometrics/adms-commands').deviceCmdHandler
 };
 
 const server = http.createServer(async (req, res) => {

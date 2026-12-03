@@ -835,3 +835,87 @@ export async function updateAttendanceRules(rulesData) {
     body: JSON.stringify(rulesData)
   });
 }
+
+/**
+ * Queue BioMax ADMS Historical Sync commands (USERINFO + ATTLOG range).
+ * POST /api/biometrics/adms-sync
+ */
+export async function triggerAdmsHistoricalSync(payload = {}) {
+  return await apiFetch('/api/biometrics/adms-sync', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+/**
+ * Fetch queued / executed BioMax ADMS commands.
+ * GET /api/biometrics/adms-sync
+ */
+export async function fetchAdmsCommandHistory(orgKey = 'yashhonda', deviceSn = '') {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  if (deviceSn) params.set('deviceSn', deviceSn);
+  return await apiFetch(`/api/biometrics/adms-sync?${params.toString()}`);
+}
+
+/**
+ * Download Smart Employee Master Excel Template (.xlsx) pre-filled with existing employees.
+ * GET /api/employees/bulk-template
+ */
+export async function downloadEmployeeBulkTemplate(orgKey = 'yashhonda') {
+  const token = getAuthToken();
+  const headers = {};
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`/api/employees/bulk-template?orgKey=${encodeURIComponent(orgKey)}`, {
+    method: 'GET',
+    headers
+  });
+
+  if (res.status === 401) {
+    notifyUnauthorized();
+    throw new Error('Your session has expired. Please sign in again.');
+  }
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || err.message || 'Failed to download master template.');
+  }
+
+  const blob = await res.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'Employee_Master_Template.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.URL.revokeObjectURL(url);
+  return { ok: true };
+}
+
+/**
+ * Parse and validate an uploaded Employee Master .xlsx file before importing.
+ * POST /api/employees/bulk-preview
+ */
+export async function previewEmployeeBulkUpload({ orgKey = 'yashhonda', fileBase64, fileName }) {
+  return await apiFetch('/api/employees/bulk-preview', {
+    method: 'POST',
+    timeoutMs: 60000,
+    body: JSON.stringify({ orgKey, fileBase64, fileName })
+  });
+}
+
+/**
+ * Commit validated Employee Master rows to PostgreSQL.
+ * POST /api/employees/bulk-upload
+ */
+export async function confirmEmployeeBulkUpload({ orgKey = 'yashhonda', fileBase64, rows }) {
+  return await apiFetch('/api/employees/bulk-upload', {
+    method: 'POST',
+    timeoutMs: 60000,
+    body: JSON.stringify({ orgKey, fileBase64, rows })
+  });
+}

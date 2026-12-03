@@ -162,11 +162,11 @@ export default function FacilityRosterModal() {
     const q = searchTerm.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter(r =>
-      r.name.toLowerCase().includes(q) ||
-      String(r.punc).toLowerCase().includes(q) ||
-      r.dept.toLowerCase().includes(q) ||
-      r.desig.toLowerCase().includes(q) ||
-      r.loc.toLowerCase().includes(q)
+      String(r.name || '').toLowerCase().includes(q) ||
+      String(r.punc || '').toLowerCase().includes(q) ||
+      String(r.dept || '').toLowerCase().includes(q) ||
+      String(r.desig || '').toLowerCase().includes(q) ||
+      String(r.loc || '').toLowerCase().includes(q)
     );
   }, [rows, searchTerm]);
 

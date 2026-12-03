@@ -22,6 +22,85 @@ const { sendJson } = require('../_lib/http');
 const { getDatabaseMode, getSanitizedDbInfo, queryOne: pgQueryOne, query: pgQuery } = require('../_lib/db');
 const { parseBiometricDat } = require('../_lib/biometric-parser');
 const { executeReconciliation } = require('../_lib/reconciliation-service');
+const { broadcastToOrg } = require('../_lib/ws-server');
+
+function parseUserInfoPayload(rawPayload) {
+  if (!rawPayload || typeof rawPayload !== 'string') return [];
+  const users = [];
+  const lines = rawPayload.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  for (const line of lines) {
+    if (!/\bPIN=/i.test(line)) continue;
+    const cleaned = line.replace(/^USER\s+/i, '');
+    const fields = {};
+    for (const part of cleaned.split(/\t+/)) {
+      const eqIdx = part.indexOf('=');
+      if (eqIdx > 0) {
+        const k = part.slice(0, eqIdx).trim().toLowerCase();
+        const v = part.slice(eqIdx + 1).trim();
+        fields[k] = v;
+      }
+    }
+    const pin = String(fields.pin || fields.userid || '').trim();
+    if (!pin) continue;
+    const name = String(fields.name || '').trim();
+    users.push({ pin, name });
+  }
+  return users;
+}
+
+async function ensureMachineEmployee({ orgKey, pin, name = '', location = 'Hairpot', sourceChannel = 'adms_push' }) {
+  const cleanPin = String(pin || '').trim();
+  if (!cleanPin) return null;
+
+  const existing = await pgQueryOne(
+    `SELECT emp_key, name FROM org_employees WHERE org_key = $1 AND (punc = $2 OR emp_key = $3) LIMIT 1`,
+    [orgKey, cleanPin, `punc_${cleanPin}`]
+  );
+
+  const cleanName = String(name || '').trim();
+  if (existing) {
+    const isPlaceholder = !existing.name || existing.name === `Employee_${cleanPin}` || existing.name.startsWith('Employee_');
+    if (cleanName && isPlaceholder && cleanName !== existing.name) {
+      await pgQuery(
+        `UPDATE org_employees SET name = $1, updated_at = NOW() WHERE org_key = $2 AND emp_key = $3`,
+        [cleanName, orgKey, existing.emp_key]
+      ).catch(() => {});
+    }
+    return existing.emp_key;
+  }
+
+  const empKey = `punc_${cleanPin}`;
+  const finalName = cleanName || `Employee_${cleanPin}`;
+  const maxSlRow = await pgQueryOne(
+    `SELECT COALESCE(MAX(sl), 0) + 1 AS next_sl FROM org_employees WHERE org_key = $1`,
+    [orgKey]
+  ).catch(() => ({ next_sl: 1 }));
+  const sl = parseInt(maxSlRow?.next_sl || '1', 10);
+
+  await pgQuery(
+    `INSERT INTO org_employees (
+       org_key, emp_key, sl, punc, name, dept_id, dept_name, badge_color,
+       desig, loc, phone, email, doj, shift, salary, new_joiner,
+       extra_meta, created_at, updated_at
+     ) VALUES (
+       $1, $2, $3, $4, $5, 'dept-unassigned', 'UNASSIGNED', 'bg-slate-600',
+       NULL, $6, NULL, NULL, NULL, NULL, 0, FALSE,
+       $7::jsonb, NOW(), NOW()
+     )
+     ON CONFLICT (org_key, emp_key) DO NOTHING`,
+    [
+      orgKey,
+      empKey,
+      sl,
+      cleanPin,
+      finalName,
+      location || 'Hairpot',
+      JSON.stringify({ status: 'active', autoCreatedFromMachine: true, sourceChannel })
+    ]
+  );
+
+  return empKey;
+}
 
 const IST_OFFSET = '+05:30';
 
@@ -227,6 +306,32 @@ module.exports = async function handler(req, res) {
       return sendJson(res, 405, { ok: false, error: 'Method not allowed. GET and POST are supported.' });
     }
 
+    // 4.0 Handle USERINFO table pushes (BioMax ADMS)
+    const tableParam = String((req.query && req.query.table) || '').trim().toUpperCase();
+    if (tableParam === 'USERINFO' || (!parsedJson && rawPayload && /(?:^|\n)\s*USER\s+PIN=/i.test(rawPayload))) {
+      const parsedUsers = parseUserInfoPayload(rawPayload);
+      let syncedUsers = 0;
+      for (const u of parsedUsers) {
+        await ensureMachineEmployee({
+          orgKey: device.org_key,
+          pin: u.pin,
+          name: u.name,
+          location: device.location_name || 'Hairpot',
+          sourceChannel: 'adms_userinfo'
+        });
+        syncedUsers++;
+      }
+      if (syncedUsers > 0) {
+        broadcastToOrg(device.org_key, { type: 'ROSTER_UPDATED', reason: 'adms_userinfo', count: syncedUsers });
+      }
+      if (wantsJson) {
+        return sendJson(res, 200, { ok: true, table: 'USERINFO', syncedUsers });
+      }
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/plain');
+      return res.end(`OK: ${syncedUsers}`);
+    }
+
     // Pre-load employee punch map for this organization (punc -> emp_key)
     const empRows = await pgQuery(
       'SELECT emp_key, punc FROM org_employees WHERE org_key = $1 AND punc IS NOT NULL AND punc != \'\'',
@@ -295,7 +400,19 @@ module.exports = async function handler(req, res) {
       const deviceStatusCode = String(p.deviceStatusCode || '0').trim();
       const workCode = String(p.workCode || '0').trim();
 
-      const matchedEmpKey = puncToEmpMap.get(enroll) || null;
+      let matchedEmpKey = puncToEmpMap.get(enroll) || null;
+      if (!matchedEmpKey) {
+        matchedEmpKey = await ensureMachineEmployee({
+          orgKey: device.org_key,
+          pin: enroll,
+          name: '',
+          location: device.location_name || 'Hairpot',
+          sourceChannel: 'adms_attlog'
+        });
+        if (matchedEmpKey) {
+          puncToEmpMap.set(enroll, matchedEmpKey);
+        }
+      }
       const processingStatus = matchedEmpKey ? 'pending' : 'unmatched';
 
       if (matchedEmpKey) matchedCount++;
@@ -348,6 +465,7 @@ module.exports = async function handler(req, res) {
         });
       } catch (recErr) {
         console.error('[biometric-push] Automatic reconciliation error (punches remain safely in raw ledger):', recErr);
+        broadcastToOrg(device.org_key, { type: 'ATTENDANCE_UPDATED', reason: 'adms_push', insertedCount });
       }
     }
 

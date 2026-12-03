@@ -24,7 +24,8 @@ export default function EmployeeMasterTab() {
     currentActiveDay,
     currentOrgKey,
     currentOrgConfig,
-    shifts
+    shifts,
+    switchAdminTab
   } = useOrgStore();
 
   const { rules } = useRules();
@@ -315,6 +316,20 @@ export default function EmployeeMasterTab() {
 
           {/* Right: Primary Actions */}
           <div className="flex items-center gap-2.5 ml-auto shrink-0">
+            <button
+              type="button"
+              onClick={() => switchAdminTab?.('bulk-data')}
+              style={{
+                backgroundColor: '#FFFFFF',
+                color: '#B91C1C',
+                border: '1px solid #FECACA'
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold shadow-2xs transition cursor-pointer hover:bg-red-50/70"
+              title="Open Bulk Data Excel Template & Upload"
+            >
+              <i className="fa-solid fa-file-excel text-[11px] text-red-600"></i>
+              <span>Bulk Data</span>
+            </button>
             <button
               type="button"
               disabled={exporting}

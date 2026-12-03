@@ -8,6 +8,7 @@ import { useModal } from '../context/ModalContext';
 import { RBAC_ROLES, RBAC_SECTIONS, DEFAULT_RBAC, MONTHS } from '../utils/constants';
 import { ADMIN_SETUP_TABS } from '../utils/navigationRegistry';
 import EmployeeMasterTab from '../components/admin/EmployeeMasterTab';
+import BulkDataTab from '../components/admin/BulkDataTab';
 import IngestionTab from '../components/admin/IngestionTab';
 import RulesTab from '../components/admin/RulesTab';
 import AccessTab from '../components/admin/AccessTab';
@@ -268,6 +269,9 @@ export default function AdminPanelPage() {
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden relative">
         {/* SUBTAB 1: MASTER BIOMETRIC DATABASE */}
         {effectiveAdminTab === 'master' && <EmployeeMasterTab />}
+
+        {/* SUBTAB: BULK DATA MASTER SYNC */}
+        {effectiveAdminTab === 'bulk-data' && <BulkDataTab />}
 
         {/* SUBTAB: DEPARTMENT */}
         {effectiveAdminTab === 'departments' && <DeptDesignationTab mode="department" />}

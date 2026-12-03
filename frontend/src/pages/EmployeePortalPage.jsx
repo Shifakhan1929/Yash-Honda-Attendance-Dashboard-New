@@ -374,12 +374,12 @@ export default function EmployeePortalPage() {
 
     const scored = [];
     for (const emp of directoryList) {
-      const nameL = emp.name.toLowerCase();
-      const punchL = emp.punch.toLowerCase();
-      const deptL = emp.dept.toLowerCase();
-      const desigL = emp.desig.toLowerCase();
-      const locL = emp.loc.toLowerCase();
-      const phoneL = emp.phone.toLowerCase();
+      const nameL = String(emp.name || '').toLowerCase();
+      const punchL = String(emp.punch || '').toLowerCase();
+      const deptL = String(emp.dept || '').toLowerCase();
+      const desigL = String(emp.desig || '').toLowerCase();
+      const locL = String(emp.loc || '').toLowerCase();
+      const phoneL = String(emp.phone || '').toLowerCase();
 
       let score = 0;
       if (nameL.startsWith(q)) score = 100;

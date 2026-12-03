@@ -4,7 +4,7 @@ import { QUERY_KEYS } from '../../lib/queryClient';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
-import { fetchBiometricDevices, registerBiometricDevice, updateBiometricDevice, deleteBiometricDevice } from '../../api/apiClient';
+import { fetchBiometricDevices, registerBiometricDevice, updateBiometricDevice, deleteBiometricDevice, triggerAdmsHistoricalSync } from '../../api/apiClient';
 import DeviceNotesSection from './DeviceNotesSection';
 import HalfScreenNotepadDrawer from './HalfScreenNotepadDrawer';
 
@@ -14,6 +14,7 @@ export default function DeviceStatusTab() {
   const { toast } = useModal();
 
   const [isAddNoteOpen, setIsAddNoteOpen] = useState(false);
+  const [isSyncingAdms, setIsSyncingAdms] = useState(false);
   const devicesCacheKey = `yashhonda_devices_cache_${currentOrgKey || 'yashhonda'}`;
   const [devices, setDevices] = useState(() => {
     try {
@@ -85,6 +86,29 @@ export default function DeviceStatusTab() {
     setActiveNoteDevice(null);
     setNoteDraft('');
   }, [notesStorageKey]);
+
+  const handleTriggerAdmsSync = async () => {
+    setIsSyncingAdms(true);
+    try {
+      const res = await triggerAdmsHistoricalSync({
+        orgKey: currentOrgKey || 'yashhonda',
+        startTime: '2026-11-01 00:00:00',
+        endTime: '2026-12-03 23:59:59'
+      });
+      if (!res || !res.ok) {
+        toast(res?.error || 'Failed to queue BioMax ADMS historical sync.', 'error');
+        return;
+      }
+      toast(
+        `Queued ${res.queuedCount || 0} ADMS command(s) across ${res.deviceCount || 0} device(s) for Nov 1 – Dec 3 sync.`,
+        'success'
+      );
+    } catch (err) {
+      toast(err.message || 'Failed to queue ADMS historical sync.', 'error');
+    } finally {
+      setIsSyncingAdms(false);
+    }
+  };
 
   const handleStartEditNote = (device) => {
     const key = device.deviceId || device.serialNumber;
@@ -480,6 +504,17 @@ export default function DeviceStatusTab() {
 
                 {canManageDevices && (
                   <>
+                    <button
+                      type="button"
+                      onClick={handleTriggerAdmsSync}
+                      disabled={isSyncingAdms}
+                      className="px-3 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                      style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                      title="Queue USERINFO & ATTLOG (Nov 1 – Dec 3, 2026) ADMS commands for connected BioMax terminals"
+                    >
+                      <i className={`fa-solid ${isSyncingAdms ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'} text-xs`}></i>
+                      <span>{isSyncingAdms ? 'Queuing Sync...' : 'Sync Nov 1–Dec 3'}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setIsAddNoteOpen(true)}
