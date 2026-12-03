@@ -4,6 +4,7 @@ import React, { useState, useMemo, useRef, useCallback } from 'react';
 import { useOrgStore } from '../context/OrgStoreContext';
 import { useModal } from '../context/ModalContext';
 import { useAuth } from '../context/AuthContext';
+import { useRules } from '../context/RulesContext';
 import { MONTHS, CURRENT_YEAR, ACTIVE_MONTH_IDX, YASH_DEPT_MATRIX_REQUESTS_KEY } from '../utils/constants';
 import {
   getCalendarDaysInfo,
@@ -12,6 +13,7 @@ import {
   getIstCurrentDate,
   isFutureDate,
   isPreJoiningDate,
+  isEmployeeNewJoiner,
   resolveCellAttendanceStatus
 } from '../utils/dateHelpers';
 import { exportDepartmentMatrixToExcel } from '../utils/excelService';
@@ -144,11 +146,6 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
           >
             {emp.name}
           </button>
-          {emp.newJoiner && (
-            <span className="px-1.5 py-0.2 rounded text-[8px] font-mono font-bold bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300 shrink-0">
-              NEW
-            </span>
-          )}
         </div>
       </td>
       <td style={COL_DESIG_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-2 py-0 text-left text-slate-500 dark:text-slate-400 text-xs truncate border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.06)] box-border align-middle">
@@ -251,6 +248,7 @@ export default function MusterMatrixPage() {
 
   const { openModal, toast } = useModal();
   const { currentUser, hasRbacPermission } = useAuth();
+  const { rules } = useRules();
 
   const userRole = currentUser?.role || 'Employee';
   const isSovereign = ['SUPER_ADMIN', 'Admin', 'Owner', 'CEO'].includes(userRole);
@@ -363,7 +361,7 @@ export default function MusterMatrixPage() {
     activeDepartments.forEach(dept => {
       (dept.employees || []).forEach(emp => {
         total++;
-        if (emp.newJoiner) newly++;
+        if (isEmployeeNewJoiner(emp, selectedMonthIdx, rules)) newly++;
         if (emp.ot && emp.ot > 0) ot++;
         if (emp.terminated) terminated++;
 
@@ -396,7 +394,7 @@ export default function MusterMatrixPage() {
         case 'ABSENT': return c === 'A' || c === 'LOP';
         case 'MISSING': return c === 'MP';
         case 'EARLY': return c.startsWith('EG');
-        case 'NEWLY': return Boolean(emp.newJoiner);
+        case 'NEWLY': return isEmployeeNewJoiner(emp, selectedMonthIdx, rules);
         case 'OT': return Boolean(emp.ot && emp.ot > 0);
         case 'TERMINATED': return Boolean(emp.terminated);
         default: return true;

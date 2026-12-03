@@ -85,17 +85,23 @@ export function isPreJoiningDate(dojRaw, year, monthIdx, dayNum) {
 
 export function isEmployeeNewJoiner(emp, monthIdx = 9, rules = {}) {
   if (!emp) return false;
-  const maxDays = (rules && rules.newJoinerDays) ? Number(rules.newJoinerDays) : 60;
+  const maxDays = (rules && rules.newJoinerDays !== undefined && rules.newJoinerDays !== null)
+    ? Number(rules.newJoinerDays)
+    : 60;
   if (emp.doj) {
     const d = parseDateRobust(emp.doj);
     if (d) {
+      const ist = getIstCurrentDate();
       const curMonth = MONTHS[monthIdx] || { year: CURRENT_YEAR, days: 30 };
-      const refDate = new Date(curMonth.year, monthIdx, curMonth.days);
+      const isCurrentMonth = Number(monthIdx) === Number(ist.monthIdx) && Number(curMonth.year) === Number(ist.year);
+      const refDate = isCurrentMonth
+        ? new Date(ist.year, ist.monthIdx, ist.day)
+        : new Date(curMonth.year, monthIdx, curMonth.days);
       const diffDays = (refDate.getTime() - d.getTime()) / (1000 * 60 * 60 * 24);
-      return diffDays >= -5 && diffDays <= maxDays;
+      return diffDays >= 0 && diffDays <= maxDays;
     }
   }
-  return emp.newJoiner === true;
+  return false;
 }
 
 export function getIstCurrentDate() {
