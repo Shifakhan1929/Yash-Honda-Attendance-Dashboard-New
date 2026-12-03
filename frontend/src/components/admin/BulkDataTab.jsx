@@ -170,40 +170,45 @@ export default function BulkDataTab() {
         )}
       </div>
 
-      {/* Step 1 & Step 2 Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Step 1 Card: Download Master Template */}
+      {/* Left & Right Side-by-Side Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px', alignItems: 'stretch' }}>
+        {/* Left Card: Download Excel */}
         <div className="rounded-3xl bg-white dark:bg-slate-900 border border-red-200/70 p-5 shadow-sm flex flex-col justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-2xl bg-red-600 text-white font-extrabold text-sm flex items-center justify-center shadow-sm">
+            <div className="w-9 h-9 rounded-2xl bg-red-600 text-white font-extrabold text-sm flex items-center justify-center shadow-sm shrink-0">
               1
             </div>
             <div>
               <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                Download Excel Template
+                Download Excel
               </h3>
               <p className="text-xs text-slate-500">
-                Your existing employees ({(allRosterEmployees || []).length}) are already filled in.
+                Existing employees ({(allRosterEmployees || []).length}) included
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleDownloadTemplate}
-            disabled={isDownloading}
-            className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white transition active:scale-[0.99] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
-            style={{
-              background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
-              boxShadow: '0 4px 14px rgba(220,38,38,0.22)'
-            }}
-          >
-            <i className={`fa-solid ${isDownloading ? 'fa-spinner fa-spin' : 'fa-download'}`}></i>
-            <span>{isDownloading ? 'Downloading...' : 'Download Excel'}</span>
-          </button>
+          <div className="rounded-2xl border border-red-100 bg-red-50/40 p-5 text-center flex flex-col items-center justify-center gap-3 flex-1 min-h-[130px]">
+            <div className="w-11 h-11 rounded-2xl bg-white border border-red-200 text-red-600 flex items-center justify-center shadow-sm">
+              <i className="fa-solid fa-file-excel text-lg"></i>
+            </div>
+            <button
+              type="button"
+              onClick={handleDownloadTemplate}
+              disabled={isDownloading}
+              className="py-2.5 px-6 rounded-xl text-xs font-bold text-white transition active:scale-[0.99] cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60"
+              style={{
+                background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
+                boxShadow: '0 4px 14px rgba(220,38,38,0.22)'
+              }}
+            >
+              <i className={`fa-solid ${isDownloading ? 'fa-spinner fa-spin' : 'fa-download'}`}></i>
+              <span>{isDownloading ? 'Downloading...' : 'Download Excel'}</span>
+            </button>
+          </div>
         </div>
 
-        {/* Step 2 Card: Upload Filled Template */}
+        {/* Right Card: Drop Excel */}
         <div className="rounded-3xl bg-white dark:bg-slate-900 border border-red-200/70 p-5 shadow-sm flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
@@ -212,10 +217,10 @@ export default function BulkDataTab() {
               </div>
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                  Upload Excel File
+                  Drop Excel
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Choose your saved <code className="font-semibold">.xlsx</code> file
+                  Upload your saved <code className="font-semibold">.xlsx</code> file
                 </p>
               </div>
             </div>
