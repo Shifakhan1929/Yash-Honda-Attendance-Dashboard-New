@@ -15,70 +15,80 @@ const METRIC_TEMPLATES = [
     label: 'Present',
     color: 'text-emerald-700 dark:text-emerald-300',
     badgeBg: 'bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/40',
-    dotColor: 'bg-emerald-500'
+    dotColor: 'bg-emerald-500',
+    dotHex: '#10B981'
   },
   {
     key: 'ABSENT',
     label: 'Absents',
     color: 'text-rose-700 dark:text-rose-300',
     badgeBg: 'bg-rose-50 dark:bg-rose-950/40 border border-rose-200/60 dark:border-rose-800/40',
-    dotColor: 'bg-rose-500'
+    dotColor: 'bg-rose-500',
+    dotHex: '#F43F5E'
   },
   {
     key: 'LATE',
     label: 'Lates',
     color: 'text-amber-700 dark:text-amber-300',
     badgeBg: 'bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/40',
-    dotColor: 'bg-amber-500'
+    dotColor: 'bg-amber-500',
+    dotHex: '#F59E0B'
   },
   {
     key: 'MISSING',
     label: 'Missing Punch',
     color: 'text-indigo-700 dark:text-indigo-300',
     badgeBg: 'bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/60 dark:border-indigo-800/40',
-    dotColor: 'bg-indigo-500'
+    dotColor: 'bg-indigo-500',
+    dotHex: '#6366F1'
   },
   {
     key: 'EARLY',
     label: 'Early Goers',
     color: 'text-orange-700 dark:text-orange-300',
     badgeBg: 'bg-orange-50 dark:bg-orange-950/40 border border-orange-200/60 dark:border-orange-800/40',
-    dotColor: 'bg-orange-500'
+    dotColor: 'bg-orange-500',
+    dotHex: '#F97316'
   },
   {
     key: 'HALF_DAY',
     label: 'Half Day',
     color: 'text-blue-700 dark:text-blue-300',
     badgeBg: 'bg-blue-50 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-800/40',
-    dotColor: 'bg-blue-500'
+    dotColor: 'bg-blue-500',
+    dotHex: '#3B82F6'
   },
   {
     key: 'LEAVE',
     label: 'Leave',
     color: 'text-purple-700 dark:text-purple-300',
     badgeBg: 'bg-purple-50 dark:bg-purple-950/40 border border-purple-200/60 dark:border-purple-800/40',
-    dotColor: 'bg-purple-500'
+    dotColor: 'bg-purple-500',
+    dotHex: '#9333EA'
   },
   {
     key: 'NEWLY',
     label: 'Newly Joined',
     color: 'text-cyan-700 dark:text-cyan-300',
     badgeBg: 'bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200/60 dark:border-cyan-800/40',
-    dotColor: 'bg-cyan-500'
+    dotColor: 'bg-cyan-500',
+    dotHex: '#06B6D4'
   },
   {
     key: 'OT',
     label: 'Overtime (staff)',
     color: 'text-sky-700 dark:text-sky-300',
     badgeBg: 'bg-sky-50 dark:bg-sky-950/40 border border-sky-200/60 dark:border-sky-800/40',
-    dotColor: 'bg-sky-500'
+    dotColor: 'bg-sky-500',
+    dotHex: '#0EA5E9'
   },
   {
     key: 'TERMINATED',
     label: 'Left / Terminated',
     color: 'text-red-700 dark:text-red-300',
     badgeBg: 'bg-red-50 dark:bg-red-950/40 border border-red-200/60 dark:border-red-800/40',
-    dotColor: 'bg-red-600'
+    dotColor: 'bg-red-600',
+    dotHex: '#DC2626'
   }
 ];
 
@@ -630,9 +640,12 @@ export default function ExecutiveMusterPage() {
       >
         <table className="w-full text-center border-collapse table-fixed select-none" style={{ minWidth: `${224 + totalDays * 40 + 120}px` }}>
           {/* Header Row */}
-          <thead className="bg-white dark:bg-[#151D2A] border-b-2 border-[#B91C1C] dark:border-red-700 shadow-xs">
+          <thead className="bg-white dark:bg-[#151D2A] shadow-xs" style={{ borderBottom: '2px solid #B91C1C' }}>
             <tr className="h-11 min-h-[44px]">
-              <th className="w-56 sticky left-0 z-30 bg-white dark:bg-[#151D2A] text-left px-3.5 py-2 font-sans font-extrabold text-slate-600 dark:text-white border-r border-b-2 border-slate-200 border-b-[#B91C1C] dark:border-white/10 text-xs align-middle">
+              <th
+                className="w-56 sticky left-0 z-30 bg-white dark:bg-[#151D2A] text-left px-3.5 py-2 font-sans font-extrabold text-slate-600 dark:text-white border-r border-slate-200 dark:border-white/10 text-xs align-middle"
+                style={{ borderBottom: '2px solid #B91C1C' }}
+              >
                 <span className="truncate block tracking-wider uppercase">OPERATIONAL METRIC</span>
               </th>
 
@@ -642,34 +655,41 @@ export default function ExecutiveMusterPage() {
                 const isToday = d === istToday.day && selectedMonthIdx === istToday.monthIdx && yearToUse === istToday.year;
                 const isFuture = isFutureDate(yearToUse, selectedMonthIdx, d);
 
-                let colClass = 'bg-white dark:bg-slate-800/50';
-                let dayClass = 'text-slate-600 dark:text-slate-400 font-bold';
-                let numClass = 'text-slate-900 dark:text-slate-100 font-bold text-[12px] font-mono leading-tight';
+                let thStyle = { backgroundColor: '#FFFFFF', borderBottom: '2px solid #B91C1C' };
+                let dayStyle = { color: '#475569' };
+                let numStyle = { color: '#0F172A' };
 
                 if (isToday) {
-                  colClass = 'bg-[#DC2626] dark:bg-red-700';
-                  dayClass = 'text-white font-extrabold';
-                  numClass = 'text-white font-black text-[12px] font-mono leading-tight';
+                  thStyle = { backgroundColor: '#DC2626', borderBottom: '2px solid #991B1B' };
+                  dayStyle = { color: '#FFFFFF' };
+                  numStyle = { color: '#FFFFFF' };
                 } else if (isFuture) {
-                  colClass = 'bg-slate-50/40 dark:bg-black/25';
-                  dayClass = 'text-slate-400 dark:text-slate-500 font-bold';
-                  numClass = 'text-slate-400 dark:text-slate-500 font-bold text-[12px] font-mono leading-tight';
+                  thStyle = { backgroundColor: '#F8FAFC', borderBottom: '2px solid #B91C1C' };
+                  dayStyle = { color: '#94A3B8' };
+                  numStyle = { color: '#94A3B8' };
                 } else if (isSun) {
-                  colClass = 'bg-[#FFF5F5] dark:bg-rose-950/30';
-                  dayClass = 'text-[#DC2626] dark:text-rose-400 font-bold';
-                  numClass = 'text-[#B91C1C] dark:text-rose-300 font-bold text-[12px] font-mono leading-tight';
+                  thStyle = { backgroundColor: '#FFF5F5', borderBottom: '2px solid #B91C1C' };
+                  dayStyle = { color: '#DC2626' };
+                  numStyle = { color: '#B91C1C' };
                 }
 
                 return (
                   <th
                     key={d}
-                    className={`w-10 px-0.5 py-1.5 font-sans border-r border-b-2 border-slate-100 border-b-[#B91C1C] dark:border-white/10 ${colClass}`}
+                    className="w-10 px-0.5 py-1.5 font-sans border-r border-slate-100 dark:border-white/10"
+                    style={thStyle}
                   >
                     <div className="flex flex-col items-center justify-center gap-0.5">
-                      <span className={`text-[9.5px] uppercase tracking-wider leading-tight ${dayClass}`}>
+                      <span
+                        className={`text-[9.5px] uppercase tracking-wider leading-tight ${isToday ? 'font-extrabold' : 'font-bold'}`}
+                        style={dayStyle}
+                      >
                         {dayName}
                       </span>
-                      <span className={numClass}>
+                      <span
+                        className={`${isToday ? 'font-black' : 'font-bold'} text-[12px] font-mono leading-tight`}
+                        style={numStyle}
+                      >
                         {d}
                       </span>
                     </div>
@@ -678,13 +698,20 @@ export default function ExecutiveMusterPage() {
               })}
 
               <th
-                className="w-16 sticky right-14 z-20 bg-[#FFF5F5] dark:bg-[#151D2A] text-right px-2.5 py-2 font-sans font-extrabold text-[#991B1B] dark:text-white border-l-2 border-l-[#DC2626] border-b-2 border-b-[#B91C1C] dark:border-white/10 text-xs cursor-help align-middle"
+                className="w-16 sticky right-14 z-20 text-right px-2.5 py-2 font-sans font-extrabold text-xs cursor-help align-middle"
+                style={{
+                  backgroundColor: '#FFF5F5',
+                  color: '#991B1B',
+                  borderLeft: '2px solid #DC2626',
+                  borderBottom: '2px solid #B91C1C'
+                }}
                 title="Month-to-Date total count"
               >
                 MTD
               </th>
               <th
-                className="w-14 sticky right-0 z-20 bg-white dark:bg-[#151D2A] text-right pr-3 py-2 font-sans font-bold text-slate-600 dark:text-slate-300 border-b-2 border-b-[#B91C1C] dark:border-white/10 text-xs cursor-help align-middle"
+                className="w-14 sticky right-0 z-20 bg-white dark:bg-[#151D2A] text-right pr-3 py-2 font-sans font-bold text-slate-600 dark:text-slate-300 text-xs cursor-help align-middle"
+                style={{ borderBottom: '2px solid #B91C1C' }}
                 title="Month-to-Date capacity %"
               >
                 %
@@ -695,19 +722,25 @@ export default function ExecutiveMusterPage() {
           {/* Table Body */}
           <tbody className="divide-y divide-slate-100 dark:divide-white/5 bg-white dark:bg-slate-900">
             {/* ROW 1: TOTAL EMPLOYEES */}
-            <tr className="h-6 bg-white dark:bg-white/[0.03] hover:bg-[#FFF5F5]/60 transition-colors">
+            <tr className="h-6 bg-white dark:bg-white/[0.03] hover:bg-red-50/40 transition-colors">
               <td className="w-56 sticky left-0 z-10 bg-white dark:bg-[#111725] text-left px-3 font-sans text-slate-900 dark:text-slate-100 border-r border-slate-200 dark:border-white/10 text-[11.5px] whitespace-nowrap">
                 <div className="flex items-center justify-between gap-2 w-full">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-2 h-2 rounded-[3px] shrink-0 bg-slate-500"></span>
+                    <span className="w-2 h-2 shrink-0" style={{ backgroundColor: '#64748B', borderRadius: '3px', display: 'inline-block' }}></span>
                     <span className="font-black text-[12px] tracking-tight truncate uppercase">Total Employees</span>
                   </div>
                   {isMaster ? (
-                    <span className="shrink-0 text-[9px] px-2 py-0.5 rounded-full bg-[#FEE2E2] dark:bg-white/10 font-mono text-[#B91C1C] dark:text-slate-300 font-bold tracking-wide">
+                    <span
+                      className="shrink-0 text-[9px] px-2 py-0.5 rounded-full font-mono font-bold tracking-wide"
+                      style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }}
+                    >
                       ALL
                     </span>
                   ) : (
-                    <span className="shrink-0 text-[9px] px-2 py-0.5 rounded-full bg-[#FEE2E2] dark:bg-red-950/60 text-[#B91C1C] dark:text-red-300 font-mono font-bold tracking-wide ring-1 ring-[#FECACA]">
+                    <span
+                      className="shrink-0 text-[9px] px-2 py-0.5 rounded-full font-mono font-bold tracking-wide"
+                      style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }}
+                    >
                       {scopeBadge}
                     </span>
                   )}
@@ -720,7 +753,11 @@ export default function ExecutiveMusterPage() {
 
                 if (isFuture || !scopeHasData) {
                   return (
-                    <td key={d} className={`w-10 px-0.5 py-0.5 text-center ${isToday ? 'bg-[#FEF2F2]' : 'bg-white'} dark:bg-black/5`}>
+                    <td
+                      key={d}
+                      className="w-10 px-0.5 py-0.5 text-center"
+                      style={{ backgroundColor: isToday ? '#FEF2F2' : '#FFFFFF' }}
+                    >
                       <span className="text-slate-300 dark:text-slate-700 font-mono text-[10.5px]">-</span>
                     </td>
                   );
@@ -748,12 +785,12 @@ export default function ExecutiveMusterPage() {
                     s.has('TERMINATED')
                   );
                 });
-                const todayCls = isToday ? ' bg-[#FEF2F2] dark:bg-red-950/40' : ' bg-white dark:bg-white/[0.06]';
 
                 return (
                   <td
                     key={d}
-                    className={`w-10 px-0.5 py-0.5 text-center${todayCls} cursor-pointer hover:bg-red-50/70 transition-colors`}
+                    className="w-10 px-0.5 py-0.5 text-center cursor-pointer hover:bg-red-50/70 transition-colors"
+                    style={{ backgroundColor: isToday ? '#FEF2F2' : '#FFFFFF' }}
                     onClick={() => handleCellDrilldown(dayTotalEmps, `${scopeTitle} - Total Employees`, `Day ${d}`, { dayNum: d, branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees', mtdEmployees: scopeEmps })}
                     title={`${scopeTitle} · Total Employees on Day ${d} (Click to drill down)`}
                   >
@@ -765,7 +802,8 @@ export default function ExecutiveMusterPage() {
               })}
 
               <td
-                className="w-16 sticky right-14 z-10 bg-[#FFF8F8] dark:bg-[#111725] text-right px-2 font-black text-slate-900 dark:text-white border-l-2 border-l-[#DC2626] text-[11px] font-mono cursor-pointer hover:bg-red-50 hover:text-red-700 transition-colors"
+                className="w-16 sticky right-14 z-10 text-right px-2 font-black text-slate-900 dark:text-white text-[11px] font-mono cursor-pointer hover:bg-red-50 hover:text-red-700 transition-colors"
+                style={{ backgroundColor: '#FFF8F8', borderLeft: '2px solid #DC2626' }}
                 onClick={() => handleCellDrilldown(scopeEmps, `${scopeTitle} - Total Employees`, 'MTD', { branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees' })}
                 title={`${scopeTitle} · Total Employees MTD (Click to drill down)`}
               >
@@ -783,19 +821,25 @@ export default function ExecutiveMusterPage() {
               const mtdPct = ((mtdDistinct / (totHead || 1)) * 100).toFixed(1) + '%';
 
               return (
-                <tr key={m.key} className="h-6 bg-white hover:bg-[#FFF5F5]/60 dark:hover:bg-white/[0.02] transition-colors">
+                <tr key={m.key} className="h-6 bg-white hover:bg-red-50/40 dark:hover:bg-white/[0.02] transition-colors">
                   <td className="w-56 sticky left-0 z-10 bg-white dark:bg-slate-900 text-left px-3 font-sans font-semibold text-slate-800 dark:text-slate-100 border-r border-slate-200 dark:border-white/10 text-[11.5px] whitespace-nowrap">
                     <div className="flex items-center justify-between gap-2 w-full">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className={`w-2 h-2 rounded-[3px] shrink-0 ${m.dotColor}`}></span>
+                        <span className="w-2 h-2 shrink-0" style={{ backgroundColor: m.dotHex, borderRadius: '3px', display: 'inline-block' }}></span>
                         <span className="font-bold text-[11.5px] tracking-tight truncate uppercase">{m.label}</span>
                       </div>
                       {isMaster ? (
-                        <span className="shrink-0 text-[9px] px-2 py-0.5 rounded-full bg-[#FEE2E2] dark:bg-white/10 font-mono text-[#B91C1C] dark:text-slate-300 font-bold tracking-wide">
+                        <span
+                          className="shrink-0 text-[9px] px-2 py-0.5 rounded-full font-mono font-bold tracking-wide"
+                          style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }}
+                        >
                           ALL
                         </span>
                       ) : (
-                        <span className="shrink-0 text-[9px] px-2 py-0.5 rounded-full bg-[#FEE2E2] dark:bg-red-950/60 text-[#B91C1C] dark:text-red-300 font-mono font-bold tracking-wide ring-1 ring-[#FECACA]">
+                        <span
+                          className="shrink-0 text-[9px] px-2 py-0.5 rounded-full font-mono font-bold tracking-wide"
+                          style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }}
+                        >
                           {scopeBadge}
                         </span>
                       )}
@@ -809,20 +853,25 @@ export default function ExecutiveMusterPage() {
 
                     if (isFuture || !scopeHasData) {
                       return (
-                        <td key={d} className={`w-10 px-0.5 py-0.5 text-center ${isToday ? 'bg-[#FEF2F2]' : 'bg-white'} dark:bg-black/5`}>
+                        <td
+                          key={d}
+                          className="w-10 px-0.5 py-0.5 text-center"
+                          style={{ backgroundColor: isToday ? '#FEF2F2' : '#FFFFFF' }}
+                        >
                           <span className="text-slate-300 dark:text-slate-700 font-mono text-[10.5px]">-</span>
                         </td>
                       );
                     }
 
                     const val = (dayCounts[m.key] && dayCounts[m.key][d]) || 0;
-                    const todayCellClass = isToday
-                      ? ' bg-[#FEF2F2] dark:bg-red-950/40 font-black'
-                      : '';
 
                     if (val === 0 && !scopeHasData) {
                       return (
-                        <td key={d} className={`w-10 px-0.5 py-0.5 text-center${todayCellClass}`}>
+                        <td
+                          key={d}
+                          className="w-10 px-0.5 py-0.5 text-center"
+                          style={{ backgroundColor: isToday ? '#FEF2F2' : '#FFFFFF' }}
+                        >
                           <span className="text-slate-300 dark:text-slate-600 font-mono text-[10px]">-</span>
                         </td>
                       );
@@ -831,12 +880,14 @@ export default function ExecutiveMusterPage() {
                     return (
                       <td
                         key={d}
-                        className={`w-10 px-0.5 py-0.5 text-center cursor-pointer hover:bg-red-50/70 transition-colors${todayCellClass}`}
+                        className="w-10 px-0.5 py-0.5 text-center cursor-pointer hover:bg-red-50/70 transition-colors"
+                        style={{ backgroundColor: isToday ? '#FEF2F2' : '#FFFFFF' }}
                         onClick={() => handleCellDrilldown(getDayEmployees(scopeEmps, m.key, d), `${scopeTitle} - ${m.label}`, `Day ${d}`, { dayNum: d, branchName: scopeTitle, categoryKey: m.key, categoryLabel: m.label, mtdEmployees: getMtdEmployees(scopeEmps, m.key) })}
                         title={`${scopeTitle} · ${m.label} on Day ${d} (Click to drill down)`}
                       >
                         <div
-                          className={`inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded ${m.badgeBg} ${m.color} font-mono font-bold text-[11.5px] hover:scale-110 hover:ring-2 hover:ring-red-500 hover:shadow-xs transition-all duration-150${isToday ? ' ring-1 ring-[#FCA5A5] shadow-xs' : ''}`}
+                          className={`inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded ${m.badgeBg} ${m.color} font-mono font-bold text-[11.5px] hover:scale-110 hover:ring-2 hover:ring-red-500 hover:shadow-xs transition-all duration-150`}
+                          style={isToday ? { boxShadow: '0 0 0 1.5px #FCA5A5' } : undefined}
                         >
                           {val}
                         </div>
@@ -845,7 +896,8 @@ export default function ExecutiveMusterPage() {
                   })}
 
                   <td
-                    className="w-16 sticky right-14 z-10 bg-[#FFF8F8] dark:bg-slate-900 text-right px-2 font-black border-l-2 border-l-[#DC2626] text-[11px] font-mono cursor-pointer hover:bg-red-50 transition-colors"
+                    className="w-16 sticky right-14 z-10 text-right px-2 font-black text-[11px] font-mono cursor-pointer hover:bg-red-50 transition-colors"
+                    style={{ backgroundColor: '#FFF8F8', borderLeft: '2px solid #DC2626' }}
                     onClick={() => handleCellDrilldown(mtdEmps, `${scopeTitle} - ${m.label}`, 'MTD', { branchName: scopeTitle, categoryKey: m.key, categoryLabel: m.label, mtdEmployees: mtdEmps })}
                     title={`${scopeTitle} · ${m.label} MTD (Click to drill down)`}
                   >
