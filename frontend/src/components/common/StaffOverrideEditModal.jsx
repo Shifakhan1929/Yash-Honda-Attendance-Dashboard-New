@@ -992,22 +992,24 @@ export default function StaffOverrideEditModal() {
                         setPasswordActionMode((prev) => (prev === 'default' ? 'keep' : 'default'));
                         setCustomPasswordInput('');
                       }}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition cursor-pointer ${
-                        passwordActionMode === 'default'
-                          ? 'bg-red-600 text-white border-red-600'
-                          : 'bg-white text-slate-700 border-slate-300 hover:bg-red-50'
-                      }`}
+                      style={{
+                        backgroundColor: passwordActionMode === 'default' ? '#DC2626' : '#FFFFFF',
+                        color: passwordActionMode === 'default' ? '#FFFFFF' : '#334155',
+                        border: `1px solid ${passwordActionMode === 'default' ? '#DC2626' : '#CBD5E1'}`
+                      }}
+                      className="px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer"
                     >
                       Default Password
                     </button>
                     <button
                       type="button"
                       onClick={() => setPasswordActionMode((prev) => (prev === 'custom' ? 'keep' : 'custom'))}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition cursor-pointer ${
-                        passwordActionMode === 'custom'
-                          ? 'bg-red-600 text-white border-red-600'
-                          : 'bg-white text-slate-700 border-slate-300 hover:bg-red-50'
-                      }`}
+                      style={{
+                        backgroundColor: passwordActionMode === 'custom' ? '#DC2626' : '#FFFFFF',
+                        color: passwordActionMode === 'custom' ? '#FFFFFF' : '#334155',
+                        border: `1px solid ${passwordActionMode === 'custom' ? '#DC2626' : '#CBD5E1'}`
+                      }}
+                      className="px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer"
                     >
                       Change Password
                     </button>
