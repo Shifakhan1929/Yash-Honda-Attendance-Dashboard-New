@@ -103,8 +103,8 @@ export default function FullScreenLoginScreen() {
         overflowX: 'hidden',
         boxSizing: 'border-box'
       }}
-        className="select-none login-screen"
-      >
+      className="select-none"
+    >
       {/* Subtle Honda Red Ambient Halo */}
       <div
         style={{
@@ -136,10 +136,9 @@ export default function FullScreenLoginScreen() {
           color: '#0F172A',
           boxSizing: 'border-box'
         }}
-        className="login-card"
       >
         {/* Brand Header with Honda Logo */}
-        <div className="login-brand" style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
           {/* Logo Badge Container */}
           <div
             style={{
@@ -169,11 +168,6 @@ export default function FullScreenLoginScreen() {
           <p style={{ fontSize: '0.78rem', color: '#64748B', margin: '0.35rem 0 0 0', fontWeight: 500 }}>
             Biometric Intelligence, Shift Management &amp; Workforce Portal
           </p>
-          <div className="login-brand-details">
-            <span>Attendance</span>
-            <span>Shift planning</span>
-            <span>Team insights</span>
-          </div>
         </div>
 
         {/* Error Alert Box */}
@@ -203,7 +197,7 @@ export default function FullScreenLoginScreen() {
           {/* Mobile Phone Input */}
           <div style={{ marginBottom: '0.9rem' }}>
             <div style={{ marginBottom: '0.35rem' }}>
-              <label htmlFor="screen-login-phone" style={{ fontSize: '0.75rem', fontWeight: 700, color: '#334155' }}>
+              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#334155' }}>
                 Mobile Phone Number
               </label>
             </div>
@@ -229,7 +223,7 @@ export default function FullScreenLoginScreen() {
                 placeholder="Enter registered mobile number"
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) handleLogin(); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleLogin(); }}
                 disabled={isLoading}
                 style={{
                   width: '100%',
@@ -262,7 +256,7 @@ export default function FullScreenLoginScreen() {
           {/* Password Input */}
           <div style={{ marginBottom: '1.15rem' }}>
             <div style={{ marginBottom: '0.35rem' }}>
-              <label htmlFor="screen-login-password" style={{ fontSize: '0.75rem', fontWeight: 700, color: '#334155' }}>
+              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#334155' }}>
                 Account Password
               </label>
             </div>
@@ -285,7 +279,7 @@ export default function FullScreenLoginScreen() {
                 placeholder="Enter your account password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) handleLogin(); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleLogin(); }}
                 disabled={isLoading}
                 style={{
                   width: '100%',
@@ -328,7 +322,6 @@ export default function FullScreenLoginScreen() {
                   fontSize: '0.85rem'
                 }}
                 title={showPassword ? 'Hide password' : 'Show password'}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 <i className={`fa-solid fa-eye${showPassword ? '-slash' : ''}`}></i>
               </button>
@@ -371,7 +364,7 @@ export default function FullScreenLoginScreen() {
                   placeholder="Enter 6-digit TOTP code"
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value.replace(/[^0-9]/g, ''))}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) handleLogin(); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleLogin(); }}
                   disabled={isLoading}
                   style={{
                     width: '100%',
