@@ -65,12 +65,12 @@ export const ACCESS_RBAC_SECTIONS = [
   {
     key: 'setupMaster',
     label: 'Setup: Employee Master',
-    desc: 'Dealership staff roster, salary bands & punch assignments',
+    desc: 'Dealership staff roster, deduction bands & punch assignments',
     icon: 'fa-solid fa-users-gear text-blue-500',
     subsections: [
       { key: 'setupMaster_view', label: 'View Employee Directory', desc: 'Browse all staff across 6 dealership facilities' },
       { key: 'setupMaster_manage', label: 'Add & Deactivate Staff Profiles', desc: 'Provision new hires and offboard departed employees' },
-      { key: 'setupMaster_salary', label: 'Edit Salary & Bank Credentials', desc: 'Manage base wages, overtime multipliers & account numbers' },
+      { key: 'setupMaster_salary', label: 'Edit Deduction & Bank Credentials', desc: 'Manage attendance profiles, overtime multipliers & account numbers' },
       { key: 'setupMaster_shifts', label: 'Assign Shifts & Biometric IDs', desc: 'Configure shift schedules and map hardware punch IDs' }
     ]
   },
@@ -83,7 +83,7 @@ export const ACCESS_RBAC_SECTIONS = [
       { key: 'setupRules_timings', label: 'Shift Timings & Grace Periods', desc: 'Standard 09:30-18:30 shifts, 15m/30m arrival grace windows' },
       { key: 'setupRules_thresholds', label: 'Day Status Thresholds (HD/FD)', desc: 'Minimum worked hours required for Half Day vs Full Day' },
       { key: 'setupRules_ot', label: 'Overtime (OT) Multiplier Policies', desc: '1.5x / 2.0x overtime rates & post-shift trigger limits' },
-      { key: 'setupRules_latecut', label: 'Late Cut Penalty Deductions', desc: 'Automated 3-late-arrivals = 0.5-day salary deduction rules' },
+      { key: 'setupRules_latecut', label: 'Late Cut Penalty Deductions', desc: 'Automated 3-late-arrivals = 0.5-day deduction deduction rules' },
       { key: 'setupRules_autowo', label: 'Auto Weekly Off & Sandbox Simulator', desc: '6-day work week policy and sandbox rule verification engine' }
     ]
   },

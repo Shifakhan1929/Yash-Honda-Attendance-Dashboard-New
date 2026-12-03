@@ -798,7 +798,7 @@ export default function DrilldownModal() {
                             <span className={`yh-val${num(emp.late) > 0 ? ' is-late' : ''}`}>{num(emp.late)}</span>
                             <span className="yh-sub">{num(emp.lateMin)}m</span>
                           </td>
-                          <td className="yh-dd-mtdcell" data-tip-label={`Absent ${ab} day(s)`} data-tip="Unpaid (LOP) days this month — the days payroll actually deducts.">
+                          <td className="yh-dd-mtdcell" data-tip-label={`Absent ${ab} day(s)`} data-tip="Absent (LOP) days this month — the days deducted.">
                             <span className={`yh-val${ab > 0 ? ' is-absent' : ''}`}>{ab}</span>
                             <span className="yh-sub">d LOP</span>
                           </td>
@@ -806,13 +806,13 @@ export default function DrilldownModal() {
                             <span className={`yh-val${num(emp.early) > 0 ? ' is-early' : ''}`}>{num(emp.early)}</span>
                             <span className="yh-sub">{num(emp.earlyMin)}m</span>
                           </td>
-                          <td className="yh-dd-mtdcell" data-tip-label={`Late cut ${num(emp.latCut)} day(s)`} data-tip="Salary days deducted because lateness crossed the tier threshold set in Rules.">
+                          <td className="yh-dd-mtdcell" data-tip-label={`Late cut ${num(emp.latCut)} day(s)`} data-tip="Attendance days deducted because lateness crossed the tier threshold set in Rules.">
                             <span className={`yh-val${num(emp.latCut) > 0 ? ' is-cut' : ''}`}>{num(emp.latCut)}</span>
                             <span className="yh-sub">d cut</span>
                           </td>
-                          <td className="yh-dd-mtdcell" data-tip-label={`Net total ${emp.tot != null ? emp.tot : tpd}`} data-tip="Payable days = present + half days − late cut. This is the figure payroll reads.">
+                          <td className="yh-dd-mtdcell" data-tip-label={`Net total ${emp.tot != null ? emp.tot : tpd}`} data-tip="Net attendance days = present + half days − late cut.">
                             <span className="yh-val is-good">{emp.tot != null ? Number(emp.tot).toFixed(1).replace(/\.0$/, '') : tpd}</span>
-                            <span className="yh-sub">d payable</span>
+                            <span className="yh-sub">d net</span>
                           </td>
                         </tr>
                       );
@@ -1022,11 +1022,11 @@ export default function DrilldownModal() {
                 <div className="yh-dd-kpi-sub">penalty deduct</div>
               </div>
               <div className="yh-dd-kpi tone-net">
-                <div className="yh-dd-kpi-lbl">Net Payable</div>
+                <div className="yh-dd-kpi-lbl">Net Days</div>
                 <div className="yh-dd-kpi-num">
                   {employee.tot != null ? Number(employee.tot).toFixed(1).replace(/\.0$/, '') : num(employee.tpd)}
                 </div>
-                <div className="yh-dd-kpi-sub">final salary days</div>
+                <div className="yh-dd-kpi-sub">final net days</div>
               </div>
             </div>
 

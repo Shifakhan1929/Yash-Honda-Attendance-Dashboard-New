@@ -1497,13 +1497,13 @@ export default function RulesTab() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">Lateness Penalty &amp; Salary Deductions (Late Cut)</h3>
+                      <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">Lateness Penalty &amp; Attendance Deductions (Late Cut)</h3>
                       <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/40 font-mono">
                         Discipline
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-400 truncate">
-                      Late coming occurrences per month before automated pay deductions
+                      Late coming occurrences per month before automated day deductions
                     </p>
                   </div>
                 </div>
@@ -1538,10 +1538,10 @@ export default function RulesTab() {
                   >
                     <div>
                       <div style={{ color: '#991B1B' }} className="text-xs font-extrabold">
-                        Enable Automated Late Salary Cut
+                        Enable Automated Late Day Deduction
                       </div>
                       <div style={{ color: '#B91C1C' }} className="text-[11px] mt-0.5">
-                        Deducts payable days when late tally crosses monthly thresholds
+                        Deducts attendance days when late tally crosses monthly thresholds
                       </div>
                     </div>
                     <input
@@ -1590,7 +1590,7 @@ export default function RulesTab() {
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                          Salary Cut (Days)
+                          Day Deduction (Days)
                         </label>
                         <input
                           type="number"
@@ -1647,7 +1647,7 @@ export default function RulesTab() {
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                          Salary Cut (Days)
+                          Day Deduction (Days)
                         </label>
                         <input
                           type="number"

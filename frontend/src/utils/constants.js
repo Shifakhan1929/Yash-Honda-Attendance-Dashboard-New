@@ -150,11 +150,11 @@ export const RBAC_SECTIONS = [
   {
     key: 'masterBiometric',
     label: 'Master Employee Database',
-    desc: 'Staff roster, master biometric profiles, overrides & salary definitions',
+    desc: 'Staff roster, master biometric profiles, overrides & deduction definitions',
     icon: 'fa-solid fa-users text-sky-500',
     subsections: [
       { key: 'masterBio_view', label: 'View Master Roster Table', desc: 'Browse all employee records across departments' },
-      { key: 'masterBio_editStaff', label: 'Edit Staff Master Metadata', desc: 'Update mobile number, designation, shift & salary overrides' },
+      { key: 'masterBio_editStaff', label: 'Edit Staff Master Metadata', desc: 'Update mobile number, designation, shift & deduction overrides' },
       { key: 'masterBio_addEmployee', label: 'Add New Employee to Roster', desc: 'Register a new staff member with biometric punch ID' },
       { key: 'masterBio_export', label: 'Export Master Biometric Report', desc: 'Download complete employee roster spreadsheet' }
     ]
@@ -172,7 +172,7 @@ export const RBAC_SECTIONS = [
   {
     key: 'rulesConfig',
     label: 'Policy & Business Rules',
-    desc: 'Working hours, grace periods, late salary cut rules & shift timings',
+    desc: 'Working hours, grace periods, late deduction cut rules & shift timings',
     icon: 'fa-solid fa-sliders text-cyan-500',
     subsections: [
       { key: 'rules_view', label: 'View Attendance Rules', desc: 'Inspect current grace windows and deduction policies' },
