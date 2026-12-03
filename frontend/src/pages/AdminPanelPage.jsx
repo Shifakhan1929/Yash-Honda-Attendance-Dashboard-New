@@ -104,66 +104,48 @@ export default function AdminPanelPage() {
     return (
       <div id="module-admin-panel" style={{ backgroundColor: '#FFFBFB' }} className="flex-1 min-h-0 flex flex-col overflow-y-auto custom-scrollbar relative z-10 w-full h-full">
         <div className="w-full max-w-7xl mx-auto px-4 md:px-6 py-4 space-y-4">
-          {/* Setup Hub Header Card */}
-          <div
-            style={{
-              backgroundColor: '#FFFFFF',
-              border: '1.5px solid #FECACA',
-              borderTop: '4px solid #DC2626',
-              boxShadow: '0 10px 28px -12px rgba(220, 38, 38, 0.14)'
-            }}
-            className="rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          >
-            <div className="flex items-center gap-3">
-              <div
-                style={{
-                  background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
-                  boxShadow: '0 6px 16px rgba(220, 38, 38, 0.28)'
-                }}
-                className="w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0"
-              >
-                <i className="fa-solid fa-sliders text-sm"></i>
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 style={{ color: '#0F172A' }} className="text-lg font-black tracking-tight">
-                    Enterprise Setup
-                  </h1>
-                </div>
-                <p style={{ color: '#64748B' }} className="text-[11px] mt-0.5">
-                  Select a section below to open and manage its settings
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="relative w-full sm:w-64">
-                <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                <input
-                  type="text"
-                  id="setup-hub-search"
-                  value={setupSearch}
-                  onChange={(e) => setSetupSearch(e.target.value)}
-                  placeholder="Search setup pages..."
-                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-red-200 bg-white text-xs text-slate-900 focus:outline-none focus:border-red-500"
-                />
-              </div>
-              {canAddEmployee && (
+          {/* Setup Hub Action Bar */}
+          <div className="flex items-center justify-between gap-2.5 flex-wrap">
+            <div
+              className="flex items-center gap-2 rounded-xl border border-red-200 bg-white focus-within:border-red-500 transition w-full sm:w-72 shadow-2xs"
+              style={{ padding: '0 12px' }}
+            >
+              <i className="fa-solid fa-magnifying-glass text-slate-400 text-xs shrink-0" aria-hidden="true"></i>
+              <input
+                type="text"
+                id="setup-hub-search"
+                value={setupSearch}
+                onChange={(e) => setSetupSearch(e.target.value)}
+                placeholder="Search setup pages..."
+                className="w-full bg-transparent text-xs text-slate-900 focus:outline-none"
+                style={{ border: 'none', boxShadow: 'none', padding: '8px 0', outline: 'none' }}
+              />
+              {setupSearch && (
                 <button
                   type="button"
-                  onClick={() => openModal('addEmployee')}
-                  style={{
-                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
-                    color: '#FFFFFF',
-                    boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.38)'
-                  }}
-                  className="px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-2 cursor-pointer hover:opacity-95 active:scale-95 self-start sm:self-auto"
+                  onClick={() => setSetupSearch('')}
+                  aria-label="Clear setup search"
+                  className="text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
                 >
-                  <i className="fa-solid fa-user-plus text-xs"></i>
-                  <span>Add Employee</span>
+                  <i className="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
                 </button>
               )}
             </div>
+            {canAddEmployee && (
+              <button
+                type="button"
+                onClick={() => openModal('addEmployee')}
+                style={{
+                  background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 55%, #B91C1C 100%)',
+                  color: '#FFFFFF',
+                  boxShadow: '0 8px 18px -4px rgba(220, 38, 38, 0.38)'
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center gap-2 cursor-pointer hover:opacity-95 active:scale-95"
+              >
+                <i className="fa-solid fa-user-plus text-xs"></i>
+                <span>Add Employee</span>
+              </button>
+            )}
           </div>
 
           {/* Full-Page Sub-Tabs Grid (4 cards per row on desktop) */}
