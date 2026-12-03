@@ -49,17 +49,17 @@ function getDobMonthLabel(dobStr) {
 
 function YesNoPill({ value, onChange, disabled = false }) {
   return (
-    <div className="inline-flex rounded-lg p-0.5 border border-red-200 bg-red-50/50 shrink-0" role="group">
+    <div className="inline-flex rounded-md p-0.5 border border-slate-200 bg-slate-100 shrink-0" role="group">
       <button
         type="button"
         disabled={disabled}
         onClick={() => onChange(true)}
         style={
           value
-            ? { backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
-            : { backgroundColor: 'transparent', color: '#475569', border: '1px solid transparent' }
+            ? { backgroundColor: '#1E293B', color: '#FFFFFF', border: '1px solid #0F172A' }
+            : { backgroundColor: 'transparent', color: '#64748B', border: '1px solid transparent' }
         }
-        className="px-2 py-0.5 text-[10.5px] font-bold rounded-md transition cursor-pointer"
+        className="px-2 py-0.5 text-[10.5px] font-semibold rounded transition cursor-pointer"
       >
         Yes
       </button>
@@ -69,10 +69,10 @@ function YesNoPill({ value, onChange, disabled = false }) {
         onClick={() => onChange(false)}
         style={
           !value
-            ? { backgroundColor: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }
-            : { backgroundColor: 'transparent', color: '#475569', border: '1px solid transparent' }
+            ? { backgroundColor: '#FFFFFF', color: '#334155', border: '1px solid #CBD5E1' }
+            : { backgroundColor: 'transparent', color: '#64748B', border: '1px solid transparent' }
         }
-        className="px-2 py-0.5 text-[10.5px] font-bold rounded-md transition cursor-pointer"
+        className="px-2 py-0.5 text-[10.5px] font-semibold rounded transition cursor-pointer"
       >
         No
       </button>
@@ -83,13 +83,17 @@ function YesNoPill({ value, onChange, disabled = false }) {
 function InlineCell({ label, required = false, error = '', className = '', children }) {
   return (
     <div className={`flex flex-col justify-center ${className}`}>
-      <div className={`flex items-center gap-1 px-2 py-0.5 rounded-md border ${error ? 'border-red-500 bg-red-50/50' : 'border-red-100 bg-white'}`}>
-        <span className="text-[10px] font-extrabold uppercase tracking-tight text-red-900 whitespace-nowrap shrink-0">
+      <div
+        className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md border transition-colors ${
+          error ? 'border-red-500 bg-red-50/40 ring-1 ring-red-200' : 'border-slate-200 bg-white focus-within:border-slate-400'
+        }`}
+      >
+        <span className="text-[10px] font-bold uppercase tracking-tight text-slate-600 whitespace-nowrap shrink-0">
           {label}{required && <span className="text-red-600 ml-0.5">*</span>}
         </span>
-        <div className="flex-1 min-w-0 flex items-center gap-1 border-l border-red-100 pl-1.5">{children}</div>
+        <div className="flex-1 min-w-0 flex items-center gap-1 border-l border-slate-200 pl-1.5">{children}</div>
       </div>
-      {error && <span className="text-[9.5px] text-red-600 font-semibold px-1 mt-0.5">{error}</span>}
+      {error && <span className="text-[9.5px] text-red-600 font-semibold px-0.5 mt-0.5 leading-tight">{error}</span>}
     </div>
   );
 }

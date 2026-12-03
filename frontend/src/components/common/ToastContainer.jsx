@@ -60,7 +60,7 @@ export default function ToastContainer() {
         bottom: '1rem',
         right: '1rem',
         left: 'auto',
-        zIndex: 200,
+        zIndex: 10050,
         display: 'flex',
         flexDirection: 'column',
         gap: '0.625rem',

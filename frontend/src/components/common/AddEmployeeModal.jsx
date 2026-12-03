@@ -84,17 +84,17 @@ function getDobMonthLabel(dobStr) {
 
 function YesNoPill({ value, onChange, disabled = false }) {
   return (
-    <div className="inline-flex rounded-lg p-0.5 border border-red-200 bg-red-50/50 shrink-0" role="group">
+    <div className="inline-flex rounded-md p-0.5 border border-slate-200 bg-slate-100 shrink-0" role="group">
       <button
         type="button"
         disabled={disabled}
         onClick={() => onChange(true)}
         style={
           value
-            ? { backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
-            : { backgroundColor: 'transparent', color: '#475569', border: '1px solid transparent' }
+            ? { backgroundColor: '#1E293B', color: '#FFFFFF', border: '1px solid #0F172A' }
+            : { backgroundColor: 'transparent', color: '#64748B', border: '1px solid transparent' }
         }
-        className="px-2 py-0.5 text-[10.5px] font-bold rounded-md transition cursor-pointer"
+        className="px-2 py-0.5 text-[10.5px] font-semibold rounded transition cursor-pointer"
       >
         Yes
       </button>
@@ -104,10 +104,10 @@ function YesNoPill({ value, onChange, disabled = false }) {
         onClick={() => onChange(false)}
         style={
           !value
-            ? { backgroundColor: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }
-            : { backgroundColor: 'transparent', color: '#475569', border: '1px solid transparent' }
+            ? { backgroundColor: '#FFFFFF', color: '#334155', border: '1px solid #CBD5E1' }
+            : { backgroundColor: 'transparent', color: '#64748B', border: '1px solid transparent' }
         }
-        className="px-2 py-0.5 text-[10.5px] font-bold rounded-md transition cursor-pointer"
+        className="px-2 py-0.5 text-[10.5px] font-semibold rounded transition cursor-pointer"
       >
         No
       </button>
@@ -115,16 +115,20 @@ function YesNoPill({ value, onChange, disabled = false }) {
   );
 }
 
-function InlineCell({ label, required = false, error = '', className = '', children }) {
+function InlineCell({ label, required = false, error = '', fieldKey = '', className = '', children }) {
   return (
-    <div className={`flex flex-col justify-center ${className}`}>
-      <div className={`flex items-center gap-1 px-2 py-0.5 rounded-md border ${error ? 'border-red-500 bg-red-50/50' : 'border-red-100 bg-white'}`}>
-        <span className="text-[10px] font-extrabold uppercase tracking-tight text-red-900 whitespace-nowrap shrink-0">
+    <div className={`flex flex-col justify-center ${className}`} data-field-wrap={fieldKey || undefined}>
+      <div
+        className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md border transition-colors ${
+          error ? 'border-red-500 bg-red-50/40 ring-1 ring-red-200' : 'border-slate-200 bg-white focus-within:border-slate-400'
+        }`}
+      >
+        <span className="text-[10px] font-bold uppercase tracking-tight text-slate-600 whitespace-nowrap shrink-0">
           {label}{required && <span className="text-red-600 ml-0.5">*</span>}
         </span>
-        <div className="flex-1 min-w-0 flex items-center gap-1 border-l border-red-100 pl-1.5">{children}</div>
+        <div className="flex-1 min-w-0 flex items-center gap-1 border-l border-slate-200 pl-1.5">{children}</div>
       </div>
-      {error && <span className="text-[9.5px] text-red-600 font-semibold px-1 mt-0.5">{error}</span>}
+      {error && <span className="text-[9.5px] text-red-600 font-semibold px-0.5 mt-0.5 leading-tight">{error}</span>}
     </div>
   );
 }
@@ -286,8 +290,10 @@ export default function AddEmployeeModal() {
   const [formData, setFormData] = useState(buildInitialForm);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
+  const [formSuccess, setFormSuccess] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
+  const modalBodyRef = useRef(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -296,21 +302,97 @@ export default function AddEmployeeModal() {
       setFormData(buildInitialForm());
       setFieldErrors({});
       setFormError('');
+      setFormSuccess('');
       setPreviewDoc(null);
     }
   }, [isOpen, activeModal?.payload?.defaultRole, activeModal?.data?.defaultRole, defaultShift?.shift_id]);
 
   if (!isOpen) return null;
 
-  const setField = (key, val) => {
-    setFormData(prev => ({ ...prev, [key]: val }));
-    if (fieldErrors[key]) {
-      setFieldErrors(prev => {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
+  const validateSingleField = (key, val, data = formData) => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    switch (key) {
+      case 'name': {
+        const clean = String(val || '').trim();
+        return (!clean || clean.length < 2) ? 'Full name required (min 2 chars)' : '';
+      }
+      case 'dob': {
+        if (!val || Number.isNaN(Date.parse(val))) return 'Date of birth is required';
+        if (val > todayIso) return 'DOB cannot be in the future';
+        return '';
+      }
+      case 'doj': {
+        if (!val || Number.isNaN(Date.parse(val))) return 'Date of joining is required';
+        return '';
+      }
+      case 'phone': {
+        const digits = String(val || '').replace(/\D/g, '');
+        return digits.length !== 10 ? '10-digit mobile number required' : '';
+      }
+      case 'emeContact': {
+        const raw = String(val || '').trim();
+        const digits = raw.replace(/\D/g, '');
+        return (raw && digits.length !== 10) ? 'Must be 10 digits' : '';
+      }
+      case 'punch': {
+        return !String(val || '').trim() ? 'Punch ID is required' : '';
+      }
+      case 'loc': return !String(val || '').trim() ? 'Location is required' : '';
+      case 'dept': return !String(val || '').trim() ? 'Department is required' : '';
+      case 'desig': return !String(val || '').trim() ? 'Designation is required' : '';
+      case 'esicNumber': {
+        if (!data.esicEnabled) return '';
+        return !String(val || '').trim() ? 'ESIC No. required' : '';
+      }
+      case 'pfNumber': {
+        if (!data.pfEnabled) return '';
+        return !String(val || '').trim() ? 'Provident Fund No. required' : '';
+      }
+      case 'bankIfsc': {
+        const v = String(val || '').trim().toUpperCase();
+        return (v && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(v)) ? 'Invalid IFSC (e.g. ICIC0001234)' : '';
+      }
+      case 'salaryAccountIfsc': {
+        if (!data.salaryAccountEnabled) return '';
+        const v = String(val || '').trim().toUpperCase();
+        return (v && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(v)) ? 'Invalid IFSC (e.g. ICIC0001234)' : '';
+      }
+      case 'leftDate': {
+        if (data.isActive) return '';
+        return !val ? 'Left Date required when Inactive' : '';
+      }
+      default:
+        return '';
     }
+  };
+
+  const handleFieldBlur = (key) => {
+    const err = validateSingleField(key, formData[key], formData);
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (err) next[key] = err;
+      else delete next[key];
+      return next;
+    });
+  };
+
+  const setField = (key, val) => {
+    const nextData = { ...formData, [key]: val };
+    setFormData(nextData);
+    if (formError) setFormError('');
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (key === 'esicEnabled' && !val) delete next.esicNumber;
+      if (key === 'pfEnabled' && !val) delete next.pfNumber;
+      if (key === 'salaryAccountEnabled' && !val) delete next.salaryAccountIfsc;
+      if (key === 'isActive' && val) delete next.leftDate;
+      if (prev[key]) {
+        const err = validateSingleField(key, val, nextData);
+        if (err) next[key] = err;
+        else delete next[key];
+      }
+      return next;
+    });
   };
 
   const handleFileRead = (fieldKey, file) => {
@@ -365,33 +447,30 @@ export default function AddEmployeeModal() {
     const cleanName = formData.name.trim();
     const cleanPhone = formData.phone.replace(/\D/g, '');
     const cleanEmePhone = formData.emeContact.replace(/\D/g, '');
+    const keysToCheck = [
+      'name', 'dob', 'doj', 'phone', 'emeContact', 'punch',
+      'loc', 'dept', 'desig', 'esicNumber', 'pfNumber',
+      'bankIfsc', 'salaryAccountIfsc', 'leftDate'
+    ];
     const errors = {};
-
-    if (!cleanName || cleanName.length < 2) errors.name = 'Required (min 2 chars)';
-    if (!formData.dob || Number.isNaN(Date.parse(formData.dob))) errors.dob = 'DOB required';
-    if (!cleanPhone || cleanPhone.length !== 10) errors.phone = '10-digit mobile required';
-    if (!formData.doj || Number.isNaN(Date.parse(formData.doj))) errors.doj = 'DOJ required';
-    if (!formData.punch.trim()) errors.punch = 'Punch ID required';
-    if (!formData.loc.trim()) errors.loc = 'Required';
-    if (!formData.dept.trim()) errors.dept = 'Required';
-    if (!formData.desig.trim()) errors.desig = 'Required';
+    for (const k of keysToCheck) {
+      const err = validateSingleField(k, formData[k], formData);
+      if (err) errors[k] = err;
+    }
     if (!Array.isArray(formData.assignedShifts) || formData.assignedShifts.length === 0 || !formData.assignedShifts[0]?.shiftId) {
       errors.shift = 'At least 1 shift required';
     }
-    if (formData.passwordMode === 'change' && formData.customPassword.trim().length < 4) {
-      errors.customPassword = 'Min 4 chars';
-    }
-    if (formData.emeContact.trim() && cleanEmePhone.length !== 10) {
-      errors.emeContact = '10 digits required';
-    }
-    if (formData.esicEnabled && !formData.esicNumber.trim()) errors.esicNumber = 'ESIC No. required';
-    if (formData.pfEnabled && !formData.pfNumber.trim()) errors.pfNumber = 'PF No. required';
-    if (!formData.isActive && !formData.leftDate) errors.leftDate = 'Left Date required';
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setFormError('Please fix the highlighted fields.');
-      toast('Please complete all required fields.', 'warning');
+      setFormError('Please fix the highlighted fields before saving.');
+      const firstKey = Object.keys(errors)[0];
+      setTimeout(() => {
+        const wrap = modalBodyRef.current?.querySelector(`[data-field-wrap="${firstKey}"]`);
+        const focusEl = wrap?.querySelector('input, select, button');
+        if (wrap) wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (focusEl && typeof focusEl.focus === 'function') focusEl.focus();
+      }, 30);
       return;
     }
 
@@ -510,8 +589,11 @@ export default function AddEmployeeModal() {
         setProvisionedUsers(prev => [newUser, ...(prev || [])]);
       }
 
+      setFormSuccess(`Employee "${cleanName}" registered successfully (Punch #${punchId}).`);
       toast(`Employee "${cleanName}" registered successfully (Punch #${punchId}).`, 'success');
-      closeModal();
+      setTimeout(() => {
+        closeModal();
+      }, 900);
     } catch (err) {
       const msg = err?.message || 'Error saving employee.';
       setFormError(msg);
@@ -568,43 +650,61 @@ export default function AddEmployeeModal() {
 
         {/* Single-Page Compact Form */}
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-2.5 space-y-2" style={{ backgroundColor: '#FFF8F8' }}>
+          <div ref={modalBodyRef} className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-2.5 space-y-2" style={{ backgroundColor: '#F8FAFC' }}>
             {formError && (
-              <div className="px-3 py-1.5 rounded-lg bg-red-50 border border-red-300 text-red-700 text-[11px] font-semibold flex items-center gap-2">
+              <div className="px-3 py-2 rounded-lg bg-red-50 border border-red-300 text-red-700 text-xs font-semibold flex items-center gap-2">
                 <i className="fa-solid fa-circle-exclamation"></i>
                 <span>{formError}</span>
+              </div>
+            )}
+            {formSuccess && (
+              <div className="px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-700 text-xs font-semibold flex items-center gap-2">
+                <i className="fa-solid fa-circle-check"></i>
+                <span>{formSuccess}</span>
               </div>
             )}
 
             {/* ROW 1: NAME, DOB, DOJ, MOB NUM, DOA */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '6px' }}>
-              <InlineCell label="Name" required error={fieldErrors.name}>
+              <InlineCell label="Name" required error={fieldErrors.name} fieldKey="name">
                 <input
                   type="text"
                   value={formData.name}
                   onChange={(e) => setField('name', e.target.value)}
+                  onBlur={() => handleFieldBlur('name')}
                   placeholder="Full Name"
                   className={inlineInputCls}
                 />
               </InlineCell>
-              <InlineCell label="DOB" required error={fieldErrors.dob}>
+              <InlineCell label="DOB" required error={fieldErrors.dob} fieldKey="dob">
                 <input
                   type="date"
                   value={formData.dob}
                   onChange={(e) => setField('dob', e.target.value)}
+                  onBlur={() => handleFieldBlur('dob')}
                   className={inlineInputCls}
                 />
               </InlineCell>
-              <InlineCell label="DOJ" required error={fieldErrors.doj}>
+              <InlineCell label="DOJ" required error={fieldErrors.doj} fieldKey="doj">
                 <input
                   type="date"
                   value={formData.doj}
                   onChange={(e) => setField('doj', e.target.value)}
+                  onBlur={() => handleFieldBlur('doj')}
                   className={inlineInputCls}
                 />
               </InlineCell>
-              <InlineCell label="Mob Num" required error={fieldErrors.phone}>
+              <InlineCell label="Mob Num" required error={fieldErrors.phone} fieldKey="phone">
                 <input
+                  type="tel"
+                  maxLength={10}
+                  value={formData.phone}
+                  onChange={(e) => setField('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  onBlur={() => handleFieldBlur('phone')}
+                  placeholder="10-digit mobile"
+                  className={inlineInputCls}
+                />
+              </InlineCell>
                   type="tel"
                   maxLength={10}
                   value={formData.phone}
@@ -737,8 +837,8 @@ export default function AddEmployeeModal() {
             </div>
 
             {/* ROW 4: SHIFT, ESIC, PF */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr 1fr', gap: '6px', alignItems: 'start' }}>
-              <div className="bg-white rounded-md border border-red-100 px-2.5 py-1.5 space-y-1">
+            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '6px', alignItems: 'start' }}>
+              <div className="bg-white rounded-md border border-slate-200 px-2.5 py-1.5 space-y-1">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[10px] font-extrabold uppercase tracking-tight text-red-900">
                     Shift <span className="text-red-600">*</span>
@@ -861,7 +961,7 @@ export default function AddEmployeeModal() {
             </div>
 
             {/* ROW 5: GLOBAL, UNIFORMS (+ ISSUE DATE), OVERTIME, GROUP PERSONAL ACCIDENT (+ DATE) */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr max-content 1fr', gap: '6px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '0.8fr 1.2fr 0.8fr 1.2fr', gap: '6px' }}>
               <InlineCell label="Global">
                 <YesNoPill value={formData.globalFacility} onChange={(v) => setField('globalFacility', v)} />
               </InlineCell>
