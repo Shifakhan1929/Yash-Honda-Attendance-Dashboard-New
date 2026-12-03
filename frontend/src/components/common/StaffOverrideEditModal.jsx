@@ -695,7 +695,7 @@ export default function StaffOverrideEditModal() {
                   ))}
                 </select>
               </InlineCell>
-              <InlineCell label="Dept" required>
+              <InlineCell label="Department" required>
                 <select
                   value={form.deptName}
                   onChange={(e) => setField('deptName', e.target.value)}
@@ -710,7 +710,7 @@ export default function StaffOverrideEditModal() {
                   )}
                 </select>
               </InlineCell>
-              <InlineCell label="Desig" required>
+              <InlineCell label="Designation" required>
                 <select
                   value={form.desig}
                   onChange={(e) => setField('desig', e.target.value)}

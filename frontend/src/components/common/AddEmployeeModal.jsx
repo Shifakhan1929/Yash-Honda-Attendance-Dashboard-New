@@ -796,7 +796,7 @@ export default function AddEmployeeModal() {
                   )}
                 </select>
               </InlineCell>
-              <InlineCell label="Dept" required error={fieldErrors.dept}>
+              <InlineCell label="Department" required error={fieldErrors.dept} fieldKey="dept">
                 <select
                   value={formData.dept}
                   onChange={(e) => setField('dept', e.target.value)}
@@ -811,7 +811,7 @@ export default function AddEmployeeModal() {
                   )}
                 </select>
               </InlineCell>
-              <InlineCell label="Desig" required error={fieldErrors.desig}>
+              <InlineCell label="Designation" required error={fieldErrors.desig} fieldKey="desig">
                 <select
                   value={formData.desig}
                   onChange={(e) => setField('desig', e.target.value)}
