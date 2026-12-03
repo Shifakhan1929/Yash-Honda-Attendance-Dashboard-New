@@ -126,17 +126,29 @@ export default function EmployeePortalPage() {
 
   const resolveEssDayStatus = (bio, rawCode) => {
     const cleanRaw = String(rawCode || '').trim().toUpperCase();
+    const bioSt = String(bio?.status || '').trim().toUpperCase();
     const hasIn = Boolean(bio?.inTime);
     const hasOut = Boolean(bio?.outTime);
-    if (hasIn && !hasOut) {
-      return (!cleanRaw || cleanRaw === 'P' || cleanRaw === 'MP') ? 'MP' : cleanRaw;
-    }
-    if (!hasIn && hasOut) {
-      return (!cleanRaw || cleanRaw === 'P' || cleanRaw === 'MP') ? 'MP' : cleanRaw;
+    if ((hasIn && !hasOut) || (!hasIn && hasOut)) {
+      if (cleanRaw === 'WO' || cleanRaw === 'SWO' || cleanRaw === 'H') return cleanRaw;
+      return 'MP';
     }
     if (hasIn && hasOut) {
-      if (bio?.status && bio.status !== '-' && bio.status !== 'MP') return bio.status;
-      if (cleanRaw && cleanRaw !== '-' && cleanRaw !== 'MP') return cleanRaw;
+      const effectiveRaw = (bioSt && bioSt !== '-' && bioSt !== 'MP') ? bioSt : cleanRaw;
+      if (effectiveRaw === 'HD' || effectiveRaw === 'HALF') return 'HD';
+      if (effectiveRaw === 'A' || effectiveRaw === 'LOP' || effectiveRaw === 'ABSENT') return 'A';
+      if (effectiveRaw === 'WO' || effectiveRaw === 'SWO' || effectiveRaw === 'H') return effectiveRaw;
+      if (effectiveRaw.startsWith('LT') || effectiveRaw.startsWith('EG') || effectiveRaw === 'P' || effectiveRaw === 'PRESENT') {
+        const mins = Number(bio?.durationMin || 0);
+        if (mins > 0) {
+          const fullMin = Number(rules?.fullDayMinHours || 7.5) * 60;
+          const halfMin = Number(rules?.halfDayMinHours || 4.0) * 60;
+          if (mins >= fullMin) return 'P';
+          if (mins >= halfMin) return 'HD';
+          return 'A';
+        }
+        return 'P';
+      }
       const mins = Number(bio?.durationMin || 0);
       if (mins > 0) {
         const fullMin = Number(rules?.fullDayMinHours || 7.5) * 60;
@@ -147,6 +159,8 @@ export default function EmployeePortalPage() {
       }
       return 'P';
     }
+    if (bioSt.startsWith('LT') || bioSt.startsWith('EG')) return 'P';
+    if (cleanRaw.startsWith('LT') || cleanRaw.startsWith('EG')) return 'P';
     return bio?.status || cleanRaw || '-';
   };
 
@@ -162,8 +176,8 @@ export default function EmployeePortalPage() {
         },
         badgeColorHex: '#0369a1',
         statusText: 'MP (MISSING PUNCH)',
-        titleText: 'Punch-in recorded',
-        subtitleText: todayBio.inTime ? `Punch In: ${todayBio.inTime} • Awaiting Punch Out` : 'Single punch logged'
+        titleText: 'Punch-In Recorded',
+        subtitleText: todayBio.inTime ? `Punch In: ${todayBio.inTime} • Punch Out pending` : 'Single punch logged'
       };
     } else if (/^P\b|PRESENT/.test(todayStatus)) {
       return {
@@ -172,18 +186,8 @@ export default function EmployeePortalPage() {
         },
         badgeColorHex: '#047857',
         statusText: 'PRESENT',
-        titleText: "You're right on schedule",
-        subtitleText: 'Your attendance is marked for today'
-      };
-    } else if (/LT|LATE/.test(todayStatus) || (todayBio.lateMin > 0)) {
-      return {
-        style: {
-          background: 'radial-gradient(ellipse at 30% 20%, #f59e0b 0%, #eab308 45%, #a16207 100%)'
-        },
-        badgeColorHex: '#92400e',
-        statusText: 'LATE',
-        titleText: 'Clock-in logged with variance',
-        subtitleText: `Variance of ${todayBio.lateMin || 5}m noted from shift start.`
+        titleText: 'Present for Today',
+        subtitleText: todayBio.outTime ? `Punch In: ${todayBio.inTime} • Punch Out: ${todayBio.outTime}` : 'Full day attendance recorded'
       };
     } else if (/^HD|HALF/.test(todayStatus)) {
       return {
@@ -191,9 +195,9 @@ export default function EmployeePortalPage() {
           background: 'radial-gradient(ellipse at 30% 20%, #f59e0b 0%, #d97706 45%, #b45309 100%)'
         },
         badgeColorHex: '#92400e',
-        statusText: 'HALF DAY',
-        titleText: 'Half day logged',
-        subtitleText: 'Recorded half-day working duration.'
+        statusText: 'HALF DAY (HD)',
+        titleText: 'Half Day Logged',
+        subtitleText: todayBio.outTime ? `Punch In: ${todayBio.inTime} • Punch Out: ${todayBio.outTime}` : 'Partial shift hours recorded'
       };
     } else if (/^WO\b|SWO/.test(todayStatus)) {
       return {

@@ -247,8 +247,36 @@ export default function MusterMatrixPage() {
   } = useOrgStore();
 
   const { openModal, toast } = useModal();
-  const { currentUser, hasRbacPermission } = useAuth();
+  const { currentUser, hasRbacPermission, provisionedUsers } = useAuth();
   const { rules } = useRules();
+
+  const nonEmployeeKeys = useMemo(() => {
+    const keys = new Set();
+    const phones = new Set();
+    (provisionedUsers || []).forEach(u => {
+      const r = String(u.role || u.role_key || '').trim().toLowerCase();
+      if (r && r !== 'employee' && r !== 'staff') {
+        if (u.empKey) keys.add(String(u.empKey));
+        if (u.emp_key) keys.add(String(u.emp_key));
+        if (u.punch) keys.add(`punc_${u.punch}`);
+        if (u.phone) phones.add(String(u.phone).trim());
+      }
+    });
+    return { keys, phones };
+  }, [provisionedUsers]);
+
+  const isEmployeeOnly = useCallback((emp) => {
+    if (!emp) return false;
+    const r = String(emp.role || emp.role_key || '').trim().toLowerCase();
+    if (r && r !== 'employee' && r !== 'staff') return false;
+    const k1 = String(emp.empKey || emp.emp_key || '');
+    const k2 = emp.punc ? `punc_${emp.punc}` : '';
+    const ph = String(emp.phone || '').trim();
+    if ((k1 && nonEmployeeKeys.keys.has(k1)) || (k2 && nonEmployeeKeys.keys.has(k2)) || (ph && nonEmployeeKeys.phones.has(ph))) {
+      return false;
+    }
+    return true;
+  }, [nonEmployeeKeys]);
 
   const userRole = currentUser?.role || 'Employee';
   const isSovereign = ['SUPER_ADMIN', 'Admin', 'Owner', 'CEO'].includes(userRole);
@@ -359,7 +387,7 @@ export default function MusterMatrixPage() {
     let exceptionStaffCount = 0;
 
     activeDepartments.forEach(dept => {
-      (dept.employees || []).forEach(emp => {
+      (dept.employees || []).filter(isEmployeeOnly).forEach(emp => {
         total++;
         if (isEmployeeNewJoiner(emp, selectedMonthIdx, rules)) newly++;
         if (emp.ot && emp.ot > 0) ot++;
@@ -383,7 +411,7 @@ export default function MusterMatrixPage() {
   }, [activeDepartments, currentActiveDay, selectedMonthIdx, rules]);
 
   const openKpiDrilldown = useCallback((statusKey, label) => {
-    const allEmps = activeDepartments.flatMap(dept => dept.employees || []);
+    const allEmps = activeDepartments.flatMap(dept => (dept.employees || []).filter(isEmployeeOnly));
     const dayStr = String(currentActiveDay);
     const matchesCode = (emp, dStr, key) => {
       const c = String((emp.days && emp.days[dStr]) || '').toUpperCase().trim();
@@ -440,6 +468,7 @@ export default function MusterMatrixPage() {
         return null;
       }
       const employees = (dept.employees || []).filter(e => {
+        if (!isEmployeeOnly(e)) return false;
         if (selectedBranchFilter !== 'ALL') {
           const empBranch = String(e.loc || e.location || 'HQ').trim();
           if (empBranch !== selectedBranchFilter) return false;
@@ -464,7 +493,7 @@ export default function MusterMatrixPage() {
       }
       return { ...dept, employees };
     }).filter(Boolean);
-  }, [activeDepartments, searchTerm, selectedDeptFilter, selectedBranchFilter, exceptionsOnly, currentActiveDay]);
+  }, [activeDepartments, searchTerm, selectedDeptFilter, selectedBranchFilter, exceptionsOnly, currentActiveDay, isEmployeeOnly]);
 
   const totalFilteredEmployees = useMemo(
     () => filteredDepartments.reduce((sum, d) => sum + (d.employees || []).length, 0),
