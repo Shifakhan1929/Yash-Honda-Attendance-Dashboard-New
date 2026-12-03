@@ -866,8 +866,29 @@ export default function MusterMatrixPage() {
       <div
         id="containerOpt2"
         ref={tableContainerRef}
-        className="flex-1 min-h-0 w-full bg-white dark:bg-slate-900 overflow-auto custom-scrollbar relative select-none border border-slate-200 border-t-2 border-t-red-600 dark:border-white/10 rounded-2xl shadow-xs"
+        style={{ border: '1px solid #FECACA', boxShadow: '0 4px 16px -6px rgba(185, 28, 28, 0.12)' }}
+        className="flex-1 min-h-0 w-full bg-white dark:bg-slate-900 overflow-auto custom-scrollbar relative select-none rounded-2xl"
       >
+        {/* Crimson Banner Header matching Day wise page */}
+        <div
+          className="sticky left-0 z-30 px-4 py-2 flex items-center justify-between"
+          style={{
+            background: 'linear-gradient(90deg, #991B1B 0%, #DC2626 48%, #B91C1C 100%)',
+            borderBottom: '1px solid #991B1B'
+          }}
+        >
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-xs font-black uppercase tracking-wider text-white">
+              {selectedDeptFilter === 'ALL' ? 'MASTER ATTENDANCE MUSTER' : `${selectedDeptFilter} · ATTENDANCE MUSTER`}
+            </h2>
+            <span
+              className="text-[10px] px-2.5 py-0.5 rounded-full font-bold font-mono"
+              style={{ backgroundColor: '#FFFFFF', color: '#B91C1C' }}
+            >
+              {totalFilteredEmployees} STAFF &bull; {curMonth.short.toUpperCase()} {yearToUse}
+            </span>
+          </div>
+        </div>
         <table
           style={{
             tableLayout: 'fixed',
@@ -891,27 +912,48 @@ export default function MusterMatrixPage() {
             <col style={{ width: '84px' }} />
           </colgroup>
           {/* Table Header */}
-          <thead className="sticky top-0 z-30 bg-slate-100 dark:bg-slate-800 border-b-2 border-slate-300 dark:border-white/10 font-mono text-[11px]">
+          <thead className="sticky top-0 z-30 bg-white dark:bg-slate-800 font-mono text-[11px]" style={{ borderBottom: '2px solid #B91C1C' }}>
             <tr className="h-[50px]">
-              <th style={{ width: '36px', left: '0px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-bold text-slate-700 dark:text-slate-200 box-border">
+              <th style={{ width: '36px', left: '0px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-extrabold box-border">
                 NO.
               </th>
-              <th style={{ width: '52px', left: '36px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-bold text-slate-700 dark:text-slate-200 box-border leading-tight">
+              <th style={{ width: '52px', left: '36px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-extrabold box-border leading-tight">
                 EMP ID
               </th>
-              <th style={{ width: '150px', left: '88px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-2 py-2 text-left border-r border-slate-200 dark:border-white/10 font-bold text-slate-800 dark:text-slate-100 box-border">
+              <th style={{ width: '150px', left: '88px', backgroundColor: '#FFFFFF', color: '#0F172A', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-2 py-2 text-left border-r border-slate-200 dark:border-white/10 font-extrabold box-border">
                 EMPLOYEE NAME
               </th>
-              <th style={{ width: '120px', left: '238px' }} className="sticky z-40 bg-slate-50 dark:bg-slate-800 px-2 py-2 text-left border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.08)] font-bold text-slate-700 dark:text-slate-200 box-border">
+              <th style={{ width: '120px', left: '238px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-2 py-2 text-left border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.08)] font-extrabold box-border">
                 DESIGNATION
               </th>
 
               {/* Day Headers 1 to 31 */}
               {Array.from({ length: totalDays }, (_, i) => i + 1).map(day => {
                 const dow = daysOfWeek[(day - 1) % 7];
+                const isSun = sundays.includes(day);
                 const isToday = day === istToday.day && selectedMonthIdx === istToday.monthIdx && yearToUse === istToday.year;
                 const isFuture = isFutureDate(yearToUse, selectedMonthIdx, day);
                 const dayLabel = dow ? dow.charAt(0) : '';
+
+                let bg = '#FFFFFF';
+                let numColor = '#0F172A';
+                let lblColor = '#64748B';
+                let bBottom = '2px solid #B91C1C';
+
+                if (isToday) {
+                  bg = '#DC2626';
+                  numColor = '#FFFFFF';
+                  lblColor = '#FFFFFF';
+                  bBottom = '2px solid #991B1B';
+                } else if (isFuture) {
+                  bg = '#F8FAFC';
+                  numColor = '#94A3B8';
+                  lblColor = '#94A3B8';
+                } else if (isSun) {
+                  bg = '#FFF5F5';
+                  numColor = '#B91C1C';
+                  lblColor = '#DC2626';
+                }
 
                 return (
                   <th
@@ -919,11 +961,11 @@ export default function MusterMatrixPage() {
                     id={isToday ? 'muster-today-col-header' : undefined}
                     style={{
                       width: '54px',
-                      backgroundColor: isToday ? '#DC2626' : '#F1F5F9',
-                      color: isToday ? '#FFFFFF' : '#0F172A',
-                      borderBottom: isToday ? '2px solid #B91C1C' : '2px solid #CBD5E1'
+                      backgroundColor: bg,
+                      color: numColor,
+                      borderBottom: bBottom
                     }}
-                    className="px-1 py-1.5 text-center border-r border-slate-300/80 dark:border-white/10 transition-colors select-none box-border"
+                    className="px-1 py-1.5 text-center border-r border-slate-100 dark:border-white/10 transition-colors select-none box-border"
                   >
                     <div className="flex flex-col items-center justify-center leading-tight gap-0.5">
                       <span
@@ -931,7 +973,7 @@ export default function MusterMatrixPage() {
                           fontSize: '14px',
                           fontWeight: 800,
                           lineHeight: 1.1,
-                          color: isToday ? '#FFFFFF' : '#0F172A'
+                          color: numColor
                         }}
                       >
                         {day}
@@ -941,7 +983,7 @@ export default function MusterMatrixPage() {
                           fontSize: '10.5px',
                           fontWeight: 700,
                           letterSpacing: '0.04em',
-                          color: isToday ? 'rgba(255, 255, 255, 0.95)' : '#475569'
+                          color: lblColor
                         }}
                         className="uppercase"
                       >
@@ -953,22 +995,22 @@ export default function MusterMatrixPage() {
               })}
 
               {/* Summary Stats Headers */}
-              <th style={{ width: '62px' }} className="px-1.5 py-2 text-center bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 font-bold border-l-2 border-slate-200 dark:border-white/10 text-[10.5px] box-border">
+              <th style={{ width: '62px', backgroundColor: '#FFF5F5', color: '#991B1B', borderLeft: '2px solid #DC2626', borderBottom: '2px solid #B91C1C' }} className="px-1.5 py-2 text-center font-extrabold text-[10.5px] box-border">
                 LATES
               </th>
-              <th style={{ width: '72px' }} className="px-1.5 py-2 text-center bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-300 font-bold border-r border-slate-200 dark:border-white/10 text-[10.5px] box-border">
+              <th style={{ width: '72px', backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1.5 py-2 text-center border-r border-red-100 dark:border-white/10 font-extrabold text-[10.5px] box-border">
                 LATE DED.
               </th>
-              <th style={{ width: '72px' }} className="px-1 py-2 text-center bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 font-bold text-[10.5px] box-border">
+              <th style={{ width: '72px', backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1 py-2 text-center font-extrabold text-[10.5px] box-border">
                 HALF DAYS
               </th>
-              <th style={{ width: '64px' }} className="px-1 py-2 text-center bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-300 font-bold text-[10.5px] box-border">
+              <th style={{ width: '64px', backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1 py-2 text-center font-extrabold text-[10.5px] box-border">
                 ABSENT
               </th>
-              <th style={{ width: '66px' }} className="px-1.5 py-2 text-center bg-sky-50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-300 font-bold text-[10.5px] box-border">
+              <th style={{ width: '66px', backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1.5 py-2 text-center font-extrabold text-[10.5px] box-border">
                 OT HRS
               </th>
-              <th style={{ width: '84px' }} className="px-2 py-2 text-center bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-300 font-black text-[10.5px] box-border">
+              <th style={{ width: '84px', backgroundColor: '#FEE2E2', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-2 py-2 text-center font-black text-[10.5px] box-border">
                 PAID DAYS
               </th>
             </tr>
