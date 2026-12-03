@@ -64,7 +64,9 @@ async function handleListEmployees(req, res) {
         `SELECT user_key, org_key, emp_key, name, phone, punch, role, role_key,
                 location, dept, desig, doj, salary, password_value, must_change_password, created_at, updated_at
          FROM provisioned_users
-         WHERE org_key = $1`,
+         WHERE org_key = $1
+           AND COALESCE(is_platform_super_admin, FALSE) = FALSE
+           AND LOWER(COALESCE(role_key, role, '')) <> 'super_admin'`,
         [orgKey]
       ),
       pgQuery(
@@ -79,17 +81,26 @@ async function handleListEmployees(req, res) {
     const empList = Array.isArray(empRows) ? empRows : (empRows?.rows || []);
     const rawUserList = Array.isArray(userRows) ? userRows : (userRows?.rows || []);
     const esList = Array.isArray(empShiftRows) ? empShiftRows : (empShiftRows?.rows || []);
-    const canSeePasswords = ['admin', 'owner', 'ceo', 'super_admin'].includes(String(authUser.role || '').trim().toLowerCase());
-    const userList = rawUserList.map(({ password_value, ...rest }) => {
-      if (!canSeePasswords) return rest;
-      const visible = rest.must_change_password
-        ? (rest.phone || null)
-        : (decryptAdminViewPassword(password_value) || null);
-      return {
-        ...rest,
-        adminVisiblePassword: visible
-      };
-    });
+    const requesterRoleLower = String(authUser.role || '').trim().toLowerCase();
+    const canSeeOwner = ['owner', 'ceo', 'super_admin'].includes(requesterRoleLower);
+    const canSeePasswords = ['admin', 'owner', 'ceo', 'super_admin'].includes(requesterRoleLower);
+    const userList = rawUserList
+      .filter((u) => {
+        const ur = String(u.role_key || u.role || '').trim().toLowerCase();
+        if (ur === 'super_admin') return false;
+        if (!canSeeOwner && (ur === 'owner' || ur === 'ceo')) return false;
+        return true;
+      })
+      .map(({ password_value, ...rest }) => {
+        if (!canSeePasswords) return rest;
+        const visible = rest.must_change_password
+          ? (rest.phone || null)
+          : (decryptAdminViewPassword(password_value) || null);
+        return {
+          ...rest,
+          adminVisiblePassword: visible
+        };
+      });
 
     const esMap = new Map();
     for (const r of esList) {
@@ -184,12 +195,9 @@ async function handleCreateEmployee(req, res) {
   const rawRole = String(body.role || 'Employee').trim();
   const ROLE_KEY_MAP = {
     admin: { role: 'Admin', roleKey: 'Admin' },
-    owner: { role: 'Owner', roleKey: 'Admin' },
-    ceo: { role: 'CEO', roleKey: 'CEO' },
-    'ceo / owner': { role: 'CEO', roleKey: 'CEO' },
-    hr: { role: 'HR', roleKey: 'HR' },
-    finance: { role: 'Finance', roleKey: 'Finance' },
-    auditor: { role: 'Auditor', roleKey: 'Auditor' },
+    owner: { role: 'Owner', roleKey: 'Owner' },
+    ceo: { role: 'Owner', roleKey: 'Owner' },
+    'ceo / owner': { role: 'Owner', roleKey: 'Owner' },
     manager: { role: 'Manager', roleKey: 'Manager' },
     super_admin: { role: 'SUPER_ADMIN', roleKey: 'SUPER_ADMIN' },
     superadmin: { role: 'SUPER_ADMIN', roleKey: 'SUPER_ADMIN' },
@@ -199,6 +207,13 @@ async function handleCreateEmployee(req, res) {
   const roleInfo = ROLE_KEY_MAP[rawRole.toLowerCase()] || { role: 'Employee', roleKey: 'Employee' };
   const role = roleInfo.role;
   const roleKey = roleInfo.roleKey;
+  const actorRoleLower = String(authUser.role || '').trim().toLowerCase();
+  if (roleKey === 'SUPER_ADMIN') {
+    return sendJson(res, 403, { ok: false, error: 'Cannot create Super Admin accounts.' });
+  }
+  if (roleKey === 'Owner' && !['super_admin', 'owner', 'ceo'].includes(actorRoleLower)) {
+    return sendJson(res, 403, { ok: false, error: 'Forbidden: Admin cannot create an Owner account.' });
+  }
   const provisionImmediately = body.provisionImmediately !== undefined ? Boolean(body.provisionImmediately) : true;
   const isDynamicShift = body.isDynamicShift !== undefined ? Boolean(body.isDynamicShift) : (body.is_dynamic_shift !== undefined ? Boolean(body.is_dynamic_shift) : false);
   let assignedShiftId = String(body.assignedShiftId || body.assigned_shift_id || '').trim();
@@ -489,8 +504,38 @@ async function handleUpdateEmployee(req, res) {
     }
 
     const targetEmpKey = existing.emp_key;
+    const actorRoleLower = String(authUser.role || '').trim().toLowerCase();
+    const linkedUser = await pgQueryOne(
+      `SELECT user_key, role, role_key, is_platform_super_admin FROM provisioned_users
+       WHERE org_key = $1 AND (emp_key = $2 OR ($3 <> '' AND phone = $3)) LIMIT 1`,
+      [orgKey, targetEmpKey, existing.phone || '']
+    );
+    const linkedRoleLower = String(linkedUser?.role_key || linkedUser?.role || '').trim().toLowerCase();
+    if (linkedUser?.is_platform_super_admin || linkedRoleLower === 'super_admin') {
+      return sendJson(res, 403, { ok: false, error: 'Forbidden: Super Admin profile cannot be modified here.' });
+    }
+    if ((linkedRoleLower === 'owner' || linkedRoleLower === 'ceo') && !['super_admin', 'owner', 'ceo'].includes(actorRoleLower)) {
+      return sendJson(res, 403, { ok: false, error: 'Forbidden: Admin cannot view or edit the Owner profile.' });
+    }
+
     const name = body.name !== undefined ? String(body.name).trim() : existing.name;
     const phone = body.phone !== undefined ? String(body.phone).replace(/\D/g, '') : existing.phone;
+    const nextPunch = body.punch !== undefined
+      ? String(body.punch).trim()
+      : (body.punc !== undefined ? String(body.punc).trim() : existing.punc);
+    if (nextPunch && nextPunch !== existing.punc) {
+      const dupPunch = await pgQueryOne(
+        `SELECT emp_key, name FROM org_employees WHERE org_key = $1 AND punc = $2 AND emp_key <> $3 LIMIT 1`,
+        [orgKey, nextPunch, targetEmpKey]
+      );
+      if (dupPunch) {
+        return sendJson(res, 409, {
+          ok: false,
+          error: `Punch ID "${nextPunch}" is already assigned to "${dupPunch.name}".`
+        });
+      }
+    }
+    const newPassword = body.password !== undefined ? String(body.password).trim() : '';
     const desig = body.desig !== undefined ? String(body.desig).trim() : existing.desig;
     const loc = body.loc !== undefined ? String(body.loc).trim() : existing.loc;
     const deptName = body.deptName !== undefined ? String(body.deptName).trim() : existing.dept_name;
@@ -601,30 +646,32 @@ async function handleUpdateEmployee(req, res) {
       UPDATE org_employees
       SET name = $1,
           phone = $2,
-          desig = $3,
-          loc = $4,
-          dept_name = $5,
-          dept_id = $6,
-          shift = $7,
-          salary = $8,
-          doj = $9,
-          email = $10,
-          dob = $11,
-          dob_month = $12,
-          source = $13,
-          eme_person = $14,
-          eme_contact = $15,
-          is_dynamic_shift = $16,
-          assigned_shift_id = $17,
-          master_overrides = $18::jsonb,
-          extra_meta = $19::jsonb,
+          punc = $3,
+          desig = $4,
+          loc = $5,
+          dept_name = $6,
+          dept_id = $7,
+          shift = $8,
+          salary = $9,
+          doj = $10,
+          email = $11,
+          dob = $12,
+          dob_month = $13,
+          source = $14,
+          eme_person = $15,
+          eme_contact = $16,
+          is_dynamic_shift = $17,
+          assigned_shift_id = $18,
+          master_overrides = $19::jsonb,
+          extra_meta = $20::jsonb,
           updated_at = NOW()
-      WHERE org_key = $20 AND emp_key = $21
+      WHERE org_key = $21 AND emp_key = $22
       RETURNING *;
     `;
     const updatedEmp = await pgQueryOne(updateEmpSql, [
       name,
       phone,
+      nextPunch || existing.punc,
       desig,
       loc,
       deptName,
@@ -666,35 +713,41 @@ async function handleUpdateEmployee(req, res) {
     // 3. Update provisioned_users if linked (preserve existing login phone if new phone is blank)
     const PUT_ROLE_KEY_MAP = {
       admin: { role: 'Admin', roleKey: 'Admin' },
-      owner: { role: 'Owner', roleKey: 'Admin' },
-      ceo: { role: 'CEO', roleKey: 'CEO' },
-      'ceo / owner': { role: 'CEO', roleKey: 'CEO' },
-      hr: { role: 'HR', roleKey: 'HR' },
-      finance: { role: 'Finance', roleKey: 'Finance' },
-      auditor: { role: 'Auditor', roleKey: 'Auditor' },
+      owner: { role: 'Owner', roleKey: 'Owner' },
+      ceo: { role: 'Owner', roleKey: 'Owner' },
+      'ceo / owner': { role: 'Owner', roleKey: 'Owner' },
       manager: { role: 'Manager', roleKey: 'Manager' },
-      super_admin: { role: 'SUPER_ADMIN', roleKey: 'SUPER_ADMIN' },
-      superadmin: { role: 'SUPER_ADMIN', roleKey: 'SUPER_ADMIN' },
       employee: { role: 'Employee', roleKey: 'Employee' },
       staff: { role: 'Employee', roleKey: 'Employee' }
     };
     const putRoleInfo = body.role ? (PUT_ROLE_KEY_MAP[String(body.role).trim().toLowerCase()] || { role: 'Employee', roleKey: 'Employee' }) : null;
+    if (putRoleInfo && putRoleInfo.roleKey === 'Owner' && !['super_admin', 'owner', 'ceo'].includes(actorRoleLower)) {
+      return sendJson(res, 403, { ok: false, error: 'Forbidden: Admin cannot promote a user to Owner.' });
+    }
+    const nextPassHash = newPassword ? await hashPassword(newPassword) : null;
+    const nextPassEnc = newPassword ? encryptAdminViewPassword(newPassword) : null;
     await pgQuery(
       `UPDATE provisioned_users
        SET name = $1,
            phone = COALESCE(NULLIF($2, ''), phone),
-           location = $3,
-           dept = $4,
-           desig = $5,
-           doj = $6,
-           salary = $7,
-           role = COALESCE($8, role),
-           role_key = COALESCE($9, role_key),
+           punch = COALESCE(NULLIF($3, ''), punch),
+           location = $4,
+           dept = $5,
+           desig = $6,
+           doj = $7,
+           salary = $8,
+           role = COALESCE($9, role),
+           role_key = COALESCE($10, role_key),
+           password_hash = COALESCE($11, password_hash),
+           password_value = COALESCE($12, password_value),
+           must_change_password = CASE WHEN $11 IS NOT NULL THEN FALSE ELSE must_change_password END,
+           token_version = CASE WHEN $11 IS NOT NULL THEN COALESCE(token_version, 1) + 1 ELSE token_version END,
            updated_at = NOW()
-       WHERE org_key = $10 AND (emp_key = $11 OR ($12 <> '' AND phone = $12))`,
+       WHERE org_key = $13 AND (emp_key = $14 OR ($15 <> '' AND phone = $15))`,
       [
         name,
         phone || '',
+        nextPunch || '',
         loc,
         deptName,
         desig,
@@ -702,6 +755,8 @@ async function handleUpdateEmployee(req, res) {
         salary,
         putRoleInfo ? putRoleInfo.role : null,
         putRoleInfo ? putRoleInfo.roleKey : null,
+        nextPassHash,
+        nextPassEnc,
         orgKey,
         targetEmpKey,
         existing.phone || ''

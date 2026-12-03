@@ -69,12 +69,28 @@ export const ADMIN_SETUP_TABS = [
     keywords: ['employee', 'master', 'roster', 'staff', 'punch']
   },
   {
-    id: 'dept-desig',
-    label: 'Dept & Designation',
-    desc: 'Define organization departments and staff designations',
-    icon: 'fa-solid fa-sitemap',
+    id: 'departments',
+    label: 'Department',
+    desc: 'Define & manage organization departments',
+    icon: 'fa-solid fa-building',
     perm: 'masterBiometric',
-    keywords: ['department', 'designation', 'title', 'setup']
+    keywords: ['department', 'dept', 'setup']
+  },
+  {
+    id: 'designations',
+    label: 'Designation',
+    desc: 'Define & manage staff designations & roles',
+    icon: 'fa-solid fa-id-badge',
+    perm: 'masterBiometric',
+    keywords: ['designation', 'title', 'setup']
+  },
+  {
+    id: 'branches',
+    label: 'Location / Branch',
+    desc: 'Manage dealership locations & branch units',
+    icon: 'fa-solid fa-location-dot',
+    perm: 'companyProfile',
+    keywords: ['branch', 'location', 'facility', 'unit']
   },
   {
     id: 'shifts',
@@ -136,10 +152,18 @@ export const ADMIN_SETUP_TABS = [
   {
     id: 'profile',
     label: 'Company Profile',
-    desc: 'Update dealership info, branches & holidays',
+    desc: 'Update dealership info & login profile details',
     icon: 'fa-solid fa-address-card',
     perm: 'companyProfile',
-    keywords: ['company', 'profile', 'branch', 'dealership', 'location']
+    keywords: ['company', 'profile', 'dealership']
+  },
+  {
+    id: 'password-manager',
+    label: 'Password Manager',
+    desc: 'Change your account login password',
+    icon: 'fa-solid fa-key',
+    perm: 'essPortal',
+    keywords: ['password', 'security', 'reset', 'change password']
   },
   {
     id: 'portal',

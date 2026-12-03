@@ -148,14 +148,14 @@ function MasterListCard({
   );
 }
 
-export default function DeptDesignationTab() {
+export default function DeptDesignationTab({ mode = 'all' }) {
   const { currentOrgKey, reloadDefinedDeptsAndDesigs, reloadFromCloud } = useOrgStore();
-  const { currentUser } = useAuth();
+  const { currentUser, canDelete: authCanDelete } = useAuth();
   const { toast } = useModal();
 
   const roleLower = String(currentUser?.role || '').trim().toLowerCase();
   const canManage = ['owner', 'ceo', 'admin', 'super_admin'].includes(roleLower);
-  const canDelete = ['owner', 'ceo', 'super_admin'].includes(roleLower);
+  const canDelete = Boolean(authCanDelete || ['owner', 'ceo', 'super_admin'].includes(roleLower));
 
   const [departments, setDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
@@ -251,44 +251,48 @@ export default function DeptDesignationTab() {
 
   return (
     <div id="subtab-dept-desig" className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 space-y-4">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <MasterListCard
-          title="Departments"
-          icon="fa-solid fa-building"
-          type="department"
-          items={departments}
-          loading={loading}
-          canManage={canManage}
-          canDelete={canDelete}
-          onAdd={(type) => {
-            setNameInput('');
-            setModalState({ mode: 'add', type });
-          }}
-          onRename={(type, oldName) => {
-            setNameInput(oldName);
-            setModalState({ mode: 'rename', type, oldName });
-          }}
-          onDelete={handleDelete}
-        />
+      <div className={mode === 'all' ? 'grid grid-cols-1 lg:grid-cols-2 gap-4' : 'max-w-3xl mx-auto'}>
+        {(mode === 'all' || mode === 'department') && (
+          <MasterListCard
+            title="Departments"
+            icon="fa-solid fa-building"
+            type="department"
+            items={departments}
+            loading={loading}
+            canManage={canManage}
+            canDelete={canDelete}
+            onAdd={(type) => {
+              setNameInput('');
+              setModalState({ mode: 'add', type });
+            }}
+            onRename={(type, oldName) => {
+              setNameInput(oldName);
+              setModalState({ mode: 'rename', type, oldName });
+            }}
+            onDelete={handleDelete}
+          />
+        )}
 
-        <MasterListCard
-          title="Designations"
-          icon="fa-solid fa-id-badge"
-          type="designation"
-          items={designations}
-          loading={loading}
-          canManage={canManage}
-          canDelete={canDelete}
-          onAdd={(type) => {
-            setNameInput('');
-            setModalState({ mode: 'add', type });
-          }}
-          onRename={(type, oldName) => {
-            setNameInput(oldName);
-            setModalState({ mode: 'rename', type, oldName });
-          }}
-          onDelete={handleDelete}
-        />
+        {(mode === 'all' || mode === 'designation') && (
+          <MasterListCard
+            title="Designations"
+            icon="fa-solid fa-id-badge"
+            type="designation"
+            items={designations}
+            loading={loading}
+            canManage={canManage}
+            canDelete={canDelete}
+            onAdd={(type) => {
+              setNameInput('');
+              setModalState({ mode: 'add', type });
+            }}
+            onRename={(type, oldName) => {
+              setNameInput(oldName);
+              setModalState({ mode: 'rename', type, oldName });
+            }}
+            onDelete={handleDelete}
+          />
+        )}
       </div>
 
       {modalState && (

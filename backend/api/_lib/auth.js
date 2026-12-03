@@ -58,14 +58,19 @@ function isOwnerOrSuperAdmin(user) {
 }
 
 function requireOwnerForDelete(req, res, entityLabel = 'records') {
-  if (!isOwnerOrSuperAdmin(req.user)) {
-    sendJson(res, 403, {
-      ok: false,
-      error: `Forbidden: Only Owner has permission to delete ${entityLabel}.`
-    });
-    return false;
+  if (isOwnerOrSuperAdmin(req.user)) {
+    return true;
   }
-  return true;
+  const role = normalizeRoleName(req.user?.role);
+  const canAdminDelete = role === 'Admin' && Boolean(req.orgRbac?.matrix?.Admin?.admin_canDelete);
+  if (canAdminDelete) {
+    return true;
+  }
+  sendJson(res, 403, {
+    ok: false,
+    error: `Forbidden: Only Owner (or Admin with granted delete permission) can delete ${entityLabel}.`
+  });
+  return false;
 }
 
 /**
@@ -156,7 +161,11 @@ async function loadOrgRbacConfig(orgKey) {
   }
 
   const mergedMatrix = { ...defaults };
+  let adminCanDelete = false;
   if (storedMatrix) {
+    if (storedMatrix.Admin && typeof storedMatrix.Admin === 'object') {
+      adminCanDelete = Boolean(storedMatrix.Admin.admin_canDelete);
+    }
     for (const [roleKey, rolePerms] of Object.entries(storedMatrix)) {
       if (roleKey === 'Admin' || roleKey === 'Owner' || roleKey === 'Employee') continue;
       if (rolePerms && typeof rolePerms === 'object') {
@@ -164,8 +173,9 @@ async function loadOrgRbacConfig(orgKey) {
       }
     }
   }
-  // Enforce Admin immutable and Employee locked to defaults
-  mergedMatrix.Admin = { all: true };
+  // Enforce Owner = all, Admin = all except delete (unless Owner granted admin_canDelete), Employee = locked defaults
+  mergedMatrix.Owner = { all: true };
+  mergedMatrix.Admin = { all: true, admin_canDelete };
   mergedMatrix.Employee = { ...(defaults.Employee || {}) };
 
   const entry = {

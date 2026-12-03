@@ -5,7 +5,6 @@ import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { fetchBiometricDevices, registerBiometricDevice, updateBiometricDevice, deleteBiometricDevice } from '../../api/apiClient';
-import BranchNameSubTab from './BranchNameSubTab';
 import DeviceNotesSection from './DeviceNotesSection';
 import HalfScreenNotepadDrawer from './HalfScreenNotepadDrawer';
 
@@ -14,7 +13,6 @@ export default function DeviceStatusTab() {
   const { currentUser, isSovereign, hasRbacPermission } = useAuth();
   const { toast } = useModal();
 
-  const [activeSubTab, setActiveSubTab] = useState('devices'); // 'devices' | 'branches'
   const [isAddNoteOpen, setIsAddNoteOpen] = useState(false);
   const devicesCacheKey = `yashhonda_devices_cache_${currentOrgKey || 'yashhonda'}`;
   const [devices, setDevices] = useState(() => {
@@ -410,43 +408,6 @@ export default function DeviceStatusTab() {
 
   return (
     <div id="admin-pane-devices" className="space-y-6">
-      {/* Sub-Tab Switcher: Devices & Terminals | Branch Name */}
-      <div
-        className="flex items-center gap-2 p-1.5 rounded-2xl w-fit"
-        style={{ background: '#FEF2F2', border: '1px solid #FECACA' }}
-      >
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('devices')}
-          className="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer"
-          style={
-            activeSubTab === 'devices'
-              ? { background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C', boxShadow: '0 2px 8px rgba(220,38,38,0.22)' }
-              : { background: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }
-          }
-        >
-          <i className="fa-solid fa-server text-[11px]"></i>
-          <span>Machines &amp; Terminals</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('branches')}
-          className="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer"
-          style={
-            activeSubTab === 'branches'
-              ? { background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C', boxShadow: '0 2px 8px rgba(220,38,38,0.22)' }
-              : { background: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }
-          }
-        >
-          <i className="fa-solid fa-code-branch text-[11px]"></i>
-          <span>Branch Name</span>
-        </button>
-      </div>
-
-      {activeSubTab === 'branches' ? (
-        <BranchNameSubTab />
-      ) : (
-        <>
           {/* Machine Directory Card */}
           <div
             className="p-5 md:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-red-200/80 border-t-4 border-t-red-600 dark:border-white/10 shadow-sm space-y-4"
@@ -1053,8 +1014,6 @@ export default function DeviceStatusTab() {
               setNoteDraft('');
             }}
           />
-        </>
-      )}
     </div>
   );
 }

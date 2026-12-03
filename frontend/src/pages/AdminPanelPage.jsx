@@ -20,6 +20,8 @@ import DeviceStatusTab from '../components/admin/DeviceStatusTab';
 import ShiftManagementTab from '../components/admin/ShiftManagementTab';
 import HolidayManagementTab from '../components/admin/HolidayManagementTab';
 import DeptDesignationTab from '../components/admin/DeptDesignationTab';
+import BranchNameSubTab from '../components/admin/BranchNameSubTab';
+import PasswordManagerTab from '../components/admin/PasswordManagerTab';
 
 export default function AdminPanelPage() {
   const {
@@ -199,10 +201,10 @@ export default function AdminPanelPage() {
                 </div>
 
                 <div>
-                  <h2 style={{ color: '#0F172A', fontSize: '17px' }} className="font-extrabold tracking-tight leading-snug">
+                  <h2 style={{ color: '#0F172A' }} className="text-base font-extrabold tracking-tight leading-snug">
                     {tab.label}
                   </h2>
-                  <p style={{ color: '#64748B', fontSize: '11px' }} className="mt-1 leading-snug line-clamp-2">
+                  <p style={{ color: '#64748B' }} className="text-xs mt-1 leading-snug line-clamp-2">
                     {tab.desc}
                   </p>
                 </div>
@@ -243,8 +245,21 @@ export default function AdminPanelPage() {
         {/* SUBTAB 1: MASTER BIOMETRIC DATABASE */}
         {effectiveAdminTab === 'master' && <EmployeeMasterTab />}
 
-        {/* SUBTAB: DEPT & DESIGNATION */}
-        {effectiveAdminTab === 'dept-desig' && <DeptDesignationTab />}
+        {/* SUBTAB: DEPARTMENT */}
+        {effectiveAdminTab === 'departments' && <DeptDesignationTab mode="department" />}
+
+        {/* SUBTAB: DESIGNATION */}
+        {effectiveAdminTab === 'designations' && <DeptDesignationTab mode="designation" />}
+
+        {/* SUBTAB: LOCATION / BRANCH */}
+        {effectiveAdminTab === 'branches' && (
+          <div className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 pb-20">
+            <BranchNameSubTab />
+          </div>
+        )}
+
+        {/* SUBTAB: PASSWORD MANAGER */}
+        {effectiveAdminTab === 'password-manager' && <PasswordManagerTab />}
 
         {/* SUBTAB: SHIFT MANAGEMENT & POLICIES */}
         {effectiveAdminTab === 'shifts' && <ShiftManagementTab />}

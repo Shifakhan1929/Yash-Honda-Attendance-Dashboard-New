@@ -38,8 +38,8 @@ function getStatusBg(code) {
   return 'bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 font-bold';
 }
 
-const CELL_STYLE = { width: '54px', height: '26px' };
-const ROW_STYLE = { height: '26px' };
+const CELL_STYLE = { minWidth: '54px' };
+const ROW_STYLE = {};
 const COL_SL_STYLE = { left: '0px', width: '36px' };
 const COL_ID_STYLE = { left: '36px', width: '52px' };
 const COL_NAME_STYLE = { left: '88px', width: '150px' };
@@ -68,7 +68,7 @@ const MusterDayCell = React.memo(function MusterDayCell({
       onClick={handleClick}
       title={cellTitle}
       style={CELL_STYLE}
-      className={`p-0 text-center border-r border-slate-200/80 dark:border-white/5 transition-colors relative box-border align-middle overflow-hidden ${isFuture || isPreDoj
+      className={`muster-cell p-0 text-center border-r border-slate-200/80 dark:border-white/5 transition-colors relative box-border align-middle ${isFuture || isPreDoj
         ? 'bg-slate-50/30 dark:bg-white/[0.01] cursor-not-allowed select-none'
         : isLocked || !canInlineEdit
           ? 'opacity-90'
@@ -79,8 +79,8 @@ const MusterDayCell = React.memo(function MusterDayCell({
         }`}
     >
       {!isCellBlank && (
-        <div className="w-full h-[25px] px-1 flex items-center justify-center truncate">
-          <span className="text-[10.5px] font-bold leading-none font-mono whitespace-nowrap truncate">
+        <div className="w-full min-h-[1.65rem] px-1.5 py-0.5 flex items-center justify-center">
+          <span className="text-xs font-bold leading-tight whitespace-nowrap">
             {displayStatus}
           </span>
         </div>
@@ -236,6 +236,8 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
 export default function MusterMatrixPage() {
   const {
     activeDepartments,
+    definedDepartments,
+    orgBranches,
     selectedMonthIdx,
     selectedYear,
     currentActiveDay,
@@ -251,7 +253,7 @@ export default function MusterMatrixPage() {
   const { currentUser, hasRbacPermission } = useAuth();
 
   const userRole = currentUser?.role || 'Employee';
-  const isSovereign = ['Admin', 'Owner', 'CEO'].includes(userRole);
+  const isSovereign = ['SUPER_ADMIN', 'Admin', 'Owner', 'CEO'].includes(userRole);
   const canInlineEdit = isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, 'monthMatrix_inlineEdit') : false);
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -261,6 +263,7 @@ export default function MusterMatrixPage() {
   const [exceptionsOnly, setExceptionsOnly] = useState(false);
   const [editingCell, setEditingCell] = useState(null); // { empKey, day, empName, dayDetail, currentVal }
   const [customLateMins, setCustomLateMins] = useState('');
+  const [isLateMode, setIsLateMode] = useState(false);
   const [highlightedEmpId, setHighlightedEmpId] = useState(null);
 
   // Compute live pending governance requests count from PostgreSQL regularizations
@@ -425,15 +428,12 @@ export default function MusterMatrixPage() {
   }, [activeDepartments, currentActiveDay, totalDays, selectedDeptFilter, openModal]);
 
   const branchOptions = useMemo(() => {
-    const set = new Set();
-    activeDepartments.forEach(dept => {
-      (dept.employees || []).forEach(emp => {
-        const b = String(emp.loc || emp.location || 'HQ').trim();
-        if (b) set.add(b);
-      });
-    });
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [activeDepartments]);
+    return (orgBranches || []).map(b => String(b || '').trim()).filter(Boolean).sort((a, b) => a.localeCompare(b));
+  }, [orgBranches]);
+
+  const definedDeptOptions = useMemo(() => {
+    return (definedDepartments || []).map(d => (typeof d === 'string' ? d : d?.name)).filter(Boolean).sort((a, b) => a.localeCompare(b));
+  }, [definedDepartments]);
 
   // Filter departments based on search, dept dropdown, branch dropdown, and exceptions-only
   const filteredDepartments = useMemo(() => {
@@ -732,9 +732,13 @@ export default function MusterMatrixPage() {
               className="appearance-none bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-white/10 rounded-lg pl-3 pr-8 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none shadow-2xs transition"
             >
               <option value="ALL">All Departments</option>
-              {activeDepartments.map(d => (
-                <option key={d.id} value={d.id}>{d.name}</option>
-              ))}
+              {definedDeptOptions.length === 0 ? (
+                <option value="" disabled>There is no defined data</option>
+              ) : (
+                definedDeptOptions.map(dName => (
+                  <option key={dName} value={dName}>{dName}</option>
+                ))
+              )}
             </select>
             <i className="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-[8px] pointer-events-none"></i>
           </div>
@@ -748,9 +752,13 @@ export default function MusterMatrixPage() {
               className="appearance-none bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-white/10 rounded-lg pl-3 pr-8 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none shadow-2xs transition"
             >
               <option value="ALL">All Branches</option>
-              {branchOptions.map(b => (
-                <option key={b} value={b}>{b}</option>
-              ))}
+              {branchOptions.length === 0 ? (
+                <option value="" disabled>There is no defined data</option>
+              ) : (
+                branchOptions.map(b => (
+                  <option key={b} value={b}>{b}</option>
+                ))
+              )}
             </select>
             <i className="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-[8px] pointer-events-none"></i>
           </div>
@@ -769,70 +777,10 @@ export default function MusterMatrixPage() {
             <i className={`fa-solid ${hidePStatus ? 'fa-eye text-amber-700 dark:text-amber-400' : 'fa-eye-slash text-slate-400'} text-xs`}></i>
             <span>{hidePStatus ? 'Show "P" (Hidden)' : 'Hide "P"'}</span>
           </button>
-
-          {/* Exceptions Only Filter Toggle */}
-          <button
-            id="toggle-exceptions-only-btn"
-            type="button"
-            onClick={() => {
-              const next = !exceptionsOnly;
-              setExceptionsOnly(next);
-              if (next) {
-                if (stats.exceptionStaffCount === 0) {
-                  toast(`No attendance exceptions (Late, Absent, Early, Missing Punch, or Half Day) found for Day ${currentActiveDay}.`, 'info');
-                } else {
-                  toast(`Showing ${stats.exceptionStaffCount} employee(s) with exceptions on Day ${currentActiveDay}.`, 'info');
-                }
-              }
-            }}
-            style={exceptionsOnly ? { backgroundColor: '#FEF2F2', color: '#991B1B', borderColor: '#DC2626' } : undefined}
-            className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 shadow-2xs transition cursor-pointer ${exceptionsOnly
-              ? 'ring-1 ring-red-400/40'
-              : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
-              }`}
-            title="Show only employees with attendance exceptions (Lates, Absents, Early, or Missing Punch)"
-          >
-            <i className="fa-solid fa-filter-circle-exclamation text-red-500 text-xs"></i>
-            <span>Exceptions Only</span>
-            {stats.exceptionStaffCount > 0 && (
-              <span
-                id="exceptions-count-badge"
-                className="px-1.5 py-0.2 rounded font-mono text-[9.5px] bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-300 font-bold"
-              >
-                {stats.exceptionStaffCount}
-              </span>
-            )}
-          </button>
         </div>
 
         {/* Right: Action Buttons & Attendance Rules */}
         <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Change Requests & Approvals Queue Trigger Button (Red & White Theme) */}
-          <button
-            id="btnChangeRequests"
-            type="button"
-            onClick={() => openModal('approvalModal')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100/80 dark:bg-red-950/40 dark:hover:bg-red-900/40 text-red-800 dark:text-red-200 text-xs font-bold border border-red-200 dark:border-red-800/60 shadow-2xs transition cursor-pointer"
-            title="View pending attendance change requests &amp; 2-month archive"
-          >
-            <i className="fa-solid fa-clipboard-check text-red-600 dark:text-red-400 text-xs"></i>
-            <span>Approvals</span>
-            {pendingRequestsCount > 0 && (
-              <span
-                id="badge-pending-requests-count"
-                style={{
-                  backgroundColor: '#991B1B',
-                  color: '#FFFFFF',
-                  fontSize: '10px',
-                  lineHeight: '1.2',
-                  minWidth: '18px'
-                }}
-                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-full font-mono font-black shadow-2xs"
-              >
-                {pendingRequestsCount}
-              </span>
-            )}
-          </button>
 
           <button
             id="btnFindEmployee"
@@ -1199,8 +1147,11 @@ export default function MusterMatrixPage() {
 
                 <button
                   type="button"
-                  onClick={() => handleSetLate(customLateMins || '15')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${(editingCell.rawVal || '').startsWith('LT')
+                  onClick={() => {
+                    setIsLateMode(true);
+                    if (!customLateMins) setCustomLateMins('15');
+                  }}
+                  className={`py-1.5 px-1 rounded-lg border text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${isLateMode || (editingCell.rawVal || '').startsWith('LT')
                     ? 'yh-active-pill border-red-600'
                     : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
                     }`}
@@ -1237,10 +1188,10 @@ export default function MusterMatrixPage() {
                     key={mins}
                     type="button"
                     onClick={() => {
+                      setIsLateMode(true);
                       setCustomLateMins(String(mins));
-                      handleSetLate(mins);
                     }}
-                    className={`py-1 rounded-md border text-[10.5px] font-bold transition active:scale-95 text-center cursor-pointer ${String(customLateMins) === String(mins)
+                    className={`py-1 rounded-md border text-xs font-bold transition active:scale-95 text-center cursor-pointer ${String(customLateMins) === String(mins)
                       ? 'yh-active-pill border-red-600'
                       : 'bg-white dark:bg-slate-900 border-red-200 dark:border-red-800/50 text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:border-red-300 hover:text-red-700'
                       }`}
@@ -1257,12 +1208,15 @@ export default function MusterMatrixPage() {
                     min="1"
                     max="360"
                     value={customLateMins}
-                    onChange={(e) => setCustomLateMins(e.target.value)}
+                    onChange={(e) => {
+                      setIsLateMode(true);
+                      setCustomLateMins(e.target.value);
+                    }}
                     placeholder="Custom (e.g. 20)"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleSetLate();
                     }}
-                    className="w-full py-1 px-2 pr-9 bg-white dark:bg-slate-900 border border-red-200 dark:border-red-800/50 rounded-md text-[11px] font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-red-500 font-mono"
+                    className="w-full py-1 px-2 pr-9 bg-white dark:bg-slate-900 border border-red-200 dark:border-red-800/50 rounded-md text-xs font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-red-500 font-mono"
                   />
                   <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-slate-400 pointer-events-none">
                     mins
@@ -1272,9 +1226,9 @@ export default function MusterMatrixPage() {
                 <button
                   type="button"
                   onClick={() => handleSetLate()}
-                  className="yh-btn-primary px-3 py-1 active:scale-95 font-extrabold text-[10.5px] rounded-md transition cursor-pointer shrink-0"
+                  className="yh-btn-primary px-3 py-1 active:scale-95 font-extrabold text-xs rounded-md transition cursor-pointer shrink-0"
                 >
-                  Set Late
+                  Save Changes
                 </button>
               </div>
             </div>

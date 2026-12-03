@@ -694,17 +694,27 @@ export function OrgStoreProvider({ children }) {
       const org = copy[currentOrgKey];
       if (!org || !org.departments) return prev;
       const mStr = String(selectedMonthIdx);
+      const targetKey = String(empKey || '').trim();
 
       let found = false;
       org.departments.forEach(dept => {
         (dept.employees || []).forEach(emp => {
           const k = getEmployeeKey(emp);
-          if (k === empKey || String(emp.punc) === String(empKey)) {
+          if (
+            k === targetKey ||
+            String(emp.punc || '') === targetKey ||
+            String(emp.emp_key || '') === targetKey ||
+            String(emp.empKey || '') === targetKey ||
+            String(emp.id || '') === targetKey
+          ) {
             if (!emp.days) emp.days = {};
             emp.days[String(dayNum)] = newCode;
             if (!emp.monthlyDays) emp.monthlyDays = {};
             if (!emp.monthlyDays[mStr]) emp.monthlyDays[mStr] = {};
             emp.monthlyDays[mStr][String(dayNum)] = newCode;
+            if (emp.monthlyDays[selectedMonthIdx] && typeof emp.monthlyDays[selectedMonthIdx] === 'object') {
+              emp.monthlyDays[selectedMonthIdx][String(dayNum)] = newCode;
+            }
             found = true;
           }
         });
@@ -904,13 +914,27 @@ export function OrgStoreProvider({ children }) {
   }, [currentOrgKey, reloadShifts, reloadFromCloud]);
 
   const editShift = useCallback(async (shiftData) => {
+    // Optimistically update shifts state so toggle buttons reflect immediately
+    if (shiftData && shiftData.shiftId) {
+      setShifts(prev => (prev || []).map(s => {
+        if (s.shift_id !== shiftData.shiftId) return s;
+        return {
+          ...s,
+          ...(shiftData.isActive !== undefined ? { is_active: Boolean(shiftData.isActive) } : {}),
+          ...(shiftData.name !== undefined ? { name: shiftData.name } : {}),
+          ...(shiftData.startTime !== undefined ? { start_time: shiftData.startTime } : {}),
+          ...(shiftData.endTime !== undefined ? { end_time: shiftData.endTime } : {})
+        };
+      }));
+    }
     const res = await updateShift({ orgKey: currentOrgKey, ...shiftData });
     if (res && res.ok) {
+      reloadShifts(currentOrgKey).catch(() => {});
+    } else {
       await reloadShifts(currentOrgKey);
-      await reloadFromCloud();
     }
     return res;
-  }, [currentOrgKey, reloadShifts, reloadFromCloud]);
+  }, [currentOrgKey, reloadShifts]);
 
   const removeShift = useCallback(async (shiftId) => {
     const res = await deleteShift(shiftId, currentOrgKey);

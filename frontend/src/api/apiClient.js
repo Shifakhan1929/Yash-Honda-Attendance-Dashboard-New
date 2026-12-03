@@ -349,6 +349,20 @@ export async function factoryResetAllData(confirmText) {
   });
 }
 
+export async function deleteSuperAdminSettings() {
+  return await apiFetch('/api/super-admin', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'delete_settings' })
+  });
+}
+
+export async function editSuperAdminOwner(payload) {
+  return await apiFetch('/api/super-admin', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'edit_owner', ...payload })
+  });
+}
+
 /**
  * Reconcile pending biometric punches into attendance_monthly (Step 5.3).
  * POST /api/biometrics/reconcile

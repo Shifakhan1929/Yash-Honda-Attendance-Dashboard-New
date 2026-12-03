@@ -7,8 +7,8 @@
 
 const { sendJson, parseRequestBody } = require('../_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode } = require('../_lib/db');
-const { authenticateToken, isSuperAdmin } = require('../_lib/auth');
-const { generateTotpSecret } = require('../_lib/security');
+const { authenticateToken, isSuperAdmin, invalidateOrgRbacCache } = require('../_lib/auth');
+const { generateTotpSecret, hashPassword, encryptAdminViewPassword } = require('../_lib/security');
 
 module.exports = async function handler(req, res) {
   const authUser = await authenticateToken(req, res);
@@ -48,9 +48,14 @@ module.exports = async function handler(req, res) {
         )
       ]);
 
+      const ownerRow = (adminsRes.rows || []).find(
+        a => ['owner', 'ceo'].includes(String(a.role_key || a.role || '').trim().toLowerCase())
+      ) || null;
+
       return sendJson(res, 200, {
         ok: true,
         profile: meRes || { user_key: authUser.userKey, name: authUser.name, phone: authUser.phone, mfa_enabled: false },
+        owner: ownerRow,
         organizations: orgsRes.rows || [],
         admins: adminsRes.rows || [],
         auditLogs: logsRes.rows || []
@@ -101,6 +106,116 @@ module.exports = async function handler(req, res) {
           [actor, authUser.userKey]
         ).catch(() => {});
         return sendJson(res, 200, { ok: true, mfaEnabled: false, message: 'MFA disabled.' });
+      }
+    }
+
+    if (action === 'edit_owner') {
+      const ownerName = String(body.name || '').trim();
+      const ownerPhone = String(body.phone || '').replace(/\D/g, '').slice(-10);
+      const ownerPassword = body.password ? String(body.password).trim() : '';
+      const targetUserKey = String(body.userKey || '').trim();
+
+      if (!ownerName) {
+        return sendJson(res, 400, { ok: false, error: 'Owner name is required.' });
+      }
+      if (!ownerPhone || ownerPhone.length < 10) {
+        return sendJson(res, 400, { ok: false, error: 'A valid 10-digit mobile number is required for the Owner.' });
+      }
+
+      try {
+        const existingOwner = targetUserKey
+          ? await pgQueryOne('SELECT user_key, emp_key, org_key, phone FROM provisioned_users WHERE user_key = $1 LIMIT 1', [targetUserKey])
+          : await pgQueryOne(
+              `SELECT user_key, emp_key, org_key, phone FROM provisioned_users
+               WHERE LOWER(COALESCE(role_key, role, '')) IN ('owner', 'ceo')
+                 AND COALESCE(is_platform_super_admin, FALSE) = FALSE
+               ORDER BY created_at ASC LIMIT 1`
+            );
+
+        if (!existingOwner) {
+          return sendJson(res, 404, { ok: false, error: 'Owner account not found.' });
+        }
+
+        const dupPhone = await pgQueryOne(
+          'SELECT user_key, name FROM provisioned_users WHERE phone = $1 AND user_key <> $2 LIMIT 1',
+          [ownerPhone, existingOwner.user_key]
+        );
+        if (dupPhone) {
+          return sendJson(res, 409, { ok: false, error: `Mobile number "${ownerPhone}" is already assigned to "${dupPhone.name}".` });
+        }
+
+        if (ownerPassword) {
+          const passwordHash = await hashPassword(ownerPassword);
+          const encPass = encryptAdminViewPassword(ownerPassword);
+          await pgQuery(
+            `UPDATE provisioned_users
+             SET name = $1, phone = $2, role = 'Owner', role_key = 'Owner',
+                 password_hash = $3, password_value = $4, must_change_password = FALSE,
+                 token_version = COALESCE(token_version, 1) + 1, updated_at = NOW()
+             WHERE user_key = $5`,
+            [ownerName, ownerPhone, passwordHash, encPass, existingOwner.user_key]
+          );
+        } else {
+          await pgQuery(
+            `UPDATE provisioned_users
+             SET name = $1, phone = $2, role = 'Owner', role_key = 'Owner', updated_at = NOW()
+             WHERE user_key = $3`,
+            [ownerName, ownerPhone, existingOwner.user_key]
+          );
+        }
+
+        if (existingOwner.emp_key) {
+          await pgQuery(
+            `UPDATE org_employees SET name = $1, phone = $2, updated_at = NOW() WHERE org_key = $3 AND emp_key = $4`,
+            [ownerName, ownerPhone, existingOwner.org_key || 'yashhonda', existingOwner.emp_key]
+          ).catch(() => {});
+        }
+
+        await pgQuery(
+          `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+           VALUES ('yashhonda', 'OWNER_PROFILE_UPDATED', $1, $2, $3::jsonb, NOW())`,
+          [actor, existingOwner.user_key, JSON.stringify({ name: ownerName, phone: ownerPhone, passwordUpdated: Boolean(ownerPassword) })]
+        ).catch(() => {});
+
+        return sendJson(res, 200, {
+          ok: true,
+          message: `Owner profile updated to "${ownerName}" (${ownerPhone}).`
+        });
+      } catch (err) {
+        return sendJson(res, 500, { ok: false, error: 'Failed to update Owner profile: ' + err.message });
+      }
+    }
+
+    if (action === 'delete_settings') {
+      try {
+        const orgsRes = await pgQuery('SELECT org_key, company_profile FROM organizations');
+        for (const orgRow of (orgsRes.rows || [])) {
+          const prof = (orgRow.company_profile && typeof orgRow.company_profile === 'object')
+            ? { ...orgRow.company_profile }
+            : {};
+          delete prof.attendance_rules;
+          delete prof.rbac_matrix;
+          delete prof.manager_scopes;
+          delete prof.custom_groups;
+          await pgQuery(
+            `UPDATE organizations SET company_profile = $1::jsonb, updated_at = NOW() WHERE org_key = $2`,
+            [JSON.stringify(prof), orgRow.org_key]
+          );
+          invalidateOrgRbacCache(orgRow.org_key);
+        }
+
+        await pgQuery(
+          `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+           VALUES ('yashhonda', 'DASHBOARD_SETTINGS_RESET', $1, 'SETTINGS_ONLY', $2::jsonb, NOW())`,
+          [actor, JSON.stringify({ resetBy: authUser.userKey, resetAt: new Date().toISOString() })]
+        ).catch(() => {});
+
+        return sendJson(res, 200, {
+          ok: true,
+          message: 'Dashboard settings reset to defaults without deleting database operational records.'
+        });
+      } catch (err) {
+        return sendJson(res, 500, { ok: false, error: 'Failed to delete settings: ' + err.message });
       }
     }
 

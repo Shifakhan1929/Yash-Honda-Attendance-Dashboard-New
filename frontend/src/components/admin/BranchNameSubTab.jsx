@@ -11,12 +11,13 @@ import { fetchBranches, createBranch, renameBranch, deleteBranch } from '../../a
 
 export default function BranchNameSubTab() {
   const { currentOrgKey, reloadFromCloud } = useOrgStore();
-  const { currentUser, hasRbacPermission } = useAuth();
+  const { currentUser, hasRbacPermission, canDelete: authCanDelete } = useAuth();
   const { toast } = useModal();
   const queryClient = useQueryClient();
 
   const userRole = currentUser?.role || 'Employee';
-  const isSovereign = ['Admin', 'Owner', 'CEO'].includes(userRole);
+  const isSovereign = ['SUPER_ADMIN', 'Admin', 'Owner', 'CEO'].includes(userRole);
+  const canDeleteBranch = Boolean(authCanDelete || ['SUPER_ADMIN', 'Owner', 'CEO'].includes(userRole));
   const canManageBranches = isSovereign || (hasRbacPermission ? (hasRbacPermission(userRole, 'companyProfile') || hasRbacPermission(userRole, 'masterBio_editStaff')) : false);
 
   const [searchTerm, setSearchTerm] = useState('');

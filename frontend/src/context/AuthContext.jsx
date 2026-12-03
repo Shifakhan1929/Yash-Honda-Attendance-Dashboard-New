@@ -327,10 +327,20 @@ export function AuthProvider({ children }) {
   const hasRbacPermission = useCallback((role, capabilityKey) => {
     if (!role) role = currentUser?.role || 'Employee';
     const roleKey = String(role).trim();
+    const roleLower = roleKey.toLowerCase();
+    if (roleLower === 'super_admin' || roleLower === 'owner' || roleLower === 'ceo') return true;
     const grp = rbacConfig[roleKey] || DEFAULT_RBAC[roleKey] || {};
+    if (capabilityKey === 'admin_canDelete') {
+      return roleLower === 'admin' && Boolean(grp.admin_canDelete);
+    }
     if (grp.all === true) return true;
     return Boolean(grp[capabilityKey]);
   }, [currentUser, rbacConfig]);
+
+  const canDelete = Boolean(
+    hasRbacPermission(currentUser?.role, 'admin_canDelete') ||
+    ['super_admin', 'owner', 'ceo'].includes(String(currentUser?.role || '').trim().toLowerCase())
+  );
 
   /**
    * Organization Scoping Policy:
@@ -414,6 +424,7 @@ export function AuthProvider({ children }) {
         changeUserPassword,
         logout,
         hasRbacPermission,
+        canDelete,
         canSwitchOrganization,
         loginWithPhone
       }}

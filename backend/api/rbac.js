@@ -17,18 +17,26 @@ const {
   invalidateOrgRbacCache
 } = require('./_lib/auth');
 
-function sanitizeRbacMatrix(rawMatrix) {
+function sanitizeRbacMatrix(rawMatrix, currentMatrix = null, canToggleAdminDelete = false) {
   const defaults = getDefaultRbacObject();
+  const existingAdminDelete = Boolean(currentMatrix?.Admin?.admin_canDelete);
+  const requestedAdminDelete = rawMatrix?.Admin && typeof rawMatrix.Admin === 'object'
+    ? Boolean(rawMatrix.Admin.admin_canDelete)
+    : existingAdminDelete;
+
   const cleaned = {
     Owner: { all: true },
-    Admin: { all: true },
+    Admin: {
+      all: true,
+      admin_canDelete: canToggleAdminDelete ? requestedAdminDelete : existingAdminDelete
+    },
     Manager: { ...(defaults.Manager || {}) },
     Employee: { ...(defaults.Employee || {}) }
   };
 
   if (rawMatrix && typeof rawMatrix === 'object') {
     for (const [roleKey, perms] of Object.entries(rawMatrix)) {
-      if (['Admin', 'Owner', 'Employee', 'CEO', 'HR', 'Finance', 'Auditor'].includes(roleKey)) continue;
+      if (['Admin', 'Owner', 'Employee', 'CEO', 'HR', 'Finance', 'Auditor', 'SUPER_ADMIN'].includes(roleKey)) continue;
       if (!perms || typeof perms !== 'object') continue;
       const roleObj = {};
       for (const [permKey, val] of Object.entries(perms)) {
@@ -38,10 +46,6 @@ function sanitizeRbacMatrix(rawMatrix) {
     }
   }
 
-  // Always lock Owner, Admin, and Employee
-  cleaned.Owner = { all: true };
-  cleaned.Admin = { all: true };
-  cleaned.Employee = { ...(defaults.Employee || {}) };
   return cleaned;
 }
 
@@ -80,7 +84,10 @@ module.exports = async function handler(req, res) {
       }
 
       const current = await loadOrgRbacConfig(orgKey);
-      const nextMatrix = body.rbacMatrix ? sanitizeRbacMatrix(body.rbacMatrix) : current.matrix;
+      const canToggleAdminDelete = ['super_admin', 'owner', 'ceo'].includes(roleLower);
+      const nextMatrix = body.rbacMatrix
+        ? sanitizeRbacMatrix(body.rbacMatrix, current.matrix, canToggleAdminDelete)
+        : current.matrix;
       const nextScopes = (body.managerScopes && typeof body.managerScopes === 'object')
         ? body.managerScopes
         : (current.managerScopes || {});

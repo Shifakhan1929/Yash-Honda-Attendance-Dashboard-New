@@ -216,9 +216,8 @@ export default function AddEmployeeModal() {
     const fromBranches = (orgBranches || [])
       .map(b => (typeof b === 'string' ? b : (b?.name || b?.loc || b?.branchName)))
       .filter(Boolean);
-    const fromEmps = (allRosterEmployees || []).map(e => e.loc).filter(Boolean);
-    return buildUniqueOptions([...fromBranches, ...fromEmps], ['Bigwing']);
-  }, [orgBranches, allRosterEmployees]);
+    return buildUniqueOptions(fromBranches, []);
+  }, [orgBranches]);
 
   const managerOptions = useMemo(() => {
     return (allRosterEmployees || [])
@@ -248,13 +247,13 @@ export default function AddEmployeeModal() {
       anniversaryDate: '',
       passwordMode: 'same',
       customPassword: '',
-      role: 'Employee',
+      role: activeModal?.payload?.defaultRole || activeModal?.data?.defaultRole || 'Employee',
       emeContact: '',
       emePerson: 'Spouse',
       punch: '',
-      loc: locationOptions[0] || 'Bigwing',
-      dept: departmentOptions[0] || 'Service Workshop',
-      desig: designationOptions[0] || 'Staff',
+      loc: locationOptions[0] || '',
+      dept: departmentOptions[0] || '',
+      desig: designationOptions[0] || '',
       proofType: 'Aadhaar Card',
       proofFile: null,
       reportingManager: '',
@@ -299,7 +298,7 @@ export default function AddEmployeeModal() {
       setFormError('');
       setPreviewDoc(null);
     }
-  }, [isOpen, defaultShift?.shift_id]);
+  }, [isOpen, activeModal?.payload?.defaultRole, activeModal?.data?.defaultRole, defaultShift?.shift_id]);
 
   if (!isOpen) return null;
 
@@ -602,27 +601,8 @@ export default function AddEmployeeModal() {
               </InlineCell>
             </div>
 
-            {/* ROW 2: PASSWORD, TYPE OF EMPLOYEE, EMERGENCY CONT, RELATION, PUNCH ID */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '6px' }}>
-              <InlineCell label="Password" error={fieldErrors.customPassword}>
-                <select
-                  value={formData.passwordMode}
-                  onChange={(e) => setField('passwordMode', e.target.value)}
-                  className={`${inlineInputCls} ${formData.passwordMode === 'change' ? 'w-20 shrink-0' : ''}`}
-                >
-                  <option value="same">Same Copy</option>
-                  <option value="change">Change</option>
-                </select>
-                {formData.passwordMode === 'change' && (
-                  <input
-                    type="text"
-                    value={formData.customPassword}
-                    onChange={(e) => setField('customPassword', e.target.value)}
-                    placeholder="Password"
-                    className={inlineInputCls}
-                  />
-                )}
-              </InlineCell>
+            {/* ROW 2: TYPE OF EMPLOYEE, EMERGENCY CONT, RELATION, PUNCH ID */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px' }}>
               <InlineCell label="Type" required>
                 <select
                   value={formData.role}
@@ -693,9 +673,13 @@ export default function AddEmployeeModal() {
                   onChange={(e) => setField('loc', e.target.value)}
                   className={inlineInputCls}
                 >
-                  {locationOptions.map(l => (
-                    <option key={l} value={l}>{l}</option>
-                  ))}
+                  {locationOptions.length === 0 ? (
+                    <option value="">There is no defined data</option>
+                  ) : (
+                    locationOptions.map(l => (
+                      <option key={l} value={l}>{l}</option>
+                    ))
+                  )}
                 </select>
               </InlineCell>
               <InlineCell label="Dept" required error={fieldErrors.dept}>
@@ -704,9 +688,13 @@ export default function AddEmployeeModal() {
                   onChange={(e) => setField('dept', e.target.value)}
                   className={inlineInputCls}
                 >
-                  {departmentOptions.map(d => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
+                  {departmentOptions.length === 0 ? (
+                    <option value="">There is no defined data</option>
+                  ) : (
+                    departmentOptions.map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))
+                  )}
                 </select>
               </InlineCell>
               <InlineCell label="Desig" required error={fieldErrors.desig}>
@@ -715,9 +703,13 @@ export default function AddEmployeeModal() {
                   onChange={(e) => setField('desig', e.target.value)}
                   className={inlineInputCls}
                 >
-                  {designationOptions.map(d => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
+                  {designationOptions.length === 0 ? (
+                    <option value="">There is no defined data</option>
+                  ) : (
+                    designationOptions.map(d => (
+                      <option key={d} value={d}>{d}</option>
+                    ))
+                  )}
                 </select>
               </InlineCell>
             </div>
@@ -822,7 +814,7 @@ export default function AddEmployeeModal() {
                 )}
               </InlineCell>
 
-              <InlineCell label="PF" error={fieldErrors.pfNumber}>
+              <InlineCell label="Provident Fund" error={fieldErrors.pfNumber}>
                 <YesNoPill value={formData.pfEnabled} onChange={(v) => setField('pfEnabled', v)} />
                 {formData.pfEnabled && (
                   <input

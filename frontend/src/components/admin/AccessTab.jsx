@@ -149,6 +149,7 @@ export const ACCESS_DEFAULT_RBAC = {
   },
   'Admin': {
     immutable: true,
+    admin_canDelete: false,
     dayWise: true, dayWise_master: true, dayWise_facilities: true, dayWise_mom: true, dayWise_topMovers: true, dayWise_scrubber: true,
     ceoView: true, ceoView_macro: true, ceoView_scrubber: true, ceoView_drilldown: true, ceoView_alerts: true,
     muster: true, muster_grid: true, muster_overrides: true, muster_deptMatrix: true, muster_reconcile: true,
@@ -161,16 +162,16 @@ export const ACCESS_DEFAULT_RBAC = {
     employeePortal: true, employeePortal_attendance: true, employeePortal_payslips: true, employeePortal_password: true
   },
   'Manager': {
-    dayWise: true, dayWise_master: false, dayWise_facilities: true, dayWise_mom: false, dayWise_topMovers: false, dayWise_scrubber: true,
+    dayWise: true, dayWise_master: true, dayWise_facilities: true, dayWise_mom: true, dayWise_topMovers: true, dayWise_scrubber: true,
     ceoView: false, ceoView_macro: false, ceoView_scrubber: false, ceoView_drilldown: false, ceoView_alerts: false,
-    muster: true, muster_grid: true, muster_overrides: false, muster_deptMatrix: false, muster_reconcile: false,
+    muster: true, muster_grid: true, muster_overrides: false, muster_deptMatrix: true, muster_reconcile: false,
     setupMaster: true, setupMaster_view: true, setupMaster_manage: false, setupMaster_salary: false, setupMaster_shifts: false,
     setupRules: false, setupRules_timings: false, setupRules_thresholds: false, setupRules_ot: false, setupRules_latecut: false, setupRules_autowo: false,
     accessMgt: false, accessMgt_view: false, accessMgt_resetPass: false, accessMgt_scopes: false, accessMgt_editRbac: false,
     payrollExport: false, payrollExport_calc: false, payrollExport_payslips: false, payrollExport_export: false,
     approvals: false, approvals_requests: false, approvals_actions: false, approvals_reopen: false,
     companyProfile: true, companyProfile_facilities: true, companyProfile_contacts: true,
-    employeePortal: true, employeePortal_attendance: true, employeePortal_payslips: true, employeePortal_password: true
+    employeePortal: true, employeePortal_attendance: true, employeePortal_payslips: true, employeePortal_password: false
   },
   'Employee': {
     dayWise: false, dayWise_master: false, dayWise_facilities: false, dayWise_mom: false, dayWise_topMovers: false, dayWise_scrubber: false,
@@ -193,8 +194,10 @@ export default function AccessTab() {
   const { allRosterEmployees, currentOrgKey, cloudSyncState, updateEmployeeMaster } = useOrgStore();
 
   const userRole = currentUser?.role || 'Admin';
+  const roleLower = String(userRole).trim().toLowerCase();
+  const isOwnerOrSuper = ['super_admin', 'owner', 'ceo'].includes(roleLower);
   const isSovereign = ['SUPER_ADMIN', 'Admin', 'Owner', 'CEO'].includes(userRole);
-  const canEditRbac = isSovereign || userRole === 'HR';
+  const canEditRbac = isSovereign;
 
   // -------------------------------------------------------------
   // RBAC PERMISSIONS MATRIX STATE
@@ -211,22 +214,7 @@ export default function AccessTab() {
     return rbacConfig || ACCESS_DEFAULT_RBAC;
   });
 
-  const displayRoles = useMemo(() => {
-    const coreKeys = new Set(RBAC_ROLES.map(r => r.key));
-    const customKeys = Object.keys(localMatrix || {}).filter(
-      k => !coreKeys.has(k) && !REMOVED_LEGACY_ROLES.has(k)
-    );
-    return [
-      ...RBAC_ROLES,
-      ...customKeys.map(k => ({
-        key: k,
-        icon: '🛡️',
-        label: String(k).toUpperCase(),
-        title: 'Custom Role Group',
-        immutable: false
-      }))
-    ];
-  }, [localMatrix]);
+  const displayRoles = useMemo(() => RBAC_ROLES, []);
 
   // Keep in sync if external rbacConfig changes (Employee column always locked to defaults)
   useEffect(() => {
@@ -714,6 +702,44 @@ export default function AccessTab() {
                   <span>Save Matrix</span>
                 </button>
               </div>
+            </div>
+
+            {/* Owner-only Admin Delete Permission Toggle */}
+            <div
+              className="p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              style={{ backgroundColor: '#FFF5F5', border: '1px solid #FECACA' }}
+            >
+              <div className="flex items-start gap-2.5">
+                <i className="fa-solid fa-trash-can text-red-600 mt-0.5 text-sm"></i>
+                <div>
+                  <div className="text-xs sm:text-sm font-bold text-slate-900">
+                    Admin Delete Permission
+                  </div>
+                  <div className="text-xs text-slate-600">
+                    By default, Admins can View, Add, and Edit only. Only Owner can grant or revoke Delete access for Admins.
+                  </div>
+                </div>
+              </div>
+              <label className={`inline-flex items-center gap-2 shrink-0 ${isOwnerOrSuper ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
+                <input
+                  type="checkbox"
+                  disabled={!isOwnerOrSuper}
+                  checked={Boolean(localMatrix?.Admin?.admin_canDelete)}
+                  onChange={(e) => {
+                    if (!isOwnerOrSuper) return;
+                    const checked = e.target.checked;
+                    setLocalMatrix(prev => ({
+                      ...prev,
+                      Admin: { ...(prev.Admin || ACCESS_DEFAULT_RBAC.Admin), admin_canDelete: checked }
+                    }));
+                  }}
+                  className="sr-only peer"
+                />
+                <span className="w-11 h-6 bg-slate-200 peer-checked:bg-red-600 rounded-full relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:bg-white after:rounded-full after:transition-all peer-checked:after:translate-x-5 shadow-inner"></span>
+                <span className="text-xs font-bold text-slate-700">
+                  {localMatrix?.Admin?.admin_canDelete ? 'Granted' : 'Restricted'}
+                </span>
+              </label>
             </div>
 
             {/* Matrix Table */}

@@ -162,11 +162,11 @@ export default function StaffOverrideEditModal() {
     orgBranches,
     currentOrgKey
   } = useOrgStore();
-  const { currentUser } = useAuth();
+  const { currentUser, canDelete } = useAuth();
 
   const userRole = String(currentUser?.role || 'Employee').trim().toLowerCase();
   const canEditPassword = ['owner', 'ceo', 'admin', 'super_admin'].includes(userRole);
-  const canDeleteEmployee = ['owner', 'ceo', 'super_admin'].includes(userRole);
+  const canDeleteEmployee = Boolean(canDelete || ['owner', 'ceo', 'super_admin'].includes(userRole));
 
   const emp = activeModal?.payload?.employee;
   const activeShifts = useMemo(() => (shifts || []).filter(s => s.is_active !== false), [shifts]);
@@ -407,6 +407,8 @@ export default function StaffOverrideEditModal() {
 
     const payload = {
       name: cleanName,
+      punch: form.punch ? form.punch.trim() : undefined,
+      punc: form.punch ? form.punch.trim() : undefined,
       deptId: form.deptId || undefined,
       deptName: form.deptName.trim(),
       desig: form.desig.trim(),
@@ -629,9 +631,10 @@ export default function StaffOverrideEditModal() {
               <InlineCell label="Punch ID">
                 <input
                   type="text"
-                  readOnly
-                  value={`#${form.punch || '—'}`}
-                  className={`${inlineInputCls} text-slate-500 cursor-not-allowed`}
+                  value={form.punch}
+                  onChange={(e) => setField('punch', e.target.value.replace(/[^a-zA-Z0-9_-]/g, ''))}
+                  placeholder="Punch ID"
+                  className={inlineInputCls}
                 />
               </InlineCell>
             </div>
@@ -690,7 +693,7 @@ export default function StaffOverrideEditModal() {
                   className={inlineInputCls}
                 >
                   {designationOptions.length === 0 ? (
-                    <option value="">No designations defined</option>
+                    <option value="">There is no defined data</option>
                   ) : (
                     designationOptions.map(d => (
                       <option key={d} value={d}>{d}</option>
@@ -796,7 +799,7 @@ export default function StaffOverrideEditModal() {
                 )}
               </InlineCell>
 
-              <InlineCell label="PF">
+              <InlineCell label="Provident Fund">
                 <YesNoPill value={form.pfEnabled} onChange={(v) => setField('pfEnabled', v)} />
                 {form.pfEnabled && (
                   <input

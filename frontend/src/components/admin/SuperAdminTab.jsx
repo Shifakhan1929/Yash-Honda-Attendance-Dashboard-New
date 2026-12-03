@@ -4,19 +4,32 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useModal } from '../../context/ModalContext';
-import { fetchSuperAdminOverview, toggleSuperAdminMfa, factoryResetAllData } from '../../api/apiClient';
+import { useRules } from '../../context/RulesContext';
+import {
+  fetchSuperAdminOverview,
+  toggleSuperAdminMfa,
+  factoryResetAllData,
+  deleteSuperAdminSettings,
+  editSuperAdminOwner
+} from '../../api/apiClient';
 
 export default function SuperAdminTab() {
-  const { currentUser } = useAuth();
+  const { currentUser, saveRbacConfig } = useAuth();
   const { reloadFromCloud, reloadShifts, reloadDefinedDeptsAndDesigs } = useOrgStore();
+  const { loadOrgRules } = useRules();
   const { toast } = useModal();
 
-  const [data, setData] = useState({ profile: null, organizations: [], admins: [], auditLogs: [] });
+  const [data, setData] = useState({ profile: null, owner: null, organizations: [], admins: [], auditLogs: [] });
   const [loading, setLoading] = useState(true);
   const [mfaSecretReveal, setMfaSecretReveal] = useState('');
   const [showResetModal, setShowResetModal] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState('');
   const [resetting, setResetting] = useState(false);
+  const [deletingSettings, setDeletingSettings] = useState(false);
+
+  // Edit Owner state
+  const [ownerForm, setOwnerForm] = useState({ name: '', phone: '', password: '' });
+  const [savingOwner, setSavingOwner] = useState(false);
 
   const isSuper = String(currentUser?.role || '').trim().toUpperCase() === 'SUPER_ADMIN';
 
@@ -28,10 +41,18 @@ export default function SuperAdminTab() {
       if (res && res.ok) {
         setData({
           profile: res.profile || null,
+          owner: res.owner || null,
           organizations: res.organizations || [],
           admins: res.admins || [],
           auditLogs: res.auditLogs || []
         });
+        if (res.owner) {
+          setOwnerForm({
+            name: res.owner.name || '',
+            phone: res.owner.phone || '',
+            password: ''
+          });
+        }
       }
     } catch (err) {
       toast(err?.message || 'Failed to load Super Admin overview.', 'error');
@@ -58,6 +79,69 @@ export default function SuperAdminTab() {
       }
     } catch (err) {
       toast(err?.message || 'Error updating MFA.', 'error');
+    }
+  };
+
+  const handleSaveOwner = async (e) => {
+    e.preventDefault();
+    if (savingOwner) return;
+    if (!ownerForm.name.trim()) {
+      toast('Owner name is required.', 'warning');
+      return;
+    }
+    const cleanPhone = ownerForm.phone.replace(/\D/g, '').slice(-10);
+    if (cleanPhone.length < 10) {
+      toast('Please enter a valid 10-digit mobile number for the Owner.', 'warning');
+      return;
+    }
+    setSavingOwner(true);
+    try {
+      const res = await editSuperAdminOwner({
+        userKey: data.owner?.user_key || '',
+        name: ownerForm.name.trim(),
+        phone: cleanPhone,
+        password: ownerForm.password.trim() || undefined
+      });
+      if (res && res.ok) {
+        toast(res.message || 'Owner profile updated.', 'success');
+        setOwnerForm(prev => ({ ...prev, password: '' }));
+        await loadOverview();
+      } else {
+        toast(res?.error || 'Failed to update Owner profile.', 'error');
+      }
+    } catch (err) {
+      toast(err?.message || 'Error updating Owner profile.', 'error');
+    } finally {
+      setSavingOwner(false);
+    }
+  };
+
+  const handleDeleteSettings = async () => {
+    if (deletingSettings) return;
+    if (!window.confirm('Reset all dashboard settings (Attendance Rules, RBAC overrides, and local UI cache) to defaults? Operational database records (employees, attendance, punches) will NOT be deleted.')) {
+      return;
+    }
+    setDeletingSettings(true);
+    try {
+      const res = await deleteSuperAdminSettings();
+      if (res && res.ok) {
+        try {
+          Object.keys(localStorage).forEach(k => {
+            if (k.startsWith('yash_attendance_rules') || k === 'yashAttSuite.rbacConfig' || k === 'yashAttSuite.managerScopes') {
+              localStorage.removeItem(k);
+            }
+          });
+        } catch {}
+        if (loadOrgRules) await loadOrgRules('yashhonda');
+        toast(res.message || 'Dashboard settings reset to defaults.', 'success');
+        await loadOverview();
+      } else {
+        toast(res?.error || 'Failed to reset settings.', 'error');
+      }
+    } catch (err) {
+      toast(err?.message || 'Error resetting settings.', 'error');
+    } finally {
+      setDeletingSettings(false);
     }
   };
 
@@ -274,6 +358,91 @@ export default function SuperAdminTab() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Edit Yash Honda Owner Profile (SUPER_ADMIN Only) */}
+      <form
+        onSubmit={handleSaveOwner}
+        className="p-5 rounded-2xl shadow-xs space-y-3"
+        style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-black flex items-center gap-2" style={{ color: '#0F172A' }}>
+              <i className="fa-solid fa-user-tie" style={{ color: '#DC2626' }} aria-hidden="true"></i>
+              <span>Yash Honda Owner Profile</span>
+            </h3>
+            <p className="text-xs" style={{ color: '#64748B' }}>
+              Replace or update the demo owner with the real Yash Honda Owner credentials.
+            </p>
+          </div>
+          <button
+            type="submit"
+            disabled={savingOwner}
+            className="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:opacity-50"
+            style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+          >
+            {savingOwner ? 'Saving...' : 'Save Owner Profile'}
+          </button>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-xs font-bold mb-1" style={{ color: '#334155' }}>Owner Full Name</label>
+            <input
+              type="text"
+              value={ownerForm.name}
+              onChange={(e) => setOwnerForm(prev => ({ ...prev, name: e.target.value }))}
+              placeholder="Real Owner Name"
+              className="w-full px-3 py-2 rounded-xl border border-red-200 text-xs text-slate-900 focus:outline-none focus:border-red-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold mb-1" style={{ color: '#334155' }}>Owner Mobile (10 digits)</label>
+            <input
+              type="text"
+              value={ownerForm.phone}
+              onChange={(e) => setOwnerForm(prev => ({ ...prev, phone: e.target.value }))}
+              placeholder="98XXXXXXXX"
+              className="w-full px-3 py-2 rounded-xl border border-red-200 text-xs text-slate-900 focus:outline-none focus:border-red-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold mb-1" style={{ color: '#334155' }}>New Password (Optional)</label>
+            <input
+              type="password"
+              value={ownerForm.password}
+              onChange={(e) => setOwnerForm(prev => ({ ...prev, password: e.target.value }))}
+              placeholder="Leave blank to keep current"
+              className="w-full px-3 py-2 rounded-xl border border-red-200 text-xs text-slate-900 focus:outline-none focus:border-red-500"
+            />
+          </div>
+        </div>
+      </form>
+
+      {/* Delete Settings (Dashboard Only — Preserves Database Operational Data) */}
+      <div
+        className="p-5 rounded-2xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        style={{ backgroundColor: '#FFFBEB', border: '1.5px solid #FDE68A', borderLeft: '5px solid #D97706' }}
+      >
+        <div className="space-y-1">
+          <h3 className="text-sm font-black flex items-center gap-2" style={{ color: '#92400E' }}>
+            <i className="fa-solid fa-sliders" style={{ color: '#D97706' }} aria-hidden="true"></i>
+            <span>Delete Settings &mdash; Reset Dashboard Configuration</span>
+          </h3>
+          <p className="text-xs" style={{ color: '#78350F' }}>
+            Resets dashboard settings (Attendance Rules, RBAC overrides, and local UI cache) to factory defaults without deleting employees, punches, or attendance data from the database.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={deletingSettings}
+          onClick={handleDeleteSettings}
+          className="px-4 py-2.5 rounded-xl text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-2 shrink-0 shadow-xs hover:opacity-95 disabled:opacity-50"
+          style={{ backgroundColor: '#D97706', color: '#FFFFFF', border: '1px solid #B45309' }}
+        >
+          <i className="fa-solid fa-rotate-left" aria-hidden="true"></i>
+          <span>{deletingSettings ? 'Resetting...' : 'Delete Settings'}</span>
+        </button>
       </div>
 
       {/* Factory Reset / Erase Whole Data (SUPER_ADMIN Only) */}

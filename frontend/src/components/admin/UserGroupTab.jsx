@@ -28,7 +28,7 @@ export default function UserGroupTab() {
   const canSeeOwnerGroup = isSuperAdmin || isOwner;
   const isSovereign = ['super_admin', 'admin', 'ceo', 'owner'].includes(userRole);
 
-  const [activeGroup, setActiveGroup] = useState(() => (canSeeOwnerGroup ? 'owner' : 'admin'));
+  const [activeGroup, setActiveGroup] = useState('admin');
   const [groups, setGroups] = useState({ owner: [], admin: [], manager: [], employee: [] });
   const [customGroups, setCustomGroups] = useState([]);
   const [counts, setCounts] = useState({ owner: 0, admin: 0, manager: 0, employee: 0, total: 0 });
@@ -79,13 +79,7 @@ export default function UserGroupTab() {
     return map;
   }, [customGroups]);
 
-  const orderedGroupKeys = useMemo(() => {
-    const base = canSeeOwnerGroup
-      ? ['owner', 'admin', 'manager', 'employee']
-      : ['admin', 'manager', 'employee'];
-    const customKeys = (customGroups || []).map(c => c.key).filter(k => k && !base.includes(k) && k !== 'owner');
-    return [...base, ...customKeys];
-  }, [customGroups, canSeeOwnerGroup]);
+  const orderedGroupKeys = useMemo(() => ['admin', 'manager', 'employee'], []);
 
   const queryClient = useQueryClient();
   const {
@@ -425,83 +419,34 @@ export default function UserGroupTab() {
             <span>Refresh</span>
           </button>
 
-          {isSovereign && (
-            <button
-              type="button"
-              onClick={() => {
-                setGroupFormError('');
-                setShowCreateGroup(true);
-              }}
-              style={{
-                backgroundColor: '#FFFFFF',
-                color: '#B91C1C',
-                border: '1px solid #FECACA'
-              }}
-              className="px-3 py-1.5 hover:bg-red-50 rounded-xl text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-1.5"
-              title="Add a new Role Group (auto-added to Access screen)"
-            >
-              <i className="fa-solid fa-folder-plus"></i>
-              <span>+ Add New Group</span>
-            </button>
-          )}
-
-          {activeGroup === 'owner' ? null : activeGroup === 'employee' ? (
-            <button
-              type="button"
-              onClick={() => openModal('addEmployee')}
-              style={{
-                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
-                color: '#FFFFFF',
-                boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
-              }}
-              className="px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-1.5 hover:opacity-95"
-              title="Add a new employee"
-            >
-              <i className="fa-solid fa-user-plus"></i>
-              <span>+ Add Employee</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setAdminFormError('');
-                const nextRole =
-                  activeGroup === 'admin'
-                    ? 'Admin'
-                    : activeGroup === 'manager'
-                      ? 'Manager'
-                      : (groupMetaMap[activeGroup]?.roleName || 'Admin');
-                setAdminForm(f => ({
-                  ...f,
-                  role: nextRole,
-                  desig: nextRole === 'Manager' ? 'Manager' : nextRole === 'Admin' ? 'Administrator' : nextRole
-                }));
-                setShowCreateAdmin(true);
-              }}
-              style={{
-                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
-                color: '#FFFFFF',
-                boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
-              }}
-              className="px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-1.5 hover:opacity-95"
-              title={
+          <button
+            type="button"
+            onClick={() => {
+              const nextRole =
                 activeGroup === 'admin'
-                  ? 'Add a new Admin'
+                  ? 'Admin'
                   : activeGroup === 'manager'
-                    ? 'Add a new Manager'
-                    : `Add user to ${groupMetaMap[activeGroup]?.label || activeGroup}`
-              }
-            >
-              <i className="fa-solid fa-user-plus"></i>
-              <span>
-                {activeGroup === 'admin'
-                  ? '+ Add Admin'
-                  : activeGroup === 'manager'
-                    ? '+ Add Manager'
-                    : '+ Add User'}
-              </span>
-            </button>
-          )}
+                    ? 'Manager'
+                    : 'Employee';
+              openModal('addEmployee', { defaultRole: nextRole });
+            }}
+            style={{
+              background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+              color: '#FFFFFF',
+              boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
+            }}
+            className="px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-1.5 hover:opacity-95"
+            title={`Add a new ${activeGroup === 'admin' ? 'Admin' : activeGroup === 'manager' ? 'Manager' : 'Employee'}`}
+          >
+            <i className="fa-solid fa-user-plus"></i>
+            <span>
+              {activeGroup === 'admin'
+                ? '+ Add Admin'
+                : activeGroup === 'manager'
+                  ? '+ Add Manager'
+                  : '+ Add Employee'}
+            </span>
+          </button>
         </div>
       </div>
 

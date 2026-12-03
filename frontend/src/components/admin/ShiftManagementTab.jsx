@@ -496,30 +496,20 @@ export default function ShiftManagementTab() {
                           aria-checked={Boolean(shift.is_active)}
                           disabled={!canManageShifts}
                           onClick={() => handleToggleActive(shift)}
-                          title={shift.is_active ? 'Active — click to disable shift' : 'Disabled — click to activate shift'}
+                          title={shift.is_active ? 'Click to disable shift' : 'Click to activate shift'}
+                          className="relative inline-flex items-center w-11 h-6 rounded-full transition-colors cursor-pointer shrink-0 disabled:opacity-60 focus:outline-none"
                           style={{
-                            backgroundColor: shift.is_active ? '#DCFCE7' : '#FEE2E2',
-                            border: `1px solid ${shift.is_active ? '#86EFAC' : '#FCA5A5'}`,
-                            color: shift.is_active ? '#15803D' : '#DC2626'
+                            backgroundColor: shift.is_active ? '#16A34A' : '#CBD5E1',
+                            transition: 'background-color 150ms ease'
                           }}
-                          className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-extrabold transition cursor-pointer shrink-0 disabled:opacity-60"
                         >
                           <span
-                            className="relative inline-flex items-center w-7 h-4 rounded-full"
+                            className="inline-block w-5 h-5 rounded-full bg-white shadow-sm"
                             style={{
-                              backgroundColor: shift.is_active ? '#16A34A' : '#DC2626',
-                              transition: 'background-color 200ms ease'
+                              transform: shift.is_active ? 'translateX(22px)' : 'translateX(2px)',
+                              transition: 'transform 150ms ease'
                             }}
-                          >
-                            <span
-                              className="inline-block w-3 h-3 rounded-full bg-white shadow-xs"
-                              style={{
-                                transform: shift.is_active ? 'translateX(14px)' : 'translateX(2px)',
-                                transition: 'transform 200ms ease'
-                              }}
-                            />
-                          </span>
-                          <span>{shift.is_active ? 'Active' : 'Disabled'}</span>
+                          />
                         </button>
                       </td>
                       {canManageShifts && (

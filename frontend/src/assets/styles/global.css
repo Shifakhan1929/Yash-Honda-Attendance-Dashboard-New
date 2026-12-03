@@ -2,8 +2,8 @@
       --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
       --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       --font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      --font-mono: 'JetBrains Mono', 'Geist Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
-      --font-serif: 'Instrument Serif', Georgia, serif;
+      --font-mono: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-serif: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       --brand-red: #DC2626;
       --brand-red-bright: #EA1828;
       --brand-red-dark: #B91C1C;
@@ -15,8 +15,12 @@
     }
 
     html,
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    body,
+    button,
+    input,
+    select,
+    textarea {
+      font-family: var(--font-display);
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
       text-rendering: optimizeLegibility;
@@ -41,11 +45,11 @@
     kbd,
     code,
     pre {
-      font-family: 'JetBrains Mono', 'Geist Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace !important;
+      font-family: var(--font-display) !important;
       font-variant-numeric: tabular-nums lining-nums !important;
       -webkit-font-feature-settings: 'tnum' 1, 'zero' 1 !important;
       font-feature-settings: 'tnum' 1, 'zero' 1 !important;
-      letter-spacing: 0.03em !important;
+      letter-spacing: 0.01em !important;
     }
 
     /* ================= PERFORMANCE & RENDERING ENGINE (PHASE 1) ================= */
@@ -219,19 +223,41 @@
 
     /* 3. Interactive Readability & Scaling Modes (Small, Standard, Comfort, Large) */
     html.readability-small {
-      font-size: 14px;
+      font-size: 13.5px !important;
     }
 
     html.readability-standard {
-      font-size: 16px;
+      font-size: 16px !important;
     }
 
     html.readability-comfort {
-      font-size: 17.5px;
+      font-size: 18px !important;
     }
 
     html.readability-large {
-      font-size: 19px;
+      font-size: 20.5px !important;
+    }
+
+    /* Setup Page (#module-admin-panel) explicit text scaling across all readability modes */
+    html.readability-small #module-admin-panel h1 { font-size: 1.125rem !important; }
+    html.readability-small #module-admin-panel h2 { font-size: 0.95rem !important; }
+    html.readability-small #module-admin-panel h3 { font-size: 0.85rem !important; }
+    html.readability-small #module-admin-panel :is(p, label, button, input, select, textarea, td, th, .text-xs, .text-sm) {
+      font-size: 0.75rem !important;
+    }
+
+    html.readability-comfort #module-admin-panel h1 { font-size: 1.4rem !important; }
+    html.readability-comfort #module-admin-panel h2 { font-size: 1.15rem !important; }
+    html.readability-comfort #module-admin-panel h3 { font-size: 1.05rem !important; }
+    html.readability-comfort #module-admin-panel :is(p, label, button, input, select, textarea, td, th, .text-xs, .text-sm) {
+      font-size: 0.95rem !important;
+    }
+
+    html.readability-large #module-admin-panel h1 { font-size: 1.6rem !important; }
+    html.readability-large #module-admin-panel h2 { font-size: 1.3rem !important; }
+    html.readability-large #module-admin-panel h3 { font-size: 1.15rem !important; }
+    html.readability-large #module-admin-panel :is(p, label, button, input, select, textarea, td, th, .text-xs, .text-sm) {
+      font-size: 1.08rem !important;
     }
 
     /* Consistent table & muster cell scaling across all readability modes */
@@ -253,8 +279,8 @@
 
     html.readability-small .muster-cell,
     html.readability-small .att-cell {
-      min-width: 26px !important;
-      height: 20px !important;
+      min-width: 28px !important;
+      min-height: 22px !important;
     }
 
     html.readability-comfort table td,
@@ -265,8 +291,8 @@
 
     html.readability-comfort .muster-cell,
     html.readability-comfort .att-cell {
-      min-width: 32px !important;
-      height: 24px !important;
+      min-width: 36px !important;
+      min-height: 28px !important;
     }
 
     html.readability-large table td,
@@ -277,8 +303,8 @@
 
     html.readability-large .muster-cell,
     html.readability-large .att-cell {
-      min-width: 36px !important;
-      height: 27px !important;
+      min-width: 42px !important;
+      min-height: 32px !important;
     }
 
     /* ================= 3-LAYER IRIDESCENT ATMOSPHERIC STAGE ================= */

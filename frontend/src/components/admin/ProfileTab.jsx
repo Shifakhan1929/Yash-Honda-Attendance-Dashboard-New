@@ -483,23 +483,6 @@ export default function ProfileTab() {
                 Company Profile
               </button>
             )}
-
-            <button
-              type="button"
-              id="prof-btn-password"
-              onClick={() => setActiveSubSection('password')}
-              style={activeSubSection === 'password' ? {
-                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
-                color: '#FFFFFF',
-                boxShadow: '0 2px 8px rgba(220, 38, 38, 0.25)'
-              } : {
-                backgroundColor: 'transparent',
-                color: '#475569'
-              }}
-              className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"
-            >
-              Change Password
-            </button>
           </div>
         </div>
 
@@ -799,32 +782,6 @@ export default function ProfileTab() {
                   >
                     <i className="fa-solid fa-pen-to-square text-[11px]"></i>
                     <span>Edit Profile &amp; GST</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openFacilityModal()}
-                    style={{
-                      backgroundColor: '#FFFFFF',
-                      color: '#B91C1C',
-                      border: '1px solid #FECACA'
-                    }}
-                    className="px-3.5 py-2 rounded-xl text-xs font-bold transition-all hover:bg-red-50 flex items-center gap-1.5 cursor-pointer active:scale-95"
-                  >
-                    <i className="fa-solid fa-plus text-[10px]"></i>
-                    <span>Add Facility</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openExecutiveModal()}
-                    style={{
-                      backgroundColor: '#FEF2F2',
-                      color: '#B91C1C',
-                      border: '1px solid #FECACA'
-                    }}
-                    className="px-3.5 py-2 rounded-xl text-xs font-bold transition-all hover:opacity-90 flex items-center gap-1.5 cursor-pointer active:scale-95"
-                  >
-                    <i className="fa-solid fa-user-tie text-[10px]"></i>
-                    <span>Add Executive</span>
                   </button>
                 </div>
               </div>

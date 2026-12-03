@@ -99,11 +99,12 @@ async function saveOrgAttendanceRules(orgKey, updatedRules, actor = 'Admin') {
   };
 
   await pgQuery(
-    `UPDATE organizations
-     SET company_profile = $1::jsonb,
-         updated_at = NOW()
-     WHERE org_key = $2`,
-    [JSON.stringify(updatedProfile), normalizedOrg]
+    `INSERT INTO organizations (org_key, label, company_profile, updated_at)
+     VALUES ($1, $2, $3::jsonb, NOW())
+     ON CONFLICT (org_key) DO UPDATE
+       SET company_profile = $3::jsonb,
+           updated_at = NOW()`,
+    [normalizedOrg, normalizedOrg === 'yashhonda' ? 'Yash Honda' : normalizedOrg, JSON.stringify(updatedProfile)]
   );
 
   // Insert audit trail
