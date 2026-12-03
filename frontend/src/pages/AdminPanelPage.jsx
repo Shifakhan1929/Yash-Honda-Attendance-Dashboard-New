@@ -107,7 +107,7 @@ export default function AdminPanelPage() {
           {/* Setup Hub Action Bar */}
           <div className="flex items-center justify-between gap-2.5 flex-wrap">
             <div
-              className="flex items-center gap-2 rounded-xl border border-red-200 bg-white focus-within:border-red-500 transition w-full sm:w-72 shadow-2xs"
+              className="flex items-center gap-2 rounded-xl border border-red-200 bg-white focus-within:border-red-500 transition w-full sm:w-[calc(50%-6px)] shadow-2xs"
               style={{ padding: '0 12px' }}
             >
               <i className="fa-solid fa-magnifying-glass text-slate-400 text-xs shrink-0" aria-hidden="true"></i>
