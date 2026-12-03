@@ -4,17 +4,18 @@ import { QUERY_KEYS } from '../../lib/queryClient';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
-import { fetchBiometricDevices, registerBiometricDevice, updateBiometricDevice, deleteBiometricDevice, triggerAdmsHistoricalSync } from '../../api/apiClient';
+import { fetchBiometricDevices, registerBiometricDevice, updateBiometricDevice, deleteBiometricDevice, triggerAdmsHistoricalSync, fetchAdmsCommandHistory } from '../../api/apiClient';
 import DeviceNotesSection from './DeviceNotesSection';
 import HalfScreenNotepadDrawer from './HalfScreenNotepadDrawer';
 
 export default function DeviceStatusTab() {
-  const { currentOrgKey, orgBranches } = useOrgStore();
+  const { currentOrgKey, orgBranches, reloadFromCloud } = useOrgStore();
   const { currentUser, isSovereign, hasRbacPermission } = useAuth();
   const { toast } = useModal();
 
   const [isAddNoteOpen, setIsAddNoteOpen] = useState(false);
   const [isSyncingAdms, setIsSyncingAdms] = useState(false);
+  const [syncBanner, setSyncBanner] = useState(null);
   const devicesCacheKey = `yashhonda_devices_cache_${currentOrgKey || 'yashhonda'}`;
   const [devices, setDevices] = useState(() => {
     try {
@@ -89,6 +90,10 @@ export default function DeviceStatusTab() {
 
   const handleTriggerAdmsSync = async () => {
     setIsSyncingAdms(true);
+    setSyncBanner({
+      phase: 'syncing',
+      message: 'Processing... Syncing data from biometric machine... Please wait.'
+    });
     try {
       const res = await triggerAdmsHistoricalSync({
         orgKey: currentOrgKey || 'yashhonda',
@@ -96,15 +101,49 @@ export default function DeviceStatusTab() {
         endTime: '2026-12-03 23:59:59'
       });
       if (!res || !res.ok) {
-        toast(res?.error || 'Failed to queue BioMax ADMS historical sync.', 'error');
+        setSyncBanner(null);
+        toast(res?.error || 'Failed to queue biometric data sync.', 'error');
+        setIsSyncingAdms(false);
         return;
       }
-      toast(
-        `Queued ${res.queuedCount || 0} ADMS command(s) across ${res.deviceCount || 0} device(s) for Nov 1 – Dec 3 sync.`,
-        'success'
-      );
+
+      toast('Syncing... Waiting for biometric machine to push data.', 'info');
+
+      // Poll command queue up to 15 times (45s) for real-time completion feedback
+      let completed = false;
+      for (let attempt = 0; attempt < 15; attempt++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const hist = await fetchAdmsCommandHistory(currentOrgKey || 'yashhonda').catch(() => null);
+        const cmds = hist?.commands || [];
+        const hasPending = cmds.some((c) => c.status === 'PENDING' || c.status === 'SENT');
+        if (cmds.length > 0 && !hasPending) {
+          completed = true;
+          break;
+        }
+      }
+
+      if (typeof reloadFromCloud === 'function') {
+        await reloadFromCloud();
+      }
+      if (typeof loadDevices === 'function') {
+        await loadDevices();
+      }
+
+      if (completed) {
+        setSyncBanner({
+          phase: 'done',
+          message: 'Sync Complete! Attendance & employee data updated on dashboard.'
+        });
+        toast('Sync Complete! Attendance & employee data updated.', 'success');
+      } else {
+        setSyncBanner({
+          phase: 'waiting',
+          message: 'Sync request queued. Data will appear automatically as soon as the machine connects.'
+        });
+      }
     } catch (err) {
-      toast(err.message || 'Failed to queue ADMS historical sync.', 'error');
+      setSyncBanner(null);
+      toast(err.message || 'Failed to sync data.', 'error');
     } finally {
       setIsSyncingAdms(false);
     }
@@ -540,6 +579,42 @@ export default function DeviceStatusTab() {
                 )}
               </div>
             </div>
+
+            {/* Live Syncing / Processing Banner */}
+            {syncBanner && (
+              <div
+                className={`px-4 py-3 rounded-2xl border flex items-center justify-between gap-3 text-xs font-bold ${
+                  syncBanner.phase === 'done'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : syncBanner.phase === 'waiting'
+                      ? 'bg-amber-50 border-amber-200 text-amber-800'
+                      : 'bg-red-50 border-red-200 text-red-800'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <i
+                    className={`fa-solid ${
+                      syncBanner.phase === 'done'
+                        ? 'fa-circle-check text-emerald-600'
+                        : syncBanner.phase === 'waiting'
+                          ? 'fa-clock text-amber-600'
+                          : 'fa-spinner fa-spin text-red-600'
+                    } text-sm`}
+                  ></i>
+                  <span>{syncBanner.message}</span>
+                </div>
+                {syncBanner.phase !== 'syncing' && (
+                  <button
+                    type="button"
+                    onClick={() => setSyncBanner(null)}
+                    className="text-xs opacity-70 hover:opacity-100 cursor-pointer px-1.5"
+                    aria-label="Dismiss sync status"
+                  >
+                    <i className="fa-solid fa-xmark"></i>
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Devices Table */}
             <div className="overflow-x-auto custom-scrollbar">
