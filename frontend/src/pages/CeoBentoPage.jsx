@@ -382,10 +382,6 @@ export default function CeoBentoPage() {
 
       {/* Breakdown matrix */}
       <div className="yh-bento-panel">
-        <div className="yh-panel-head">
-          <span>Location Breakdown</span>
-          <span>{locationFilter === 'all' ? 'All Locations' : locationFilter}</span>
-        </div>
         <div className="overflow-x-auto">
           <table className="yh-bento-table">
             <thead>

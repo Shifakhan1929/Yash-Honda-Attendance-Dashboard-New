@@ -3112,17 +3112,17 @@ body {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 18px 14px;
-  border-radius: 18px;
+  padding: 10px 10px;
+  border-radius: 14px;
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #FECACA;
   cursor: pointer;
   transition: transform 0.12s, box-shadow 0.12s;
 }
-.yh-kpi-tile:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06); }
+.yh-kpi-tile:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(220, 38, 38, 0.08); }
 
 .yh-kpi-lbl {
-  font-size: 0.78125rem;
+  font-size: 0.7rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -3130,14 +3130,14 @@ body {
 }
 
 .yh-kpi-num {
-  margin: 4px 0;
+  margin: 2px 0;
   font-family: var(--font-mono);
-  font-size: 1.75rem;
+  font-size: 1.3rem;
   font-weight: 800;
   color: #0F172A;
 }
 
-.yh-kpi-sub { font-family: var(--font-mono); font-size: 0.75rem; color: #94A3B8; }
+.yh-kpi-sub { font-family: var(--font-mono); font-size: 0.7rem; color: #94A3B8; }
 
 .tone-present .yh-kpi-lbl, .tone-present .yh-kpi-num, .tone-present .yh-kpi-sub { color: #059669; }
 .tone-absent .yh-kpi-lbl, .tone-absent .yh-kpi-num, .tone-absent .yh-kpi-sub { color: #DC2626; }
