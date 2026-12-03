@@ -6,6 +6,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
+import MultiLocationDropdown from './MultiLocationDropdown';
 
 const DEFAULT_DEPARTMENTS = [
   'Service Workshop',
@@ -782,19 +783,13 @@ export default function AddEmployeeModal() {
                 />
               </InlineCell>
               <InlineCell label="Location" required error={fieldErrors.loc}>
-                <select
+                <MultiLocationDropdown
+                  options={locationOptions}
                   value={formData.loc}
-                  onChange={(e) => setField('loc', e.target.value)}
-                  className={inlineInputCls}
-                >
-                  {locationOptions.length === 0 ? (
-                    <option value="">There is no defined data</option>
-                  ) : (
-                    locationOptions.map(l => (
-                      <option key={l} value={l}>{l}</option>
-                    ))
-                  )}
-                </select>
+                  onChange={(val) => setField('loc', val)}
+                  placeholder="Select location(s)"
+                  emptyText="There is no defined data"
+                />
               </InlineCell>
               <InlineCell label="Department" required error={fieldErrors.dept} fieldKey="dept">
                 <select

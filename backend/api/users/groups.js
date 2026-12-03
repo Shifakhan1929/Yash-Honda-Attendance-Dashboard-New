@@ -308,11 +308,15 @@ module.exports = async function handler(req, res) {
           }
 
           const targetRoleLower = String(targetUser.role_key || targetUser.role || '').trim().toLowerCase();
+          const isSelfTarget = (
+            (authUser.userKey && targetUser.user_key === authUser.userKey) ||
+            (authUser.phone && targetUser.phone === authUser.phone)
+          );
           if ((targetRoleLower === 'super_admin' || targetUser.is_platform_super_admin) && requesterRoleLower !== 'super_admin') {
             return sendJson(res, 403, { ok: false, error: 'Forbidden: Platform Super Admin cannot be modified.' });
           }
-          if ((targetRoleLower === 'owner' || targetRoleLower === 'ceo') && requesterRoleLower !== 'super_admin') {
-            return sendJson(res, 403, { ok: false, error: 'Forbidden: Only Super Admin may edit Owner credentials.' });
+          if ((targetRoleLower === 'owner' || targetRoleLower === 'ceo') && requesterRoleLower !== 'super_admin' && !(isSelfTarget && (requesterRoleLower === 'owner' || requesterRoleLower === 'ceo'))) {
+            return sendJson(res, 403, { ok: false, error: 'Forbidden: Only Owner or Super Admin may edit Owner credentials.' });
           }
 
           const dupPhone = await tx.query(

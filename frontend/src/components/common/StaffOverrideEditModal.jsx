@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { DEALERSHIP_LOCATIONS } from '../../utils/constants';
 import { getEmployeeKey } from '../../utils/dateHelpers';
 import { resetUserPassword } from '../../api/apiClient';
+import MultiLocationDropdown from './MultiLocationDropdown';
 
 const ROLE_OPTIONS = [
   { value: 'Employee', label: 'Employee' },
@@ -284,8 +285,10 @@ export default function StaffOverrideEditModal() {
     const list = (orgBranches || [])
       .map(b => (typeof b === 'string' ? b : (b?.name || b?.loc || b?.branchName)))
       .filter(Boolean);
-    const set = new Set(list.length ? list : ['Bigwing']);
-    if (form?.loc && form.loc !== 'ALL') set.add(form.loc);
+    const set = new Set(list);
+    if (form?.loc && form.loc !== 'ALL') {
+      String(form.loc).split(',').map(s => s.trim()).filter(Boolean).forEach(s => set.add(s));
+    }
     return Array.from(set);
   }, [orgBranches, form?.loc]);
 
@@ -670,15 +673,13 @@ export default function StaffOverrideEditModal() {
                 />
               </InlineCell>
               <InlineCell label="Location" required>
-                <select
+                <MultiLocationDropdown
+                  options={locationOptions}
                   value={form.loc}
-                  onChange={(e) => setField('loc', e.target.value)}
-                  className={inlineInputCls}
-                >
-                  {locationOptions.map(l => (
-                    <option key={l} value={l}>{l}</option>
-                  ))}
-                </select>
+                  onChange={(val) => setField('loc', val)}
+                  placeholder="Select location(s)"
+                  emptyText="No locations defined"
+                />
               </InlineCell>
               <InlineCell label="Department" required>
                 <select

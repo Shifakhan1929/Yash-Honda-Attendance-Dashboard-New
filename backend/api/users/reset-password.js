@@ -142,13 +142,17 @@ module.exports = async function handler(req, res) {
 
         if (existingUser) {
           const targetRoleLower = String(existingUser.role_key || existingUser.role || '').trim().toLowerCase();
+          const isSelfTarget = (
+            (authUser.userKey && existingUser.user_key === authUser.userKey) ||
+            (authUser.phone && existingUser.phone === authUser.phone)
+          );
           if ((targetRoleLower === 'super_admin' || existingUser.is_platform_super_admin) && requesterRoleLower !== 'super_admin') {
             const err = new Error('Forbidden: Cannot modify or reset Platform Super Admin credentials.');
             err.statusCode = 403;
             throw err;
           }
-          if ((targetRoleLower === 'owner' || targetRoleLower === 'ceo') && requesterRoleLower !== 'super_admin') {
-            const err = new Error('Forbidden: Only Super Admin may reset Owner credentials.');
+          if ((targetRoleLower === 'owner' || targetRoleLower === 'ceo') && requesterRoleLower !== 'super_admin' && !(isSelfTarget && (requesterRoleLower === 'owner' || requesterRoleLower === 'ceo'))) {
+            const err = new Error('Forbidden: Only Owner or Super Admin may reset Owner credentials.');
             err.statusCode = 403;
             throw err;
           }

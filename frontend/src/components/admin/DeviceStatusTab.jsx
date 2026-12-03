@@ -510,10 +510,10 @@ export default function DeviceStatusTab() {
                       disabled={isSyncingAdms}
                       className="px-3 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                       style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
-                      title="Queue USERINFO & ATTLOG (Nov 1 – Dec 3, 2026) ADMS commands for connected BioMax terminals"
+                      title="Sync attendance data from connected BioMax terminals"
                     >
                       <i className={`fa-solid ${isSyncingAdms ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'} text-xs`}></i>
-                      <span>{isSyncingAdms ? 'Queuing Sync...' : 'Sync Nov 1–Dec 3'}</span>
+                      <span>{isSyncingAdms ? 'Syncing...' : 'Sync Data'}</span>
                     </button>
                     <button
                       type="button"

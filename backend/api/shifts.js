@@ -359,7 +359,7 @@ async function handleUpdateShift(req, res, authUser) {
  */
 async function handleDeleteShift(req, res, authUser) {
   if (!requireOwnerForDelete(req, res, 'shifts')) return;
-  if (!SOVEREIGN_ROLES.has(authUser.role) && !checkPermission(req, res, 'rules_edit')) {
+  if (!SOVEREIGN_ROLES.has(String(authUser.role || '').trim().toLowerCase()) && !checkPermission(req, res, 'rules_edit')) {
     return;
   }
 
@@ -389,22 +389,17 @@ async function handleDeleteShift(req, res, authUser) {
         return sendJson(res, 404, { ok: false, error: `Shift "${shiftId}" not found for organization "${orgKey}".` });
       }
 
-      // Check assigned employees count across employee_shifts and org_employees
-      const empCountRes = await tx.query(
-        `SELECT COUNT(DISTINCT emp_key)::int AS count FROM (
-           SELECT emp_key FROM employee_shifts WHERE org_key = $1 AND shift_id = $2
-           UNION
-           SELECT emp_key FROM org_employees WHERE org_key = $1 AND assigned_shift_id = $2
-         ) t`,
-        [orgKey, shiftId]
-      );
-      const assignedCount = empCountRes.rows[0]?.count || 0;
-      if (assignedCount > 0) {
+      if (shift.is_default) {
         return sendJson(res, 409, {
           ok: false,
-          error: `Cannot delete shift "${shift.name}" because it is currently assigned to ${assignedCount} employee(s). Please reassign them before deletion.`
+          error: `Cannot delete default shift "${shift.name}". Mark another shift as default first.`
         });
       }
+
+      // Unassign any employees currently linked to this shift so Owner/Admin can delete cleanly
+      await tx.query('DELETE FROM employee_shifts WHERE org_key = $1 AND shift_id = $2', [orgKey, shiftId]);
+      await tx.query('DELETE FROM employee_shift_schedules WHERE org_key = $1 AND shift_id = $2', [orgKey, shiftId]);
+      await tx.query('UPDATE org_employees SET assigned_shift_id = NULL WHERE org_key = $1 AND assigned_shift_id = $2', [orgKey, shiftId]);
 
       await tx.query('DELETE FROM org_shifts WHERE org_key = $1 AND shift_id = $2', [orgKey, shiftId]);
 

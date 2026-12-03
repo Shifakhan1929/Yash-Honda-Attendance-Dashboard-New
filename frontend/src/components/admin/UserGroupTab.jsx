@@ -515,7 +515,7 @@ export default function UserGroupTab() {
                     <td className="py-2 px-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5 justify-end">
                         {u.group === 'owner' ? (
-                          isSuperAdmin ? (
+                          (isSuperAdmin || isOwner) ? (
                             <button
                               type="button"
                               onClick={() => handleEditEmployee(u)}
@@ -525,13 +525,13 @@ export default function UserGroupTab() {
                                 border: '1px solid #FDE68A'
                               }}
                               className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold hover:opacity-90 cursor-pointer"
-                              title="Super Admin: Update Owner credentials for handover"
+                              title="Update Owner profile & password"
                             >
-                              Edit Owner Credentials
+                              Edit Profile &amp; Password
                             </button>
                           ) : (
                             <span className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-slate-100 text-slate-500 border border-slate-200">
-                              Super Admin Managed
+                              Owner Managed
                             </span>
                           )
                         ) : (

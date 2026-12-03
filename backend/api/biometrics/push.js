@@ -48,7 +48,7 @@ function parseUserInfoPayload(rawPayload) {
   return users;
 }
 
-async function ensureMachineEmployee({ orgKey, pin, name = '', location = 'Hairpot', sourceChannel = 'adms_push' }) {
+async function ensureMachineEmployee({ orgKey, pin, name = '', location = null, sourceChannel = 'adms_push' }) {
   const cleanPin = String(pin || '').trim();
   if (!cleanPin) return null;
 
@@ -94,7 +94,7 @@ async function ensureMachineEmployee({ orgKey, pin, name = '', location = 'Hairp
       sl,
       cleanPin,
       finalName,
-      location || 'Hairpot',
+      location || null,
       JSON.stringify({ status: 'active', autoCreatedFromMachine: true, sourceChannel })
     ]
   );
@@ -316,7 +316,7 @@ module.exports = async function handler(req, res) {
           orgKey: device.org_key,
           pin: u.pin,
           name: u.name,
-          location: device.location_name || 'Hairpot',
+          location: device.location_name || null,
           sourceChannel: 'adms_userinfo'
         });
         syncedUsers++;
@@ -406,7 +406,7 @@ module.exports = async function handler(req, res) {
           orgKey: device.org_key,
           pin: enroll,
           name: '',
-          location: device.location_name || 'Hairpot',
+          location: device.location_name || null,
           sourceChannel: 'adms_attlog'
         });
         if (matchedEmpKey) {

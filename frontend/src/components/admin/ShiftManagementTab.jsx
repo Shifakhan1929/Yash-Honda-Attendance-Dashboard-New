@@ -264,11 +264,10 @@ export default function ShiftManagementTab() {
       toast('Cannot delete the default shift. Designate another shift as default first.', 'error');
       return;
     }
-    if (Number(shift.assigned_count) > 0) {
-      toast(`Cannot delete shift "${shift.name}" because ${shift.assigned_count} employee(s) are assigned to it.`, 'error');
-      return;
-    }
-    if (!window.confirm(`Delete shift "${shift.name}"? This action cannot be undone.`)) return;
+    const countMsg = Number(shift.assigned_count) > 0
+      ? ` ${shift.assigned_count} assigned employee(s) will be unassigned from this shift.`
+      : '';
+    if (!window.confirm(`Delete shift "${shift.name}"?${countMsg} This action cannot be undone.`)) return;
     try {
       const res = await removeShift(shift.shift_id);
       if (res && res.ok) {
@@ -526,24 +525,24 @@ export default function ShiftManagementTab() {
                               <span>Edit</span>
                             </button>
 
-                            {['owner', 'ceo', 'super_admin'].includes(String(userRole || '').trim().toLowerCase()) && (
+                            {['owner', 'ceo', 'super_admin', 'admin'].includes(String(userRole || '').trim().toLowerCase()) && (
                               <button
                                 type="button"
                                 onClick={() => handleDelete(shift)}
-                                disabled={assignedCount > 0}
+                                disabled={Boolean(shift.is_default)}
                                 style={
-                                  assignedCount > 0
+                                  shift.is_default
                                     ? { background: '#F1F5F9', color: '#94A3B8', border: '1px solid #E2E8F0' }
                                     : { background: '#FEE2E2', color: '#DC2626', border: '1px solid #FCA5A5' }
                                 }
                                 className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition inline-flex items-center gap-1 ${
-                                  assignedCount > 0
+                                  shift.is_default
                                     ? 'cursor-not-allowed'
                                     : 'hover:opacity-90 cursor-pointer'
                                 }`}
                                 title={
-                                  assignedCount > 0
-                                    ? 'Cannot delete shift with assigned staff'
+                                  shift.is_default
+                                    ? 'Cannot delete default shift'
                                     : 'Delete Shift'
                                 }
                               >

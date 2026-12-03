@@ -387,7 +387,7 @@ export default function MusterMatrixPage() {
     let exceptionStaffCount = 0;
 
     activeDepartments.forEach(dept => {
-      (dept.employees || []).filter(isEmployeeOnly).forEach(emp => {
+      (dept.employees || []).forEach(emp => {
         total++;
         if (isEmployeeNewJoiner(emp, selectedMonthIdx, rules)) newly++;
         if (emp.ot && emp.ot > 0) ot++;
@@ -411,7 +411,7 @@ export default function MusterMatrixPage() {
   }, [activeDepartments, currentActiveDay, selectedMonthIdx, rules]);
 
   const openKpiDrilldown = useCallback((statusKey, label) => {
-    const allEmps = activeDepartments.flatMap(dept => (dept.employees || []).filter(isEmployeeOnly));
+    const allEmps = activeDepartments.flatMap(dept => (dept.employees || []));
     const dayStr = String(currentActiveDay);
     const matchesCode = (emp, dStr, key) => {
       const c = String((emp.days && emp.days[dStr]) || '').toUpperCase().trim();
@@ -468,7 +468,6 @@ export default function MusterMatrixPage() {
         return null;
       }
       const employees = (dept.employees || []).filter(e => {
-        if (!isEmployeeOnly(e)) return false;
         if (selectedBranchFilter !== 'ALL') {
           const empBranch = String(e.loc || e.location || 'HQ').trim();
           if (empBranch !== selectedBranchFilter) return false;
