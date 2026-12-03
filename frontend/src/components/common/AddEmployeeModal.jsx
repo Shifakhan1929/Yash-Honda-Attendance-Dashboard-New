@@ -705,14 +705,6 @@ export default function AddEmployeeModal() {
                   className={inlineInputCls}
                 />
               </InlineCell>
-                  type="tel"
-                  maxLength={10}
-                  value={formData.phone}
-                  onChange={(e) => setField('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
-                  placeholder="10-digit mobile"
-                  className={inlineInputCls}
-                />
-              </InlineCell>
               <InlineCell label="Anniversary">
                 <input
                   type="date"
