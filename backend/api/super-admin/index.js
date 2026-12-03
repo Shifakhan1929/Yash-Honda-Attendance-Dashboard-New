@@ -267,7 +267,7 @@ module.exports = async function handler(req, res) {
           await tx.query(
             `UPDATE organizations
              SET company_profile = '{}'::jsonb,
-                 locations = '["Bigwing"]'::jsonb,
+                 locations = '[]'::jsonb,
                  updated_at = NOW()`
           );
           await tx.query(

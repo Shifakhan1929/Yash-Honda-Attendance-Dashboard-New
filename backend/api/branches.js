@@ -59,7 +59,7 @@ function getAllAliasesForBranch(branchName) {
 async function resolveOrgBranchesList(tx, orgKey) {
   const orgRow = await tx.query('SELECT locations FROM organizations WHERE org_key = $1 LIMIT 1', [orgKey]);
   const stored = orgRow.rows?.[0]?.locations;
-  if (Array.isArray(stored) && stored.length > 0) {
+  if (Array.isArray(stored)) {
     return stored.map(x => String(x || '').trim()).filter(Boolean);
   }
   return [...DEFAULT_BRANCHES];
@@ -90,7 +90,7 @@ async function handleListBranches(req, res, authUser) {
       pgQuery('SELECT device_id, location_name FROM biometric_devices WHERE org_key = $1', [orgKey]).catch(() => ({ rows: [] }))
     ]);
 
-    const baseList = (Array.isArray(orgRow?.locations) && orgRow.locations.length > 0)
+    const baseList = Array.isArray(orgRow?.locations)
       ? orgRow.locations.map(x => String(x || '').trim()).filter(Boolean)
       : [...DEFAULT_BRANCHES];
 
