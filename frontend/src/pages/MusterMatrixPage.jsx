@@ -380,7 +380,7 @@ export default function MusterMatrixPage() {
     });
 
     return { total, present, late, absent, missing, early, newly, ot, terminated, exceptionStaffCount };
-  }, [activeDepartments, currentActiveDay]);
+  }, [activeDepartments, currentActiveDay, selectedMonthIdx, rules]);
 
   const openKpiDrilldown = useCallback((statusKey, label) => {
     const allEmps = activeDepartments.flatMap(dept => dept.employees || []);
@@ -423,7 +423,7 @@ export default function MusterMatrixPage() {
       employees: dayEmployees,
       mtdEmployees
     });
-  }, [activeDepartments, currentActiveDay, totalDays, selectedDeptFilter, openModal]);
+  }, [activeDepartments, currentActiveDay, totalDays, selectedDeptFilter, selectedMonthIdx, rules, openModal]);
 
   const branchOptions = useMemo(() => {
     return (orgBranches || []).map(b => String(b || '').trim()).filter(Boolean).sort((a, b) => a.localeCompare(b));
