@@ -9,7 +9,8 @@ import {
   fetchSuperAdminOverview,
   factoryResetAllData,
   deleteSuperAdminSettings,
-  editSuperAdminOwner
+  editSuperAdminOwner,
+  createSuperAdminOrganization
 } from '../../api/apiClient';
 
 export default function SuperAdminTab() {
@@ -33,6 +34,11 @@ export default function SuperAdminTab() {
   // Edit Owner state
   const [ownerForm, setOwnerForm] = useState({ name: '', phone: '', password: '' });
   const [savingOwner, setSavingOwner] = useState(false);
+
+  // Add Organization state
+  const [showAddOrg, setShowAddOrg] = useState(false);
+  const [newOrgName, setNewOrgName] = useState('');
+  const [addingOrg, setAddingOrg] = useState(false);
 
   const isSuper = String(currentUser?.role || '').trim().toUpperCase() === 'SUPER_ADMIN';
 
@@ -175,7 +181,35 @@ export default function SuperAdminTab() {
     }
   };
 
-  const orgItem = (data.organizations && data.organizations[0]) || { org_key: 'yashhonda', label: 'Yash Honda' };
+  const handleAddOrganization = async (e) => {
+    e.preventDefault();
+    if (addingOrg) return;
+    const cleanName = newOrgName.trim();
+    if (cleanName.length < 2) {
+      toast('Organization name must be at least 2 characters.', 'warning');
+      return;
+    }
+    setAddingOrg(true);
+    try {
+      const res = await createSuperAdminOrganization({ label: cleanName });
+      if (res && res.ok) {
+        toast(res.message || `Organization "${cleanName}" added.`, 'success');
+        setNewOrgName('');
+        setShowAddOrg(false);
+        await loadOverview();
+      } else {
+        toast(res?.error || 'Failed to add organization.', 'error');
+      }
+    } catch (err) {
+      toast(err?.message || 'Error adding organization.', 'error');
+    } finally {
+      setAddingOrg(false);
+    }
+  };
+
+  const orgList = (data.organizations && data.organizations.length > 0)
+    ? data.organizations
+    : [{ org_key: 'yashhonda', label: 'Yash Honda' }];
 
   return (
     <div id="admin-pane-super-admin" className="flex-1 overflow-y-auto p-4 md:p-6" style={{ backgroundColor: '#FFFBFB' }}>
@@ -220,7 +254,7 @@ export default function SuperAdminTab() {
           line-height: 1.4 !important;
         }
       `}</style>
-      <div className="max-w-6xl mx-auto w-full space-y-5 pb-10">
+      <div className="max-w-6xl mx-auto w-full flex flex-col gap-7 pb-12">
 
         {/* Top Console Header Card */}
         <div
@@ -239,17 +273,9 @@ export default function SuperAdminTab() {
               <i className="fa-solid fa-crown" aria-hidden="true"></i>
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h2 className="sa-page-title tracking-tight" style={{ color: '#0F172A' }}>
-                  Platform Owner Console
-                </h2>
-                <span
-                  className="sa-badge px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider shrink-0"
-                  style={{ backgroundColor: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
-                >
-                  OWNER ACCESS
-                </span>
-              </div>
+              <h2 className="sa-page-title tracking-tight" style={{ color: '#0F172A' }}>
+                Platform Owner Console
+              </h2>
               <p className="sa-supporting-text font-medium mt-0.5 truncate" style={{ color: '#64748B' }}>
                 {data.profile?.name || currentUser?.name || 'Super Admin'}
               </p>
@@ -274,16 +300,16 @@ export default function SuperAdminTab() {
           </div>
         </div>
 
-        {/* Single Organization Card: Yash Honda */}
+        {/* Organizations Card */}
         <div
-          className="p-5 rounded-2xl space-y-3.5"
+          className="p-5 rounded-2xl space-y-4"
           style={{
             backgroundColor: '#FFFFFF',
             border: '1px solid #F1F5F9',
             boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)'
           }}
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3 min-w-0">
               <div
                 className="w-9 h-9 rounded-lg flex items-center justify-center text-sm shrink-0"
@@ -291,36 +317,65 @@ export default function SuperAdminTab() {
               >
                 <i className="fa-solid fa-building" aria-hidden="true"></i>
               </div>
-              <div className="min-w-0">
-                <h3 className="sa-card-title" style={{ color: '#0F172A' }}>
-                  Organizations
-                </h3>
-                <p className="sa-supporting-text" style={{ color: '#64748B' }}>
-                  1 active workspace
-                </p>
-              </div>
+              <h3 className="sa-card-title" style={{ color: '#0F172A' }}>
+                Organizations
+              </h3>
             </div>
-            <span className="sa-badge font-semibold shrink-0" style={{ color: '#64748B' }}>1</span>
+            <button
+              type="button"
+              onClick={() => setShowAddOrg(prev => !prev)}
+              className="px-4 py-2 rounded-xl font-bold transition cursor-pointer inline-flex items-center gap-2 shrink-0"
+              style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+            >
+              <i className={`fa-solid ${showAddOrg ? 'fa-xmark' : 'fa-plus'}`} aria-hidden="true"></i>
+              <span>{showAddOrg ? 'Cancel' : 'Add Organization'}</span>
+            </button>
           </div>
 
-          <div
-            className="px-4 py-3 rounded-xl flex items-center justify-between gap-3 flex-wrap"
-            style={{ backgroundColor: '#FAFAFA', border: '1px solid #E2E8F0' }}
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <span
-                className="sa-badge w-8 h-8 rounded-full flex items-center justify-center font-bold shrink-0"
-                style={{ backgroundColor: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
+          {showAddOrg && (
+            <form onSubmit={handleAddOrganization} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 p-3.5 rounded-xl bg-red-50/40 border border-red-200">
+              <input
+                type="text"
+                value={newOrgName}
+                onChange={(e) => setNewOrgName(e.target.value)}
+                placeholder="Enter organization name"
+                className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 bg-white font-medium text-slate-900 focus:outline-none focus:border-red-500"
+                autoFocus
+              />
+              <button
+                type="submit"
+                disabled={addingOrg}
+                className="px-5 py-2 rounded-xl font-bold cursor-pointer disabled:opacity-50 shrink-0"
+                style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
               >
-                Y
-              </span>
-              <span className="sa-primary-text font-bold truncate" style={{ color: '#0F172A' }}>
-                {orgItem.label || 'Yash Honda'}
-              </span>
-            </div>
-            <span className="sa-supporting-text font-mono" style={{ color: '#64748B' }}>
-              {orgItem.org_key || 'yashhonda'}
-            </span>
+                {addingOrg ? 'Adding...' : 'Save Organization'}
+              </button>
+            </form>
+          )}
+
+          <div className="space-y-2.5">
+            {orgList.map((o) => (
+              <div
+                key={o.org_key}
+                className="px-4 py-3 rounded-xl flex items-center justify-between gap-3 flex-wrap"
+                style={{ backgroundColor: '#FAFAFA', border: '1px solid #E2E8F0' }}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className="sa-badge w-8 h-8 rounded-full flex items-center justify-center font-bold shrink-0 uppercase"
+                    style={{ backgroundColor: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
+                  >
+                    {String(o.label || 'Y').charAt(0)}
+                  </span>
+                  <span className="sa-primary-text font-bold truncate" style={{ color: '#0F172A' }}>
+                    {o.label}
+                  </span>
+                </div>
+                <span className="sa-supporting-text font-mono" style={{ color: '#64748B' }}>
+                  {o.org_key}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
 

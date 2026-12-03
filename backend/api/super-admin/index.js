@@ -28,7 +28,7 @@ module.exports = async function handler(req, res) {
   if (req.method === 'GET') {
     try {
       const [orgsRes, adminsRes, logsRes, meRes] = await Promise.all([
-        pgQuery("SELECT org_key, label, locations, updated_at FROM organizations WHERE org_key = 'yashhonda' ORDER BY org_key ASC"),
+        pgQuery("SELECT org_key, label, locations, updated_at FROM organizations WHERE org_key NOT IN ('hairport', 'investment') ORDER BY org_key ASC"),
         pgQuery(
           `SELECT user_key, org_key, name, phone, role, role_key, location, dept, desig, updated_at
            FROM provisioned_users
@@ -106,6 +106,46 @@ module.exports = async function handler(req, res) {
           [actor, authUser.userKey]
         ).catch(() => {});
         return sendJson(res, 200, { ok: true, mfaEnabled: false, message: 'MFA disabled.' });
+      }
+    }
+
+    if (action === 'create_organization') {
+      const label = String(body.label || body.name || '').trim();
+      const rawKey = String(body.orgKey || label)
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+        .slice(0, 40);
+
+      if (!label || label.length < 2) {
+        return sendJson(res, 400, { ok: false, error: 'Organization name must be at least 2 characters.' });
+      }
+      if (!rawKey) {
+        return sendJson(res, 400, { ok: false, error: 'Valid organization key is required.' });
+      }
+
+      try {
+        const existingOrg = await pgQueryOne('SELECT org_key FROM organizations WHERE org_key = $1 LIMIT 1', [rawKey]);
+        if (existingOrg) {
+          return sendJson(res, 409, { ok: false, error: `Organization "${rawKey}" already exists.` });
+        }
+        await pgQuery(
+          `INSERT INTO organizations (org_key, label, locations, company_profile, updated_at)
+           VALUES ($1, $2, '[]'::jsonb, '{}'::jsonb, NOW())`,
+          [rawKey, label]
+        );
+        await pgQuery(
+          `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+           VALUES ('yashhonda', 'ORG_CREATED', $1, $2, $3::jsonb, NOW())`,
+          [actor, rawKey, JSON.stringify({ label })]
+        ).catch(() => {});
+
+        return sendJson(res, 200, {
+          ok: true,
+          message: `Organization "${label}" added successfully.`,
+          organization: { org_key: rawKey, label, locations: [] }
+        });
+      } catch (err) {
+        return sendJson(res, 500, { ok: false, error: 'Failed to create organization: ' + err.message });
       }
     }
 

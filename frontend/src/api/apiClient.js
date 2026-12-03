@@ -377,6 +377,13 @@ export async function editSuperAdminOwner(payload) {
   });
 }
 
+export async function createSuperAdminOrganization(payload) {
+  return await apiFetch('/api/super-admin', {
+    method: 'POST',
+    body: JSON.stringify({ action: 'create_organization', ...payload })
+  });
+}
+
 /**
  * Reconcile pending biometric punches into attendance_monthly (Step 5.3).
  * POST /api/biometrics/reconcile
