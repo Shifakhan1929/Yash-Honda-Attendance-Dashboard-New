@@ -73,6 +73,7 @@ const routes = {
   '/api/shifts/assign': require('./api/shifts'),
   '/api/shifts/schedule': require('./api/shifts'),
   '/api/rules': require('./api/rules'),
+  '/api/realtime/version': require('./api/realtime'),
   '/api/rbac': require('./api/rbac'),
   '/api/biometrics/reconcile': require('./api/biometrics/reconcile'),
   '/api/biometrics/notes': require('./api/biometrics/notes'),
@@ -124,6 +125,7 @@ const server = http.createServer(async (req, res) => {
   if (handler) {
     try {
       await handler(req, res);
+      notifyIfUninstrumented(req.method, res.statusCode, pathname);
     } catch (err) {
       console.error(`[backend-dev-server] Unhandled error on ${pathname}:`, err);
       if (!res.headersSent) {
@@ -150,7 +152,24 @@ server.listen(PORT, () => {
   console.log(`[backend-dev-server] Yash Honda Backend API listening on http://localhost:${PORT} (db mode: ${DB_MODE})`);
 });
 
-const { initWebSocketServer } = require('./api/_lib/ws-server');
+const { initWebSocketServer, broadcastAll } = require('./api/_lib/ws-server');
 initWebSocketServer(server);
+
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+// Routes whose handlers already broadcast a precise resource event themselves.
+const PRECISE_EVENT_ROUTES = /^\/api\/(state|health|realtime\/|employees|branches|holidays|shifts|leaves|regularizations|rules|ingest|biometrics\/(simulate-punch|import-dat|reconcile|push|notes|devices\/heartbeat))/;
+
+/**
+ * Safety net: any successful write that does not emit its own resource event
+ * (user groups, password resets, RBAC, departments, devices...) still tells every
+ * connected dashboard that data moved, so nothing waits for a manual reload.
+ */
+function notifyIfUninstrumented(method, statusCode, pathname) {
+  if (!WRITE_METHODS.has(method)) return;
+  if (statusCode < 200 || statusCode >= 300) return;
+  if (!pathname.startsWith('/api/') || pathname.startsWith('/api/auth/')) return;
+  if (PRECISE_EVENT_ROUTES.test(pathname)) return;
+  broadcastAll({ type: 'DATA_CHANGED', resource: 'all', origin: pathname });
+}
 
 module.exports = server;

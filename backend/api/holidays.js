@@ -11,6 +11,7 @@ const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, getDatabaseMode } = require('./_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES, requireOwnerForDelete } = require('./_lib/auth');
 const { syncHolidayToAttendanceMonthly, seedStandardIndianHolidays } = require('./_lib/holiday-sync');
+const { broadcastToOrg } = require('./_lib/ws-server');
 
 const VALID_EXCEPTION_TYPES = new Set(['special_working_day', 'special_holiday', 'modified_working_hours']);
 
@@ -170,6 +171,7 @@ module.exports = async function handler(req, res) {
           [orgKey, actor, String(created.id), JSON.stringify({ name, exceptionDate, branch, exceptionType })]
         ).catch(() => {});
 
+        broadcastToOrg(orgKey, { type: 'HOLIDAY_UPDATED', resource: 'holiday', action: 'exception-created', id: created.id });
         return sendJson(res, 201, { ok: true, message: `Exception day "${name}" created.`, exception: created });
       } catch (err) {
         return sendJson(res, 500, { ok: false, error: 'Failed to create exception day: ' + err.message });
@@ -210,6 +212,8 @@ module.exports = async function handler(req, res) {
         holidayName: name,
         isActive
       }).catch(() => ({ updatedEmployees: 0 }));
+
+      broadcastToOrg(orgKey, { type: 'HOLIDAY_UPDATED', resource: 'holiday', action: 'created', id: created.id });
 
       return sendJson(res, 201, {
         ok: true,
@@ -264,6 +268,7 @@ module.exports = async function handler(req, res) {
           [orgKey, actor, String(id), JSON.stringify({ name, exceptionDate, branch, exceptionType, isActive })]
         ).catch(() => {});
 
+        broadcastToOrg(orgKey, { type: 'HOLIDAY_UPDATED', resource: 'holiday', action: 'exception-updated', id });
         return sendJson(res, 200, { ok: true, message: `Exception day "${name}" updated.`, exception: updated });
       } catch (err) {
         return sendJson(res, 500, { ok: false, error: 'Failed to update exception day: ' + err.message });
@@ -297,6 +302,8 @@ module.exports = async function handler(req, res) {
         isActive
       }).catch(() => {});
 
+      broadcastToOrg(orgKey, { type: 'HOLIDAY_UPDATED', resource: 'holiday', action: 'updated', id });
+
       return sendJson(res, 200, { ok: true, message: `Public holiday "${name}" updated.`, holiday: updated });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: 'Failed to update holiday: ' + err.message });
@@ -316,6 +323,7 @@ module.exports = async function handler(req, res) {
          VALUES ($1, 'EXCEPTION_DAY_DELETED', $2, $3, $4::jsonb, NOW())`,
         [orgKey, actor, String(id), JSON.stringify({ name: deleted.name })]
       ).catch(() => {});
+      broadcastToOrg(orgKey, { type: 'HOLIDAY_UPDATED', resource: 'holiday', action: 'exception-deleted', id });
       return sendJson(res, 200, { ok: true, message: `Exception day "${deleted.name}" deleted.` });
     }
 
@@ -336,6 +344,7 @@ module.exports = async function handler(req, res) {
        VALUES ($1, 'HOLIDAY_DELETED', $2, $3, $4::jsonb, NOW())`,
       [orgKey, actor, String(id), JSON.stringify({ name: deleted.name })]
     ).catch(() => {});
+    broadcastToOrg(orgKey, { type: 'HOLIDAY_UPDATED', resource: 'holiday', action: 'deleted', id });
     return sendJson(res, 200, { ok: true, message: `Public holiday "${deleted.name}" deleted.` });
   }
 

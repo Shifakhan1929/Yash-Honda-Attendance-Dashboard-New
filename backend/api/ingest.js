@@ -25,6 +25,7 @@ const {
   enforceOrgAccess,
   SOVEREIGN_ROLES
 } = require('./_lib/auth');
+const { broadcastToOrg } = require('./_lib/ws-server');
 
 const KNOWN_ROLES = new Set(['Admin', 'CEO', 'HR', 'Finance', 'Auditor', 'Manager', 'Employee']);
 
@@ -252,6 +253,8 @@ module.exports = async function handler(req, res) {
           ]
         );
       });
+
+      broadcastToOrg(orgKey, { type: 'ATTENDANCE_UPDATED', resource: 'attendance', reason: 'ingest_commit', year, monthIdx });
 
       return sendJson(res, 200, {
         ok: true,

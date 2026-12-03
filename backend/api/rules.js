@@ -9,6 +9,7 @@
 const { sendJson, parseRequestBody } = require('./_lib/http');
 const { authenticateToken, checkPermission, enforceOrgAccess, hasPermission, POWER_ROLES, SOVEREIGN_ROLES } = require('./_lib/auth');
 const { getOrgAttendanceRules, saveOrgAttendanceRules } = require('./_lib/rules');
+const { broadcastToOrg } = require('./_lib/ws-server');
 
 module.exports = async function handler(req, res) {
   // 1. Authenticate Token
@@ -79,6 +80,8 @@ module.exports = async function handler(req, res) {
 
     const actor = String(authUser.name || authUser.phone || 'Admin').slice(0, 100);
     const savedRules = await saveOrgAttendanceRules(orgKey, updatedRulesPayload, actor);
+
+    broadcastToOrg(orgKey, { type: 'RULES_UPDATED', resource: 'rules', actor });
 
     return sendJson(res, 200, {
       ok: true,

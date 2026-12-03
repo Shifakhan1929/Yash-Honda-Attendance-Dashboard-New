@@ -327,6 +327,37 @@ function broadcastToOrg(orgKey, event = {}) {
 }
 
 /**
+ * Broadcast a coarse "something changed" event to every authenticated client.
+ *
+ * Used for write routes that do not (yet) emit a precise resource event, so no
+ * screen can be left waiting for a manual reload. Each client re-reads only its
+ * own active organization.
+ *
+ * @param {Object} event - Event payload to broadcast
+ * @returns {number} Number of clients event was sent to
+ */
+function broadcastAll(event = {}) {
+  const payload = JSON.stringify({
+    ...event,
+    timestamp: event.timestamp || Date.now()
+  });
+
+  let deliveredCount = 0;
+  for (const client of wssInstance ? wssInstance.clients : []) {
+    if (client.readyState === WebSocket.OPEN && client._authenticated) {
+      try {
+        client.send(payload);
+        deliveredCount++;
+      } catch (err) {
+        console.error('[ws-server] Client send error:', err);
+      }
+    }
+  }
+
+  return deliveredCount;
+}
+
+/**
  * Get active authenticated client count for an organization.
  *
  * @param {string} [orgKey]
@@ -377,6 +408,7 @@ function closeWebSocketServer() {
 module.exports = {
   initWebSocketServer,
   broadcastToOrg,
+  broadcastAll,
   getConnectedClientCount,
   closeWebSocketServer
 };

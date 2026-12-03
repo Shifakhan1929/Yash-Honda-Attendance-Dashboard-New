@@ -4,8 +4,9 @@
  * Implements Master Step 5.9:
  * - Establishes a single, persistent WebSocket connection to the backend.
  * - Authenticates using RFC 7519 Bearer token post-handshake (never via URL query params).
- * - Listens for organization-scoped ATTENDANCE_UPDATED events.
- * - Triggers attendance data refresh callbacks without full page reload.
+ * - Listens for every organization-scoped resource event (attendance, shifts, employees,
+ *   branches, holidays, rules, leaves, regularizations) and forwards it to the app.
+ * - Triggers data refresh callbacks without full page reload.
  * - Handles automatic reconnection with exponential backoff and jitter.
  * - Automatically disconnects and cleans up on unmount or session logout.
  */
@@ -15,7 +16,40 @@ import { getAuthToken } from '../api/apiClient';
 
 const INITIAL_RECONNECT_DELAY_MS = 1000;
 const MAX_RECONNECT_DELAY_MS = 10000;
-const PING_INTERVAL_MS = 25000;
+const PING_INTERVAL_MS = 20000;
+
+/**
+ * Server-pushed resource events that must reach the app.
+ *
+ * Every backend write path broadcasts one of these; a type missing from this set is
+ * silently swallowed and the matching screen stays stale until the page is reloaded.
+ * Keep in sync with broadcastToOrg() call sites in backend/api.
+ */
+const ORG_EVENT_TYPES = new Set([
+  'ATTENDANCE_UPDATED',
+  'SHIFT_UPDATED',
+  'EMPLOYEE_UPDATED',
+  'BRANCH_UPDATED',
+  'HOLIDAY_UPDATED',
+  'RULES_UPDATED',
+  'LEAVE_UPDATED',
+  'REGULARIZATION_UPDATED',
+  'DEVICE_UPDATED',
+  // Coarse "any data changed" event emitted by routes without a precise event.
+  'DATA_CHANGED'
+]);
+
+/**
+ * Production API/WebSocket origin.
+ *
+ * The browser bundle is served by Vercel, but Vercel only rewrites HTTP under /api/*
+ * (see frontend/vercel.json) — it cannot proxy a WebSocket upgrade. Dialing
+ * wss://<vercel-host>/ws therefore answers HTTP 404 and real-time never connects.
+ * The API host below is the same Lightsail box the /api/* rewrite targets and it
+ * serves a valid certificate for its IP, so the socket connects directly.
+ * Override with VITE_WS_URL when the backend moves to a domain.
+ */
+const PROD_WS_ORIGIN = 'wss://15.206.246.11';
 
 /**
  * Determine the WebSocket endpoint URL based on environment or current browser origin.
@@ -37,8 +71,17 @@ function resolveWsUrl() {
       return `${wsProto}//${parsed.host}/ws`;
     } catch (_) {}
   }
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${protocol}//${window.location.host}/ws`;
+
+  const host = window.location.hostname;
+  const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '[::1]' || host === '::1';
+  // Development: the backend and the Vite dev server share the same origin (proxy).
+  if (isLocal) {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${protocol}//${window.location.host}/ws`;
+  }
+
+  // Hosted frontend: talk to the API host directly, never through the static host.
+  return `${PROD_WS_ORIGIN}/ws`;
 }
 
 /**
@@ -47,8 +90,8 @@ function resolveWsUrl() {
  * @param {Object} options
  * @param {boolean} [options.enabled=true] - Whether the socket should be actively connected
  * @param {string} [options.orgKey] - Active organization key for event filtering
- * @param {Function} options.onAttendanceUpdated - Callback invoked when ATTENDANCE_UPDATED is received
- * @returns {{ isConnected: boolean, isSubscribed: boolean, lastEvent: Object|null }}
+ * @param {Function} options.onAttendanceUpdated - Callback invoked for every org-scoped resource event
+ * @returns {{ isConnected: boolean, isSubscribed: boolean }}
  */
 export function useAttendanceSocket({
   enabled = true,
@@ -57,13 +100,15 @@ export function useAttendanceSocket({
 }) {
   const [isConnected, setIsConnected] = useState(false);
   const [isSubscribed, setIsSubscribed] = useState(false);
-  const [lastEvent, setLastEvent] = useState(null);
 
   const socketRef = useRef(null);
   const reconnectTimerRef = useRef(null);
   const pingTimerRef = useRef(null);
   const reconnectAttemptsRef = useRef(0);
   const isUnmountedRef = useRef(false);
+  // Distinguishes the first successful handshake from a recovery handshake, so the
+  // app only refetches missed events after an outage (not on every mount).
+  const hasAuthOnceRef = useRef(false);
 
   // Keep latest callback in ref to prevent reconnect loops on re-renders
   const onUpdatedRef = useRef(onAttendanceUpdated);
@@ -173,27 +218,35 @@ export function useAttendanceSocket({
       switch (data.type) {
         case 'AUTH_SUCCESS':
           setIsSubscribed(true);
-          break;
+          // After a drop (laptop sleep, tunnel, phone backgrounded) anything that happened
+          // while offline was never delivered — ask the app to resync once.
+          if (hasAuthOnceRef.current && typeof onUpdatedRef.current === 'function') {
+            onUpdatedRef.current({ type: 'SOCKET_RECONNECTED', resource: 'session' });
+          }
+          hasAuthOnceRef.current = true;
+          return;
 
         case 'AUTH_ERROR':
           setIsSubscribed(false);
           // Token is invalid/expired - do not immediately hammer server
           cleanupSocket();
-          break;
-
-        case 'ATTENDANCE_UPDATED':
-          setLastEvent(data);
-          // Filter by active organization scope
-          if (!data.orgKey || !activeOrgRef.current || data.orgKey.toLowerCase() === activeOrgRef.current.toLowerCase()) {
-            if (typeof onUpdatedRef.current === 'function') {
-              onUpdatedRef.current(data);
-            }
-          }
-          break;
+          return;
 
         case 'PONG':
+          return;
+
         default:
           break;
+      }
+
+      // Any org-scoped resource event (attendance, shifts, employees, branches, holidays,
+      // rules, leaves, regularizations) refreshes its own slice of the app in place.
+      if (ORG_EVENT_TYPES.has(data.type)) {
+        if (!data.orgKey || !activeOrgRef.current || data.orgKey.toLowerCase() === activeOrgRef.current.toLowerCase()) {
+          if (typeof onUpdatedRef.current === 'function') {
+            onUpdatedRef.current(data);
+          }
+        }
       }
     };
 
@@ -253,7 +306,6 @@ export function useAttendanceSocket({
 
   return {
     isConnected,
-    isSubscribed,
-    lastEvent
+    isSubscribed
   };
 }

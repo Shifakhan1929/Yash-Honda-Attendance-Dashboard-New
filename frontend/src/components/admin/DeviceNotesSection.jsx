@@ -1,7 +1,7 @@
 // Saved Notes & Add/Edit/View Note Modals for ADMIN -> DEVICE STATUS
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { useOrgStore } from '../../context/OrgStoreContext';
+import { useOrgStore, useRealtimeTick } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { fetchDeviceNotes, createDeviceNote, updateDeviceNote, deleteDeviceNote } from '../../api/apiClient';
@@ -95,6 +95,12 @@ export default function DeviceNotesSection({ isAddOpen, onCloseAdd }) {
     } catch {}
     loadNotes({ silent: hasCached });
   }, [loadNotes, notesCacheKey]);
+
+  // Background refresh after any device-side change pushed by the server.
+  const notesTick = useRealtimeTick(['device', 'all']);
+  useEffect(() => {
+    if (notesTick > 0) loadNotes({ silent: true });
+  }, [notesTick, loadNotes]);
 
   useEffect(() => {
     if (isAddOpen) {

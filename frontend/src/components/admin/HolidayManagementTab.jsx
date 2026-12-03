@@ -4,7 +4,7 @@
 //   2. Exception Days (Special Working Day, Special Holiday, Modified Working Hours)
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useOrgStore } from '../../context/OrgStoreContext';
+import { useOrgStore, useRealtimeTick } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import {
@@ -22,6 +22,9 @@ const EXCEPTION_TYPE_LABELS = {
 
 export default function HolidayManagementTab() {
   const { currentOrgKey, orgBranches, reloadFromCloud } = useOrgStore();
+  // Refetch silently whenever a holiday-exception or roster change is broadcast by
+  // another client, so this list never needs a manual reload.
+  const holidayTick = useRealtimeTick(['holiday', 'employee', 'branch']);
   const { currentUser, hasRbacPermission } = useAuth();
   const { toast } = useModal();
 
@@ -58,9 +61,12 @@ export default function HolidayManagementTab() {
     customRequiredHours: 6.0
   });
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
+  const loadData = useCallback(async (opts = {}) => {
+    const silent = opts === true || opts?.silent === true;
+    if (!silent) {
+      setLoading(true);
+      setErrorMsg('');
+    }
     try {
       const res = await fetchHolidays(currentOrgKey);
       if (res && res.ok) {
@@ -70,15 +76,20 @@ export default function HolidayManagementTab() {
         setErrorMsg(res?.error || 'Failed to load holiday settings.');
       }
     } catch (err) {
-      setErrorMsg(err?.message || 'Failed to load holiday settings.');
+      if (!silent) setErrorMsg(err?.message || 'Failed to load holiday settings.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [currentOrgKey]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Silent background refresh triggered by the realtime socket.
+  useEffect(() => {
+    if (holidayTick > 0) loadData({ silent: true });
+  }, [holidayTick, loadData]);
 
   const handleSeedStandardHolidays = async () => {
     if (!canManage || seedingHolidays) return;

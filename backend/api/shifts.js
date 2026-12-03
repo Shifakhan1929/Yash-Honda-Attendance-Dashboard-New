@@ -17,6 +17,7 @@ const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode, getSanitizedDbInfo } = require('./_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES, requireOwnerForDelete } = require('./_lib/auth');
 const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-resolver');
+const { broadcastToOrg } = require('./_lib/ws-server');
 const { executeReconciliation } = require('./_lib/reconciliation-service');
 const { getIstToday, formatDateIso } = require('./_lib/locks');
 
@@ -189,6 +190,8 @@ async function handleCreateShift(req, res, authUser) {
         [orgKey, actor, shiftId, JSON.stringify({ name, startTime, endTime, requiredHours, isDefault })]
       );
 
+      broadcastToOrg(orgKey, { type: 'SHIFT_UPDATED', resource: 'shift', action: 'created', shiftId });
+
       return sendJson(res, 201, {
         ok: true,
         message: `Shift "${name}" created successfully.`,
@@ -336,6 +339,8 @@ async function handleUpdateShift(req, res, authUser) {
         [orgKey, actor, shiftId, JSON.stringify({ name, startTime, endTime, requiredHours, isActive, isDefault })]
       );
 
+      broadcastToOrg(orgKey, { type: 'SHIFT_UPDATED', resource: 'shift', action: 'updated', shiftId });
+
       return sendJson(res, 200, {
         ok: true,
         message: `Shift "${name}" updated successfully.`,
@@ -410,6 +415,8 @@ async function handleDeleteShift(req, res, authUser) {
          VALUES ($1, 'SHIFT_DELETED', $2, $3, $4::jsonb, NOW())`,
         [orgKey, actor, shiftId, JSON.stringify({ name: shift.name, shiftId })]
       );
+
+      broadcastToOrg(orgKey, { type: 'SHIFT_UPDATED', resource: 'shift', action: 'deleted', shiftId });
 
       return sendJson(res, 200, {
         ok: true,
@@ -607,6 +614,8 @@ async function handleAssignShift(req, res, authUser) {
           console.warn('[shifts] Non-fatal bulk-assign re-reconciliation warning:', recErr.message);
         }
       }
+      broadcastToOrg(orgKey, { type: 'SHIFT_UPDATED', resource: 'shift', action: 'assigned', shiftId });
+
       return sendJson(res, 200, {
         ok: true,
         message: `Successfully assigned shift "${txRes.shift.name}" to ${txRes.updatedCount} employee(s).`,
@@ -690,6 +699,7 @@ async function handleShiftSchedule(req, res, authUser) {
     } catch (recErr) {
       console.warn('[shifts] Non-fatal schedule-clear re-reconciliation warning:', recErr.message);
     }
+    broadcastToOrg(orgKey, { type: 'SHIFT_UPDATED', resource: 'shift', action: 'schedule-cleared', empKey });
     return sendJson(res, 200, { ok: true, message: `Cleared shift schedule override for ${scheduleDate}.` });
   }
 
@@ -733,6 +743,8 @@ async function handleShiftSchedule(req, res, authUser) {
     } catch (recErr) {
       console.warn('[shifts] Non-fatal schedule re-reconciliation warning:', recErr.message);
     }
+
+    broadcastToOrg(orgKey, { type: 'SHIFT_UPDATED', resource: 'shift', action: 'schedule-saved', empKey });
 
     return sendJson(res, 200, {
       ok: true,

@@ -320,6 +320,7 @@ async function handleCreateLeave(req, res, authUser) {
     try {
       broadcastToOrg(reqOrgKey, {
         type: 'ATTENDANCE_UPDATED',
+        resource: 'leave',
         reason: 'LEAVE_CREATED',
         orgKey: reqOrgKey,
         leaveId
@@ -576,6 +577,7 @@ async function handleActionLeave(req, res, authUser) {
     try {
       broadcastToOrg(result.updatedLeave.org_key, {
         type: 'ATTENDANCE_UPDATED',
+        resource: 'leave',
         reason: `LEAVE_${result.updatedLeave.status}`,
         orgKey: result.updatedLeave.org_key,
         leaveId: result.updatedLeave.id

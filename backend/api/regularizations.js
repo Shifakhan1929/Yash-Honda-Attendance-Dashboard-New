@@ -201,6 +201,7 @@ async function handleCreateRegularization(req, res, authUser) {
     try {
       broadcastToOrg(reqOrgKey, {
         type: 'ATTENDANCE_UPDATED',
+        resource: 'regularization',
         reason: 'REGULARIZATION_CREATED',
         orgKey: reqOrgKey,
         requestId: reqId
@@ -404,6 +405,7 @@ async function handleActionRegularization(req, res, authUser) {
     try {
       broadcastToOrg(txResult.org_key, {
         type: 'ATTENDANCE_UPDATED',
+        resource: 'regularization',
         reason: `REGULARIZATION_${txResult.status}`,
         orgKey: txResult.org_key,
         requestId: txResult.id

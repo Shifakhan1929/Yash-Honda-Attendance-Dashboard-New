@@ -9,7 +9,7 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
-import { useOrgStore } from '../../context/OrgStoreContext';
+import { useOrgStore, useRealtimeTick } from '../../context/OrgStoreContext';
 import { resetUserPassword, fetchProvisionedUsersList } from '../../api/apiClient';
 
 const MANAGER_SCOPES_KEY = 'yashAttSuite.managerScopes';
@@ -189,6 +189,8 @@ export const ACCESS_DEFAULT_RBAC = {
 
 export default function AccessTab() {
   const { currentUser, rbacConfig, setRbacConfig, saveRbacConfig, managerScopes: cloudManagerScopes, provisionedUsers, setProvisionedUsers } = useAuth();
+  // Re-read the access directory when another admin changes users, roles or RBAC.
+  const usersTick = useRealtimeTick(['employee', 'all']);
   const [savingRbac, setSavingRbac] = useState(false);
   const { openModal, toast } = useModal();
   const { allRosterEmployees, currentOrgKey, cloudSyncState, updateEmployeeMaster } = useOrgStore();
@@ -408,7 +410,7 @@ export default function AccessTab() {
     return () => {
       cancelled = true;
     };
-  }, [canEditRbac, currentOrgKey, setProvisionedUsers]);
+  }, [canEditRbac, currentOrgKey, setProvisionedUsers, usersTick]);
 
   // Synchronize provisioned users with allRosterEmployees
   const mergedUsers = useMemo(() => {

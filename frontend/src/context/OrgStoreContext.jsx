@@ -74,7 +74,8 @@ import {
   createRegularizationRequest,
   actionRegularizationRequest,
   fetchDefinedDeptsAndDesigs,
-  fetchBranches
+  fetchBranches,
+  fetchRealtimeVersion
 } from '../api/apiClient';
 import { recalculateEmployeeWithRules } from '../utils/attendanceCalculations';
 import { useRules } from './RulesContext';
@@ -304,10 +305,13 @@ export function OrgStoreProvider({ children }) {
     }
 
     try {
+      // staleTime: 0 — every caller of reloadFromCloud() is an authoritative reload
+      // (mutation response, WebSocket event, revision poll). Serving the 45s cache here
+      // is what made new punches and new shifts require a manual page refresh.
       const data = await queryClient.fetchQuery({
         queryKey: QUERY_KEYS.orgState(activeOrg),
         queryFn: () => fetchState(activeOrg),
-        staleTime: 45 * 1000
+        staleTime: 0
       });
       if (!data || !data.ok) return null;
       stateCacheRef.current[activeOrg] = data;
@@ -325,10 +329,12 @@ export function OrgStoreProvider({ children }) {
   const reloadShifts = useCallback(async (orgKey = currentOrgKey) => {
     setShiftsLoading(true);
     try {
+      // staleTime: 0 — an explicit reload must never answer from the 5 minute cache,
+      // otherwise a freshly created or renamed shift is invisible until a page refresh.
       const res = await queryClient.fetchQuery({
         queryKey: QUERY_KEYS.shifts(orgKey),
         queryFn: () => fetchShifts(orgKey),
-        staleTime: 5 * 60 * 1000
+        staleTime: 0
       });
       if (res && res.ok && Array.isArray(res.shifts)) {
         setShifts(res.shifts);
@@ -350,7 +356,7 @@ export function OrgStoreProvider({ children }) {
         : await queryClient.fetchQuery({
             queryKey: QUERY_KEYS.leaves(targetOrg),
             queryFn: () => fetchLeaves(targetOrg, null, null),
-            staleTime: 60 * 1000
+            staleTime: 0
           });
       if (res && res.ok && Array.isArray(res.leaves)) {
         setLeaves(res.leaves);
@@ -374,7 +380,7 @@ export function OrgStoreProvider({ children }) {
         : await queryClient.fetchQuery({
             queryKey: QUERY_KEYS.regularizations(targetOrg),
             queryFn: () => fetchRegularizations(targetOrg, null, null),
-            staleTime: 60 * 1000
+            staleTime: 0
           });
       if (res && res.ok && Array.isArray(res.regularizations)) {
         setRegularizations(res.regularizations);
@@ -438,79 +444,168 @@ export function OrgStoreProvider({ children }) {
     reloadBranches();
   }, [isAuth, mustChangePassword, reloadFromCloud, reloadShifts, reloadLeaves, reloadRegularizations, reloadDefinedDeptsAndDesigs, reloadBranches]);
 
-  // Real-Time Attendance Synchronization via WebSocket (Master Step 5.9)
-  // 1000ms debounce prevents full /api/state refetch storms on burst biometric punches
-  const isReloadingRef = useRef(false);
-  const pendingReloadRef = useRef(false);
-  const wsDebounceTimerRef = useRef(null);
+  // ── Real-time synchronization ────────────────────────────────────────────
+  // Two independent paths so the dashboard can never sit on stale data:
+  //   1. WebSocket event  → refresh starts on the next tick (the normal path).
+  //   2. Revision poll    → 12s safety net when the socket is blocked or asleep.
+  // Both funnel into one coalescing refresher, so a burst of 34 biometric punches
+  // costs a single /api/state fetch instead of thirty-four.
+  const pendingKindsRef = useRef(new Set());
+  const isRefreshingRef = useRef(false);
 
-  useEffect(() => {
-    return () => {
-      if (wsDebounceTimerRef.current) clearTimeout(wsDebounceTimerRef.current);
-    };
-  }, []);
+  // Surfaces that keep their own local state (holiday list, device registry, user
+  // groups...) cannot see the context refresh. They subscribe with useRealtimeTick()
+  // and re-fetch when the kind they care about was just refreshed.
+  const [realtimeSignal, setRealtimeSignal] = useState({ n: 0, kinds: [] });
 
-  const handleSocketAttendanceUpdated = useCallback((event) => {
-    // Filter out events for other organizations
-    if (event && event.orgKey && currentOrgKey && event.orgKey.toLowerCase() !== currentOrgKey.toLowerCase()) {
+  // Refresh only the surfaces an event actually touched.
+  const runRefreshFor = useCallback(async (kinds) => {
+    const targetOrg = currentOrgKey || 'yashhonda';
+    const jobs = [];
+
+    if (kinds.has('shift') || kinds.has('all')) {
+      jobs.push(queryClient.invalidateQueries({ queryKey: QUERY_KEYS.shifts(targetOrg) }));
+      jobs.push(queryClient.invalidateQueries({ queryKey: QUERY_KEYS.branches(targetOrg) }));
+      jobs.push(reloadShifts(targetOrg));
+    }
+    if (kinds.has('leave') || kinds.has('all')) {
+      jobs.push(queryClient.invalidateQueries({ queryKey: QUERY_KEYS.leaves(targetOrg) }));
+      jobs.push(reloadLeaves({ orgKey: targetOrg }));
+    }
+    if (kinds.has('regularization') || kinds.has('all')) {
+      jobs.push(queryClient.invalidateQueries({ queryKey: QUERY_KEYS.regularizations(targetOrg) }));
+      jobs.push(reloadRegularizations({ orgKey: targetOrg }));
+    }
+    if (kinds.has('device')) {
+      jobs.push(queryClient.invalidateQueries({ queryKey: QUERY_KEYS.devices(targetOrg) }));
+    }
+
+    // Attendance, employees, branches, holidays, rules and shift assignments all live
+    // inside /api/state (the roster renders the assigned shift name).
+    const needsState = ['attendance', 'employee', 'branch', 'holiday', 'rules', 'shift', 'all'].some(k => kinds.has(k));
+    if (needsState) {
+      jobs.push(queryClient.invalidateQueries({ queryKey: QUERY_KEYS.orgState(targetOrg) }));
+      jobs.push(reloadFromCloud(targetOrg));
+    }
+    // Biometric ingest batches are listed from their own endpoint.
+    if (kinds.has('attendance') || kinds.has('all')) {
+      jobs.push(queryClient.invalidateQueries({ queryKey: ['datBatches', targetOrg] }));
+    }
+    if (kinds.has('rules') && typeof loadOrgRules === 'function') {
+      jobs.push(Promise.resolve(loadOrgRules(targetOrg)).catch(() => {}));
+    }
+    if (kinds.has('shift') || kinds.has('employee') || kinds.has('branch') || kinds.has('all')) {
+      jobs.push(queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(targetOrg) }));
+    }
+
+    await Promise.allSettled(jobs);
+    setRealtimeSignal(prev => ({ n: prev.n + 1, kinds: Array.from(kinds) }));
+  }, [currentOrgKey, reloadFromCloud, reloadShifts, reloadLeaves, reloadRegularizations, loadOrgRules]);
+
+  const drainRealtimeQueue = useCallback(async () => {
+    if (isRefreshingRef.current) return;
+    isRefreshingRef.current = true;
+    try {
+      while (pendingKindsRef.current.size > 0) {
+        const kinds = new Set(pendingKindsRef.current);
+        pendingKindsRef.current.clear();
+        try {
+          await runRefreshFor(kinds);
+        } catch (err) {
+          console.warn('[realtime] refresh failed:', err);
+        }
+        // Let a burst of punches land before draining again.
+        if (pendingKindsRef.current.size > 0) {
+          await new Promise(resolve => setTimeout(resolve, 400));
+        }
+      }
+    } finally {
+      isRefreshingRef.current = false;
+    }
+  }, [runRefreshFor]);
+
+  const scheduleRealtimeRefresh = useCallback((event) => {
+    if (event && event.orgKey && currentOrgKey && String(event.orgKey).toLowerCase() !== currentOrgKey.toLowerCase()) {
       return;
     }
+    const resource = String(event?.resource || '').toLowerCase();
+    const blob = `${resource} ${String(event?.type || '')} ${String(event?.reason || '')}`.toLowerCase();
+    const kinds = pendingKindsRef.current;
 
-    if (wsDebounceTimerRef.current) {
-      clearTimeout(wsDebounceTimerRef.current);
-    }
+    if (resource === 'all' || blob.includes('session')) kinds.add('all');
+    else if (blob.includes('shift')) kinds.add('shift');
+    else if (blob.includes('usergroup') || blob.includes('user-group') || blob.includes('group')) kinds.add('employee');
+    else if (blob.includes('employee') || blob.includes('roster')) kinds.add('employee');
+    else if (blob.includes('branch')) kinds.add('branch');
+    else if (blob.includes('holiday') || blob.includes('exception')) kinds.add('holiday');
+    else if (blob.includes('rules')) kinds.add('rules');
+    else if (blob.includes('leave')) kinds.add('leave');
+    else if (blob.includes('regulariz')) kinds.add('regularization');
+    else if (blob.includes('device')) kinds.add('device');
+    else kinds.add('attendance');
 
-    wsDebounceTimerRef.current = setTimeout(async () => {
-      wsDebounceTimerRef.current = null;
-      if (isReloadingRef.current) {
-        pendingReloadRef.current = true;
-        return;
-      }
+    drainRealtimeQueue();
+  }, [currentOrgKey, drainRealtimeQueue]);
 
-      isReloadingRef.current = true;
-      const evType = String(event?.type || event?.reason || '').toLowerCase();
-      const targetOrg = currentOrgKey || 'yashhonda';
-      try {
-        if (evType.includes('device')) {
-          await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.devices(targetOrg) });
-        } else if (evType.includes('leave')) {
-          await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.leaves(targetOrg) });
-          await reloadLeaves({ orgKey: targetOrg });
-        } else if (evType.includes('regulariz')) {
-          await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.regularizations(targetOrg) });
-          await reloadRegularizations({ orgKey: targetOrg });
-        } else if (evType.includes('branch') || evType.includes('shift') || evType.includes('employee')) {
-          await Promise.all([
-            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.orgState(targetOrg) }),
-            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.branches(targetOrg) }),
-            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.shifts(targetOrg) }),
-            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(targetOrg) })
-          ]);
-          await Promise.all([reloadFromCloud(targetOrg), reloadShifts(targetOrg)]);
-        } else {
-          // Default: biometric punch / attendance update — invalidate attendance state & devices only
-          await Promise.all([
-            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.orgState(targetOrg) }),
-            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.devices(targetOrg) })
-          ]);
-          await reloadFromCloud(targetOrg);
-        }
-      } finally {
-        isReloadingRef.current = false;
-        if (pendingReloadRef.current) {
-          pendingReloadRef.current = false;
-          queryClient.invalidateQueries({ queryKey: QUERY_KEYS.orgState(targetOrg) }).catch(() => {});
-          reloadFromCloud(targetOrg).catch(() => {});
-        }
-      }
-    }, 300);
-  }, [currentOrgKey, reloadFromCloud, reloadShifts, reloadLeaves, reloadRegularizations]);
-
-  const { isConnected: socketConnected } = useAttendanceSocket({
+  const { isConnected: socketOpen, isSubscribed: socketSubscribed } = useAttendanceSocket({
     enabled: isAuth && !mustChangePassword,
     orgKey: currentOrgKey,
-    onAttendanceUpdated: handleSocketAttendanceUpdated
+    onAttendanceUpdated: scheduleRealtimeRefresh
   });
+  // A socket that is open but not yet authenticated delivers no events — report both.
+  const socketConnected = Boolean(socketOpen && socketSubscribed);
+
+  // Safety-net poll: a cheap revision stamp tells us whether anything moved even when
+  // the WebSocket never fired (proxy blocking upgrades, phone returning from sleep,
+  // or a tab that was hidden for hours). Runs only while the tab is visible.
+  const revisionPartsRef = useRef(null);
+  useEffect(() => {
+    if (!isAuth || mustChangePassword) return undefined;
+    let disposed = false;
+
+    const checkRevision = async () => {
+      if (disposed || !hydratedRef.current) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      let res = null;
+      try {
+        res = await fetchRealtimeVersion(currentOrgKey);
+      } catch { return; }
+      if (disposed || !res || !res.ok || !res.parts) return;
+
+      const prev = revisionPartsRef.current;
+      revisionPartsRef.current = res.parts;
+      if (!prev) return; // first read only seeds the baseline
+
+      Object.keys(res.parts).forEach(key => {
+        if (prev[key] !== res.parts[key]) {
+          const kindMap = {
+            employees: 'employee',
+            shifts: 'shift',
+            schedules: 'shift',
+            attendance: 'attendance',
+            leaves: 'leave',
+            regularizations: 'regularization'
+          };
+          scheduleRealtimeRefresh({ resource: kindMap[key] || 'attendance', orgKey: currentOrgKey });
+        }
+      });
+    };
+
+    const timer = setInterval(checkRevision, 12000);
+    const seedTimer = setTimeout(checkRevision, 1500);
+    const onVisibility = () => { if (document.visibilityState === 'visible') checkRevision(); };
+    const onOnline = () => checkRevision();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', onOnline);
+
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      clearTimeout(seedTimer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [isAuth, mustChangePassword, currentOrgKey, scheduleRealtimeRefresh]);
 
   // Debounced cloud persistence
   const scheduleCloudSync = useCallback((storeToSync) => {
@@ -1171,7 +1266,8 @@ export function OrgStoreProvider({ children }) {
         addEmployee,
         deleteEmployeeMaster,
         toggleDepartment,
-        socketConnected
+        socketConnected,
+        realtimeSignal
       }}
     >
       {children}
@@ -1181,4 +1277,32 @@ export function OrgStoreProvider({ children }) {
 
 export function useOrgStore() {
   return useContext(OrgStoreContext);
+}
+
+/**
+ * Re-render trigger for components that own their own copy of server data.
+ *
+ * @param {string[]} kinds - 'attendance' | 'employee' | 'branch' | 'holiday' | 'shift' |
+ *                           'rules' | 'leave' | 'regularization' | 'device' | 'all'
+ * @returns {number} increments after a refresh that touched one of those kinds.
+ *                   Put it in the dependency list of the effect that loads the data.
+ */
+export function useRealtimeTick(kinds = []) {
+  const ctx = useContext(OrgStoreContext);
+  const signal = ctx?.realtimeSignal;
+  const wanted = useMemo(() => (Array.isArray(kinds) ? kinds : [kinds]), [JSON.stringify(kinds)]);
+  const seenRef = useRef(0);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    if (!signal || signal.n === seenRef.current) return;
+    seenRef.current = signal.n;
+    const touched = signal.kinds || [];
+    const matches = wanted.length === 0
+      || touched.some(k => k === 'all' || wanted.includes(k))
+      || wanted.includes('all');
+    if (matches) setTick(t => t + 1);
+  }, [signal, wanted]);
+
+  return tick;
 }

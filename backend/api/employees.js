@@ -30,6 +30,7 @@ const {
 } = require('./_lib/auth');
 const { hashPassword, encryptAdminViewPassword, decryptAdminViewPassword } = require('./_lib/security');
 const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-resolver');
+const { broadcastToOrg } = require('./_lib/ws-server');
 
 /**
  * GET /api/employees
@@ -451,6 +452,8 @@ async function handleCreateEmployee(req, res) {
       ]
     );
 
+    broadcastToOrg(orgKey, { type: 'EMPLOYEE_UPDATED', resource: 'employee', action: 'created', empKey: createdEmp?.emp_key || '' });
+
     return sendJson(res, 201, {
       ok: true,
       employee: createdEmp,
@@ -785,6 +788,8 @@ async function handleUpdateEmployee(req, res) {
       ]
     );
 
+    broadcastToOrg(orgKey, { type: 'EMPLOYEE_UPDATED', resource: 'employee', action: 'updated', empKey: updatedEmp?.emp_key || '' });
+
     return sendJson(res, 200, {
       ok: true,
       employee: updatedEmp
@@ -862,6 +867,8 @@ async function handleDeleteEmployee(req, res) {
         })
       ]
     );
+
+    broadcastToOrg(orgKey, { type: 'EMPLOYEE_UPDATED', resource: 'employee', action: 'deleted', empKey: targetEmpKey });
 
     return sendJson(res, 200, {
       ok: true,

@@ -12,6 +12,7 @@
 const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode } = require('./_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES, requireOwnerForDelete } = require('./_lib/auth');
+const { broadcastToOrg } = require('./_lib/ws-server');
 
 const DEFAULT_BRANCHES = ['Bigwing'];
 
@@ -187,6 +188,8 @@ async function handleCreateBranch(req, res, authUser) {
         [orgKey, actor, branchName, JSON.stringify({ branchName })]
       );
 
+      broadcastToOrg(orgKey, { type: 'BRANCH_UPDATED', resource: 'branch', action: 'created', branchName });
+
       return sendJson(res, 201, {
         ok: true,
         message: `Branch "${branchName}" created successfully.`,
@@ -275,6 +278,8 @@ async function handleRenameBranch(req, res, authUser) {
         [orgKey, actor, newName, JSON.stringify({ oldName, newName, updatedEmployees: empUpd.rows.length })]
       );
 
+      broadcastToOrg(orgKey, { type: 'BRANCH_UPDATED', resource: 'branch', action: 'renamed', oldName, newName });
+
       return sendJson(res, 200, {
         ok: true,
         message: `Renamed branch "${oldName}" to "${newName}" (${empUpd.rows.length} employee(s) updated).`,
@@ -359,6 +364,8 @@ async function handleDeleteBranch(req, res, authUser) {
          VALUES ($1, 'BRANCH_DELETED', $2, $3, $4::jsonb, NOW())`,
         [orgKey, actor, branchName, JSON.stringify({ branchName })]
       );
+
+      broadcastToOrg(orgKey, { type: 'BRANCH_UPDATED', resource: 'branch', action: 'deleted', branchName });
 
       return sendJson(res, 200, {
         ok: true,

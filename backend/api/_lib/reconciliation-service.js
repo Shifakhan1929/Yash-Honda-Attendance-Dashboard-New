@@ -524,6 +524,7 @@ async function executeReconciliation(options = {}) {
     try {
       broadcastToOrg(result.orgKey, {
         type: 'ATTENDANCE_UPDATED',
+        resource: 'attendance',
         orgKey: result.orgKey,
         timestamp: Date.now()
       });

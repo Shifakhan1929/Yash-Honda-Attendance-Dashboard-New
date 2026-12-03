@@ -281,6 +281,20 @@ export async function fetchState(orgKey) {
 }
 
 /**
+ * Fetch the lightweight realtime revision stamp.
+ * GET /api/realtime/version
+ *
+ * Returns { ok, rev } where `rev` changes whenever any table the dashboard renders
+ * changed. Used as the safety-net poll when the WebSocket is unavailable.
+ */
+export async function fetchRealtimeVersion(orgKey = 'yashhonda') {
+  const url = orgKey
+    ? `/api/realtime/version?orgKey=${encodeURIComponent(orgKey)}`
+    : '/api/realtime/version';
+  return await apiFetch(url);
+}
+
+/**
  * Sync state to backend database.
  * POST /api/state
  */

@@ -3,13 +3,15 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { useOrgStore } from '../../context/OrgStoreContext';
+import { useOrgStore, useRealtimeTick } from '../../context/OrgStoreContext';
 import { useModal } from '../../context/ModalContext';
 import { resetUserPassword, fetchProvisionedUsersList } from '../../api/apiClient';
 
 export default function PasswordManagerTab() {
   const { currentUser, changeUserPassword, provisionedUsers, setProvisionedUsers } = useAuth();
   const { allRosterEmployees, currentOrgKey } = useOrgStore();
+  // Re-read logins when another admin creates a user, resets a password or edits a role.
+  const usersTick = useRealtimeTick(['employee', 'all']);
   const { openModal, toast } = useModal();
 
   const userRole = String(currentUser?.role || '').trim();
@@ -56,7 +58,7 @@ export default function PasswordManagerTab() {
       })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [isSovereign, currentOrgKey, setProvisionedUsers]);
+  }, [isSovereign, currentOrgKey, setProvisionedUsers, usersTick]);
 
   const mergedUsers = useMemo(() => {
     const map = new Map();
