@@ -153,25 +153,19 @@ export default function BulkDataTab() {
   return (
     <div id="admin-pane-bulk-data" className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 pb-20 space-y-5">
       {/* Header Banner */}
-      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-red-200/80 border-t-4 border-t-red-600 p-5 md:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-red-200/80 border-t-4 border-t-red-600 p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-red-50 text-red-700 text-[11px] font-bold border border-red-200 mb-2">
-            <i className="fa-solid fa-file-excel"></i>
-            <span>BULK DATA MASTER SYNC</span>
-          </div>
-          <h2 className="text-lg md:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            Bulk Employee Master Template &amp; Validated Upload
+          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+            Bulk Employee Upload
           </h2>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">
-            Download the pre-filled Excel workbook containing all current &amp; biometric machine-synced employees (
-            <span className="font-bold text-slate-800 dark:text-slate-200">{(allRosterEmployees || []).length}</span>{' '}
-            active roster records), complete missing departments/designations/shifts, and upload back with strict pre-import validation.
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+            Download the Excel file, update employee details, and upload it back.
           </p>
         </div>
 
         {!canManageBulk && (
           <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
-            View-only: Only Owner or Admin can commit bulk imports.
+            View-only: Only Owner or Admin can upload.
           </div>
         )}
       </div>
@@ -180,37 +174,17 @@ export default function BulkDataTab() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Step 1 Card: Download Master Template */}
         <div className="rounded-3xl bg-white dark:bg-slate-900 border border-red-200/70 p-5 shadow-sm flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-2xl bg-red-600 text-white font-extrabold text-sm flex items-center justify-center shadow-sm">
-                1
-              </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                  Download Master Template (.xlsx)
-                </h3>
-                <p className="text-[11px] text-slate-500">
-                  Pre-filled with machine-synced &amp; existing employees + dropdown validations
-                </p>
-              </div>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-2xl bg-red-600 text-white font-extrabold text-sm flex items-center justify-center shadow-sm">
+              1
             </div>
-
-            <div className="rounded-2xl bg-red-50/60 border border-red-100 p-3.5 text-xs text-slate-700 space-y-1.5">
-              <div className="font-bold text-red-800 flex items-center gap-1.5">
-                <i className="fa-solid fa-circle-info"></i>
-                <span>What&apos;s inside the workbook:</span>
-              </div>
-              <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-600">
-                <li>
-                  All existing &amp; newly auto-created machine employees (<code className="text-red-700 font-semibold">Employee_&lt;PIN&gt;</code>) are pre-populated so you don&apos;t re-type Punch IDs.
-                </li>
-                <li>
-                  Native Excel dropdowns for <strong>Location</strong>, <strong>Department</strong>, <strong>Designation</strong>, <strong>Shift</strong>, and <strong>Status</strong>.
-                </li>
-                <li>
-                  25 formatted blank rows at the bottom for adding brand-new employees.
-                </li>
-              </ul>
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                Download Excel Template
+              </h3>
+              <p className="text-xs text-slate-500">
+                Your existing employees ({(allRosterEmployees || []).length}) are already filled in.
+              </p>
             </div>
           </div>
 
@@ -225,7 +199,7 @@ export default function BulkDataTab() {
             }}
           >
             <i className={`fa-solid ${isDownloading ? 'fa-spinner fa-spin' : 'fa-download'}`}></i>
-            <span>{isDownloading ? 'Generating Workbook...' : 'Download Master Template'}</span>
+            <span>{isDownloading ? 'Downloading...' : 'Download Excel'}</span>
           </button>
         </div>
 
@@ -238,10 +212,10 @@ export default function BulkDataTab() {
               </div>
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                  Upload Completed Excel File
+                  Upload Excel File
                 </h3>
-                <p className="text-[11px] text-slate-500">
-                  Drag &amp; drop or browse your <code className="font-semibold">.xlsx</code> file to validate before saving
+                <p className="text-xs text-slate-500">
+                  Choose your saved <code className="font-semibold">.xlsx</code> file
                 </p>
               </div>
             </div>
@@ -273,24 +247,21 @@ export default function BulkDataTab() {
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
             onClick={() => fileInputRef.current?.click()}
-            className={`rounded-2xl border-2 border-dashed p-6 text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 min-h-[146px] ${
+            className={`rounded-2xl border-2 border-dashed p-5 text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 min-h-[112px] ${
               isDragging
                 ? 'border-red-500 bg-red-50/70'
                 : 'border-slate-300 hover:border-red-400 bg-slate-50/60 hover:bg-red-50/30'
             }`}
           >
-            <div className="w-11 h-11 rounded-2xl bg-white border border-red-200 text-red-600 flex items-center justify-center shadow-sm">
-              <i className={`fa-solid ${isParsing ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-up'} text-lg`}></i>
+            <div className="w-10 h-10 rounded-2xl bg-white border border-red-200 text-red-600 flex items-center justify-center shadow-sm">
+              <i className={`fa-solid ${isParsing ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-up'} text-base`}></i>
             </div>
             <div className="text-xs font-bold text-slate-800">
               {isParsing
-                ? 'Parsing & validating rows...'
+                ? 'Checking file...'
                 : selectedFileName
                   ? `Selected: ${selectedFileName}`
-                  : 'Drop Employee_Master_Template.xlsx here or click to browse'}
-            </div>
-            <div className="text-[11px] text-slate-500">
-              Checks Punch IDs, duplicates, 10-digit phones, email format &amp; YYYY-MM-DD dates
+                  : 'Drop Excel file here or click to choose'}
             </div>
           </div>
         </div>

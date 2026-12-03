@@ -351,363 +351,39 @@ export default function WhatsAppTab() {
               <i className="fa-brands fa-whatsapp"></i>
             </div>
             <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-base font-extrabold text-slate-900">WhatsApp Meta Automation &amp; Trigger Engine</h2>
-                <span
-                  className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold"
-                  style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
-                >
-                  Cloud API v21.0
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-1">
-                Autonomous employee attendance notifications, late-mark warnings, early checkouts, monthly attendance summaries, and dealership broadcasts via official WhatsApp Business API.
+              <h2 className="text-base font-extrabold text-slate-900">WhatsApp Alerts</h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Turn automatic attendance alerts on or off and send announcements to staff.
               </p>
             </div>
           </div>
 
-          {/* Quick Telemetry Badges */}
+          {/* Quick Status Badges */}
           <div className="flex items-center gap-2.5 flex-wrap">
             <div
               className="px-3.5 py-1.5 rounded-xl flex items-center gap-2"
               style={{ background: '#FFF5F5', border: '1px solid #FECACA' }}
             >
               <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: '#16A34A' }}></span>
-              <div className="flex flex-col">
-                <span className="text-[9px] uppercase font-bold tracking-wider text-slate-500">Gateway Status</span>
-                <strong className="text-xs font-mono font-extrabold leading-none" style={{ color: '#16A34A' }}>CONNECTED</strong>
-              </div>
-            </div>
-            <div
-              className="px-3.5 py-1.5 rounded-xl flex items-center gap-2"
-              style={{ background: '#FFF5F5', border: '1px solid #FECACA' }}
-            >
-              <i className="fa-solid fa-coins text-xs" style={{ color: '#D97706' }}></i>
-              <div className="flex flex-col">
-                <span className="text-[9px] uppercase font-bold tracking-wider text-slate-500">Monthly Usage</span>
-                <strong id="wa-stat-balance" className="text-xs font-mono font-extrabold text-slate-900 leading-none">
-                  {quotaMetrics.monthlyCount} / {WA_MONTHLY_LIMIT.toLocaleString()} Used ({quotaMetrics.monthlyPct}%)
-                </strong>
-              </div>
+              <strong className="text-xs font-bold leading-none" style={{ color: '#16A34A' }}>Connected</strong>
             </div>
             <div
               className="px-3.5 py-1.5 rounded-xl flex items-center gap-2"
               style={{ background: '#FFF5F5', border: '1px solid #FECACA' }}
             >
               <i className="fa-solid fa-paper-plane text-xs" style={{ color: '#DC2626' }}></i>
-              <div className="flex flex-col">
-                <span className="text-[9px] uppercase font-bold tracking-wider text-slate-500">Daily Usage</span>
-                <strong id="wa-stat-today-sent" className="text-xs font-mono font-extrabold leading-none" style={{ color: '#B91C1C' }}>
-                  {quotaMetrics.dailyCount} / {WA_DAILY_LIMIT} Sent ({quotaMetrics.dailyPct}%)
-                </strong>
-              </div>
+              <strong id="wa-stat-balance" className="text-xs font-bold text-slate-900 leading-none">
+                {quotaMetrics.monthlyCount} / {WA_MONTHLY_LIMIT.toLocaleString()} Sent
+              </strong>
             </div>
           </div>
         </div>
 
-        {/* 2-Column Responsive Layout: Left (Triggers & Configuration) | Right (Interactive Smartphone Simulator) */}
+        {/* 2-Column Responsive Layout: Left (Alerts & Broadcast) | Right (Phone Preview) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-          {/* LEFT COLUMN (7 Cols): Account Mode, Trigger Matrix, and Broadcast Tool */}
+          {/* LEFT COLUMN (7 Cols): Automated Alerts & Broadcast */}
           <div className="lg:col-span-7 space-y-6">
-
-            {/* Platform Managed Gateway Status Banner */}
-            <div
-              className="p-4 rounded-2xl flex items-center justify-between flex-wrap gap-3"
-              style={{ background: '#FEF2F2', border: '1.5px solid #FECACA' }}
-            >
-              <div className="flex items-center gap-3">
-                <span
-                  className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold shrink-0"
-                  style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF' }}
-                >
-                  <i className="fa-solid fa-shield-halved"></i>
-                </span>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-xs font-bold text-slate-900">Platform Managed WhatsApp Automation</h3>
-                    <span
-                      className="px-2 py-0.5 rounded-full text-[9px] font-mono font-bold"
-                      style={{ background: '#FFFFFF', color: '#16A34A', border: '1px solid #BBF7D0' }}
-                    >
-                      ACTIVE
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 mt-0.5">
-                    Meta Cloud API infrastructure, template compliance, and tokens are fully managed with 99.9% delivery uptime.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <span
-                  className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold"
-                  style={{ background: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }}
-                >
-                  Sender: Yash Honda Alerts
-                </span>
-              </div>
-            </div>
-
-            {/* Card: Message Volume & Financials Analytics */}
-            <div
-              className="p-5 md:p-6 rounded-3xl space-y-4"
-              style={{
-                background: '#FFFFFF',
-                border: '1.5px solid #FECACA',
-                borderTop: '4px solid #DC2626',
-                boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
-              }}
-            >
-              <div className="flex items-center justify-between pb-3 flex-wrap gap-2" style={{ borderBottom: '1px solid #FEE2E2' }}>
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className="w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold"
-                    style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
-                  >
-                    <i className="fa-solid fa-chart-pie"></i>
-                  </span>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">WhatsApp Dispatches &amp; Financial Analytics</h3>
-                    <p className="text-[11px] text-slate-500">Volume breakdown by trigger category and real-time billing financials</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Metric Bento Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-2xl" style={{ background: '#FFF5F5', border: '1px solid #FECACA' }}>
-                  <div className="flex items-center justify-between text-slate-500 text-xs mb-1">
-                    <span className="text-[10px] font-mono uppercase font-bold">Total Sent</span>
-                    <i className="fa-solid fa-paper-plane text-xs" style={{ color: '#DC2626' }}></i>
-                  </div>
-                  <div id="wa-stat-total-count" className="text-xl font-mono font-extrabold text-slate-900">
-                    {quotaMetrics.monthlyCount.toLocaleString()}
-                  </div>
-                  <span className="text-[10px] text-slate-500 mt-0.5 block">Lifetime dispatches</span>
-                </div>
-
-                <div className="p-3.5 rounded-2xl" style={{ background: '#FFFBEB', border: '1px solid #FDE68A' }}>
-                  <div className="flex items-center justify-between text-xs mb-1" style={{ color: '#B45309' }}>
-                    <span className="text-[10px] font-mono uppercase font-bold">Late Arrival</span>
-                    <i className="fa-solid fa-clock-rotate-left text-xs"></i>
-                  </div>
-                  <div id="wa-stat-late-count" className="text-xl font-mono font-extrabold" style={{ color: '#D97706' }}>
-                    {quotaMetrics.lateCount.toLocaleString()}
-                  </div>
-                  <span id="wa-stat-late-cost" className="text-[10px] font-mono font-semibold mt-0.5 block" style={{ color: '#B45309' }}>
-                    ₹{(quotaMetrics.lateCount * WA_ALERT_RATE).toFixed(2)}
-                  </span>
-                </div>
-
-                <div className="p-3.5 rounded-2xl" style={{ background: '#FFF7ED', border: '1px solid #FED7AA' }}>
-                  <div className="flex items-center justify-between text-xs mb-1" style={{ color: '#C2410C' }}>
-                    <span className="text-[10px] font-mono uppercase font-bold">Early Logout</span>
-                    <i className="fa-solid fa-person-walking-dashed-line-arrow-right text-xs"></i>
-                  </div>
-                  <div id="wa-stat-early-count" className="text-xl font-mono font-extrabold" style={{ color: '#EA580C' }}>
-                    {quotaMetrics.earlyCount.toLocaleString()}
-                  </div>
-                  <span id="wa-stat-early-cost" className="text-[10px] font-mono font-semibold mt-0.5 block" style={{ color: '#C2410C' }}>
-                    ₹{(quotaMetrics.earlyCount * WA_ALERT_RATE).toFixed(2)}
-                  </span>
-                </div>
-
-                <div className="p-3.5 rounded-2xl" style={{ background: '#FEF2F2', border: '1px solid #FECACA' }}>
-                  <div className="flex items-center justify-between text-xs mb-1" style={{ color: '#B91C1C' }}>
-                    <span className="text-[10px] font-mono uppercase font-bold">Absenteeism</span>
-                    <i className="fa-solid fa-user-xmark text-xs"></i>
-                  </div>
-                  <div id="wa-stat-absent-count" className="text-xl font-mono font-extrabold" style={{ color: '#DC2626' }}>
-                    {quotaMetrics.absentCount.toLocaleString()}
-                  </div>
-                  <span id="wa-stat-absent-cost" className="text-[10px] font-mono font-semibold mt-0.5 block" style={{ color: '#B91C1C' }}>
-                    ₹{(quotaMetrics.absentCount * WA_ALERT_RATE).toFixed(2)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Client Quota Usage & Threshold Alerting Engine (33/day | 1,000/mo) */}
-              <div className="p-4 rounded-2xl space-y-3.5" style={{ background: '#FFF5F5', border: '1px solid #FECACA' }}>
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center text-xs font-bold">
-                      <i className="fa-solid fa-coins"></i>
-                    </span>
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <span>Prepaid Credit Usage &amp; Plan Thresholds</span>
-                        {highestPct >= 100 ? (
-                          <span className="px-2 py-0.2 rounded-full text-[9px] font-mono font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300">
-                            100% EXHAUSTED
-                          </span>
-                        ) : highestPct >= 90 ? (
-                          <span className="px-2 py-0.2 rounded-full text-[9px] font-mono font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-300">
-                            90% UTILIZED
-                          </span>
-                        ) : highestPct >= 80 ? (
-                          <span className="px-2 py-0.2 rounded-full text-[9px] font-mono font-bold bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300 border border-orange-300">
-                            80% UTILIZED
-                          </span>
-                        ) : highestPct >= 50 ? (
-                          <span className="px-2 py-0.2 rounded-full text-[9px] font-mono font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300">
-                            50% UTILIZED
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.2 rounded-full text-[9px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200">
-                            NORMAL
-                          </span>
-                        )}
-                      </h4>
-                      <p className="text-[10.5px] text-slate-400">Allowed agreement: up to 33 WhatsApp alerts/day, or 1,000 alerts/month</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 text-[10px] font-mono">
-                    <span className="text-slate-400">Alert Thresholds:</span>
-                    <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-white/10 font-bold text-slate-600 dark:text-slate-300">50%</span>
-                    <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/50 font-bold text-amber-700 dark:text-amber-300">80%</span>
-                    <span className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950/50 font-bold text-orange-700 dark:text-orange-300">90%</span>
-                    <span className="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/50 font-bold text-rose-700 dark:text-rose-300">100%</span>
-                  </div>
-                </div>
-
-                {/* Live Dynamic Threshold Banner (Revealed when 50%, 80%, 90% or 100% reached) */}
-                {highestPct >= 50 && (
-                  <div className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 transition ${
-                    highestPct >= 100
-                      ? 'bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-200'
-                      : highestPct >= 90
-                      ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/50 text-rose-900 dark:text-rose-200'
-                      : highestPct >= 80
-                      ? 'bg-orange-50 dark:bg-orange-950/30 border-orange-200 dark:border-orange-800/50 text-orange-900 dark:text-orange-200'
-                      : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200'
-                  }`}>
-                    <i className={`mt-0.5 text-sm shrink-0 ${
-                      highestPct >= 100
-                        ? 'fa-solid fa-circle-xmark text-rose-600'
-                        : highestPct >= 80
-                        ? 'fa-solid fa-triangle-exclamation ' + (highestPct >= 90 ? 'text-rose-600' : 'text-orange-600')
-                        : 'fa-solid fa-circle-info text-amber-600'
-                    }`}></i>
-                    <div className="space-y-0.5 flex-1">
-                      <strong className="font-bold block">
-                        {highestPct >= 100
-                          ? '100% Quota Exhausted (CRITICAL)'
-                          : highestPct >= 90
-                          ? '90% Quota Utilization Warning'
-                          : highestPct >= 80
-                          ? '80% Quota Threshold Notice'
-                          : '50% Half-Way Quota Milestone'}
-                      </strong>
-                      <p className="text-[11px] leading-snug">
-                        {highestPct >= 100
-                          ? `You have reached 100% of your ${leadingType}. Further automated WhatsApp dispatches will be held until quota replenishment.`
-                          : highestPct >= 90
-                          ? `You have consumed ${highestPct}% of your ${leadingType}. Please review remaining balance to prevent dispatch interruption.`
-                          : highestPct >= 80
-                          ? `You have consumed ${highestPct}% of your ${leadingType}. Standard delivery continues normally.`
-                          : `You have consumed 50% of your ${leadingType}. 50% allowance remains available.`}
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Dual Progress Meters: Daily & Monthly */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-                  {/* Daily Meter */}
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-800/60 border border-slate-200/70 dark:border-white/10 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                        <i className="fa-solid fa-clock text-slate-400 text-[10px]"></i>
-                        <span>Daily Allowance</span>
-                      </span>
-                      <span className="font-mono font-bold text-slate-900 dark:text-white text-[11px]">
-                        {quotaMetrics.dailyCount} / {WA_DAILY_LIMIT} Alerts ({quotaMetrics.dailyPct}%)
-                      </span>
-                    </div>
-                    <div className="w-full h-2.5 bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          quotaMetrics.dailyPct >= 100
-                            ? 'bg-rose-500'
-                            : quotaMetrics.dailyPct >= 90
-                            ? 'bg-rose-400'
-                            : quotaMetrics.dailyPct >= 80
-                            ? 'bg-orange-500'
-                            : quotaMetrics.dailyPct >= 50
-                            ? 'bg-amber-500'
-                            : 'bg-emerald-500'
-                        }`}
-                        style={{ width: `${Math.min(100, quotaMetrics.dailyPct)}%` }}
-                      ></div>
-                    </div>
-                    <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
-                      <span>Limit: 33/day</span>
-                      <span>
-                        {quotaMetrics.dailyRemaining > 0 ? `${quotaMetrics.dailyRemaining} remaining today` : 'Daily quota reached!'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Monthly Meter */}
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-800/60 border border-slate-200/70 dark:border-white/10 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                        <i className="fa-solid fa-calendar-days text-slate-400 text-[10px]"></i>
-                        <span>Monthly Allowance</span>
-                      </span>
-                      <span className="font-mono font-bold text-slate-900 dark:text-white text-[11px]">
-                        {quotaMetrics.monthlyCount} / {WA_MONTHLY_LIMIT.toLocaleString()} Alerts ({quotaMetrics.monthlyPct}%)
-                      </span>
-                    </div>
-                    <div className="w-full h-2.5 bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          quotaMetrics.monthlyPct >= 100
-                            ? 'bg-rose-500'
-                            : quotaMetrics.monthlyPct >= 90
-                            ? 'bg-rose-400'
-                            : quotaMetrics.monthlyPct >= 80
-                            ? 'bg-orange-500'
-                            : quotaMetrics.monthlyPct >= 50
-                            ? 'bg-amber-500'
-                            : 'bg-indigo-500'
-                        }`}
-                        style={{ width: `${Math.min(100, quotaMetrics.monthlyPct)}%` }}
-                      ></div>
-                    </div>
-                    <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
-                      <span>Limit: 1,000/month</span>
-                      <span>
-                        {quotaMetrics.monthlyRemaining > 0 ? `${quotaMetrics.monthlyRemaining.toLocaleString()} remaining this month` : 'Monthly quota exhausted!'}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Secondary Row: Total Cost */}
-              <div className="pt-1">
-                <div
-                  className="p-3.5 rounded-2xl flex items-center justify-between"
-                  style={{ background: '#FEF2F2', border: '1px solid #FECACA' }}
-                >
-                  <div>
-                    <span className="text-[10px] font-mono uppercase font-bold block" style={{ color: '#B91C1C' }}>Total Incurred Cost</span>
-                    <strong className="text-lg font-mono font-extrabold" style={{ color: '#DC2626' }}>
-                      ₹{quotaMetrics.totalCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                    </strong>
-                    <span className="text-[9.5px] text-slate-500 block mt-0.5">Automated dealership dispatches</span>
-                  </div>
-                  <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold"
-                    style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF' }}
-                  >
-                    <i className="fa-solid fa-indian-rupee-sign"></i>
-                  </div>
-                </div>
-              </div>
-
-            </div>
 
             {/* Card 2: Autonomous Attendance Event Triggers (Synced with Rules) */}
             <div

@@ -262,7 +262,7 @@ export default function BranchNameSubTab() {
             <thead className="bg-red-50/90 dark:bg-slate-800/80 border-b border-red-200/80 dark:border-white/10 text-[10.5px] font-extrabold uppercase tracking-wider text-red-900 dark:text-slate-200">
               <tr>
                 <th className="py-3 px-4">Branch Name</th>
-                <th className="py-3 px-4">Total Employees</th>
+                <th className="py-3 px-4">Employees</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
@@ -294,21 +294,13 @@ export default function BranchNameSubTab() {
                             <div className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
                               {branch.name}
                             </div>
-                            {branch.deviceCount > 0 && (
-                              <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                                {branch.deviceCount} biometric device{branch.deviceCount > 1 ? 's' : ''}
-                              </div>
-                            )}
                           </div>
                         </div>
                       </td>
 
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="px-2.5 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200/80 dark:border-red-800/40 font-mono font-extrabold text-red-800 dark:text-red-200">
-                            {branch.totalEmployees}
-                          </span>
-                          <span className="text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400">
+                          <span className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/40 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                             {branch.activeEmployees} active
                           </span>
                           {branch.inactiveEmployees > 0 && (

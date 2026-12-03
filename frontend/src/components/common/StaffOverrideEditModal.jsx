@@ -983,28 +983,45 @@ export default function StaffOverrideEditModal() {
                   </InlineCell>
                 </>
               )}
-              <InlineCell label="Change Password">
+              <InlineCell label="Password">
                 {canEditPassword ? (
-                  <>
-                    <select
-                      value={passwordActionMode}
-                      onChange={(e) => setPasswordActionMode(e.target.value)}
-                      className={`${inlineInputCls} ${passwordActionMode === 'custom' ? 'w-28 shrink-0' : ''}`}
+                  <div className="flex items-center gap-1.5 flex-wrap w-full">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPasswordActionMode((prev) => (prev === 'default' ? 'keep' : 'default'));
+                        setCustomPasswordInput('');
+                      }}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition cursor-pointer ${
+                        passwordActionMode === 'default'
+                          ? 'bg-red-600 text-white border-red-600'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-red-50'
+                      }`}
                     >
-                      <option value="keep">Keep Current</option>
-                      <option value="default">Reset to Mobile</option>
-                      <option value="custom">Set New Password</option>
-                    </select>
+                      Default Password
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPasswordActionMode((prev) => (prev === 'custom' ? 'keep' : 'custom'))}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition cursor-pointer ${
+                        passwordActionMode === 'custom'
+                          ? 'bg-red-600 text-white border-red-600'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-red-50'
+                      }`}
+                    >
+                      Change Password
+                    </button>
                     {passwordActionMode === 'custom' && (
                       <input
                         type="text"
                         value={customPasswordInput}
                         onChange={(e) => setCustomPasswordInput(e.target.value)}
-                        placeholder="New password (min 4 chars)"
-                        className={inlineInputCls}
+                        placeholder="Enter new password"
+                        className={`${inlineInputCls} flex-1 min-w-[140px]`}
+                        autoFocus
                       />
                     )}
-                  </>
+                  </div>
                 ) : (
                   <span className="text-[11px] text-slate-400">Admin managed</span>
                 )}
