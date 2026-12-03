@@ -755,7 +755,7 @@ export default function AddEmployeeModal() {
                   type="text"
                   value={formData.punch}
                   onChange={(e) => setField('punch', e.target.value)}
-                  placeholder="Auto if blank"
+                  placeholder="Enter Punch ID"
                   className={inlineInputCls}
                 />
               </InlineCell>
