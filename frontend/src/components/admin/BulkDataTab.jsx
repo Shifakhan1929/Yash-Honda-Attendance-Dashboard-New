@@ -179,10 +179,10 @@ export default function BulkDataTab() {
               1
             </div>
             <div>
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
                 Download Excel
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-sm text-slate-500">
                 Existing employees ({(allRosterEmployees || []).length}) included
               </p>
             </div>
@@ -216,10 +216,10 @@ export default function BulkDataTab() {
                 2
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
                   Drop Excel
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-sm text-slate-500">
                   Upload your saved <code className="font-semibold">.xlsx</code> file
                 </p>
               </div>
