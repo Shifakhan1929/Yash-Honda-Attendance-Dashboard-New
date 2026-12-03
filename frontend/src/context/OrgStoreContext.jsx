@@ -860,6 +860,7 @@ export function OrgStoreProvider({ children }) {
       if (!apiRes || apiRes.ok === false) {
         return { ok: false, error: apiRes?.error || 'Database persistence rejected by backend.' };
       }
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(orgKey) }).catch(() => {});
     } catch (err) {
       console.error('Failed to persist employee to PostgreSQL:', err);
       return { ok: false, error: err.message };

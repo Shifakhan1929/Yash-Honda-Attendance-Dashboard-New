@@ -162,7 +162,10 @@ export default function EmployeeMasterTab() {
     <div id="admin-pane-master" className="flex-1 flex flex-col overflow-hidden relative rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 shadow-sm">
       <div id="module-master-biometric" className="flex-1 flex flex-col overflow-hidden relative">
         {/* ================= STAGE TIER 1: VIEW TITLE & REAL-TIME TELEMETRY DECK ================= */}
-        <div className="px-3 md:px-6 pr-14 md:pr-16 py-3 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-white/10 shrink-0 flex flex-col md:flex-row md:items-center md:justify-between gap-3 shadow-2xs">
+        <div
+          style={{ paddingRight: '4.25rem' }}
+          className="px-3 md:px-6 py-3 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-white/10 shrink-0 flex flex-col md:flex-row md:items-center md:justify-between gap-3 shadow-2xs"
+        >
           {/* Left: Title & Subtitle */}
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shadow-2xs shrink-0">

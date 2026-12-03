@@ -166,7 +166,7 @@ export default function StaffOverrideEditModal() {
     orgBranches,
     currentOrgKey
   } = useOrgStore();
-  const { currentUser, canDelete } = useAuth();
+  const { currentUser, canDelete, provisionedUsers } = useAuth();
 
   const userRole = String(currentUser?.role || 'Employee').trim().toLowerCase();
   const canEditPassword = ['owner', 'ceo', 'admin', 'super_admin'].includes(userRole);
@@ -206,13 +206,19 @@ export default function StaffOverrideEditModal() {
     const bank = meta.bankDetails || {};
     const salAcc = meta.salaryAccount || {};
 
+    const empKeyTarget = getEmployeeKey(emp);
+    const linkedUser = (provisionedUsers || []).find(u =>
+      (empKeyTarget && (u.empKey === empKeyTarget || u.emp_key === empKeyTarget)) ||
+      (emp.phone && u.phone === emp.phone)
+    );
+
     setForm({
       name: emp.name || '',
       dob: emp.dob || '',
       doj: emp.doj || '',
       phone: emp.phone || '',
       anniversaryDate: meta.anniversaryDate || '',
-      role: emp.role || emp.role_key || 'Employee',
+      role: linkedUser?.role || emp.role || emp.role_key || 'Employee',
       emeContact: emp.emeContact || emp.eme_contact || '',
       emePerson: emp.emePerson || emp.eme_person || 'Spouse',
       punch: emp.punc || emp.sl || '',

@@ -203,6 +203,18 @@ module.exports = async function handler(req, res) {
           attRows = (attRows || []).filter(a => allowedEmpKeys.has(a.emp_key));
         }
 
+        const userRoleByEmpKey = new Map();
+        const userRoleByPhone = new Map();
+        for (const u of (userRows || [])) {
+          const r = u.role_key || u.role || 'Employee';
+          if (u.emp_key) userRoleByEmpKey.set(String(u.emp_key), r);
+          if (u.phone) userRoleByPhone.set(String(u.phone), r);
+        }
+        empRows = (empRows || []).map(e => ({
+          ...e,
+          role: userRoleByEmpKey.get(String(e.emp_key || '')) || userRoleByPhone.get(String(e.phone || '')) || 'Employee'
+        }));
+
         const { orgStore, locksByOrg } = buildOrgStoreFromDbRows({ orgRows, empRows, attRows, lockRows, shiftRows, empShiftRows, shiftScheduleRows, holidayRows, exceptionRows });
         const requesterRoleUpper = String(authUser.role || '').trim().toUpperCase();
         const isSuper = requesterRoleUpper === 'SUPER_ADMIN';
