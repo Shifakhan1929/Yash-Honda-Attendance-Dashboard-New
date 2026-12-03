@@ -61,6 +61,15 @@ export const SUITE_VIEWS = [
 
 export const ADMIN_SETUP_TABS = [
   {
+    id: 'super-admin',
+    label: 'Platform Super Admin',
+    desc: 'Platform owner governance, orgs, admins & audit logs',
+    icon: 'fa-solid fa-crown',
+    perm: 'superAdminOnly',
+    superAdminOnly: true,
+    keywords: ['super admin', 'platform', 'mfa', 'audit']
+  },
+  {
     id: 'master',
     label: 'Employee Master',
     desc: 'Manage staff directory, punch codes & departments',
@@ -147,15 +156,6 @@ export const ADMIN_SETUP_TABS = [
     icon: 'fa-solid fa-users-rectangle',
     perm: 'accessMgt',
     keywords: ['user group', 'admin group', 'hr group', 'employee group', 'roles']
-  },
-  {
-    id: 'super-admin',
-    label: 'Platform Super Admin',
-    desc: 'Platform owner governance, orgs, admins & audit logs',
-    icon: 'fa-solid fa-crown',
-    perm: 'superAdminOnly',
-    superAdminOnly: true,
-    keywords: ['super admin', 'platform', 'mfa', 'audit']
   },
   {
     id: 'profile',

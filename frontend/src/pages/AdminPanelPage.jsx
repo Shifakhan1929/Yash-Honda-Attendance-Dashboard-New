@@ -186,8 +186,10 @@ export default function AdminPanelPage() {
                 onClick={() => handleOpenSubTab(tab.id)}
                 style={{
                   backgroundColor: '#FFFFFF',
-                  border: '1.5px solid #FECACA',
-                  boxShadow: '0 6px 20px -10px rgba(220, 38, 38, 0.14)'
+                  border: tab.id === 'super-admin' ? '2px solid #991B1B' : '1.5px solid #FECACA',
+                  boxShadow: tab.id === 'super-admin'
+                    ? '0 8px 24px -10px rgba(153, 27, 27, 0.28)'
+                    : '0 6px 20px -10px rgba(220, 38, 38, 0.14)'
                 }}
                 className="group text-left rounded-2xl p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-red-500 cursor-pointer flex flex-col justify-between gap-2.5"
               >
