@@ -57,6 +57,7 @@ export default function NavigationBar() {
               onClick={() => switchView(view.id)}
               style={isActive ? activePillStyle : inactivePillStyle}
               className={pillBase}
+              aria-current={isActive ? 'page' : undefined}
               title={view.title}
             >
               <i

@@ -3345,5 +3345,281 @@ body {
   }
 }
 
+/* Yash Honda visual system: crisp white surfaces, disciplined Honda red, quiet slate neutrals. */
+html:not(.dark) body {
+  background: #F5F6F8;
+  color: #1F2937;
+}
+
+.aurora-sphere,
+.architectural-grid,
+.app-grain {
+  display: none !important;
+}
+
+/* Sign-in: clear brand story on the left, focused credential flow on the right. */
+#app-login-screen {
+  justify-content: center !important;
+  padding: clamp(1rem, 4vw, 3rem) !important;
+  background: #F5F6F8 !important;
+  background-image: none !important;
+}
+
+#app-login-screen > div:first-child {
+  display: none !important;
+}
+
+#app-login-screen > .login-card {
+  display: grid !important;
+  grid-template-columns: minmax(15rem, 0.82fr) minmax(0, 1.18fr);
+  width: min(100%, 68rem) !important;
+  max-width: 68rem !important;
+  min-height: 34rem;
+  margin: auto !important;
+  padding: 0 !important;
+  overflow: hidden;
+  border: 1px solid #E4E4E7 !important;
+  border-top: 3px solid #DC2626 !important;
+  border-radius: 1.5rem !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 24px 72px -36px rgba(31, 41, 55, 0.32) !important;
+}
+
+#app-login-screen .login-brand {
+  grid-column: 1;
+  grid-row: 1 / span 8;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  align-self: stretch;
+  margin: 0 !important;
+  padding: clamp(2rem, 5vw, 4rem) !important;
+  background: #DC2626;
+  color: #FFFFFF;
+  text-align: left !important;
+}
+
+#app-login-screen .login-brand > div:first-child {
+  width: 4rem !important;
+  height: 4rem !important;
+  margin: 0 0 1.5rem !important;
+  border: 0 !important;
+  border-radius: 1rem !important;
+  box-shadow: none !important;
+}
+
+#app-login-screen .login-brand h1 {
+  color: #FFFFFF !important;
+  font-size: clamp(1.5rem, 2vw, 2rem) !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.035em !important;
+  line-height: 1.2 !important;
+}
+
+#app-login-screen .login-brand p {
+  max-width: 22rem;
+  margin-top: 0.75rem !important;
+  color: #FEE2E2 !important;
+  font-size: 0.95rem !important;
+  line-height: 1.6 !important;
+}
+
+.login-brand-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 2rem;
+}
+
+.login-brand-details span {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 999px;
+  color: #FFFFFF;
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+#app-login-screen .login-card > :not(.login-brand) {
+  grid-column: 2;
+  width: 100%;
+  padding-right: clamp(1.5rem, 4vw, 3.5rem) !important;
+  padding-left: clamp(1.5rem, 4vw, 3.5rem) !important;
+}
+
+#app-login-screen .login-card > :last-child {
+  padding-bottom: 2.25rem !important;
+}
+
+#app-login-screen .login-card input {
+  min-height: 3rem;
+  border-radius: 0.75rem !important;
+  background: #F5F6F8 !important;
+  font-size: 0.9rem !important;
+}
+
+#app-login-screen .login-card input:focus {
+  background: #FFFFFF !important;
+  border-color: #DC2626 !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
+}
+
+#app-login-screen #screen-login-btn {
+  min-height: 3.2rem;
+  border-radius: 0.75rem !important;
+  box-shadow: 0 8px 18px -7px rgba(220, 38, 38, 0.55) !important;
+}
+
+/* Shared dashboard chrome and compact data surfaces. */
+#desktop-header {
+  top: 0.75rem !important;
+  border-color: #E4E4E7 !important;
+  border-top-color: #DC2626 !important;
+  border-radius: 1rem !important;
+  box-shadow: 0 12px 32px -24px rgba(31, 41, 55, 0.28) !important;
+  backdrop-filter: blur(16px) !important;
+}
+
+#header-nav-row {
+  border-top: 1px solid #F1F1F3;
+  border-radius: 0 0 1rem 1rem !important;
+}
+
+#header-suite-tabs {
+  padding: 0.25rem !important;
+  border-color: #E4E4E7 !important;
+  border-radius: 0.8rem !important;
+  box-shadow: none !important;
+}
+
+#header-suite-tabs button {
+  min-height: 2.25rem;
+  border-radius: 0.6rem !important;
+  font-weight: 650 !important;
+}
+
+#module-ceo-bento .yh-kpi-tile,
+#module-ceo-bento .yh-mtd-tile,
+#module-ceo-bento .yh-bento-panel {
+  border-color: #E4E4E7 !important;
+  border-radius: 0.9rem !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 6px 18px -16px rgba(31, 41, 55, 0.4) !important;
+}
+
+#module-ceo-bento .yh-bento-table thead th,
+#module-operational table thead th,
+#module-executive table thead th,
+#module-admin-panel table thead th {
+  font-weight: 700;
+  letter-spacing: 0.035em;
+}
+
+#module-operational table,
+#module-executive table,
+#module-admin-panel table,
+#module-ceo-bento .yh-bento-table {
+  border-color: #E4E4E7;
+}
+
+#module-operational table tbody tr:hover,
+#module-executive table tbody tr:hover,
+#module-admin-panel table tbody tr:hover {
+  background-color: #FFF5F5;
+}
+
+#module-admin-panel :is(section, div)[class*="rounded-2xl"][class*="bg-white"],
+#module-admin-panel :is(section, div)[class*="rounded-3xl"][class*="bg-white"] {
+  border-radius: 0.9rem !important;
+  box-shadow: 0 8px 24px -20px rgba(31, 41, 55, 0.4) !important;
+}
+
+#module-employee-portal button {
+  border-radius: 0.8rem !important;
+}
+
+#module-employee-portal input,
+#module-employee-portal select {
+  border-radius: 0.75rem !important;
+}
+
+@media (max-width: 767px) {
+  #app-login-screen {
+    justify-content: flex-start !important;
+    padding: 0.75rem !important;
+  }
+
+  #app-login-screen > .login-card {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    margin: auto 0 !important;
+    border-radius: 1rem !important;
+  }
+
+  #app-login-screen .login-brand {
+    grid-column: 1;
+    grid-row: auto;
+    align-items: center;
+    padding: 1.5rem !important;
+    text-align: center !important;
+  }
+
+  #app-login-screen .login-brand > div:first-child {
+    margin: 0 auto 0.75rem !important;
+  }
+
+  #app-login-screen .login-brand p {
+    margin-top: 0.5rem !important;
+    font-size: 0.85rem !important;
+  }
+
+  .login-brand-details {
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 1rem;
+  }
+
+  .login-brand-details span {
+    padding: 0.35rem 0.55rem;
+    font-size: 0.7rem;
+  }
+
+  #app-login-screen .login-card > :not(.login-brand) {
+    grid-column: 1;
+    padding-right: 1.25rem !important;
+    padding-left: 1.25rem !important;
+  }
+
+  #app-login-screen .login-card > :last-child {
+    padding-bottom: 1.25rem !important;
+  }
+
+  #header-nav-row {
+    align-items: stretch;
+  }
+
+  #header-suite-tabs {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  #header-suite-tabs button {
+    flex: 0 0 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 
 
