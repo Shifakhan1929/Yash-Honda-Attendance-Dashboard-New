@@ -1,6 +1,6 @@
 // Discreet Platform Super Admin Console (visible ONLY to authenticated SUPER_ADMIN)
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useModal } from '../../context/ModalContext';
@@ -24,6 +24,11 @@ export default function SuperAdminTab() {
   const [resetConfirmText, setResetConfirmText] = useState('');
   const [resetting, setResetting] = useState(false);
   const [deletingSettings, setDeletingSettings] = useState(false);
+
+  // Audit log filter & expand state
+  const [showLogFilter, setShowLogFilter] = useState(false);
+  const [logSearch, setLogSearch] = useState('');
+  const [showAllLogs, setShowAllLogs] = useState(false);
 
   // Edit Owner state
   const [ownerForm, setOwnerForm] = useState({ name: '', phone: '', password: '' });
@@ -63,7 +68,20 @@ export default function SuperAdminTab() {
     loadOverview();
   }, [loadOverview]);
 
+  const filteredLogs = useMemo(() => {
+    const logs = data.auditLogs || [];
+    const q = logSearch.trim().toLowerCase();
+    if (!q) return logs;
+    return logs.filter(l =>
+      String(l.action || '').toLowerCase().includes(q) ||
+      String(l.actor || '').toLowerCase().includes(q) ||
+      String(l.target_key || '').toLowerCase().includes(q)
+    );
+  }, [data.auditLogs, logSearch]);
+
   if (!isSuper) return null;
+
+  const visibleLogs = showAllLogs ? filteredLogs : filteredLogs.slice(0, 14);
 
   const handleSaveOwner = async (e) => {
     e.preventDefault();
@@ -157,232 +175,378 @@ export default function SuperAdminTab() {
     }
   };
 
+  const orgItem = (data.organizations && data.organizations[0]) || { org_key: 'yashhonda', label: 'Yash Honda' };
+
   return (
-    <div id="admin-pane-super-admin" className="flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
-      {/* Top Console Header */}
-      <div
-        className="p-5 rounded-2xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA', borderTop: '4px solid #DC2626' }}
-      >
-        <div className="flex items-center gap-3">
-          <div
-            className="w-11 h-11 rounded-xl flex items-center justify-center text-lg shadow-xs shrink-0"
-            style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
-          >
-            <i className="fa-solid fa-crown" aria-hidden="true"></i>
-          </div>
-          <div>
-            <h2 className="text-base font-black" style={{ color: '#0F172A' }}>
-              Platform Owner Console ({data.profile?.name || currentUser?.name})
-            </h2>
-          </div>
-        </div>
+    <div id="admin-pane-super-admin" className="flex-1 overflow-y-auto p-4 md:p-6" style={{ backgroundColor: '#FFFBFB' }}>
+      <div className="max-w-6xl mx-auto w-full space-y-5 pb-10">
 
-        <div className="flex flex-wrap items-center gap-2 pr-10">
-          <button
-            type="button"
-            onClick={async () => {
-              await loadOverview();
-              toast('Super Admin console refreshed.', 'success');
-            }}
-            title="Refresh Super Admin overview"
-            aria-label="Refresh Super Admin overview"
-            className="px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 shadow-xs hover:opacity-90"
-            style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1.5px solid #FECACA' }}
-          >
-            <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`} style={{ color: '#DC2626' }} aria-hidden="true"></i>
-            <span>Refresh</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Single Organization: Yash Honda */}
-      <div
-        className="p-4 rounded-2xl shadow-xs space-y-3"
-        style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }}
-      >
-        <h3 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5" style={{ color: '#991B1B' }}>
-          <i className="fa-solid fa-building" style={{ color: '#DC2626' }} aria-hidden="true"></i>
-          <span>Organization</span>
-        </h3>
-        <div className="space-y-2">
-          {data.organizations.length === 0 ? (
+        {/* Top Console Header Card */}
+        <div
+          className="px-5 py-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          style={{
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #FECACA',
+            boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)'
+          }}
+        >
+          <div className="flex items-center gap-3.5">
             <div
-              className="p-2.5 rounded-xl flex items-center justify-between text-xs"
-              style={{ backgroundColor: '#FFF5F5', border: '1px solid #FECACA' }}
+              className="w-11 h-11 rounded-xl flex items-center justify-center text-lg shrink-0"
+              style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
             >
-              <span className="font-bold" style={{ color: '#0F172A' }}>Yash Honda</span>
-              <span className="font-mono font-semibold" style={{ color: '#B91C1C' }}>yashhonda</span>
+              <i className="fa-solid fa-crown" aria-hidden="true"></i>
             </div>
-          ) : (
-            data.organizations.slice(0, 1).map(o => (
-              <div
-                key={o.org_key}
-                className="p-2.5 rounded-xl flex items-center justify-between text-xs"
-                style={{ backgroundColor: '#FFF5F5', border: '1px solid #FECACA' }}
-              >
-                <span className="font-bold" style={{ color: '#0F172A' }}>{o.label}</span>
-                <span className="font-mono font-semibold" style={{ color: '#B91C1C' }}>{o.org_key}</span>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-base sm:text-lg font-bold tracking-tight" style={{ color: '#0F172A' }}>
+                  Platform Owner Console
+                </h2>
+                <span
+                  className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+                  style={{ backgroundColor: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
+                >
+                  OWNER ACCESS
+                </span>
               </div>
-            ))
-          )}
-        </div>
-      </div>
+              <p className="text-xs font-medium mt-0.5" style={{ color: '#64748B' }}>
+                {data.profile?.name || currentUser?.name || 'Super Admin'}
+              </p>
+            </div>
+          </div>
 
-      {/* Audit Logs */}
-      <div
-        className="p-4 rounded-2xl shadow-xs space-y-3"
-        style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }}
-      >
-        <h3 className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5" style={{ color: '#991B1B' }}>
-          <i className="fa-solid fa-clock-rotate-left" style={{ color: '#DC2626' }} aria-hidden="true"></i>
-          <span>Recent System Audit Logs ({data.auditLogs.length})</span>
-        </h3>
-        <div className="overflow-x-auto max-h-72 overflow-y-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead style={{ backgroundColor: '#FEF2F2', color: '#991B1B' }} className="text-[10px] uppercase font-bold">
-              <tr>
-                <th className="py-2 px-3">Action</th>
-                <th className="py-2 px-3">Actor</th>
-                <th className="py-2 px-3">Target</th>
-                <th className="py-2 px-3">Time</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-red-100">
-              {data.auditLogs.length === 0 ? (
+          <div className="flex items-center gap-2 pr-10">
+            <button
+              type="button"
+              onClick={async () => {
+                await loadOverview();
+                toast('Super Admin console refreshed.', 'success');
+              }}
+              title="Refresh Super Admin overview"
+              aria-label="Refresh Super Admin overview"
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer inline-flex items-center gap-2 hover:bg-slate-50"
+              style={{ backgroundColor: '#FFFFFF', color: '#334155', border: '1px solid #E2E8F0' }}
+            >
+              <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`} style={{ color: '#475569' }} aria-hidden="true"></i>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Single Organization Card: Yash Honda */}
+        <div
+          className="p-5 rounded-2xl space-y-3.5"
+          style={{
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #F1F5F9',
+            boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)'
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-xs shrink-0"
+                style={{ backgroundColor: '#FEF2F2', color: '#DC2626', border: '1px solid #FEE2E2' }}
+              >
+                <i className="fa-solid fa-building" aria-hidden="true"></i>
+              </div>
+              <div>
+                <h3 className="text-sm font-bold" style={{ color: '#0F172A' }}>
+                  Organizations
+                </h3>
+                <p className="text-xs" style={{ color: '#64748B' }}>
+                  1 active workspace
+                </p>
+              </div>
+            </div>
+            <span className="text-xs font-semibold" style={{ color: '#64748B' }}>1</span>
+          </div>
+
+          <div
+            className="px-3.5 py-2.5 rounded-xl flex items-center justify-between text-xs"
+            style={{ backgroundColor: '#FAFAFA', border: '1px solid #E2E8F0' }}
+          >
+            <div className="flex items-center gap-2.5">
+              <span
+                className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
+                style={{ backgroundColor: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
+              >
+                Y
+              </span>
+              <span className="font-bold" style={{ color: '#0F172A' }}>{orgItem.label || 'Yash Honda'}</span>
+            </div>
+            <span className="font-mono text-xs" style={{ color: '#64748B' }}>{orgItem.org_key || 'yashhonda'}</span>
+          </div>
+        </div>
+
+        {/* Recent System Audit Logs Card */}
+        <div
+          className="p-5 rounded-2xl space-y-3.5"
+          style={{
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #F1F5F9',
+            boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)'
+          }}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-xs shrink-0"
+                style={{ backgroundColor: '#FEF2F2', color: '#DC2626', border: '1px solid #FEE2E2' }}
+              >
+                <i className="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold" style={{ color: '#0F172A' }}>
+                    Recent system audit logs
+                  </h3>
+                  <span
+                    className="px-2 py-0.5 rounded-md text-[11px] font-bold"
+                    style={{ backgroundColor: '#F1F5F9', color: '#475569' }}
+                  >
+                    {filteredLogs.length}
+                  </span>
+                </div>
+                <p className="text-xs" style={{ color: '#64748B' }}>
+                  {filteredLogs.length} events recorded
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowLogFilter(prev => !prev)}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 self-start sm:self-auto hover:bg-slate-50"
+              style={{ backgroundColor: '#FFFFFF', color: '#475569', border: '1px solid #E2E8F0' }}
+            >
+              <i className="fa-solid fa-sliders text-[11px]"></i>
+              <span>Filter activity</span>
+            </button>
+          </div>
+
+          {showLogFilter && (
+            <div className="relative">
+              <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i>
+              <input
+                type="text"
+                value={logSearch}
+                onChange={(e) => setLogSearch(e.target.value)}
+                placeholder="Filter by action, actor, or target..."
+                className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-red-400"
+              />
+            </div>
+          )}
+
+          <div className="overflow-x-auto rounded-xl border border-slate-100">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead style={{ backgroundColor: '#FEF2F2', color: '#B91C1C' }} className="text-[11px] uppercase font-bold">
                 <tr>
-                  <td colSpan={4} className="py-4 px-3 text-center" style={{ color: '#64748B' }}>
-                    No audit logs recorded yet.
-                  </td>
+                  <th className="py-2.5 px-4">Action</th>
+                  <th className="py-2.5 px-4">Actor</th>
+                  <th className="py-2.5 px-4">Target</th>
+                  <th className="py-2.5 px-4">Time</th>
                 </tr>
-              ) : (
-                data.auditLogs.map(l => (
-                  <tr key={l.id}>
-                    <td className="py-2 px-3 font-mono font-bold" style={{ color: '#0F172A' }}>{l.action}</td>
-                    <td className="py-2 px-3" style={{ color: '#334155' }}>{l.actor}</td>
-                    <td className="py-2 px-3 font-mono" style={{ color: '#475569' }}>{l.target_key}</td>
-                    <td className="py-2 px-3 font-mono text-[11px]" style={{ color: '#475569' }}>
-                      {new Date(l.created_at).toLocaleString()}
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {visibleLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-6 px-4 text-center" style={{ color: '#64748B' }}>
+                      No audit logs recorded yet.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                ) : (
+                  visibleLogs.map(l => {
+                    const act = String(l.action || '');
+                    const actLow = act.toLowerCase();
+                    const isDanger = actLow.includes('fail') || actLow.includes('reset') || actLow.includes('delete');
+                    const isSuccess = actLow.includes('login') && !actLow.includes('fail');
+                    const dotColor = isDanger ? '#DC2626' : isSuccess ? '#16A34A' : '#64748B';
 
-      {/* Edit Yash Honda Owner Profile (SUPER_ADMIN Only) */}
-      <form
-        onSubmit={handleSaveOwner}
-        className="p-5 rounded-2xl shadow-xs space-y-3"
-        style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-black flex items-center gap-2" style={{ color: '#0F172A' }}>
-              <i className="fa-solid fa-user-tie" style={{ color: '#DC2626' }} aria-hidden="true"></i>
-              <span>Yash Honda Owner Profile</span>
-            </h3>
-            <p className="text-xs" style={{ color: '#64748B' }}>
-              Replace or update the demo owner with the real Yash Honda Owner credentials.
-            </p>
+                    return (
+                      <tr key={l.id} className="hover:bg-slate-50/60">
+                        <td className="py-2.5 px-4 font-semibold" style={{ color: isDanger ? '#DC2626' : '#0F172A' }}>
+                          <span className="inline-flex items-center gap-2">
+                            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: dotColor }}></span>
+                            <span>{act}</span>
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4" style={{ color: '#334155' }}>{l.actor}</td>
+                        <td className="py-2.5 px-4 font-mono" style={{ color: '#475569' }}>{l.target_key}</td>
+                        <td className="py-2.5 px-4 font-mono" style={{ color: '#64748B' }}>
+                          {new Date(l.created_at).toLocaleString()}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {filteredLogs.length > 0 && (
+            <div className="flex items-center justify-between text-xs pt-1" style={{ color: '#64748B' }}>
+              <span>
+                Showing <strong style={{ color: '#0F172A' }}>{visibleLogs.length}</strong> of {filteredLogs.length} events
+              </span>
+              {filteredLogs.length > 14 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllLogs(prev => !prev)}
+                  className="font-bold cursor-pointer hover:underline"
+                  style={{ color: '#DC2626' }}
+                >
+                  {showAllLogs ? 'Show recent 14' : 'View all logs →'}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Yash Honda Owner Profile Card */}
+        <form
+          onSubmit={handleSaveOwner}
+          className="p-5 rounded-2xl space-y-4"
+          style={{
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #F1F5F9',
+            boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)'
+          }}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-xs shrink-0"
+                style={{ backgroundColor: '#FEF2F2', color: '#DC2626', border: '1px solid #FEE2E2' }}
+              >
+                <i className="fa-solid fa-user-tie" aria-hidden="true"></i>
+              </div>
+              <div>
+                <h3 className="text-sm font-bold" style={{ color: '#0F172A' }}>
+                  Yash Honda owner profile
+                </h3>
+                <p className="text-xs" style={{ color: '#64748B' }}>
+                  Update the business owner credentials and access details.
+                </p>
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={savingOwner}
+              className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+              style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+            >
+              {savingOwner ? 'Saving...' : 'Save owner profile'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: '#334155' }}>
+                Owner full name
+              </label>
+              <input
+                type="text"
+                value={ownerForm.name}
+                onChange={(e) => setOwnerForm(prev => ({ ...prev, name: e.target.value }))}
+                placeholder="Real Owner Name"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none focus:border-red-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: '#334155' }}>
+                Owner mobile (10 digits)
+              </label>
+              <input
+                type="text"
+                value={ownerForm.phone}
+                onChange={(e) => setOwnerForm(prev => ({ ...prev, phone: e.target.value }))}
+                placeholder="98XXXXXXXX"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none focus:border-red-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1.5" style={{ color: '#334155' }}>
+                New password <span className="font-normal text-slate-400">(optional)</span>
+              </label>
+              <input
+                type="password"
+                value={ownerForm.password}
+                onChange={(e) => setOwnerForm(prev => ({ ...prev, password: e.target.value }))}
+                placeholder="Leave blank to keep current"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none focus:border-red-500"
+              />
+            </div>
+          </div>
+        </form>
+
+        {/* Reset Dashboard Settings Card */}
+        <div
+          className="p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          style={{ backgroundColor: '#FFFBEB', border: '1px solid #FDE68A' }}
+        >
+          <div className="flex items-start gap-3">
+            <div
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-xs shrink-0 mt-0.5"
+              style={{ backgroundColor: '#FEF3C7', color: '#D97706', border: '1px solid #FDE68A' }}
+            >
+              <i className="fa-solid fa-sliders" aria-hidden="true"></i>
+            </div>
+            <div className="space-y-0.5">
+              <h3 className="text-sm font-bold" style={{ color: '#92400E' }}>
+                Reset dashboard settings
+              </h3>
+              <p className="text-xs" style={{ color: '#78350F' }}>
+                Restore Attendance Rules, RBAC overrides, and local interface preferences to their defaults. Employee and attendance records remain untouched.
+              </p>
+            </div>
           </div>
           <button
-            type="submit"
-            disabled={savingOwner}
-            className="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:opacity-50"
-            style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+            type="button"
+            disabled={deletingSettings}
+            onClick={handleDeleteSettings}
+            className="px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-2 shrink-0 hover:bg-amber-50 disabled:opacity-50"
+            style={{ backgroundColor: '#FFFFFF', color: '#92400E', border: '1px solid #FCD34D' }}
           >
-            {savingOwner ? 'Saving...' : 'Save Owner Profile'}
+            <i className="fa-solid fa-rotate-left" aria-hidden="true"></i>
+            <span>{deletingSettings ? 'Resetting...' : 'Reset settings'}</span>
           </button>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label className="block text-xs font-bold mb-1" style={{ color: '#334155' }}>Owner Full Name</label>
-            <input
-              type="text"
-              value={ownerForm.name}
-              onChange={(e) => setOwnerForm(prev => ({ ...prev, name: e.target.value }))}
-              placeholder="Real Owner Name"
-              className="w-full px-3 py-2 rounded-xl border border-red-200 text-xs text-slate-900 focus:outline-none focus:border-red-500"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold mb-1" style={{ color: '#334155' }}>Owner Mobile (10 digits)</label>
-            <input
-              type="text"
-              value={ownerForm.phone}
-              onChange={(e) => setOwnerForm(prev => ({ ...prev, phone: e.target.value }))}
-              placeholder="98XXXXXXXX"
-              className="w-full px-3 py-2 rounded-xl border border-red-200 text-xs text-slate-900 focus:outline-none focus:border-red-500"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold mb-1" style={{ color: '#334155' }}>New Password (Optional)</label>
-            <input
-              type="password"
-              value={ownerForm.password}
-              onChange={(e) => setOwnerForm(prev => ({ ...prev, password: e.target.value }))}
-              placeholder="Leave blank to keep current"
-              className="w-full px-3 py-2 rounded-xl border border-red-200 text-xs text-slate-900 focus:outline-none focus:border-red-500"
-            />
-          </div>
-        </div>
-      </form>
 
-      {/* Delete Settings (Dashboard Only — Preserves Database Operational Data) */}
-      <div
-        className="p-5 rounded-2xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        style={{ backgroundColor: '#FFFBEB', border: '1.5px solid #FDE68A', borderLeft: '5px solid #D97706' }}
-      >
-        <div className="space-y-1">
-          <h3 className="text-sm font-black flex items-center gap-2" style={{ color: '#92400E' }}>
-            <i className="fa-solid fa-sliders" style={{ color: '#D97706' }} aria-hidden="true"></i>
-            <span>Delete Settings &mdash; Reset Dashboard Configuration</span>
-          </h3>
-          <p className="text-xs" style={{ color: '#78350F' }}>
-            Resets dashboard settings (Attendance Rules, RBAC overrides, and local UI cache) to factory defaults without deleting employees, punches, or attendance data from the database.
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={deletingSettings}
-          onClick={handleDeleteSettings}
-          className="px-4 py-2.5 rounded-xl text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-2 shrink-0 shadow-xs hover:opacity-95 disabled:opacity-50"
-          style={{ backgroundColor: '#D97706', color: '#FFFFFF', border: '1px solid #B45309' }}
+        {/* Factory Reset — Erase All Data Card */}
+        <div
+          className="p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          style={{ backgroundColor: '#FFF5F5', border: '1px solid #FECACA' }}
         >
-          <i className="fa-solid fa-rotate-left" aria-hidden="true"></i>
-          <span>{deletingSettings ? 'Resetting...' : 'Delete Settings'}</span>
-        </button>
-      </div>
-
-      {/* Factory Reset / Erase Whole Data (SUPER_ADMIN Only) */}
-      <div
-        className="p-5 rounded-2xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        style={{ backgroundColor: '#FFF5F5', border: '1.5px solid #FCA5A5', borderLeft: '5px solid #DC2626' }}
-      >
-        <div className="space-y-1">
-          <h3 className="text-sm font-black flex items-center gap-2" style={{ color: '#991B1B' }}>
-            <i className="fa-solid fa-triangle-exclamation" style={{ color: '#DC2626' }} aria-hidden="true"></i>
-            <span>Factory Reset &mdash; Erase Whole Data</span>
-          </h3>
-          <p className="text-xs" style={{ color: '#7F1D1D' }}>
-            Erases all employees, attendance records, punches, devices, holidays, non-default shifts, custom groups/RBAC, and Admin/Manager/Employee accounts, restoring default settings while keeping Super Admin &amp; Owner login active.
-          </p>
+          <div className="flex items-start gap-3">
+            <div
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-xs shrink-0 mt-0.5"
+              style={{ backgroundColor: '#FEE2E2', color: '#DC2626', border: '1px solid #FECACA' }}
+            >
+              <i className="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+            </div>
+            <div className="space-y-0.5">
+              <h3 className="text-sm font-bold" style={{ color: '#991B1B' }}>
+                Factory reset &mdash; erase all data
+              </h3>
+              <p className="text-xs" style={{ color: '#7F1D1D' }}>
+                Permanently erase employees, attendance, punches, devices, holidays, shifts, custom groups, and administrator accounts. Super Admin and Owner access will remain active.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setResetConfirmText('');
+              setShowResetModal(true);
+            }}
+            className="px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-2 shrink-0 hover:opacity-95"
+            style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+          >
+            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+            <span>Erase all data</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setResetConfirmText('');
-            setShowResetModal(true);
-          }}
-          className="px-4 py-2.5 rounded-xl text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-2 shrink-0 shadow-xs hover:opacity-95"
-          style={{ backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }}
-        >
-          <i className="fa-solid fa-trash-can" aria-hidden="true"></i>
-          <span>Erase Whole Data</span>
-        </button>
       </div>
 
       {/* Factory Reset Confirmation Modal */}
@@ -438,23 +602,24 @@ export default function SuperAdminTab() {
                   className="w-full px-3 py-2 rounded-xl border border-red-200 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-red-500"
                 />
               </div>
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-red-100">
+
+              <div className="flex items-center justify-end gap-2 pt-1">
                 <button
                   type="button"
                   disabled={resetting}
                   onClick={() => setShowResetModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold cursor-pointer"
-                  style={{ backgroundColor: '#FFFFFF', color: '#475569' }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
+                  style={{ backgroundColor: '#F1F5F9', color: '#334155' }}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={resetting || resetConfirmText.trim() !== 'RESET ALL DATA'}
-                  className="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:opacity-45"
                   style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
                 >
-                  {resetting ? 'Erasing All Data...' : 'Confirm Factory Reset'}
+                  {resetting ? 'Erasing All Data...' : 'Confirm & Erase All'}
                 </button>
               </div>
             </form>
