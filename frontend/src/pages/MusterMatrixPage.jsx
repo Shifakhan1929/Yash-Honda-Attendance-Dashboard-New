@@ -291,6 +291,19 @@ export default function MusterMatrixPage() {
   const [customLateMins, setCustomLateMins] = useState('');
   const [isLateMode, setIsLateMode] = useState(false);
   const [highlightedEmpId, setHighlightedEmpId] = useState(null);
+  const [kpiDropdownOpen, setKpiDropdownOpen] = useState(false);
+  const kpiDropdownRef = useRef(null);
+
+  React.useEffect(() => {
+    if (!kpiDropdownOpen) return undefined;
+    const handleOutside = (e) => {
+      if (kpiDropdownRef.current && !kpiDropdownRef.current.contains(e.target)) {
+        setKpiDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [kpiDropdownOpen]);
 
   // Compute live pending governance requests count from PostgreSQL regularizations
   const pendingRequestsCount = useMemo(() => {
@@ -606,130 +619,7 @@ export default function MusterMatrixPage() {
 
   return (
     <div id="module-operational" className="flex-1 min-h-0 w-full flex flex-col overflow-hidden relative z-10">
-      {/* ================= STAGE TIER 1: VIEW TITLE & REAL-TIME KPI CAPSULES ================= */}
-      <div className="px-4 md:px-6 py-3 bg-white dark:bg-slate-900 border-b border-red-200/80 dark:border-white/10 shrink-0 flex flex-col md:flex-row md:items-center md:justify-between gap-3 shadow-2xs">
-        {/* Left: Title & Editorial Subtitle */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200/90 dark:border-red-800/40 text-red-600 dark:text-red-400 flex items-center justify-center shadow-2xs shrink-0">
-            <i className="fa-solid fa-table-list text-base"></i>
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1
-                className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight"
-                style={{ fontSize: '1.375rem', lineHeight: 1.25 }}
-              >
-                Department-Wise Sheet Matrix
-              </h1>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Clickable Real-Time KPI Telemetry Pills */}
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap md:flex-wrap overflow-x-auto no-scrollbar pb-0.5">
-          <button
-            type="button"
-            onClick={() => openKpiDrilldown('ALL', 'Total Roster')}
-            className="px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200/90 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
-          >
-            <span className="w-2 h-2 rounded-full bg-slate-400"></span>
-            <span>Roster</span>
-            <strong id="kpi-total" className="font-extrabold font-mono text-slate-900 dark:text-white">
-              {stats.total}
-            </strong>
-          </button>
-          <button
-            type="button"
-            onClick={() => openKpiDrilldown('PRESENT', 'Present')}
-            className="px-3 py-1.5 rounded-xl bg-emerald-50/80 hover:bg-emerald-100 dark:bg-emerald-950/30 dark:hover:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-800/40 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>Present</span>
-            <strong id="kpi-present" className="font-extrabold font-mono text-emerald-700 dark:text-emerald-300">
-              {stats.present}
-            </strong>
-          </button>
-          <button
-            type="button"
-            onClick={() => openKpiDrilldown('LATE', 'Lates')}
-            className="px-3 py-1.5 rounded-xl bg-amber-50/80 hover:bg-amber-100 dark:bg-amber-950/30 dark:hover:bg-amber-900/40 border border-amber-200 dark:border-amber-800/40 text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
-          >
-            <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-            <span>Late</span>
-            <strong id="kpi-late" className="font-extrabold font-mono text-amber-700 dark:text-amber-300">
-              {stats.late}
-            </strong>
-          </button>
-          <button
-            type="button"
-            onClick={() => openKpiDrilldown('ABSENT', 'Absents')}
-            className="px-3 py-1.5 rounded-xl bg-rose-50/80 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 border border-rose-200 dark:border-rose-800/40 text-xs font-semibold text-rose-800 dark:text-rose-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
-          >
-            <span className="w-2 h-2 rounded-full bg-rose-500"></span>
-            <span>Absent</span>
-            <strong id="kpi-absent" className="font-extrabold font-mono text-rose-700 dark:text-rose-300">
-              {stats.absent}
-            </strong>
-          </button>
-          <button
-            type="button"
-            onClick={() => openKpiDrilldown('MISSING', 'Missing Punch')}
-            className="px-3 py-1.5 rounded-xl bg-indigo-50/80 hover:bg-indigo-100 dark:bg-indigo-950/30 dark:hover:bg-indigo-900/40 border border-indigo-200 dark:border-indigo-800/40 text-xs font-semibold text-indigo-800 dark:text-indigo-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
-          >
-            <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
-            <span>Missing</span>
-            <strong id="kpi-missing" className="font-extrabold font-mono text-indigo-700 dark:text-indigo-300">
-              {stats.missing}
-            </strong>
-          </button>
-          <button
-            type="button"
-            onClick={() => openKpiDrilldown('EARLY', 'Early Goers')}
-            className="px-3 py-1.5 rounded-xl bg-orange-50/80 hover:bg-orange-100 dark:bg-orange-950/30 dark:hover:bg-orange-900/40 border border-orange-200 dark:border-orange-800/40 text-xs font-semibold text-orange-800 dark:text-orange-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
-          >
-            <span className="w-2 h-2 rounded-full bg-orange-500"></span>
-            <span>Early</span>
-            <strong id="kpi-early" className="font-extrabold font-mono text-orange-700 dark:text-orange-300">
-              {stats.early}
-            </strong>
-          </button>
-          <button
-            type="button"
-            onClick={() => openKpiDrilldown('NEWLY', 'Newly Joined')}
-            className="px-3 py-1.5 rounded-xl bg-cyan-50/80 hover:bg-cyan-100 dark:bg-cyan-950/30 dark:hover:bg-cyan-900/40 border border-cyan-200 dark:border-cyan-800/40 text-xs font-semibold text-cyan-800 dark:text-cyan-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
-          >
-            <span className="w-2 h-2 rounded-full bg-cyan-500"></span>
-            <span>New</span>
-            <strong id="kpi-newly" className="font-extrabold font-mono text-cyan-700 dark:text-cyan-300">
-              {stats.newly}
-            </strong>
-          </button>
-          <button
-            type="button"
-            onClick={() => openKpiDrilldown('OT', 'Overtime')}
-            className="px-3 py-1.5 rounded-xl bg-sky-50/80 hover:bg-sky-100 dark:bg-sky-950/30 dark:hover:bg-sky-900/40 border border-sky-200 dark:border-sky-800/40 text-xs font-semibold text-sky-800 dark:text-sky-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
-          >
-            <span className="w-2 h-2 rounded-full bg-sky-500"></span>
-            <span>OT</span>
-            <strong id="kpi-ot" className="font-extrabold font-mono text-sky-700 dark:text-sky-300">
-              {stats.ot}
-            </strong>
-          </button>
-          <button
-            type="button"
-            onClick={() => openKpiDrilldown('TERMINATED', 'Left / Terminated')}
-            className="px-3 py-1.5 rounded-xl bg-red-50/80 hover:bg-red-100 dark:bg-red-950/30 dark:hover:bg-red-900/40 border border-red-200 dark:border-red-800/40 text-xs font-semibold text-red-800 dark:text-red-300 flex items-center gap-2 transition cursor-pointer shadow-2xs"
-          >
-            <span className="w-2 h-2 rounded-full bg-red-600"></span>
-            <span>Terminated</span>
-            <strong id="kpi-terminated" className="font-extrabold font-mono text-red-700 dark:text-red-300">
-              {stats.terminated}
-            </strong>
-          </button>
-        </div>
-      </div>
-
-      {/* ================= STAGE TIER 2: DEDICATED CONTROL & ACTION TOOLBAR ================= */}
+      {/* ================= DEDICATED CONTROL & ACTION TOOLBAR ================= */}
       <div className="px-4 md:px-6 py-2.5 bg-red-50/35 dark:bg-white/[0.02] border-b border-red-200/70 dark:border-white/10 shrink-0 flex flex-wrap items-center justify-between gap-3 text-xs">
         {/* Left: Search & Department Controls */}
         <div className="flex items-center gap-2.5 flex-wrap">
@@ -803,6 +693,64 @@ export default function MusterMatrixPage() {
             <i className={`fa-solid ${hidePStatus ? 'fa-eye text-amber-700 dark:text-amber-400' : 'fa-eye-slash text-slate-400'} text-xs`}></i>
             <span>{hidePStatus ? 'Show "P" (Hidden)' : 'Hide "P"'}</span>
           </button>
+
+          {/* KPI Summary Dropdown Icon (Roster, Present, Absent, etc.) */}
+          <div className="relative" ref={kpiDropdownRef}>
+            <button
+              id="btn-muster-kpi-dropdown"
+              type="button"
+              onClick={() => setKpiDropdownOpen(prev => !prev)}
+              aria-expanded={kpiDropdownOpen}
+              aria-label="Attendance summary counters"
+              title="Attendance summary (Roster, Present, Late, Absent, etc.)"
+              className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer ${
+                kpiDropdownOpen
+                  ? 'border-red-400 bg-red-50 text-red-700'
+                  : 'border-red-200/90 dark:border-white/10 bg-white dark:bg-slate-800 text-red-600 dark:text-red-300 hover:bg-red-50/70'
+              }`}
+            >
+              <i className="fa-solid fa-chart-pie text-xs" aria-hidden="true"></i>
+              <i className={`fa-solid fa-chevron-${kpiDropdownOpen ? 'up' : 'down'} text-[9px]`} aria-hidden="true"></i>
+            </button>
+
+            {kpiDropdownOpen && (
+              <div
+                className="absolute left-0 mt-2 w-60 rounded-xl bg-white dark:bg-slate-900 shadow-xl z-50 p-2 flex flex-col gap-1"
+                style={{ border: '1px solid #FECACA' }}
+              >
+                {[
+                  { id: 'kpi-total', key: 'ALL', title: 'Total Roster', label: 'Roster', val: stats.total, dot: '#64748B', text: '#0F172A', bg: '#F8FAFC' },
+                  { id: 'kpi-present', key: 'PRESENT', title: 'Present', label: 'Present', val: stats.present, dot: '#10B981', text: '#047857', bg: '#ECFDF5' },
+                  { id: 'kpi-late', key: 'LATE', title: 'Lates', label: 'Late', val: stats.late, dot: '#F59E0B', text: '#B45309', bg: '#FFFBEB' },
+                  { id: 'kpi-absent', key: 'ABSENT', title: 'Absents', label: 'Absent', val: stats.absent, dot: '#F43F5E', text: '#BE123C', bg: '#FFF1F2' },
+                  { id: 'kpi-missing', key: 'MISSING', title: 'Missing Punch', label: 'Missing', val: stats.missing, dot: '#6366F1', text: '#4338CA', bg: '#EEF2FF' },
+                  { id: 'kpi-early', key: 'EARLY', title: 'Early Goers', label: 'Early', val: stats.early, dot: '#F97316', text: '#C2410C', bg: '#FFF7ED' },
+                  { id: 'kpi-newly', key: 'NEWLY', title: 'Newly Joined', label: 'New', val: stats.newly, dot: '#06B6D4', text: '#0E7490', bg: '#ECFEFF' },
+                  { id: 'kpi-ot', key: 'OT', title: 'Overtime', label: 'OT', val: stats.ot, dot: '#0EA5E9', text: '#0369A1', bg: '#F0F9FF' },
+                  { id: 'kpi-terminated', key: 'TERMINATED', title: 'Left / Terminated', label: 'Terminated', val: stats.terminated, dot: '#DC2626', text: '#B91C1C', bg: '#FEF2F2' }
+                ].map(item => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      setKpiDropdownOpen(false);
+                      openKpiDrilldown(item.key, item.title);
+                    }}
+                    className="w-full px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between transition cursor-pointer hover:opacity-90"
+                    style={{ backgroundColor: item.bg, color: item.text }}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: item.dot }}></span>
+                      <span>{item.label}</span>
+                    </span>
+                    <strong id={item.id} className="font-extrabold font-mono">
+                      {item.val}
+                    </strong>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Right: Action Buttons & Attendance Rules */}
