@@ -490,12 +490,12 @@ export default function StaffOverrideEditModal() {
     setSaving(true);
     try {
       const empKey = getEmployeeKey(emp);
-      const ok = await deleteEmployeeMaster(empKey);
-      if (ok) {
+      const res = await deleteEmployeeMaster(empKey);
+      if (res && res.ok) {
         toast(`Employee "${emp.name}" deleted.`, 'success');
         closeModal();
       } else {
-        setErrorMsg('Failed to delete employee.');
+        setErrorMsg(res?.error || 'Failed to delete employee.');
       }
     } catch (err) {
       setErrorMsg(err?.message || 'Error deleting employee.');

@@ -134,6 +134,7 @@ export function OrgStoreProvider({ children }) {
   const authContext = useAuth();
   const isAuth = authContext ? authContext.isAuth : false;
   const currentUser = authContext ? authContext.currentUser : null;
+  const setProvisionedUsers = authContext ? authContext.setProvisionedUsers : null;
   const isEmployee = String(currentUser?.role || '').toLowerCase() === 'employee';
   const mustChangePassword = authContext ? authContext.mustChangePassword : false;
 
@@ -797,8 +798,10 @@ export function OrgStoreProvider({ children }) {
           org.departments.forEach(dept => {
             dept.employees = (dept.employees || []).filter(emp => {
               const k = getEmployeeKey(emp);
+              const pk = emp.punc ? `punc_${emp.punc}` : '';
               return (
                 k !== targetKey &&
+                pk !== targetKey &&
                 String(emp.punc || '') !== targetKey &&
                 String(emp.emp_key || '') !== targetKey &&
                 String(emp.empKey || '') !== targetKey &&
@@ -809,6 +812,19 @@ export function OrgStoreProvider({ children }) {
           });
           return copy;
         });
+        if (setProvisionedUsers) {
+          setProvisionedUsers(prev => (prev || []).filter(u => {
+            const pk = u.punch ? `punc_${u.punch}` : '';
+            return (
+              String(u.empKey || '') !== targetKey &&
+              String(u.emp_key || '') !== targetKey &&
+              String(u.userKey || '') !== targetKey &&
+              String(u.id || '') !== targetKey &&
+              pk !== targetKey &&
+              String(u.punch || '') !== targetKey
+            );
+          }));
+        }
         try {
           sessionStorage.removeItem(`yash_state_cache_${orgKey}`);
           if (stateCacheRef.current) delete stateCacheRef.current[orgKey];

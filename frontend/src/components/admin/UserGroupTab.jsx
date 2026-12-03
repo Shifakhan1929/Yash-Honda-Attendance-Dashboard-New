@@ -127,12 +127,25 @@ export default function UserGroupTab() {
     if (!targetKey) return;
     if (!window.confirm(`Delete employee "${u.name}"? This will remove their record from the system.`)) return;
     try {
-      const ok = deleteEmployeeMaster ? await deleteEmployeeMaster(targetKey) : false;
-      if (ok) {
+      const res = deleteEmployeeMaster ? await deleteEmployeeMaster(targetKey) : { ok: false };
+      if (res && res.ok) {
+        setGroups(prev => {
+          const next = { ...prev };
+          for (const gKey of Object.keys(next)) {
+            if (Array.isArray(next[gKey])) {
+              next[gKey] = next[gKey].filter(item =>
+                item.empKey !== targetKey &&
+                item.userKey !== targetKey &&
+                item.phone !== u.phone
+              );
+            }
+          }
+          return next;
+        });
         toast(`Employee "${u.name}" deleted.`, 'success');
         await loadGroups();
       } else {
-        toast(`Failed to delete "${u.name}".`, 'error');
+        toast(res?.error || `Failed to delete "${u.name}".`, 'error');
       }
     } catch (err) {
       toast(err?.message || `Error deleting "${u.name}".`, 'error');
