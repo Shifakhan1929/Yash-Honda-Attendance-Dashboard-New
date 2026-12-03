@@ -134,7 +134,7 @@ export const ADMIN_SETUP_TABS = [
   },
   {
     id: 'access',
-    label: 'Access & RBAC',
+    label: 'Access Control',
     desc: 'Control user logins, passwords & role permissions',
     icon: 'fa-solid fa-user-lock',
     perm: 'accessMgt',

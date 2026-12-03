@@ -230,14 +230,14 @@ export default function AccessTab() {
     }
   }, [rbacConfig]);
 
-  // Expanded sections state (default dayWise, setupRules, accessMgt open)
+  // Expanded sections state (all collapsed by default)
   const [expandedSections, setExpandedSections] = useState({
-    dayWise: true,
+    dayWise: false,
     ceoView: false,
     muster: false,
     setupMaster: false,
-    setupRules: true,
-    accessMgt: true,
+    setupRules: false,
+    accessMgt: false,
     payrollExport: false,
     approvals: false,
     companyProfile: false,
@@ -604,6 +604,27 @@ export default function AccessTab() {
 
   return (
     <div id="admin-pane-access" className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative p-4 sm:p-6" style={{ background: '#FFFBFB' }}>
+      <style>{`
+        #module-admin-panel #admin-pane-access h2 {
+          font-size: 1.5rem !important;
+          line-height: 1.3 !important;
+        }
+        #module-admin-panel #admin-pane-access h3 {
+          font-size: 1.25rem !important;
+          line-height: 1.35 !important;
+        }
+        #module-admin-panel #admin-pane-access th {
+          font-size: 0.9rem !important;
+        }
+        #module-admin-panel #admin-pane-access :is(p, td, button, label, span:not(.w-4):not(.w-5)) {
+          font-size: 0.95rem !important;
+          line-height: 1.45 !important;
+        }
+        #module-admin-panel #admin-pane-access .font-bold,
+        #module-admin-panel #admin-pane-access .font-semibold {
+          font-size: 1rem !important;
+        }
+      `}</style>
       <div className="max-w-6xl mx-auto w-full space-y-6">
 
         {/* ACCESS HEADER */}
