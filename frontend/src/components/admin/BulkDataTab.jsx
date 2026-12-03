@@ -159,7 +159,7 @@ export default function BulkDataTab() {
             Bulk Employee Upload
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-            Download the Excel file, update employee details, and upload it back.
+            Download Excel, update staff details, and re-upload.
           </p>
         </div>
 
