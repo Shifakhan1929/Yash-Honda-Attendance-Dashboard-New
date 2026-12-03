@@ -10,7 +10,7 @@ import { useModal } from '../../context/ModalContext';
 import { fetchBranches, createBranch, renameBranch, deleteBranch } from '../../api/apiClient';
 
 export default function BranchNameSubTab() {
-  const { currentOrgKey, reloadFromCloud } = useOrgStore();
+  const { currentOrgKey, reloadFromCloud, reloadBranches } = useOrgStore();
   const { currentUser, hasRbacPermission, canDelete: authCanDelete } = useAuth();
   const { toast } = useModal();
   const queryClient = useQueryClient();
@@ -50,8 +50,9 @@ export default function BranchNameSubTab() {
 
   const loadBranches = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.branches(currentOrgKey) });
+    if (reloadBranches) await reloadBranches(currentOrgKey);
     return refetch();
-  }, [queryClient, currentOrgKey, refetch]);
+  }, [queryClient, currentOrgKey, reloadBranches, refetch]);
 
   const filteredBranches = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();

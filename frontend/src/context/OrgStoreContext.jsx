@@ -73,7 +73,8 @@ import {
   fetchRegularizations,
   createRegularizationRequest,
   actionRegularizationRequest,
-  fetchDefinedDeptsAndDesigs
+  fetchDefinedDeptsAndDesigs,
+  fetchBranches
 } from '../api/apiClient';
 import { recalculateEmployeeWithRules } from '../utils/attendanceCalculations';
 import { useRules } from './RulesContext';
@@ -399,6 +400,7 @@ export function OrgStoreProvider({ children }) {
 
   const [definedDepartments, setDefinedDepartments] = useState([]);
   const [definedDesignations, setDefinedDesignations] = useState([]);
+  const [definedBranches, setDefinedBranches] = useState(null);
 
   const reloadDefinedDeptsAndDesigs = useCallback(async (orgOverride = null) => {
     const targetOrg = (orgOverride || currentOrgKey || 'yashhonda').toLowerCase().trim();
@@ -413,6 +415,18 @@ export function OrgStoreProvider({ children }) {
     return null;
   }, [currentOrgKey]);
 
+  const reloadBranches = useCallback(async (orgOverride = null) => {
+    const targetOrg = (orgOverride || currentOrgKey || 'yashhonda').toLowerCase().trim();
+    try {
+      const res = await fetchBranches(targetOrg);
+      if (res && res.ok && Array.isArray(res.branches)) {
+        setDefinedBranches(res.branches.map(b => (typeof b === 'string' ? b : b.name)).filter(Boolean));
+        return res;
+      }
+    } catch {}
+    return null;
+  }, [currentOrgKey]);
+
   useEffect(() => {
     if (!isAuth || mustChangePassword) return;
     reloadFromCloud();
@@ -420,7 +434,8 @@ export function OrgStoreProvider({ children }) {
     reloadLeaves();
     reloadRegularizations();
     reloadDefinedDeptsAndDesigs();
-  }, [isAuth, mustChangePassword, reloadFromCloud, reloadShifts, reloadLeaves, reloadRegularizations, reloadDefinedDeptsAndDesigs]);
+    reloadBranches();
+  }, [isAuth, mustChangePassword, reloadFromCloud, reloadShifts, reloadLeaves, reloadRegularizations, reloadDefinedDeptsAndDesigs, reloadBranches]);
 
   // Real-Time Attendance Synchronization via WebSocket (Master Step 5.9)
   // 1000ms debounce prevents full /api/state refetch storms on burst biometric punches
@@ -670,12 +685,15 @@ export function OrgStoreProvider({ children }) {
   }, [activeDepartments]);
 
   const orgBranches = useMemo(() => {
+    if (Array.isArray(definedBranches)) {
+      return definedBranches;
+    }
     const locs = orgStore?.[currentOrgKey]?.locations;
-    if (Array.isArray(locs) && locs.length > 0) {
+    if (Array.isArray(locs)) {
       return locs;
     }
-    return ['Bigwing'];
-  }, [orgStore, currentOrgKey]);
+    return [];
+  }, [definedBranches, orgStore, currentOrgKey]);
 
   const orgHolidays = useMemo(() => {
     const h = orgStore?.[currentOrgKey]?.holidays;
@@ -1105,6 +1123,7 @@ export function OrgStoreProvider({ children }) {
         reloadDefinedDeptsAndDesigs,
         allRosterEmployees,
         orgBranches,
+        reloadBranches,
         orgHolidays,
         orgExceptions,
         reloadFromCloud,
