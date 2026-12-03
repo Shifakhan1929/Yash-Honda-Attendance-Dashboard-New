@@ -625,7 +625,14 @@ export default function ShiftManagementTab() {
                     type="time"
                     required
                     value={shiftForm.startTime}
-                    onChange={(e) => setShiftForm({ ...shiftForm, startTime: e.target.value })}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      const [sh, sm] = String(nextStart || '').split(':').map(Number);
+                      const [eh, em] = String(shiftForm.endTime || '').split(':').map(Number);
+                      let mins = (!isNaN(sh) && !isNaN(sm) && !isNaN(eh) && !isNaN(em)) ? ((eh * 60 + em) - (sh * 60 + sm)) : 540;
+                      if (mins <= 0) mins += 1440;
+                      setShiftForm({ ...shiftForm, startTime: nextStart, requiredHours: Number((mins / 60).toFixed(2)), breakPolicy: 'inclusive' });
+                    }}
                     className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-red-200/80 dark:border-white/10 rounded-xl text-slate-900 dark:text-white"
                   />
                 </div>
@@ -637,25 +644,35 @@ export default function ShiftManagementTab() {
                     type="time"
                     required
                     value={shiftForm.endTime}
-                    onChange={(e) => setShiftForm({ ...shiftForm, endTime: e.target.value })}
+                    onChange={(e) => {
+                      const nextEnd = e.target.value;
+                      const [sh, sm] = String(shiftForm.startTime || '').split(':').map(Number);
+                      const [eh, em] = String(nextEnd || '').split(':').map(Number);
+                      let mins = (!isNaN(sh) && !isNaN(sm) && !isNaN(eh) && !isNaN(em)) ? ((eh * 60 + em) - (sh * 60 + sm)) : 540;
+                      if (mins <= 0) mins += 1440;
+                      setShiftForm({ ...shiftForm, endTime: nextEnd, requiredHours: Number((mins / 60).toFixed(2)), breakPolicy: 'inclusive' });
+                    }}
                     className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-red-200/80 dark:border-white/10 rounded-xl text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Break Policy
-                </label>
-                <select
-                  value={shiftForm.breakPolicy}
-                  onChange={(e) => setShiftForm({ ...shiftForm, breakPolicy: e.target.value })}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-red-200/80 dark:border-white/10 rounded-xl text-slate-900 dark:text-white"
-                >
-                  <option value="inclusive">Inclusive (Break counted inside working window)</option>
-                  <option value="exclusive">Exclusive (Break deducted from gross duration)</option>
-                </select>
-              </div>
+              {(() => {
+                const [sh, sm] = String(shiftForm.startTime || '').split(':').map(Number);
+                const [eh, em] = String(shiftForm.endTime || '').split(':').map(Number);
+                if (isNaN(sh) || isNaN(sm) || isNaN(eh) || isNaN(em)) return null;
+                let totalMins = (eh * 60 + em) - (sh * 60 + sm);
+                if (totalMins <= 0) totalMins += 1440;
+                const hrs = Math.floor(totalMins / 60);
+                const remMins = totalMins % 60;
+                const label = remMins > 0 ? `${hrs} hr${hrs !== 1 ? 's' : ''} ${remMins} min${remMins !== 1 ? 's' : ''}` : `${hrs} hr${hrs !== 1 ? 's' : ''}`;
+                return (
+                  <p className="text-[11px] font-semibold text-red-700 bg-red-50/70 border border-red-100 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+                    <i className="fa-regular fa-clock text-[10px]"></i>
+                    <span>Total Shift Duration: <strong>{label}</strong> (break included)</span>
+                  </p>
+                );
+              })()}
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex items-center justify-between p-3 rounded-xl bg-red-50/40 dark:bg-slate-800/50 border border-red-100 dark:border-white/5 cursor-pointer">
