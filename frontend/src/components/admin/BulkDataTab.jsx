@@ -175,7 +175,10 @@ export default function BulkDataTab() {
         {/* Left Card: Download Excel */}
         <div className="rounded-3xl bg-white dark:bg-slate-900 border border-red-200/70 p-5 shadow-sm flex flex-col justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-2xl bg-red-600 text-white font-extrabold text-sm flex items-center justify-center shadow-sm shrink-0">
+            <div
+              className="w-9 h-9 rounded-2xl font-extrabold text-sm flex items-center justify-center shadow-sm shrink-0"
+              style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+            >
               1
             </div>
             <div>
@@ -213,7 +216,10 @@ export default function BulkDataTab() {
         <div className="rounded-3xl bg-white dark:bg-slate-900 border border-red-200/70 p-5 shadow-sm flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-2xl bg-slate-900 text-white font-extrabold text-sm flex items-center justify-center shadow-sm">
+              <div
+                className="w-9 h-9 rounded-2xl font-extrabold text-sm flex items-center justify-center shadow-sm shrink-0"
+                style={{ backgroundColor: '#0F172A', color: '#FFFFFF' }}
+              >
                 2
               </div>
               <div>

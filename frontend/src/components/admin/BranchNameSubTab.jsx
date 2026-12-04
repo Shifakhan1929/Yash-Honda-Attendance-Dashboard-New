@@ -185,53 +185,6 @@ export default function BranchNameSubTab() {
         </h2>
       </div>
 
-      {/* KPI Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-red-200/80 dark:border-white/10 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Total Branches
-            </span>
-            <div className="text-2xl font-black font-display text-slate-900 dark:text-white mt-0.5">
-              {totals.branches}
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 border border-red-100 dark:border-red-800/40 flex items-center justify-center">
-            <i className="fa-solid fa-code-branch"></i>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-red-200/80 dark:border-white/10 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Assigned Employees
-            </span>
-            <div className="text-2xl font-black font-display text-red-600 dark:text-red-400 mt-0.5">
-              {totals.employees}
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-400 border border-red-100 dark:border-red-800/40 flex items-center justify-center">
-            <i className="fa-solid fa-users"></i>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-red-200/80 dark:border-white/10 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Active / Inactive
-            </span>
-            <div className="text-lg font-black font-display text-slate-900 dark:text-white mt-0.5">
-              <span className="text-emerald-600 dark:text-emerald-400">{totals.active}</span>
-              <span className="text-slate-400 mx-1.5">/</span>
-              <span className="text-rose-600 dark:text-rose-400">{totals.inactive}</span>
-            </div>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-            <i className="fa-solid fa-user-check"></i>
-          </div>
-        </div>
-      </div>
-
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-red-200/80 dark:border-white/10 shadow-xs">
         <div className="relative flex-1 max-w-sm">
