@@ -447,11 +447,11 @@ export default function MusterMatrixPage() {
     const mtdEmployees = statusKey === 'ALL' || statusKey === 'NEWLY' || statusKey === 'OT' || statusKey === 'TERMINATED'
       ? dayEmployees
       : allEmps.filter(emp => {
-          for (let d = 1; d <= maxD; d++) {
-            if (matchesCode(emp, String(d), statusKey)) return true;
-          }
-          return false;
-        });
+        for (let d = 1; d <= maxD; d++) {
+          if (matchesCode(emp, String(d), statusKey)) return true;
+        }
+        return false;
+      });
 
     openModal('drilldownModal', {
       title: `Department Muster - ${label}`,
@@ -700,11 +700,10 @@ export default function MusterMatrixPage() {
               aria-expanded={kpiDropdownOpen}
               aria-label="Attendance summary counters"
               title="Attendance summary (Roster, Present, Late, Absent, etc.)"
-              className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer ${
-                kpiDropdownOpen
+              className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer ${kpiDropdownOpen
                   ? 'border-red-400 bg-red-50 text-red-700'
                   : 'border-red-200/90 dark:border-white/10 bg-white dark:bg-slate-800 text-red-600 dark:text-red-300 hover:bg-red-50/70'
-              }`}
+                }`}
             >
               <i className="fa-solid fa-chart-pie text-xs" aria-hidden="true"></i>
               <i className={`fa-solid fa-chevron-${kpiDropdownOpen ? 'up' : 'down'} text-[9px]`} aria-hidden="true"></i>

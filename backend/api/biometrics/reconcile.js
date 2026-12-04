@@ -108,8 +108,19 @@ module.exports = async function handler(req, res) {
     }
     const targetEmpKey = body.empKey ? String(body.empKey).trim() : null;
     const targetBatchId = body.batchId ? Number(body.batchId) : null;
-    const startDate = body.startDate ? String(body.startDate).trim() : null;
-    const endDate = body.endDate ? String(body.endDate).trim() : null;
+    let startDate = body.startDate ? String(body.startDate).trim() : null;
+    let endDate = body.endDate ? String(body.endDate).trim() : null;
+
+    // "Reprocess" replays already-processed punches so the selected month is recalculated
+    // against the currently assigned shift timings (needed after a shift is assigned or
+    // its timings are edited). Pending-only reconciliation stays the default.
+    const reprocess = body.reprocess === true || body.includeProcessed === true;
+    if (reprocess) {
+      const monthPrefix = `${year}-${String(monthIdx + 1).padStart(2, '0')}`;
+      const lastDay = new Date(Date.UTC(year, monthIdx + 1, 0)).getUTCDate();
+      if (!startDate) startDate = `${monthPrefix}-01`;
+      if (!endDate) endDate = `${monthPrefix}-${String(lastDay).padStart(2, '0')}`;
+    }
 
     // 4. Delegate to Shared Reconciliation Service
     const actor = String(authUser.name || authUser.phone || 'Admin').slice(0, 100);
@@ -121,15 +132,19 @@ module.exports = async function handler(req, res) {
       endDate,
       year,
       monthIdx,
+      includeProcessed: reprocess,
       actor
     });
 
     return sendJson(res, 200, {
       ok: true,
-      message: 'Biometric punch reconciliation completed successfully.',
+      message: reprocess
+        ? 'Biometric reconciliation completed and the month was recalculated against the assigned shifts.'
+        : 'Biometric punch reconciliation completed successfully.',
       orgKey,
       year,
       monthIdx,
+      reprocessed: reprocess,
       reconciledPunches: reconciliationSummary.reconciledPunches,
       employeesUpdated: reconciliationSummary.employeesUpdated,
       lockedDaysSkipped: reconciliationSummary.lockedDaysSkipped

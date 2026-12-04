@@ -167,6 +167,10 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
       sl: emp.sl || 1,
       punc: emp.punc || '',
       name: emp.name || '',
+      // Authoritative account role resolved from provisioned_users by the caller.
+      // Kept on the roster so staff-edit screens never have to guess (a missing
+      // role used to fall back to 'Employee' and silently demote Admin accounts).
+      role: emp.role || extra.role || '',
       desig: emp.desig || '',
       loc: emp.loc || 'ALL',
       phone: emp.phone || '',

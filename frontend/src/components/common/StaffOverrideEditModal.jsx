@@ -85,9 +85,8 @@ function InlineCell({ label, required = false, error = '', className = '', child
   return (
     <div className={`flex flex-col justify-center ${className}`}>
       <div
-        className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md border transition-colors ${
-          error ? 'border-red-500 bg-red-50/40 ring-1 ring-red-200' : 'border-slate-200 bg-white focus-within:border-slate-400'
-        }`}
+        className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md border transition-colors ${error ? 'border-red-500 bg-red-50/40 ring-1 ring-red-200' : 'border-slate-200 bg-white focus-within:border-slate-400'
+          }`}
       >
         <span className="text-[10px] font-bold uppercase tracking-tight text-slate-600 whitespace-nowrap shrink-0">
           {label}{required && <span className="text-red-600 ml-0.5">*</span>}
@@ -243,10 +242,10 @@ export default function StaffOverrideEditModal() {
         const rawList = Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 0
           ? emp.assignedShifts
           : [{
-              shiftId: emp.assignedShiftId || emp.assigned_shift_id || defaultShift.shift_id,
-              isPrimary: true,
-              applicableDays: [0, 1, 2, 3, 4, 5, 6]
-            }];
+            shiftId: emp.assignedShiftId || emp.assigned_shift_id || defaultShift.shift_id,
+            isPrimary: true,
+            applicableDays: [0, 1, 2, 3, 4, 5, 6]
+          }];
         return rawList.map((as, idx) => {
           const sid = typeof as === 'string' ? as : (as.shiftId || as.shift_id);
           const resolvedId = (validIds.size === 0 || validIds.has(sid)) ? sid : defaultShift.shift_id;

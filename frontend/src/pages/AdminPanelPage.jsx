@@ -193,64 +193,64 @@ export default function AdminPanelPage() {
                 );
               })
               .map(tab => (
-              <button
-                key={tab.id}
-                id={`admin-tab-btn-${tab.id}`}
-                type="button"
-                onClick={() => handleOpenSubTab(tab.id)}
-                style={{
-                  backgroundColor: '#FFFFFF',
-                  border: tab.id === 'super-admin' ? '2px solid #991B1B' : '1.5px solid #FECACA',
-                  boxShadow: tab.id === 'super-admin'
-                    ? '0 8px 24px -10px rgba(153, 27, 27, 0.28)'
-                    : '0 6px 20px -10px rgba(220, 38, 38, 0.14)'
-                }}
-                className="group text-left rounded-2xl p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-red-500 cursor-pointer flex flex-col justify-between gap-2.5"
-              >
-                <div className="flex items-start justify-between gap-2.5 w-full">
-                  <div
-                    style={{
-                      backgroundColor: '#FEF2F2',
-                      border: '1px solid #FECACA',
-                      color: '#DC2626'
-                    }}
-                    className="w-9 h-9 rounded-xl flex items-center justify-center text-sm shrink-0 transition-transform duration-200 group-hover:scale-105"
-                  >
-                    <i className={tab.icon}></i>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    {tab.badge && (
-                      <span
-                        style={{ backgroundColor: '#FEE2E2', color: '#B91C1C', border: '1px solid #FECACA' }}
-                        className="px-2 py-0.5 rounded-full text-[8.5px] font-mono font-bold"
-                      >
-                        {tab.badge}
-                      </span>
-                    )}
-                    <span
+                <button
+                  key={tab.id}
+                  id={`admin-tab-btn-${tab.id}`}
+                  type="button"
+                  onClick={() => handleOpenSubTab(tab.id)}
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    border: tab.id === 'super-admin' ? '2px solid #991B1B' : '1.5px solid #FECACA',
+                    boxShadow: tab.id === 'super-admin'
+                      ? '0 8px 24px -10px rgba(153, 27, 27, 0.28)'
+                      : '0 6px 20px -10px rgba(220, 38, 38, 0.14)'
+                  }}
+                  className="group text-left rounded-2xl p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-red-500 cursor-pointer flex flex-col justify-between gap-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2.5 w-full">
+                    <div
                       style={{
-                        backgroundColor: '#FFF5F5',
+                        backgroundColor: '#FEF2F2',
                         border: '1px solid #FECACA',
                         color: '#DC2626'
                       }}
-                      className="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] transition-transform duration-200 group-hover:translate-x-0.5"
+                      className="w-9 h-9 rounded-xl flex items-center justify-center text-sm shrink-0 transition-transform duration-200 group-hover:scale-105"
                     >
-                      <i className="fa-solid fa-arrow-right"></i>
-                    </span>
-                  </div>
-                </div>
+                      <i className={tab.icon}></i>
+                    </div>
 
-                <div>
-                  <h2 style={{ color: '#0F172A' }} className="text-base font-extrabold tracking-tight leading-snug">
-                    {tab.label}
-                  </h2>
-                  <p style={{ color: '#64748B' }} className="text-xs mt-1 leading-snug line-clamp-2">
-                    {tab.desc}
-                  </p>
-                </div>
-              </button>
-            ))}
+                    <div className="flex items-center gap-1.5">
+                      {tab.badge && (
+                        <span
+                          style={{ backgroundColor: '#FEE2E2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                          className="px-2 py-0.5 rounded-full text-[8.5px] font-mono font-bold"
+                        >
+                          {tab.badge}
+                        </span>
+                      )}
+                      <span
+                        style={{
+                          backgroundColor: '#FFF5F5',
+                          border: '1px solid #FECACA',
+                          color: '#DC2626'
+                        }}
+                        className="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] transition-transform duration-200 group-hover:translate-x-0.5"
+                      >
+                        <i className="fa-solid fa-arrow-right"></i>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h2 style={{ color: '#0F172A' }} className="text-base font-extrabold tracking-tight leading-snug">
+                      {tab.label}
+                    </h2>
+                    <p style={{ color: '#64748B' }} className="text-xs mt-1 leading-snug line-clamp-2">
+                      {tab.desc}
+                    </p>
+                  </div>
+                </button>
+              ))}
           </div>
         </div>
       </div>

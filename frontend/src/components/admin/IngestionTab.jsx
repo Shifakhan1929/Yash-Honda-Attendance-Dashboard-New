@@ -663,15 +663,18 @@ export default function IngestionTab() {
   const handleReconcile = async () => {
     try {
       setReconciling(true);
-      toast('Running biometric punch pairing & attendance reconciliation…', 'info');
+      toast('Recalculating the month against the assigned shift timings…', 'info');
       const res = await reconcileBiometrics({
         orgKey: currentOrgKey,
         year: selectedYear,
-        monthIdx: selectedMonthIdx
+        monthIdx: selectedMonthIdx,
+        // Recompute already-stored days too, so Late / Early-Going codes follow the
+        // shift that is assigned today (not the one used when the punch was imported).
+        reprocess: true
       });
       if (res && res.ok) {
         setReconcileResult(res);
-        toast(`Reconciliation successful! Paired ${res.reconciledPunches || 0} punches across ${res.employeesUpdated || 0} employees.`, 'success');
+        toast(`Recalculation complete! ${res.reconciledPunches || 0} punches across ${res.employeesUpdated || 0} employees now follow the assigned shifts.`, 'success');
         if (reloadFromCloud) await reloadFromCloud();
       } else {
         toast('Reconciliation failed: ' + (res?.error || 'Unknown error'), 'error');

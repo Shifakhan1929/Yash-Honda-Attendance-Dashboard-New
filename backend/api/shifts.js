@@ -18,7 +18,7 @@ const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDat
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES, requireOwnerForDelete } = require('./_lib/auth');
 const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-resolver');
 const { broadcastToOrg } = require('./_lib/ws-server');
-const { executeReconciliation } = require('./_lib/reconciliation-service');
+const { executeReconciliation, reconcileEmployeeAttendanceHistory } = require('./_lib/reconciliation-service');
 const { getIstToday, formatDateIso } = require('./_lib/locks');
 
 function validateTimeFormat(t) {
@@ -296,6 +296,18 @@ async function handleUpdateShift(req, res, authUser) {
         }
       }
 
+      // Track whether timings / grace / required hours really changed. Only then do the
+      // already-persisted attendance codes (Late / Early-Going) need recalculating.
+      const normTime = (v) => String(v || '').trim().slice(0, 5);
+      const nextGrace = isNaN(graceMinutes) ? 5 : graceMinutes;
+      const nextEarlyGrace = isNaN(earlyGraceMinutes) ? nextGrace : earlyGraceMinutes;
+      const timingChanged =
+        normTime(existing.start_time) !== normTime(startTime) ||
+        normTime(existing.end_time) !== normTime(endTime) ||
+        Number(existing.grace_minutes ?? 5) !== Number(nextGrace) ||
+        Number(existing.early_grace_minutes ?? existing.grace_minutes ?? 5) !== Number(nextEarlyGrace) ||
+        Number(existing.required_hours ?? 0) !== Number(requiredHours ?? 0);
+
       const updateSql = `
         UPDATE org_shifts
         SET name = $1,
@@ -336,15 +348,47 @@ async function handleUpdateShift(req, res, authUser) {
       await tx.query(
         `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
          VALUES ($1, 'SHIFT_UPDATED', $2, $3, $4::jsonb, NOW())`,
-        [orgKey, actor, shiftId, JSON.stringify({ name, startTime, endTime, requiredHours, isActive, isDefault })]
+        [orgKey, actor, shiftId, JSON.stringify({ name, startTime, endTime, requiredHours, isActive, isDefault, timingChanged })]
       );
+
+      return { updatedShift, timingChanged, actor };
+    }).then(async (txRes) => {
+      // A validation / not-found branch inside the transaction already wrote the response.
+      if (!txRes || !txRes.updatedShift) return;
+
+      let reconciliation = null;
+      if (txRes.timingChanged) {
+        try {
+          // Every employee currently mapped to this shift (multi-shift slots or the legacy
+          // single assigned_shift_id) must be recalculated so Late / Early-Going codes follow
+          // the edited timings instead of the values stored when the punches were ingested.
+          const affected = await pgQuery(
+            `SELECT DISTINCT emp_key FROM employee_shifts WHERE org_key = $1 AND shift_id = $2
+             UNION
+             SELECT emp_key FROM org_employees WHERE org_key = $1 AND assigned_shift_id = $2`,
+            [orgKey, shiftId]
+          );
+          const empKeys = (affected.rows || []).map(r => r.emp_key).filter(Boolean);
+          if (empKeys.length > 0) {
+            reconciliation = await reconcileEmployeeAttendanceHistory({
+              orgKey,
+              empKeys,
+              actor: txRes.actor
+            });
+          }
+        } catch (recErr) {
+          console.warn('[shifts] Non-fatal post-update re-reconciliation warning:', recErr.message);
+        }
+      }
 
       broadcastToOrg(orgKey, { type: 'SHIFT_UPDATED', resource: 'shift', action: 'updated', shiftId });
 
       return sendJson(res, 200, {
         ok: true,
-        message: `Shift "${name}" updated successfully.`,
-        shift: updatedShift
+        message: `Shift "${txRes.updatedShift.name}" updated successfully.`,
+        shift: txRes.updatedShift,
+        timingChanged: Boolean(txRes.timingChanged),
+        reconciledPunches: reconciliation?.reconciledPunches || 0
       });
     });
   } catch (err) {
@@ -476,13 +520,10 @@ async function handleAssignShift(req, res, authUser) {
         if (!txRes || !txRes.syncRes) return;
         let reconciliation = null;
         try {
-          const todayIso = formatDateIso(getIstToday());
-          reconciliation = await executeReconciliation({
+          // Recalculate every persisted day so Late / Early-Going codes follow the new shift.
+          reconciliation = await reconcileEmployeeAttendanceHistory({
             orgKey,
             empKeys: [empKey],
-            startDate: todayIso,
-            endDate: todayIso,
-            includeProcessed: true,
             actor: authUser.name || authUser.phone || 'ShiftUpdate'
           });
         } catch (recErr) {
@@ -596,13 +637,10 @@ async function handleAssignShift(req, res, authUser) {
       let reconciliation = null;
       if (txRes.updatedEmpKeys.length > 0) {
         try {
-          const todayIso = formatDateIso(getIstToday());
-          reconciliation = await executeReconciliation({
+          // Recalculate every persisted day so Late / Early-Going codes follow the new shift.
+          reconciliation = await reconcileEmployeeAttendanceHistory({
             orgKey,
             empKeys: txRes.updatedEmpKeys,
-            startDate: todayIso,
-            endDate: todayIso,
-            includeProcessed: true,
             actor: authUser.name || authUser.phone || 'ShiftAssign'
           });
         } catch (recErr) {
