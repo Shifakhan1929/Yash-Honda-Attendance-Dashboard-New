@@ -296,7 +296,11 @@ export default function ExecutiveMusterPage() {
       return res;
     }
     if (/^A\b|^\d{1,2}A\b|^DA\b|LOP/.test(code)) { res.add('ABSENT'); return res; }
-    if (/MP|MISS/.test(code)) { res.add('MISSING'); return res; }
+    if (/MP|MISS/.test(code)) {
+      res.add('MISSING');
+      res.add('PRESENT');
+      return res;
+    }
     if (/^H\b|^HMS/.test(code)) return res;
     const isHalfDay = /^(HD|SE)\b/.test(code);
 
@@ -351,8 +355,10 @@ export default function ExecutiveMusterPage() {
       res.add('HALF_DAY');
     } else if (lateM > 0 && !isLateWaived) {
       res.add('LATE');
+      res.add('PRESENT');
     } else if (earlyM > 0 && !isEarlyWaived) {
       res.add('EARLY');
+      res.add('PRESENT');
     } else {
       res.add('PRESENT');
     }
@@ -763,15 +769,6 @@ export default function ExecutiveMusterPage() {
                   );
                 }
 
-                const dayTotal =
-                  ((dayCounts.PRESENT && dayCounts.PRESENT[d]) || 0) +
-                  ((dayCounts.ABSENT && dayCounts.ABSENT[d]) || 0) +
-                  ((dayCounts.LATE && dayCounts.LATE[d]) || 0) +
-                  ((dayCounts.MISSING && dayCounts.MISSING[d]) || 0) +
-                  ((dayCounts.EARLY && dayCounts.EARLY[d]) || 0) +
-                  ((dayCounts.HALF_DAY && dayCounts.HALF_DAY[d]) || 0) +
-                  ((dayCounts.LEAVE && dayCounts.LEAVE[d]) || 0) +
-                  ((dayCounts.TERMINATED && dayCounts.TERMINATED[d]) || 0);
                 const dayTotalEmps = scopeEmps.filter(e => {
                   const s = metricsFor(e, d);
                   return (
@@ -785,6 +782,7 @@ export default function ExecutiveMusterPage() {
                     s.has('TERMINATED')
                   );
                 });
+                const dayTotal = dayTotalEmps.length;
 
                 return (
                   <td
