@@ -16,6 +16,7 @@ const {
   authenticateToken,
   enforceOrgAccess,
   SOVEREIGN_ROLES,
+  isOwnerOrSuperAdmin,
   requireOwnerForDelete
 } = require('./_lib/auth');
 
@@ -290,7 +291,32 @@ module.exports = async function handler(req, res) {
           ? (deptCounts.get(name.toLowerCase()) || 0)
           : (desigCounts.get(name.toLowerCase()) || 0);
         if (count > 0) {
-          return { conflict: `Cannot delete "${name}" because ${count} employee(s) are currently assigned to it.` };
+          if (!isOwnerOrSuperAdmin(authUser)) {
+            return { conflict: `Cannot delete "${name}" because ${count} employee(s) are currently assigned to it.` };
+          }
+          if (type === 'department') {
+            await tx.query(
+              `UPDATE org_employees SET dept_name = 'Unassigned', updated_at = NOW()
+               WHERE org_key = $1 AND LOWER(TRIM(COALESCE(dept_name, ''))) = LOWER(TRIM($2))`,
+              [orgKey, name]
+            );
+            await tx.query(
+              `UPDATE provisioned_users SET dept = 'Unassigned', updated_at = NOW()
+               WHERE org_key = $1 AND LOWER(TRIM(COALESCE(dept, ''))) = LOWER(TRIM($2))`,
+              [orgKey, name]
+            );
+          } else {
+            await tx.query(
+              `UPDATE org_employees SET desig = '', updated_at = NOW()
+               WHERE org_key = $1 AND LOWER(TRIM(COALESCE(desig, ''))) = LOWER(TRIM($2))`,
+              [orgKey, name]
+            );
+            await tx.query(
+              `UPDATE provisioned_users SET desig = '', updated_at = NOW()
+               WHERE org_key = $1 AND LOWER(TRIM(COALESCE(desig, ''))) = LOWER(TRIM($2))`,
+              [orgKey, name]
+            );
+          }
         }
         const list = type === 'department' ? definedDepartments : definedDesignations;
         const nextList = list.filter(i => i.toLowerCase() !== name.toLowerCase());

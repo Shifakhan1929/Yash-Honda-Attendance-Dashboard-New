@@ -21,6 +21,7 @@ function MasterListCard({
   loading,
   canManage,
   canDelete,
+  isOwnerForceDelete = false,
   onAdd,
   onRename,
   onDelete
@@ -123,17 +124,17 @@ function MasterListCard({
                         {canDelete && (
                           <button
                             type="button"
-                            disabled={item.employeeCount > 0}
-                            onClick={() => onDelete(type, item.name)}
+                            disabled={!isOwnerForceDelete && item.employeeCount > 0}
+                            onClick={() => onDelete(type, item.name, item.employeeCount || 0)}
                             style={
-                              item.employeeCount > 0
+                              !isOwnerForceDelete && item.employeeCount > 0
                                 ? { backgroundColor: '#F1F5F9', color: '#94A3B8', border: '1px solid #E2E8F0' }
                                 : { backgroundColor: '#FEE2E2', color: '#B91C1C', border: '1px solid #FCA5A5' }
                             }
                             className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold inline-flex items-center gap-1 ${
-                              item.employeeCount > 0 ? 'cursor-not-allowed' : 'hover:opacity-90 cursor-pointer'
+                              !isOwnerForceDelete && item.employeeCount > 0 ? 'cursor-not-allowed' : 'hover:opacity-90 cursor-pointer'
                             }`}
-                            title={item.employeeCount > 0 ? 'Cannot delete while staff are assigned' : 'Delete'}
+                            title={!isOwnerForceDelete && item.employeeCount > 0 ? 'Cannot delete while staff are assigned' : 'Delete'}
                           >
                             <i className="fa-solid fa-trash-can text-[10px]"></i>
                             <span>Delete</span>
@@ -165,8 +166,9 @@ export default function DeptDesignationTab({ mode = 'all' }) {
   const { toast } = useModal();
 
   const roleLower = String(currentUser?.role || '').trim().toLowerCase();
+  const isOwnerRole = ['owner', 'ceo', 'super_admin'].includes(roleLower);
   const canManage = ['owner', 'ceo', 'admin', 'super_admin'].includes(roleLower);
-  const canDelete = Boolean(authCanDelete || ['owner', 'ceo', 'super_admin'].includes(roleLower));
+  const canDelete = Boolean(authCanDelete || isOwnerRole);
 
   const instantDepts = useMemo(() => {
     const counts = new Map();
@@ -269,8 +271,11 @@ export default function DeptDesignationTab({ mode = 'all' }) {
     }
   };
 
-  const handleDelete = async (type, name) => {
-    if (!window.confirm(`Delete ${type} "${name}"?`)) return;
+  const handleDelete = async (type, name, employeeCount = 0) => {
+    const confirmMsg = employeeCount > 0
+      ? `"${name}" currently has ${employeeCount} assigned employee(s). Deleting this ${type} will unassign them. Continue?`
+      : `Delete ${type} "${name}"?`;
+    if (!window.confirm(confirmMsg)) return;
     try {
       const res = await deleteDefinedDeptOrDesig({
         orgKey: currentOrgKey || 'yashhonda',
@@ -281,6 +286,7 @@ export default function DeptDesignationTab({ mode = 'all' }) {
         toast(`Deleted ${type} "${name}".`, 'success');
         await loadData();
         if (reloadDefinedDeptsAndDesigs) await reloadDefinedDeptsAndDesigs();
+        if (employeeCount > 0 && reloadFromCloud) await reloadFromCloud();
       } else {
         toast(res?.error || 'Failed to delete.', 'error');
       }
@@ -301,6 +307,7 @@ export default function DeptDesignationTab({ mode = 'all' }) {
             loading={loading}
             canManage={canManage}
             canDelete={canDelete}
+            isOwnerForceDelete={isOwnerRole}
             onAdd={(type) => {
               setNameInput('');
               setModalState({ mode: 'add', type });
@@ -322,6 +329,7 @@ export default function DeptDesignationTab({ mode = 'all' }) {
             loading={loading}
             canManage={canManage}
             canDelete={canDelete}
+            isOwnerForceDelete={isOwnerRole}
             onAdd={(type) => {
               setNameInput('');
               setModalState({ mode: 'add', type });

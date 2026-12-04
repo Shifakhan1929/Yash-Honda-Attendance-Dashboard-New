@@ -199,7 +199,13 @@ async function loadOrgRbacConfig(orgKey) {
 function hasPermission(role, permissionKey, orgRbacMatrix = null) {
   if (!role) return false;
   const canonical = normalizeRoleName(role);
-  if (canonical === 'Admin') return true;
+  if (canonical === 'SUPER_ADMIN' || canonical === 'Owner') return true;
+  if (canonical === 'Admin') {
+    if (permissionKey === 'admin_canDelete') {
+      return Boolean(orgRbacMatrix && orgRbacMatrix.Admin && orgRbacMatrix.Admin.admin_canDelete);
+    }
+    return true;
+  }
   if (canonical === 'Employee') {
     const empGrp = RBAC_PERMISSIONS.Employee;
     return empGrp ? empGrp.has(permissionKey) : false;
