@@ -134,8 +134,23 @@ async function syncEmployeeShifts(tx, { orgKey, empKey, items, allowInactiveExis
   );
   const shiftMap = new Map((shiftsRes.rows || []).map(r => [r.shift_id, r]));
 
+  // Fallback for legacy 'shift_general' when org uses custom default shift IDs
+  let fallbackDefaultShift = null;
+  if (items.some(it => it.shiftId === 'shift_general' && !shiftMap.has('shift_general'))) {
+    const defRes = await tx.query(
+      'SELECT * FROM org_shifts WHERE org_key = $1 AND is_active = TRUE ORDER BY is_default DESC, created_at ASC LIMIT 1',
+      [orgKey]
+    );
+    fallbackDefaultShift = defRes.rows[0] || null;
+  }
+
   for (const it of items) {
-    const sRow = shiftMap.get(it.shiftId);
+    let sRow = shiftMap.get(it.shiftId);
+    if (!sRow && it.shiftId === 'shift_general' && fallbackDefaultShift) {
+      it.shiftId = fallbackDefaultShift.shift_id;
+      sRow = fallbackDefaultShift;
+      shiftMap.set(sRow.shift_id, sRow);
+    }
     if (!sRow) {
       const err = new Error(`Shift "${it.shiftId}" not found for organization "${orgKey}".`);
       err.statusCode = 400;

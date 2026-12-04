@@ -238,13 +238,27 @@ export default function StaffOverrideEditModal() {
       deptName: emp.dept_name || emp.deptName || emp._deptName || emp.dept || '',
       deptId: emp.dept_id || emp.deptId || '',
       desig: emp.desig || '',
-      assignedShifts: Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 0
-        ? emp.assignedShifts
-        : [{
-            shiftId: emp.assignedShiftId || emp.assigned_shift_id || defaultShift.shift_id,
-            isPrimary: true,
-            applicableDays: [0, 1, 2, 3, 4, 5, 6]
-          }],
+      assignedShifts: (() => {
+        const validIds = new Set((shifts || []).map(s => s.shift_id));
+        const rawList = Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 0
+          ? emp.assignedShifts
+          : [{
+              shiftId: emp.assignedShiftId || emp.assigned_shift_id || defaultShift.shift_id,
+              isPrimary: true,
+              applicableDays: [0, 1, 2, 3, 4, 5, 6]
+            }];
+        return rawList.map((as, idx) => {
+          const sid = typeof as === 'string' ? as : (as.shiftId || as.shift_id);
+          const resolvedId = (validIds.size === 0 || validIds.has(sid)) ? sid : defaultShift.shift_id;
+          return {
+            shiftId: resolvedId,
+            isPrimary: Boolean(as?.isPrimary ?? as?.is_primary ?? (idx === 0)),
+            applicableDays: Array.isArray(as?.applicableDays)
+              ? as.applicableDays
+              : (Array.isArray(as?.applicable_days) ? as.applicable_days : [0, 1, 2, 3, 4, 5, 6])
+          };
+        });
+      })(),
       esicEnabled: Boolean(stat.esicEnabled),
       esicNumber: stat.esicNumber || '',
       pfEnabled: Boolean(stat.pfEnabled),
@@ -385,9 +399,14 @@ export default function StaffOverrideEditModal() {
       return;
     }
 
-    const assignedList = Array.isArray(form.assignedShifts) && form.assignedShifts.length > 0
+    const validShiftIds = new Set((shifts || []).map(s => s.shift_id));
+    const rawAssignedList = Array.isArray(form.assignedShifts) && form.assignedShifts.length > 0
       ? form.assignedShifts
       : [{ shiftId: defaultShift.shift_id, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }];
+    const assignedList = rawAssignedList.map(a => ({
+      ...a,
+      shiftId: (validShiftIds.size === 0 || validShiftIds.has(a.shiftId)) ? a.shiftId : defaultShift.shift_id
+    }));
     const primaryAssign = assignedList.find(a => a.isPrimary) || assignedList[0];
     const chosenShift = (shifts || []).find(s => s.shift_id === primaryAssign.shiftId) || defaultShift;
     const shiftStr = chosenShift ? `${chosenShift.start_time} - ${chosenShift.end_time}` : (emp.shift || '09:30 - 18:30');
