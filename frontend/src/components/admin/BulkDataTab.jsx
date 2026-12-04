@@ -153,14 +153,14 @@ export default function BulkDataTab() {
   return (
     <div id="admin-pane-bulk-data" className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 pb-20 space-y-5">
       {/* Header Banner */}
-      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-red-200/80 border-t-4 border-t-red-600 p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="rounded-3xl bg-white dark:bg-slate-900 border border-red-200/80 border-t-4 border-t-red-600 p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 pr-12">
         <div>
-          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+          <h2
+            className="font-extrabold text-slate-900 dark:text-white tracking-tight"
+            style={{ fontSize: '1.37rem', lineHeight: 1.25 }}
+          >
             Bulk Employee Upload
           </h2>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-            Download Excel, update staff details, and re-upload.
-          </p>
         </div>
 
         {!canManageBulk && (
@@ -189,8 +189,8 @@ export default function BulkDataTab() {
           </div>
 
           <div className="rounded-2xl border border-red-100 bg-red-50/40 p-5 text-center flex flex-col items-center justify-center gap-3 flex-1 min-h-[130px]">
-            <div className="w-11 h-11 rounded-2xl bg-white border border-red-200 text-red-600 flex items-center justify-center shadow-sm">
-              <i className="fa-solid fa-file-excel text-lg"></i>
+            <div className="w-11 h-11 rounded-2xl bg-white border border-red-200 flex items-center justify-center shadow-sm" style={{ color: '#DC2626' }}>
+              <i className="fa-solid fa-file-excel" style={{ fontSize: '20px', color: '#DC2626' }}></i>
             </div>
             <button
               type="button"
@@ -199,10 +199,11 @@ export default function BulkDataTab() {
               className="py-2.5 px-6 rounded-xl text-xs font-bold text-white transition active:scale-[0.99] cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60"
               style={{
                 background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
-                boxShadow: '0 4px 14px rgba(220,38,38,0.22)'
+                boxShadow: '0 4px 14px rgba(220,38,38,0.22)',
+                color: '#FFFFFF'
               }}
             >
-              <i className={`fa-solid ${isDownloading ? 'fa-spinner fa-spin' : 'fa-download'}`}></i>
+              <i className={`fa-solid ${isDownloading ? 'fa-spinner fa-spin' : 'fa-download'}`} style={{ color: '#FFFFFF', fontSize: '12px' }}></i>
               <span>{isDownloading ? 'Downloading...' : 'Download Excel'}</span>
             </button>
           </div>

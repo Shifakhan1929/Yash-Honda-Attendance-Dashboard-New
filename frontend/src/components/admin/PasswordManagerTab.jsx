@@ -16,6 +16,7 @@ export default function PasswordManagerTab() {
 
   const userRole = String(currentUser?.role || '').trim();
   const isSovereign = ['SUPER_ADMIN', 'Owner', 'CEO', 'Admin'].includes(userRole);
+  const isOwnerViewer = ['SUPER_ADMIN', 'Owner', 'CEO'].includes(userRole);
 
   // Personal Change Password State
   const [currentPass, setCurrentPass] = useState('');
@@ -225,9 +226,9 @@ export default function PasswordManagerTab() {
 
   return (
     <div id="subtab-password-manager" className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6">
-      <div className="max-w-6xl mx-auto space-y-5">
+      <div className="max-w-6xl mx-auto" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
         <div
-          className="bg-white rounded-2xl p-5 shadow-xs flex items-center gap-3.5"
+          className="bg-white rounded-2xl p-5 shadow-xs flex items-center gap-3.5 pr-12"
           style={{ border: '1.5px solid #FECACA', borderTop: '4px solid #DC2626' }}
         >
           <div
@@ -237,10 +238,12 @@ export default function PasswordManagerTab() {
             <i className="fa-solid fa-key"></i>
           </div>
           <div>
-            <h2 className="text-base font-extrabold text-slate-900">Password Manager</h2>
-            <p className="text-xs text-slate-500">
-              Update your login password and manage provisioned user account passwords
-            </p>
+            <h2
+              className="font-extrabold text-slate-900 tracking-tight"
+              style={{ fontSize: '1.37rem', lineHeight: 1.25 }}
+            >
+              Password Manager
+            </h2>
           </div>
         </div>
 
@@ -340,46 +343,47 @@ export default function PasswordManagerTab() {
             className="rounded-3xl p-4 sm:p-5 space-y-4 bg-white"
             style={{ border: '1.5px solid #FECACA', borderTop: '4px solid #DC2626' }}
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3" style={{ borderBottom: '1px solid #FEE2E2' }}>
-              <div className="flex items-center gap-2.5">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3" style={{ borderBottom: '1px solid #FEE2E2' }}>
+              <div className="flex items-center gap-2.5 min-w-0">
                 <div
                   className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                   style={{ backgroundColor: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
                 >
                   <i className="fa-solid fa-users-gear text-sm"></i>
                 </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-base font-extrabold text-slate-900">
-                      Provisioned User Accounts &amp; Password Resets
-                    </h3>
-                    <span
-                      className="px-2.5 py-0.5 rounded-full text-xs font-bold"
-                      style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
-                    >
-                      {filteredUsers.length} of {mergedUsers.length} Employees
-                    </span>
-                  </div>
+                <div className="flex items-center gap-2 min-w-0">
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900 whitespace-nowrap">
+                    Provisioned User Accounts &amp; Password Resets
+                  </h3>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0"
+                    style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                  >
+                    {filteredUsers.length} of {mergedUsers.length}
+                  </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 w-full sm:w-auto">
-                <div className="relative w-full sm:w-64">
-                  <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <div className="flex items-center gap-2 shrink-0">
+                <div
+                  className="flex items-center gap-2 rounded-xl text-xs text-slate-900"
+                  style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA', padding: '0 10px', width: '185px' }}
+                >
+                  <i className="fa-solid fa-magnifying-glass text-slate-400 text-xs shrink-0" aria-hidden="true"></i>
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search name, mobile, punch #..."
-                    className="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs text-slate-900 focus:outline-none"
-                    style={{ backgroundColor: '#FFFBFB', border: '1px solid #FECACA' }}
+                    placeholder="Search user..."
+                    className="w-full bg-transparent text-xs text-slate-900 focus:outline-none"
+                    style={{ border: 'none', boxShadow: 'none', padding: '6px 0', outline: 'none' }}
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => openModal && openModal('addEmployeeModal')}
                   style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C' }}
-                  className="px-3.5 py-1.5 rounded-xl hover:opacity-95 text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                  className="px-3 py-1.5 rounded-xl hover:opacity-95 text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <i className="fa-solid fa-user-plus text-xs"></i>
                   <span>+ Add &amp; Provision</span>
@@ -409,7 +413,9 @@ export default function PasswordManagerTab() {
                   ) : (
                     filteredUsers.map(u => {
                       const rowKey = u.phone || u.id || u.empKey;
-                      const isRevealed = Boolean(revealedPasswordKeys[rowKey]);
+                      const isRevealed = isOwnerViewer
+                        ? revealedPasswordKeys[rowKey] !== false
+                        : Boolean(revealedPasswordKeys[rowKey]);
                       const displayPassword = u.adminVisiblePassword || (u.mustChangePassword ? u.phone : 'Custom');
                       const isCustomHidden = !u.adminVisiblePassword && !u.mustChangePassword;
                       const isPendingSync = u.mustChangePassword;

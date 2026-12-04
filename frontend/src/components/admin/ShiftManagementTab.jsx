@@ -373,12 +373,12 @@ export default function ShiftManagementTab() {
             <i className="fa-solid fa-clock"></i>
           </div>
           <div>
-            <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
-              Shift Division &amp; Schedules
+            <h2
+              className="font-black text-slate-900 dark:text-white tracking-tight"
+              style={{ fontSize: '1.37rem', lineHeight: 1.25 }}
+            >
+              Shift &amp; Timings
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Configure organization shifts, grace windows, multi-shift assignments, and date-specific schedules.
-            </p>
           </div>
         </div>
       </div>

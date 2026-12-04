@@ -572,7 +572,30 @@ export default function DeviceStatusTab() {
   };
 
   return (
-    <div id="admin-pane-devices" className="space-y-6">
+    <div id="admin-pane-devices" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          {/* Header Banner */}
+          <div
+            className="rounded-2xl bg-white dark:bg-slate-900 px-5 py-4 flex items-center gap-3 shadow-xs pr-12"
+            style={{ border: '1.5px solid #FECACA', borderTop: '4px solid #DC2626' }}
+          >
+            <div
+              style={{
+                background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+                color: '#FFFFFF',
+                boxShadow: '0 6px 16px rgba(220, 38, 38, 0.28)'
+              }}
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-base shrink-0"
+            >
+              <i className="fa-solid fa-server"></i>
+            </div>
+            <h2
+              className="font-black text-slate-900 dark:text-white tracking-tight"
+              style={{ fontSize: '1.37rem', lineHeight: 1.25 }}
+            >
+              Machine Status
+            </h2>
+          </div>
+
           {/* Machine Directory Card */}
           <div
             className="p-5 md:p-6 rounded-3xl bg-white dark:bg-slate-900 border border-red-200/80 border-t-4 border-t-red-600 dark:border-white/10 shadow-sm space-y-4"
@@ -631,18 +654,6 @@ export default function DeviceStatusTab() {
                   </button>
                 </div>
 
-                {/* Refresh Button */}
-                <button
-                  type="button"
-                  onClick={loadDevices}
-                  className="px-2.5 py-2 rounded-xl transition cursor-pointer flex items-center gap-1.5 text-xs font-bold"
-                  style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
-                  title="Refresh Telemetry"
-                >
-                  <i className={`fa-solid fa-arrows-rotate text-xs ${isLoading ? 'fa-spin' : ''}`}></i>
-                  <span>Refresh</span>
-                </button>
-
                 {canManageDevices && (
                   <>
                     <button
@@ -655,15 +666,6 @@ export default function DeviceStatusTab() {
                     >
                       <i className={`fa-solid ${isSyncingAdms ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'} text-xs`}></i>
                       <span>{isSyncingAdms ? 'Syncing...' : 'Sync Data'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsAddNoteOpen(true)}
-                      className="px-3 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-                      style={{ background: '#FFFFFF', color: '#B91C1C', border: '1.5px solid #DC2626' }}
-                    >
-                      <i className="fa-solid fa-plus text-[10px]"></i>
-                      <span>Add Note</span>
                     </button>
                     <button
                       type="button"
@@ -729,14 +731,13 @@ export default function DeviceStatusTab() {
                     <th className="py-2.5 pr-4 text-center">Status</th>
                     <th className="py-2.5 pr-4">Last Heartbeat</th>
                     <th className="py-2.5 pr-4 text-right">Type</th>
-                    <th className="py-2.5 px-3">Add Notes</th>
                     {canManageDevices && <th className="py-2.5 text-right pl-3">Actions</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] font-mono text-[11px]">
                   {isLoading ? (
                     <tr>
-                      <td colSpan={canManageDevices ? 8 : 7} className="py-10 text-center text-slate-400">
+                      <td colSpan={canManageDevices ? 7 : 6} className="py-10 text-center text-slate-400">
                         <i className="fa-solid fa-spinner fa-spin mr-2"></i>
                         Loading registered biometric machines...
                       </td>
@@ -816,37 +817,6 @@ export default function DeviceStatusTab() {
                             <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200/80 dark:border-red-800/40">
                               {d.deviceType || 'BioMax'}
                             </span>
-                          </td>
-
-                          {/* Notes Status (Edit & Delete inside Half-Screen Notepad) */}
-                          <td className="py-3 px-3 font-sans min-w-[130px]">
-                            {savedNote ? (
-                              <button
-                                type="button"
-                                onClick={() => handleStartEditNote(d)}
-                                style={{
-                                  backgroundColor: '#ECFDF5',
-                                  color: '#047857',
-                                  border: '1px solid #A7F3D0'
-                                }}
-                                className="px-2.5 py-1 rounded-full text-[10.5px] font-bold transition cursor-pointer inline-flex items-center gap-1.5 hover:opacity-85"
-                                title="Open note in notepad (Edit / Delete)"
-                              >
-                                <i className="fa-solid fa-note-sticky text-[9.5px]"></i>
-                                <span>Has a note</span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleStartEditNote(d)}
-                                className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold transition cursor-pointer inline-flex items-center gap-1.5 hover:bg-red-100"
-                                style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
-                                title="Add Note in Notepad"
-                              >
-                                <i className="fa-solid fa-plus text-[9px]"></i>
-                                <span>Add Note</span>
-                              </button>
-                            )}
                           </td>
 
                           {/* Management Actions */}

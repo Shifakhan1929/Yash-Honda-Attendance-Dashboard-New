@@ -649,10 +649,55 @@ export default function AccessTab() {
               <i className="fa-solid fa-user-shield"></i>
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
-                Role &amp; Access Management
+              <h2
+                className="font-extrabold tracking-tight text-slate-900"
+                style={{ fontSize: '1.37rem', lineHeight: 1.25 }}
+              >
+                Access Control
               </h2>
             </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 flex-nowrap">
+            <button
+              type="button"
+              id="btn-toggle-all-rbac"
+              onClick={toggleAllSections}
+              style={{
+                backgroundColor: '#FFF5F5',
+                color: '#B91C1C',
+                border: '1px solid #FECACA'
+              }}
+              className="px-2.5 py-1.5 rounded-lg hover:opacity-90 text-[11px] font-bold transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <i className={`fa-solid fa-arrows-up-down text-[10px] transition-transform ${allSectionsExpanded ? 'rotate-180' : ''}`}></i>
+              <span id="btn-toggle-all-rbac-text">{allSectionsExpanded ? 'Collapse All' : 'Expand All'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleResetRbac}
+              style={{
+                backgroundColor: '#FFFFFF',
+                color: '#B91C1C',
+                border: '1px solid #FECACA'
+              }}
+              className="px-2.5 py-1.5 rounded-lg hover:bg-red-50 text-[11px] transition cursor-pointer font-bold whitespace-nowrap"
+            >
+              Reset Defaults
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveRbac}
+              style={{
+                background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
+                color: '#FFFFFF',
+                border: '1px solid #B91C1C'
+              }}
+              className="px-3 py-1.5 rounded-lg font-bold text-[11px] hover:opacity-95 transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <i className="fa-solid fa-floppy-disk text-[10px]"></i>
+              <span>Save Matrix</span>
+            </button>
           </div>
         </div>
 
@@ -666,67 +711,6 @@ export default function AccessTab() {
               boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
             }}
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3" style={{ borderBottom: '1px solid #FEE2E2' }}>
-              <div className="flex items-center gap-2.5">
-                <span
-                  className="w-8 h-8 rounded-xl flex items-center justify-center text-sm shrink-0"
-                  style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
-                >
-                  <i className="fa-solid fa-shield-halved"></i>
-                </span>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 leading-tight">
-                    User Group Permission Matrix
-                  </h3>
-                  <p className="text-[11px] sm:text-xs text-slate-500 font-normal mt-0.5">
-                    Granular subsection access control across dealership roles. Click any row to expand sub-features.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <button
-                  type="button"
-                  id="btn-toggle-all-rbac"
-                  onClick={toggleAllSections}
-                  style={{
-                    backgroundColor: '#FFF5F5',
-                    color: '#B91C1C',
-                    border: '1px solid #FECACA'
-                  }}
-                  className="px-3.5 py-1.5 rounded-xl hover:opacity-90 text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <i className={`fa-solid fa-arrows-up-down text-[10px] transition-transform ${allSectionsExpanded ? 'rotate-180' : ''}`}></i>
-                  <span id="btn-toggle-all-rbac-text">{allSectionsExpanded ? 'Collapse All' : 'Expand All'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetRbac}
-                  style={{
-                    backgroundColor: '#FFFFFF',
-                    color: '#B91C1C',
-                    border: '1px solid #FECACA'
-                  }}
-                  className="px-3.5 py-1.5 rounded-xl hover:bg-red-50 text-xs transition cursor-pointer font-bold"
-                >
-                  Reset Defaults
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveRbac}
-                  style={{
-                    background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
-                    color: '#FFFFFF',
-                    border: '1px solid #B91C1C'
-                  }}
-                  className="px-4 py-1.5 rounded-xl font-bold text-xs hover:opacity-95 transition inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <i className="fa-solid fa-floppy-disk text-[11px]"></i>
-                  <span>Save Matrix</span>
-                </button>
-              </div>
-            </div>
-
             {/* Owner-only Admin Delete Permission Toggle */}
             <div
               className="p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -758,8 +742,40 @@ export default function AccessTab() {
                   }}
                   className="sr-only peer"
                 />
-                <span className="w-11 h-6 bg-slate-200 peer-checked:bg-red-600 rounded-full relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-5 after:h-5 after:bg-white after:rounded-full after:transition-all peer-checked:after:translate-x-5 shadow-inner"></span>
-                <span className="text-xs font-bold text-slate-700">
+                <span
+                  style={{
+                    width: '44px',
+                    height: '24px',
+                    borderRadius: '9999px',
+                    backgroundColor: localMatrix?.Admin?.admin_canDelete ? '#DC2626' : '#CBD5E1',
+                    position: 'relative',
+                    display: 'inline-block',
+                    transition: 'background-color 0.15s ease',
+                    flexShrink: 0
+                  }}
+                >
+                  <span
+                    style={{
+                      width: '18px',
+                      height: '18px',
+                      borderRadius: '9999px',
+                      backgroundColor: '#FFFFFF',
+                      position: 'absolute',
+                      top: '3px',
+                      left: localMatrix?.Admin?.admin_canDelete ? '23px' : '3px',
+                      transition: 'left 0.15s ease',
+                      boxShadow: '0 1px 3px rgba(15, 23, 42, 0.2)'
+                    }}
+                  />
+                </span>
+                <span
+                  className="text-xs font-bold px-2.5 py-1 rounded-lg"
+                  style={
+                    localMatrix?.Admin?.admin_canDelete
+                      ? { backgroundColor: '#DCFCE7', color: '#15803D', border: '1px solid #BBF7D0' }
+                      : { backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }
+                  }
+                >
                   {localMatrix?.Admin?.admin_canDelete ? 'Granted' : 'Restricted'}
                 </span>
               </label>
@@ -786,7 +802,7 @@ export default function AccessTab() {
                   </tr>
                 </thead>
                 <tbody id="rbac-matrix-tbody" className="divide-y divide-slate-100 dark:divide-white/[0.04]">
-                  {ACCESS_RBAC_SECTIONS.map(section => {
+                  {ACCESS_RBAC_SECTIONS.filter(section => section.key !== 'approvals').map(section => {
                     const isExpanded = Boolean(expandedSections[section.key]);
 
                     return (

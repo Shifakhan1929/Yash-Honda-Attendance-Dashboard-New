@@ -161,9 +161,32 @@ export default function BranchNameSubTab() {
   };
 
   return (
-    <div id="admin-pane-branch-name" className="space-y-5">
+    <div id="admin-pane-branch-name" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {/* Header Banner */}
+      <div
+        className="rounded-2xl bg-white dark:bg-slate-900 px-5 py-4 flex items-center gap-3 shadow-xs"
+        style={{ border: '1.5px solid #FECACA', borderTop: '4px solid #DC2626' }}
+      >
+        <div
+          style={{
+            background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+            color: '#FFFFFF',
+            boxShadow: '0 6px 16px rgba(220, 38, 38, 0.28)'
+          }}
+          className="w-10 h-10 rounded-xl flex items-center justify-center text-base shrink-0"
+        >
+          <i className="fa-solid fa-location-dot"></i>
+        </div>
+        <h2
+          className="font-black text-slate-900 dark:text-white tracking-tight"
+          style={{ fontSize: '1.37rem', lineHeight: 1.25 }}
+        >
+          All Branches
+        </h2>
+      </div>
+
       {/* KPI Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-red-200/80 dark:border-white/10 shadow-xs flex items-center justify-between">
           <div>
             <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">

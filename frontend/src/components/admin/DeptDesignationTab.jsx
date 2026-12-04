@@ -42,8 +42,12 @@ function MasterListCard({
             <i className={icon}></i>
           </div>
           <div>
-            <h3 className="text-sm font-extrabold text-slate-900 leading-tight">{title}</h3>
-            <p className="text-[11px] text-slate-500">{items.length} defined</p>
+            <h3
+              className="font-extrabold text-slate-900 leading-tight"
+              style={{ fontSize: '1.37rem', lineHeight: 1.25 }}
+            >
+              {title}
+            </h3>
           </div>
         </div>
         {canManage && (

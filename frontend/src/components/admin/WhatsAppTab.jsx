@@ -335,7 +335,6 @@ export default function WhatsAppTab() {
           style={{
             background: '#FFFFFF',
             border: '1.5px solid #FECACA',
-            borderTop: '4px solid #DC2626',
             boxShadow: '0 4px 18px rgba(220, 38, 38, 0.06)'
           }}
         >

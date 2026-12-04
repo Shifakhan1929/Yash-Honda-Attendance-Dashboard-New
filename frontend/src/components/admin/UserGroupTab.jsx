@@ -370,8 +370,31 @@ export default function UserGroupTab() {
 
   return (
     <div id="admin-pane-user-groups" className="flex-1 overflow-y-auto p-4 md:p-6 space-y-5">
+      {/* Header Banner */}
+      <div
+        className="rounded-2xl bg-white dark:bg-slate-900 px-5 py-4 flex items-center gap-3 shadow-xs pr-12"
+        style={{ border: '1.5px solid #FECACA', borderTop: '4px solid #DC2626' }}
+      >
+        <div
+          style={{
+            background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
+            color: '#FFFFFF',
+            boxShadow: '0 6px 16px rgba(220, 38, 38, 0.28)'
+          }}
+          className="w-10 h-10 rounded-xl flex items-center justify-center text-base shrink-0"
+        >
+          <i className="fa-solid fa-users-rectangle"></i>
+        </div>
+        <h2
+          className="font-black text-slate-900 dark:text-white tracking-tight"
+          style={{ fontSize: '1.37rem', lineHeight: 1.25 }}
+        >
+          User Group
+        </h2>
+      </div>
+
       {/* Sub-Tab Switcher + Filters */}
-      <div className="p-3.5 pr-12 rounded-2xl bg-white dark:bg-slate-900 border border-red-200/80 dark:border-white/10 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-red-200/80 dark:border-white/10 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div
           style={{ backgroundColor: '#FEF2F2', border: '1px solid #FECACA' }}
           className="flex items-center gap-1.5 p-1 rounded-xl flex-wrap w-fit"
@@ -416,21 +439,6 @@ export default function UserGroupTab() {
             <option value="ALL">All Branches</option>
             {(orgBranches || []).map(b => <option key={b} value={b}>{b}</option>)}
           </select>
-
-          <button
-            type="button"
-            onClick={loadGroups}
-            style={{
-              backgroundColor: '#FFFFFF',
-              color: '#B91C1C',
-              border: '1px solid #FECACA'
-            }}
-            className="px-2.5 py-1.5 hover:bg-red-50 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5"
-            title="Refresh"
-          >
-            <i className={`fa-solid fa-rotate ${loading ? 'fa-spin' : ''}`}></i>
-            <span>Refresh</span>
-          </button>
 
           <button
             type="button"

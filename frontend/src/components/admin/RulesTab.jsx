@@ -643,8 +643,11 @@ export default function RulesTab() {
             className="rounded-2xl p-5 sm:p-6 pr-12 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           >
             <div>
-              <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
-                Attendance Policies &amp; Thresholds
+              <h2
+                className="font-extrabold tracking-tight text-slate-900"
+                style={{ fontSize: '1.37rem', lineHeight: 1.25 }}
+              >
+                Attendance Rules &amp; Regulation
               </h2>
             </div>
 

@@ -438,20 +438,6 @@ export default function ProfileTab({ mode }) {
     <div id="admin-pane-profile" style={{ backgroundColor: '#FFFBFB' }} className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative p-4 sm:p-6">
       <div className="max-w-5xl mx-auto w-full space-y-6">
 
-        {/* PROFILE HEADER */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 pr-12 border-b border-slate-200/80 dark:border-white/10">
-          <div className="space-y-1">
-            <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
-              {activeSubSection === 'company' ? 'Company Profile' : 'My Profile'}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {activeSubSection === 'company'
-                ? 'Manage dealership identity, facilities, and executive contacts.'
-                : 'View and manage your personal credentials and account details.'}
-            </p>
-          </div>
-        </div>
-
         {/* ------------------------------------------------------------- */}
         {/* SUBSECTION 1: PERSONAL PROFILE                                */}
         {/* ------------------------------------------------------------- */}
@@ -713,8 +699,8 @@ export default function ProfileTab({ mode }) {
 
               {/* Company Top Card & Header Action Bar */}
               <div
-                style={{ gap: '1.25rem' }}
-                className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-red-100 pb-8 mb-2"
+                style={{ gap: '1rem' }}
+                className="flex flex-row items-center justify-between flex-wrap border-b border-red-100 pb-6 mb-2 pr-10"
               >
                 <div className="flex items-center gap-3.5">
                   <div id="company-avatar-container" className="w-11 h-11 rounded-xl overflow-hidden shrink-0 shadow flex items-center justify-center" style={{ background: '#FFFFFF', border: '2px solid #FECACA' }}>
@@ -725,17 +711,21 @@ export default function ProfileTab({ mode }) {
                     )}
                   </div>
                   <div>
-                    <h3 id="company-display-name" className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+                    <h3
+                      id="company-display-name"
+                      className="font-black text-slate-900 dark:text-white tracking-tight"
+                      style={{ fontSize: '1.37rem', lineHeight: 1.25 }}
+                    >
                       {activeCompany.name}
                     </h3>
-                    <p id="company-display-meta" className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+                    <p id="company-display-meta" className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                       {activeCompany.legalName} &bull; Code: {activeCompany.dealershipCode}
                     </p>
                   </div>
                 </div>
 
                 {/* Top Action Controls */}
-                <div style={{ gap: '0.625rem', marginTop: '0.25rem' }} className="flex items-center flex-wrap">
+                <div className="flex items-center shrink-0">
                   <button
                     type="button"
                     onClick={openCompanyEditModal}
@@ -744,10 +734,10 @@ export default function ProfileTab({ mode }) {
                       color: '#FFFFFF',
                       boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
                     }}
-                    className="px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer hover:opacity-95 active:scale-95"
+                    className="px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer hover:opacity-95 active:scale-95 whitespace-nowrap"
                   >
                     <i className="fa-solid fa-pen-to-square text-[11px]"></i>
-                    <span>Edit Profile &amp; GST</span>
+                    <span>Edit Profile</span>
                   </button>
                 </div>
               </div>
