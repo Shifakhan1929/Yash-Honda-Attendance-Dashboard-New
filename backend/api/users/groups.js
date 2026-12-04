@@ -445,6 +445,14 @@ module.exports = async function handler(req, res) {
           });
         }
 
+        // Permanent Admin Lock: once an account is Admin, it cannot be moved to Employee or Manager (only deleted).
+        if (currentGroup === 'admin' && targetGroup !== 'admin') {
+          return sendJson(res, 403, {
+            ok: false,
+            error: 'Forbidden: Admin accounts cannot be changed to Employee or Manager. Delete the account instead.'
+          });
+        }
+
         // Last Active Admin Protection
         if (currentGroup === 'admin' && targetGroup !== 'admin') {
           const otherAdminsRes = await tx.query(

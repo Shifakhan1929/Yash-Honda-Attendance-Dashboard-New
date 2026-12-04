@@ -763,7 +763,14 @@ export function OrgStoreProvider({ children }) {
           emp.lateMin = 0;
           emp.tot = 0;
         }
-        return recalculateEmployeeWithRules(emp, rules, selectedMonthIdx, daysInMonth);
+        return recalculateEmployeeWithRules(
+          emp,
+          rules,
+          selectedMonthIdx,
+          daysInMonth,
+          org.shifts || [],
+          org.shiftSchedules || []
+        );
       });
       return clonedDept;
     });

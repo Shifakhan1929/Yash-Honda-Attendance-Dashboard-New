@@ -192,6 +192,10 @@ export default function StaffOverrideEditModal() {
   const [previewDoc, setPreviewDoc] = useState(null);
   const [passwordActionMode, setPasswordActionMode] = useState('keep'); // 'keep' | 'default' | 'custom'
   const [customPasswordInput, setCustomPasswordInput] = useState('');
+  // Role as it was when the modal opened. The role is only submitted to the API when the
+  // dropdown actually changed, so saving a shift/phone/salary edit can never demote an
+  // Admin account back to Employee.
+  const [initialRole, setInitialRole] = useState('Employee');
 
   useEffect(() => {
     if (!emp || !isModalOpen) return;
@@ -212,6 +216,11 @@ export default function StaffOverrideEditModal() {
       (empKeyTarget && (u.empKey === empKeyTarget || u.emp_key === empKeyTarget)) ||
       (emp.phone && u.phone === emp.phone)
     );
+    // Prefer the role the server resolved from provisioned_users (served on the roster by
+    // /api/state). The local provisionedUsers cache is only a fallback, because it can be
+    // stale demo data and used to show a real Admin as "Employee".
+    const resolvedRole = emp.role || emp.role_key || linkedUser?.role || linkedUser?.role_key || 'Employee';
+    setInitialRole(String(resolvedRole).trim());
 
     setForm({
       name: emp.name || '',
@@ -219,7 +228,7 @@ export default function StaffOverrideEditModal() {
       doj: emp.doj || '',
       phone: emp.phone || '',
       anniversaryDate: meta.anniversaryDate || '',
-      role: linkedUser?.role || emp.role || emp.role_key || 'Employee',
+      role: resolvedRole,
       emeContact: emp.emeContact || emp.eme_contact || '',
       emePerson: emp.emePerson || emp.eme_person || 'Spouse',
       punch: emp.punc || emp.sl || '',
@@ -430,6 +439,12 @@ export default function StaffOverrideEditModal() {
       auditNotes: terminated ? form.leftReason.trim() : ''
     };
 
+    // Only send `role` when the operator actually changed it, and flag it explicitly so the
+    // backend never treats an unrelated master-data edit as a role change.
+    // Permanent Admin Lock: an Admin cannot be changed to Employee or Manager via edit.
+    const isPermanentAdmin = String(initialRole || '').trim().toLowerCase() === 'admin';
+    const roleChanged = !isPermanentAdmin && String(form.role || '').trim().toLowerCase() !== String(initialRole || '').trim().toLowerCase();
+
     const payload = {
       name: cleanName,
       punch: form.punch ? form.punch.trim() : undefined,
@@ -444,7 +459,7 @@ export default function StaffOverrideEditModal() {
       phone: cleanPhone,
       emePerson: form.emePerson.trim(),
       emeContact: form.emeContact.replace(/\D/g, '').slice(0, 10),
-      role: form.role,
+      ...(roleChanged ? { role: form.role, roleChanged: true } : {}),
       shift: shiftStr,
       isDynamicShift: true,
       assignedShiftId: chosenShift?.shift_id || 'shift_general',
@@ -608,11 +623,16 @@ export default function StaffOverrideEditModal() {
 
             {/* ROW 2: TYPE, EMERGENCY, RELATION, PUNCH ID */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px' }}>
-              <InlineCell label="Type" required>
+              <InlineCell label={String(initialRole || '').trim().toLowerCase() === 'admin' ? 'Type (Locked)' : 'Type'} required>
                 <select
-                  value={form.role}
-                  onChange={(e) => setField('role', e.target.value)}
-                  className={inlineInputCls}
+                  value={String(initialRole || '').trim().toLowerCase() === 'admin' ? 'Admin' : form.role}
+                  onChange={(e) => {
+                    if (String(initialRole || '').trim().toLowerCase() === 'admin') return;
+                    setField('role', e.target.value);
+                  }}
+                  disabled={String(initialRole || '').trim().toLowerCase() === 'admin'}
+                  title={String(initialRole || '').trim().toLowerCase() === 'admin' ? 'Admin role is permanent and cannot be changed to Employee or Manager (delete only).' : undefined}
+                  className={`${inlineInputCls} ${String(initialRole || '').trim().toLowerCase() === 'admin' ? 'opacity-75 cursor-not-allowed' : ''}`}
                 >
                   {ROLE_OPTIONS.map(r => (
                     <option key={r.value} value={r.value}>{r.label}</option>

@@ -162,6 +162,16 @@ module.exports = async function handler(req, res) {
             OR regexp_replace(phone, '\\D', '', 'g') = $2
             OR (length($2) = 10 AND regexp_replace(phone, '\\D', '', 'g') = '91' || $2)
             OR (length($2) = 12 AND substr($2, 1, 2) = '91' AND regexp_replace(phone, '\\D', '', 'g') = substr($2, 3))
+         ORDER BY CASE LOWER(COALESCE(role_key, role, 'employee'))
+                    WHEN 'super_admin' THEN 1
+                    WHEN 'owner' THEN 2
+                    WHEN 'ceo' THEN 2
+                    WHEN 'admin' THEN 3
+                    WHEN 'manager' THEN 4
+                    ELSE 5
+                  END ASC,
+                  updated_at DESC NULLS LAST,
+                  created_at DESC NULLS LAST
          LIMIT 1`,
         [rawPhone, cleanPhone]
       );

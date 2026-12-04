@@ -200,8 +200,18 @@ module.exports = async function handler(req, res) {
                  name = EXCLUDED.name,
                  phone = EXCLUDED.phone,
                  punch = CASE WHEN EXCLUDED.punch != '' THEN EXCLUDED.punch ELSE provisioned_users.punch END,
-                 role = EXCLUDED.role,
-                 role_key = COALESCE(EXCLUDED.role_key, provisioned_users.role_key),
+                 role = CASE
+                   WHEN LOWER(TRIM(COALESCE(EXCLUDED.role, ''))) IN ('employee', 'manager', 'staff', '', 'null')
+                        AND LOWER(TRIM(COALESCE(provisioned_users.role, ''))) IN ('admin', 'owner', 'ceo', 'super_admin')
+                     THEN provisioned_users.role
+                   ELSE EXCLUDED.role
+                 END,
+                 role_key = CASE
+                   WHEN LOWER(TRIM(COALESCE(EXCLUDED.role_key, ''))) IN ('employee', 'manager', 'staff', '')
+                        AND LOWER(TRIM(COALESCE(provisioned_users.role_key, ''))) IN ('admin', 'owner', 'ceo', 'super_admin')
+                     THEN provisioned_users.role_key
+                   ELSE COALESCE(EXCLUDED.role_key, provisioned_users.role_key)
+                 END,
                  location = EXCLUDED.location,
                  dept = EXCLUDED.dept,
                  desig = EXCLUDED.desig,

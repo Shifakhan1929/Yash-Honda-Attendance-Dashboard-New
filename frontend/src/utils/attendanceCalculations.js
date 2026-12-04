@@ -153,7 +153,168 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
   };
 }
 
-export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, daysInMonth = 31) {
+function parseClockMinutes(timeStr) {
+  if (!timeStr) return null;
+  const s = String(timeStr).trim();
+  const ampmMatch = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+  if (ampmMatch) {
+    let h = parseInt(ampmMatch[1], 10);
+    const m = parseInt(ampmMatch[2], 10);
+    const mer = ampmMatch[3].toUpperCase();
+    if (mer === 'PM' && h < 12) h += 12;
+    if (mer === 'AM' && h === 12) h = 0;
+    return h * 60 + m;
+  }
+  const parts = s.split(':').map(Number);
+  if (parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) return null;
+  return parts[0] * 60 + parts[1];
+}
+
+function normalizeShiftObj(s) {
+  if (!s) return null;
+  const startTime = s.start_time || s.startTime || '09:30';
+  const endTime = s.end_time || s.endTime || '18:30';
+  const requiredHours = Number(s.required_hours ?? s.requiredHours ?? 9.0) || 9.0;
+  const breakMinutes = Number(s.break_minutes ?? s.breakMinutes ?? 60) || 0;
+  const breakPolicy = s.break_policy || s.breakPolicy || 'inclusive';
+  const graceMinutes = Number(s.grace_minutes ?? s.graceMinutes ?? 5);
+  const earlyGraceMinutes = Number(s.early_grace_minutes ?? s.earlyGraceMinutes ?? graceMinutes);
+  return {
+    shiftId: s.shift_id || s.shiftId || 'shift_general',
+    name: s.name || 'General Shift',
+    startTime,
+    endTime,
+    requiredHours,
+    breakMinutes,
+    breakPolicy,
+    graceMinutes: isNaN(graceMinutes) ? 5 : graceMinutes,
+    earlyGraceMinutes: isNaN(earlyGraceMinutes) ? (isNaN(graceMinutes) ? 5 : graceMinutes) : earlyGraceMinutes
+  };
+}
+
+function resolveEmployeeShiftForDay({ emp, yr, monthIdx, dayNum, orgShifts = [], shiftSchedules = [], rules = {}, inMinutes = null }) {
+  const shiftsMap = new Map();
+  let defaultShift = null;
+  for (const s of orgShifts || []) {
+    const id = s.shift_id || s.shiftId;
+    if (id) shiftsMap.set(id, s);
+    if (s.is_default || s.isDefault) defaultShift = s;
+  }
+
+  const dateStr = `${yr}-${String(monthIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+  const dayOfWeek = new Date(yr, monthIdx, dayNum).getDay();
+  const empKey = emp?.empKey || emp?.emp_key || (emp?.punc ? `punc_${emp.punc}` : '');
+
+  // 1. Date-specific override in shiftSchedules
+  if (empKey && Array.isArray(shiftSchedules) && shiftSchedules.length > 0) {
+    const sched = shiftSchedules.find(sc => sc.emp_key === empKey && sc.schedule_date === dateStr);
+    const schedShiftId = sched?.shift_id || sched?.shiftId;
+    if (schedShiftId && shiftsMap.has(schedShiftId)) {
+      return normalizeShiftObj(shiftsMap.get(schedShiftId));
+    }
+  }
+
+  // 2. Multi-shift assignments (emp.assignedShifts)
+  if (Array.isArray(emp?.assignedShifts) && emp.assignedShifts.length > 0) {
+    let candidates = emp.assignedShifts
+      .map(as => {
+        const sid = typeof as === 'string' ? as : (as.shiftId || as.shift_id);
+        const shiftObj = shiftsMap.get(sid);
+        if (!shiftObj) return null;
+        const days = Array.isArray(as?.applicableDays)
+          ? as.applicableDays
+          : (Array.isArray(as?.applicable_days) ? as.applicable_days : [0, 1, 2, 3, 4, 5, 6]);
+        return {
+          shift: shiftObj,
+          isPrimary: Boolean(as?.isPrimary ?? as?.is_primary),
+          applicableDays: days
+        };
+      })
+      .filter(Boolean);
+
+    if (candidates.length > 0) {
+      const weekdayMatches = candidates.filter(c => c.applicableDays.includes(dayOfWeek));
+      if (weekdayMatches.length > 0) candidates = weekdayMatches;
+
+      // Smart Multi-Shift Matching: pick the applicable shift closest to actual punch-in time
+      if (candidates.length > 1 && typeof inMinutes === 'number' && !isNaN(inMinutes)) {
+        let best = null;
+        let bestDist = Infinity;
+        for (const c of candidates) {
+          const sMin = parseClockMinutes(c.shift.start_time || c.shift.startTime);
+          if (sMin === null) continue;
+          const diff = Math.abs(inMinutes - sMin);
+          const wrapDist = Math.min(diff, 1440 - diff);
+          if (wrapDist < bestDist || (wrapDist === bestDist && c.isPrimary && !best?.isPrimary)) {
+            bestDist = wrapDist;
+            best = c;
+          }
+        }
+        if (best) return normalizeShiftObj(best.shift);
+      }
+
+      const primary = candidates.find(c => c.isPrimary) || candidates[0];
+      if (primary) return normalizeShiftObj(primary.shift);
+    }
+  }
+
+  // 3. Single assignedShiftId
+  const singleId = emp?.assignedShiftId || emp?.assigned_shift_id;
+  if (singleId && shiftsMap.has(singleId)) {
+    return normalizeShiftObj(shiftsMap.get(singleId));
+  }
+
+  // 4. Match by emp.shift string name or embedded HH:MM - HH:MM
+  if (emp?.shift) {
+    const rawShiftName = String(emp.shift).trim();
+    const byName = (orgShifts || []).find(s => String(s.name || '').trim().toLowerCase() === rawShiftName.toLowerCase());
+    if (byName) return normalizeShiftObj(byName);
+    const timeRange = rawShiftName.match(/(\d{1,2}:\d{2})\s*[-–to]+\s*(\d{1,2}:\d{2})/i);
+    if (timeRange) {
+      return normalizeShiftObj({
+        shift_id: singleId || 'emp_custom_shift',
+        name: rawShiftName,
+        start_time: timeRange[1],
+        end_time: timeRange[2],
+        grace_minutes: rules?.lateGraceMinutes ?? 5,
+        early_grace_minutes: rules?.earlyGraceMinutes ?? 5
+      });
+    }
+  }
+
+  // 5. Department shift override
+  const deptName = emp?._deptName || emp?.deptName || emp?.dept || '';
+  const deptOverride = (rules?.departmentShifts && deptName && rules.departmentShifts[deptName]) || null;
+  if (deptOverride && deptOverride.shiftStartTime && deptOverride.shiftEndTime) {
+    return normalizeShiftObj({
+      shift_id: `dept_${deptName}`,
+      name: `${deptName} Shift`,
+      start_time: deptOverride.shiftStartTime,
+      end_time: deptOverride.shiftEndTime,
+      required_hours: rules?.scheduledHours || 9.0,
+      break_minutes: rules?.lunchBreakMinutes || 60,
+      grace_minutes: rules?.lateGraceMinutes ?? 5,
+      early_grace_minutes: rules?.earlyGraceMinutes ?? 5
+    });
+  }
+
+  // 6. Org default shift
+  if (defaultShift) return normalizeShiftObj(defaultShift);
+
+  // 7. Rules fallback
+  return normalizeShiftObj({
+    shift_id: 'shift_general',
+    name: 'General Shift',
+    start_time: rules?.shiftStartTime || '09:30',
+    end_time: rules?.shiftEndTime || '18:30',
+    required_hours: rules?.scheduledHours || 9.0,
+    break_minutes: rules?.lunchBreakMinutes || 60,
+    grace_minutes: rules?.lateGraceMinutes ?? 5,
+    early_grace_minutes: rules?.earlyGraceMinutes ?? 5
+  });
+}
+
+export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, daysInMonth = 31, orgShifts = [], shiftSchedules = []) {
   if (!emp) return emp;
   if (!emp._rawDays) {
     emp._rawDays = JSON.parse(JSON.stringify(emp.days || {}));
@@ -194,38 +355,124 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
     let lateM = 0;
     let earlyM = 0;
 
-    if (detail && typeof detail.lateMin === 'number') {
-      lateM = detail.lateMin;
-    } else {
-      const m = rawCode.match(/LT[^\d]*(\d+)/i) || (/\bLT\b|LATE/i.test(rawCode) ? rawCode.match(/(\d+)/) : null);
-      if (m) lateM = parseInt(m[1], 10);
-    }
-
-    if (detail && typeof detail.earlyMin === 'number') {
-      earlyM = detail.earlyMin;
-    } else {
-      const m = rawCode.match(/EG[^\d]*(\d+)/i) || (/\bEG\b|EARLY/i.test(rawCode) ? rawCode.match(/(\d+)/) : null);
-      if (m) earlyM = parseInt(m[1], 10);
-    }
-
-    const effectiveLateGrace = detail?.shiftInfo?.graceMinutes ?? rules.lateGraceMinutes ?? 5;
-    const effectiveEarlyGrace = detail?.shiftInfo?.earlyGraceMinutes ?? detail?.shiftInfo?.graceMinutes ?? rules.earlyGraceMinutes ?? 5;
+    const cleanRaw = String(rawCode || '').trim().toUpperCase();
+    const isProtectedCode = /^(WO|SWO|H|HMS|PL|CL|SL|EL|L|HDL|NJ|FILD|FLEX|MP)$/.test(cleanRaw);
     const waiveUnder = rules.waiveGraceUnderThreshold !== false;
 
-    const waiveLate = (lateM > 0 && lateM <= effectiveLateGrace && waiveUnder);
-    const waiveEarly = (earlyM > 0 && earlyM <= effectiveEarlyGrace && waiveUnder);
+    const inMin = detail?.inTime ? parseClockMinutes(detail.inTime) : null;
+    const outMin = detail?.outTime ? parseClockMinutes(detail.outTime) : null;
 
-    if (waiveLate && waiveEarly) {
-      curCode = (rawCode && /LT|EG/i.test(rawCode)) ? 'P' : rawCode;
-    } else if (waiveLate) {
-      if (earlyM > 0) curCode = `EG-${earlyM}`;
-      else if (/LT/i.test(rawCode)) curCode = 'P';
-    } else if (waiveEarly) {
-      if (lateM > 0) curCode = `LT-${lateM}`;
-      else if (/EG/i.test(rawCode)) curCode = 'P';
+    if (detail && inMin !== null && outMin !== null && !isProtectedCode) {
+      // Re-evaluate dual-punch day dynamically against employee's assigned shift (or smart multi-shift)
+      const resolvedShift = resolveEmployeeShiftForDay({
+        emp,
+        yr,
+        monthIdx: selectedMonthIdx,
+        dayNum: d,
+        orgShifts,
+        shiftSchedules,
+        rules,
+        inMinutes: inMin
+      });
+
+      const shiftStartMin = parseClockMinutes(resolvedShift.startTime) ?? 570;
+      const shiftEndMin = parseClockMinutes(resolvedShift.endTime) ?? 1110;
+      const effectiveLateGrace = resolvedShift.graceMinutes ?? rules.lateGraceMinutes ?? 5;
+      const effectiveEarlyGrace = resolvedShift.earlyGraceMinutes ?? resolvedShift.graceMinutes ?? rules.earlyGraceMinutes ?? 5;
+
+      let elapsedMinutes = outMin - inMin;
+      if (elapsedMinutes < 0 || (shiftEndMin < shiftStartMin && outMin < shiftStartMin)) {
+        elapsedMinutes = (outMin + 1440) - inMin;
+      }
+      elapsedMinutes = Math.max(0, elapsedMinutes);
+
+      const netWorkingMinutes = resolvedShift.breakPolicy === 'exclusive'
+        ? Math.max(0, elapsedMinutes - (resolvedShift.breakMinutes || 0))
+        : elapsedMinutes;
+
+      const requiredMin = Math.round((resolvedShift.requiredHours || 9.0) * 60);
+      const absentCeilingMin = Math.round((rules.absentCeilingHours || 4.0) * 60);
+      const fullDayMin = Math.round((rules.fullDayHours || 7.5) * 60);
+
+      const rawLate = Math.max(0, inMin - shiftStartMin);
+      lateM = (rawLate > 0 && rawLate <= effectiveLateGrace && waiveUnder) ? 0 : rawLate;
+
+      const effectiveShiftEndMin = (shiftEndMin < shiftStartMin) ? (shiftEndMin + 1440) : shiftEndMin;
+      const effectiveOutMin = (outMin < inMin || (shiftEndMin < shiftStartMin && outMin < shiftStartMin))
+        ? (outMin + 1440)
+        : outMin;
+      const rawEarly = Math.max(0, effectiveShiftEndMin - effectiveOutMin);
+      earlyM = (rawEarly > 0 && rawEarly <= effectiveEarlyGrace && waiveUnder) ? 0 : rawEarly;
+
+      if (netWorkingMinutes < absentCeilingMin) {
+        curCode = 'A';
+      } else if (netWorkingMinutes < fullDayMin) {
+        curCode = 'HD';
+      } else if (lateM > 0) {
+        curCode = `LT-${lateM}`;
+      } else if (earlyM > 0) {
+        curCode = `EG-${earlyM}`;
+      } else {
+        curCode = 'P';
+      }
+
+      detail.lateMin = lateM;
+      detail.earlyMin = earlyM;
+      detail.shortfallMin = Math.max(0, requiredMin - netWorkingMinutes);
+      detail.requiredMinutes = requiredMin;
+      detail.status = curCode;
+      detail.shiftInfo = {
+        shiftId: resolvedShift.shiftId,
+        name: resolvedShift.name,
+        start: resolvedShift.startTime,
+        end: resolvedShift.endTime,
+        requiredHours: resolvedShift.requiredHours,
+        graceMinutes: effectiveLateGrace,
+        earlyGraceMinutes: effectiveEarlyGrace,
+        breakMinutes: resolvedShift.breakMinutes,
+        breakPolicy: resolvedShift.breakPolicy
+      };
     } else {
-      curCode = rawCode;
+      if (detail && typeof detail.lateMin === 'number') {
+        lateM = detail.lateMin;
+      } else {
+        const m = rawCode.match(/LT[^\d]*(\d+)/i) || (/\bLT\b|LATE/i.test(rawCode) ? rawCode.match(/(\d+)/) : null);
+        if (m) lateM = parseInt(m[1], 10);
+      }
+
+      if (detail && typeof detail.earlyMin === 'number') {
+        earlyM = detail.earlyMin;
+      } else {
+        const m = rawCode.match(/EG[^\d]*(\d+)/i) || (/\bEG\b|EARLY/i.test(rawCode) ? rawCode.match(/(\d+)/) : null);
+        if (m) earlyM = parseInt(m[1], 10);
+      }
+
+      const effectiveLateGrace = detail?.shiftInfo?.graceMinutes ?? rules.lateGraceMinutes ?? 5;
+      const effectiveEarlyGrace = detail?.shiftInfo?.earlyGraceMinutes ?? detail?.shiftInfo?.graceMinutes ?? rules.earlyGraceMinutes ?? 5;
+
+      const waiveLate = (lateM > 0 && lateM <= effectiveLateGrace && waiveUnder);
+      const waiveEarly = (earlyM > 0 && earlyM <= effectiveEarlyGrace && waiveUnder);
+
+      if (waiveLate && waiveEarly) {
+        curCode = (rawCode && /LT|EG/i.test(rawCode)) ? 'P' : rawCode;
+      } else if (waiveLate) {
+        if (earlyM > 0) curCode = `EG-${earlyM}`;
+        else if (/LT/i.test(rawCode)) curCode = 'P';
+      } else if (waiveEarly) {
+        if (lateM > 0) curCode = `LT-${lateM}`;
+        else if (/EG/i.test(rawCode)) curCode = 'P';
+      } else {
+        curCode = rawCode;
+      }
+
+      if (waiveLate) lateM = 0;
+      if (waiveEarly) earlyM = 0;
     }
+
+    const effectiveLateGraceFinal = detail?.shiftInfo?.graceMinutes ?? rules.lateGraceMinutes ?? 5;
+    const effectiveEarlyGraceFinal = detail?.shiftInfo?.earlyGraceMinutes ?? detail?.shiftInfo?.graceMinutes ?? rules.earlyGraceMinutes ?? 5;
+    const waiveLate = (lateM === 0 && (detail?.lateMin === 0));
+    const waiveEarly = (earlyM === 0 && (detail?.earlyMin === 0));
 
     const isRawAbsent = /(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP|ABSENT)/i.test(curCode);
     if (enableAtoWo && isRawAbsent && convertedAbsentCount < maxAtoWo) {
@@ -234,11 +481,11 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
       emp.autoWoDays[dStr] = true;
     }
 
-    if (!waiveLate && lateM > 0) {
+    if (lateM > 0 && !(lateM <= effectiveLateGraceFinal && waiveUnder)) {
       effectiveLateCount++;
       effectiveLateMin += lateM;
     }
-    if (!waiveEarly && earlyM > 0) {
+    if (earlyM > 0 && !(earlyM <= effectiveEarlyGraceFinal && waiveUnder)) {
       effectiveEarlyCount++;
       effectiveEarlyMin += earlyM;
     }

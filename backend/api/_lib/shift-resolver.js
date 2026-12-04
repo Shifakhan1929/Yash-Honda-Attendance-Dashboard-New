@@ -190,6 +190,13 @@ async function syncEmployeeShifts(tx, { orgKey, empKey, items, allowInactiveExis
  *  6. Organization default shift (org_shifts WHERE is_default = TRUE)
  *  7. Attendance rules fallback (09:30 - 18:30)
  */
+function parseShiftTimeToMinutes(timeStr) {
+  if (!timeStr) return null;
+  const parts = String(timeStr).trim().split(':').map(Number);
+  if (parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) return null;
+  return parts[0] * 60 + parts[1];
+}
+
 function resolveEmployeeShiftForDate({
   empKey,
   dateStr,
@@ -199,7 +206,8 @@ function resolveEmployeeShiftForDate({
   dateSchedulesMap = new Map(),
   shiftsMap = new Map(),
   defaultShift = null,
-  rules = {}
+  rules = {},
+  inMinutes = null
 }) {
   // 1. Explicit date schedule override
   if (empKey && dateStr) {
@@ -211,26 +219,47 @@ function resolveEmployeeShiftForDate({
 
   // 2. Weekday match from assigned employee_shifts (up to 3 shifts, ordered by slot_order)
   if (Array.isArray(empShiftsList) && empShiftsList.length > 0) {
+    let candidates = empShiftsList.filter(es => shiftsMap.has(es.shift_id));
     if (typeof dayOfWeek === 'number' && dayOfWeek >= 0 && dayOfWeek <= 6) {
-      const weekdayMatch = empShiftsList.find(es => {
+      const weekdayMatches = candidates.filter(es => {
         const days = Array.isArray(es.applicable_days) ? es.applicable_days : ALL_WEEKDAYS;
-        return days.includes(dayOfWeek) && shiftsMap.has(es.shift_id);
+        return days.includes(dayOfWeek);
       });
-      if (weekdayMatch) {
-        return shiftsMap.get(weekdayMatch.shift_id);
+      if (weekdayMatches.length > 0) {
+        candidates = weekdayMatches;
       }
     }
 
-    // 3. Primary assigned shift
-    const primary = empShiftsList.find(es => es.is_primary && shiftsMap.has(es.shift_id)) ||
-                    empShiftsList.find(es => shiftsMap.has(es.shift_id));
+    // Smart Multi-Shift Matching: if multiple shifts apply on this day and we have an actual
+    // punch-in time, pick the assigned shift whose start time is closest to the punch-in.
+    if (candidates.length > 1 && typeof inMinutes === 'number' && !isNaN(inMinutes)) {
+      let bestShift = null;
+      let bestDist = Infinity;
+      let bestIsPrimary = false;
+      for (const es of candidates) {
+        const s = shiftsMap.get(es.shift_id);
+        const startMin = parseShiftTimeToMinutes(s?.start_time || s?.startTime);
+        if (startMin === null) continue;
+        const diff = Math.abs(inMinutes - startMin);
+        const wrapDist = Math.min(diff, 1440 - diff);
+        if (wrapDist < bestDist || (wrapDist === bestDist && es.is_primary && !bestIsPrimary)) {
+          bestDist = wrapDist;
+          bestShift = s;
+          bestIsPrimary = Boolean(es.is_primary);
+        }
+      }
+      if (bestShift) return bestShift;
+    }
+
+    // 3. Primary assigned shift (or first matching candidate)
+    const primary = candidates.find(es => es.is_primary) || candidates[0];
     if (primary) {
       return shiftsMap.get(primary.shift_id);
     }
   }
 
   // 4. Legacy single assigned_shift_id
-  if (empMeta && empMeta.is_dynamic_shift && empMeta.assigned_shift_id && shiftsMap.has(empMeta.assigned_shift_id)) {
+  if (empMeta && empMeta.assigned_shift_id && shiftsMap.has(empMeta.assigned_shift_id)) {
     return shiftsMap.get(empMeta.assigned_shift_id);
   }
 

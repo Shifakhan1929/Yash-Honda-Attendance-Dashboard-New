@@ -30,6 +30,7 @@ const {
 } = require('./_lib/auth');
 const { hashPassword, encryptAdminViewPassword, decryptAdminViewPassword } = require('./_lib/security');
 const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-resolver');
+const { reconcileEmployeeAttendanceHistory } = require('./_lib/reconciliation-service');
 const { broadcastToOrg } = require('./_lib/ws-server');
 
 /**
@@ -370,7 +371,32 @@ async function handleCreateEmployee(req, res) {
          ON CONFLICT (role_key) DO NOTHING`,
         [roleKey]
       ).catch(() => {});
-      const userKey = `phone_${cleanPhone}`;
+      const canonicalUserKey = `phone_${cleanPhone}`;
+      const existingProvisioned = await pgQueryOne(
+        `SELECT user_key FROM provisioned_users
+         WHERE org_key = $1
+           AND (
+             user_key = $2
+             OR emp_key = $3
+             OR regexp_replace(phone, '\\D', '', 'g') = $4
+             OR (length($4) = 10 AND regexp_replace(phone, '\\D', '', 'g') = '91' || $4)
+           )
+         ORDER BY CASE WHEN user_key = $2 THEN 0 ELSE 1 END, updated_at DESC NULLS LAST
+         LIMIT 1`,
+        [orgKey, canonicalUserKey, empKey, cleanPhone]
+      );
+      const userKey = existingProvisioned?.user_key || canonicalUserKey;
+      await pgQuery(
+        `DELETE FROM provisioned_users
+         WHERE org_key = $1
+           AND user_key <> $2
+           AND (
+             emp_key = $3
+             OR regexp_replace(phone, '\\D', '', 'g') = $4
+             OR (length($4) = 10 AND regexp_replace(phone, '\\D', '', 'g') = '91' || $4)
+           )`,
+        [orgKey, userKey, empKey, cleanPhone]
+      ).catch(() => {});
       const passwordToHash = customPassword || cleanPhone;
       const mustChangePassword = !customPassword;
       const passwordValueToStore = customPassword ? encryptAdminViewPassword(customPassword) : '[RESET_REQUIRED]';
@@ -697,12 +723,14 @@ async function handleUpdateEmployee(req, res) {
     ]);
 
     // 2b. Sync multi-shift assignments if provided or single shift changed
+    let shiftAssignmentChanged = false;
     if (validatedMultiShifts !== null) {
       await pgTransaction(async (tx) => {
         const syncRes = await syncEmployeeShifts(tx, { orgKey, empKey: targetEmpKey, items: validatedMultiShifts });
         updatedEmp.shift = syncRes.shiftStr;
         updatedEmp.assigned_shift_id = syncRes.primaryShiftId;
       });
+      shiftAssignmentChanged = true;
     } else if (assignedShiftId !== existing.assigned_shift_id || isDynamicShift !== Boolean(existing.is_dynamic_shift)) {
       await pgTransaction(async (tx) => {
         await syncEmployeeShifts(tx, {
@@ -711,6 +739,7 @@ async function handleUpdateEmployee(req, res) {
           items: isDynamicShift ? [{ shiftId: assignedShiftId, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }] : []
         });
       });
+      shiftAssignmentChanged = true;
     }
 
     // 3. Update provisioned_users if linked (preserve existing login phone if new phone is blank)
@@ -723,9 +752,26 @@ async function handleUpdateEmployee(req, res) {
       employee: { role: 'Employee', roleKey: 'Employee' },
       staff: { role: 'Employee', roleKey: 'Employee' }
     };
-    const putRoleInfo = body.role ? (PUT_ROLE_KEY_MAP[String(body.role).trim().toLowerCase()] || { role: 'Employee', roleKey: 'Employee' }) : null;
-    if (putRoleInfo && putRoleInfo.roleKey === 'Owner' && !['super_admin', 'owner', 'ceo'].includes(actorRoleLower)) {
-      return sendJson(res, 403, { ok: false, error: 'Forbidden: Admin cannot promote a user to Owner.' });
+    // An employee-master edit (shift, salary, phone, notice...) must NEVER change an
+    // account's role. It is only applied when the caller explicitly opts in with
+    // roleChanged, so a stale/blank role value cannot silently demote an Admin.
+    const requestedRoleLower = String(body.role || '').trim().toLowerCase();
+    const explicitRoleChange = (body.roleChanged === true || body.role_changed === true) && Boolean(requestedRoleLower);
+    const putRoleInfo = explicitRoleChange
+      ? (PUT_ROLE_KEY_MAP[requestedRoleLower] || { role: 'Employee', roleKey: 'Employee' })
+      : null;
+    if (putRoleInfo) {
+      if (putRoleInfo.roleKey === 'Owner' && !['super_admin', 'owner', 'ceo'].includes(actorRoleLower)) {
+        return sendJson(res, 403, { ok: false, error: 'Forbidden: Admin cannot promote a user to Owner.' });
+      }
+      // Owner/CEO/Super Admin accounts may only be re-roled from User Groups by Super Admin.
+      if (['owner', 'ceo', 'super_admin'].includes(linkedRoleLower) && putRoleInfo.roleKey.toLowerCase() !== linkedRoleLower) {
+        return sendJson(res, 403, { ok: false, error: 'Forbidden: Owner accounts can only be changed from User Groups.' });
+      }
+      // Permanent Admin Lock: once an account is Admin, it cannot be changed to Employee or Manager (only deleted).
+      if (linkedRoleLower === 'admin' && putRoleInfo.roleKey.toLowerCase() !== 'admin') {
+        return sendJson(res, 403, { ok: false, error: 'Forbidden: Admin accounts cannot be changed to Employee or Manager. Delete the account instead.' });
+      }
     }
     const nextPassHash = newPassword ? await hashPassword(newPassword) : null;
     const nextPassEnc = newPassword ? encryptAdminViewPassword(newPassword) : null;
@@ -789,6 +835,20 @@ async function handleUpdateEmployee(req, res) {
     );
 
     broadcastToOrg(orgKey, { type: 'EMPLOYEE_UPDATED', resource: 'employee', action: 'updated', empKey: updatedEmp?.emp_key || '' });
+
+    // Recalculate the employee's existing attendance against the newly assigned
+    // shift so Late / Early-Going codes always follow the assigned shift timings.
+    if (shiftAssignmentChanged) {
+      try {
+        await reconcileEmployeeAttendanceHistory({
+          orgKey,
+          empKeys: [targetEmpKey],
+          actor
+        });
+      } catch (recErr) {
+        console.warn('[employees] Post-update shift re-reconciliation warning:', recErr.message);
+      }
+    }
 
     return sendJson(res, 200, {
       ok: true,

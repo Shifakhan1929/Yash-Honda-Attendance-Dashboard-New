@@ -26,6 +26,7 @@ const {
   checkPermission,
   enforceOrgAccess,
   hasPermission,
+  normalizeRoleName,
   SOVEREIGN_ROLES
 } = require('./_lib/auth');
 
@@ -99,7 +100,11 @@ function fromDbUserRow(row) {
     name: row.name,
     phone: row.phone || '',
     punch: row.punch || '',
-    role: row.role || 'Employee',
+    // role_key is what authentication resolves (see _lib/auth authenticateToken), so the
+    // directory must report the same value. Reading only `role` used to surface a stale
+    // 'Employee' for accounts that authenticate as Admin.
+    role: normalizeRoleName(row.role_key || row.role),
+    role_key: normalizeRoleName(row.role_key || row.role),
     location: row.location || 'HQ',
     dept: row.dept || 'General',
     desig: row.desig || 'Staff',
@@ -324,8 +329,18 @@ module.exports = async function handler(req, res) {
                      name = EXCLUDED.name,
                      phone = EXCLUDED.phone,
                      punch = CASE WHEN EXCLUDED.punch != '' THEN EXCLUDED.punch ELSE provisioned_users.punch END,
-                     role = EXCLUDED.role,
-                     role_key = COALESCE(EXCLUDED.role_key, provisioned_users.role_key),
+                     role = CASE
+                       WHEN LOWER(TRIM(COALESCE(EXCLUDED.role, ''))) IN ('employee', 'manager', 'staff', '', 'null')
+                            AND LOWER(TRIM(COALESCE(provisioned_users.role, ''))) IN ('admin', 'owner', 'ceo', 'super_admin')
+                         THEN provisioned_users.role
+                       ELSE EXCLUDED.role
+                     END,
+                     role_key = CASE
+                       WHEN LOWER(TRIM(COALESCE(EXCLUDED.role_key, ''))) IN ('employee', 'manager', 'staff', '')
+                            AND LOWER(TRIM(COALESCE(provisioned_users.role_key, ''))) IN ('admin', 'owner', 'ceo', 'super_admin')
+                         THEN provisioned_users.role_key
+                       ELSE COALESCE(EXCLUDED.role_key, provisioned_users.role_key)
+                     END,
                      location = EXCLUDED.location,
                      dept = EXCLUDED.dept,
                      desig = EXCLUDED.desig,

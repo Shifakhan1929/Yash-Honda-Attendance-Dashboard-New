@@ -17,9 +17,9 @@
  * - Enterprise audit trail logging.
  */
 
-const { getDatabaseMode, getSanitizedDbInfo, transaction: pgTransaction } = require('./db');
+const { getDatabaseMode, getSanitizedDbInfo, transaction: pgTransaction, queryOne: pgQueryOne } = require('./db');
 const { getOrgAttendanceRules } = require('./rules');
-const { mergeMonthlyAttendanceWithLocks, isDateOlderThanLockWindow } = require('./locks');
+const { mergeMonthlyAttendanceWithLocks, isDateOlderThanLockWindow, getIstToday, formatDateIso } = require('./locks');
 const { toIstComponents, parseTimeToMinutes, reconcileDayPunches, recomputeMonthlyStats } = require('./biometric-reconciler');
 const { resolveEmployeeShiftForDate } = require('./shift-resolver');
 const { resolveHolidayAndExceptionForDate } = require('./holiday-resolver');
@@ -368,6 +368,10 @@ async function executeReconciliation(options = {}) {
           continue;
         }
 
+        const firstInMin = (dayPunches && dayPunches.length > 0 && dayPunches[0].timeStr)
+          ? parseTimeToMinutes(dayPunches[0].timeStr)
+          : null;
+
         const baseShift = resolveEmployeeShiftForDate({
           empKey,
           dateStr,
@@ -377,7 +381,8 @@ async function executeReconciliation(options = {}) {
           dateSchedulesMap,
           shiftsMap,
           defaultShift,
-          rules
+          rules,
+          inMinutes: firstInMin
         });
 
         const holEx = resolveHolidayAndExceptionForDate({
@@ -536,8 +541,69 @@ async function executeReconciliation(options = {}) {
   return result;
 }
 
+/**
+ * Re-run reconciliation over an employee's persisted attendance history so every
+ * Late / Early-Going / worked-hours code is judged against the shift that applies
+ * to that date.
+ *
+ * Used whenever a shift is (re)assigned or a shift's timings/grace are edited:
+ * without this, already-reconciled days keep codes computed from the previous
+ * shift and the roster shows timings that do not match the assigned shift.
+ *
+ * @param {Object} options
+ * @param {string} options.orgKey
+ * @param {string[]} options.empKeys
+ * @param {string} [options.actor='ShiftUpdate']
+ * @param {number} [options.maxLookbackMonths=13] - Hard bound on how far back to replay
+ * @returns {Promise<Object|null>}
+ */
+async function reconcileEmployeeAttendanceHistory({ orgKey, empKeys = [], actor = 'ShiftUpdate', maxLookbackMonths = 13 } = {}) {
+  const keys = (Array.isArray(empKeys) ? empKeys : [empKeys]).map(String).filter(Boolean);
+  if (!orgKey || keys.length === 0) return null;
+  if (getDatabaseMode() !== 'postgres') return null;
+  const dbInfo = getSanitizedDbInfo();
+  if (!dbInfo.configured) return null;
+
+  const ist = getIstToday();
+  const todayIso = formatDateIso(ist);
+  let startIso = null;
+
+  try {
+    const row = await pgQueryOne(
+      `SELECT TO_CHAR(MIN(make_date(year, month_idx + 1, 1)), 'YYYY-MM-DD') AS start_date
+         FROM attendance_monthly
+        WHERE org_key = $1 AND emp_key = ANY($2::text[])`,
+      [orgKey, keys]
+    );
+    startIso = row && row.start_date ? String(row.start_date) : null;
+  } catch {
+    startIso = null;
+  }
+
+  // Fall back to the current month when no attendance history exists yet.
+  if (!startIso || startIso > todayIso) {
+    startIso = `${ist.getUTCFullYear()}-${String(ist.getUTCMonth() + 1).padStart(2, '0')}-01`;
+  }
+
+  // Bound the replay window: a shift change must not turn one request into years of
+  // recomputation (serverless timeout), while still covering the periods the UI shows.
+  const floor = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() - Math.max(1, maxLookbackMonths) + 1, 1));
+  const floorIso = `${floor.getUTCFullYear()}-${String(floor.getUTCMonth() + 1).padStart(2, '0')}-01`;
+  if (startIso < floorIso) startIso = floorIso;
+
+  return executeReconciliation({
+    orgKey,
+    empKeys: keys,
+    startDate: startIso,
+    endDate: todayIso,
+    includeProcessed: true,
+    actor
+  });
+}
+
 module.exports = {
   executeReconciliation,
+  reconcileEmployeeAttendanceHistory,
   isDateBeforeDoj,
   normalizeDojIso
 };

@@ -136,6 +136,11 @@ export function AuthProvider({ children }) {
         const merged = {
           ...DEFAULT_RBAC,
           ...res.rbacMatrix,
+          Admin: {
+            ...(DEFAULT_RBAC.Admin || {}),
+            ...(res.rbacMatrix?.Admin || {}),
+            all: true
+          },
           Employee: { ...(DEFAULT_RBAC.Employee || {}) }
         };
         setRbacConfig(merged);
@@ -157,6 +162,11 @@ export function AuthProvider({ children }) {
     const lockedMatrix = {
       ...DEFAULT_RBAC,
       ...(nextMatrix || rbacConfig),
+      Admin: {
+        ...(DEFAULT_RBAC.Admin || {}),
+        ...((nextMatrix || rbacConfig)?.Admin || {}),
+        all: true
+      },
       Employee: { ...(DEFAULT_RBAC.Employee || {}) }
     };
 
@@ -333,6 +343,8 @@ export function AuthProvider({ children }) {
     if (capabilityKey === 'admin_canDelete') {
       return roleLower === 'admin' && Boolean(grp.admin_canDelete);
     }
+    // Admin has full permissions (same as Owner) across all modules except deletion (admin_canDelete)
+    if (roleLower === 'admin') return true;
     if (grp.all === true) return true;
     return Boolean(grp[capabilityKey]);
   }, [currentUser, rbacConfig]);
