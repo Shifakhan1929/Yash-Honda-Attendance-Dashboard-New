@@ -58,14 +58,23 @@ export default function DeviceStatusTab() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
+  const defaultBranch = (orgBranches && orgBranches.length > 0) ? orgBranches[0] : '';
+
   // Form state for Add Machine
   const [form, setForm] = useState({
     deviceName: '',
     serialNumber: '',
-    locationName: 'Bigwing',
+    locationName: defaultBranch,
     deviceType: 'biomax',
     ipAddress: ''
   });
+
+  useEffect(() => {
+    if (!orgBranches || orgBranches.length === 0) return;
+    setForm(prev => (prev.locationName && orgBranches.includes(prev.locationName))
+      ? prev
+      : { ...prev, locationName: orgBranches[0] });
+  }, [orgBranches, isAddModalOpen]);
 
   // Edit Machine state
   const [editingDevice, setEditingDevice] = useState(null);
@@ -74,7 +83,7 @@ export default function DeviceStatusTab() {
   const [editError, setEditError] = useState('');
   const [editForm, setEditForm] = useState({
     deviceName: '',
-    locationName: 'Bigwing',
+    locationName: defaultBranch,
     ipAddress: '',
     status: 'active',
     deviceType: 'biomax'
@@ -399,7 +408,7 @@ export default function DeviceStatusTab() {
 
     const name = form.deviceName.trim();
     const sn = form.serialNumber.trim();
-    const loc = form.locationName.trim() || 'Bigwing';
+    const loc = form.locationName.trim() || defaultBranch;
     const type = form.deviceType.trim().toLowerCase();
 
     if (!name) {
@@ -408,6 +417,10 @@ export default function DeviceStatusTab() {
     }
     if (!sn) {
       setFormError('Hardware Serial Number is required.');
+      return;
+    }
+    if (!loc) {
+      setFormError('Please select a defined Location / Branch first.');
       return;
     }
 
@@ -440,7 +453,7 @@ export default function DeviceStatusTab() {
         setForm({
           deviceName: '',
           serialNumber: '',
-          locationName: 'Bigwing',
+          locationName: defaultBranch,
           deviceType: 'biomax',
           ipAddress: ''
         });
@@ -458,9 +471,12 @@ export default function DeviceStatusTab() {
   // Open Edit Machine modal
   const handleOpenEdit = (device) => {
     setEditingDevice(device);
+    const validLoc = (orgBranches && orgBranches.includes(device.locationName))
+      ? device.locationName
+      : defaultBranch;
     setEditForm({
       deviceName: device.deviceName || '',
-      locationName: device.locationName || 'Bigwing',
+      locationName: validLoc,
       ipAddress: device.ipAddress || '',
       status: device.status || 'active',
       deviceType: device.deviceType || 'biomax'
@@ -476,10 +492,14 @@ export default function DeviceStatusTab() {
     setEditError('');
 
     const name = editForm.deviceName.trim();
-    const loc = editForm.locationName.trim() || 'Bigwing';
+    const loc = editForm.locationName.trim() || defaultBranch;
 
     if (!name) {
       setEditError('Device name cannot be blank.');
+      return;
+    }
+    if (!loc) {
+      setEditError('Please select a defined Location / Branch.');
       return;
     }
 
@@ -955,12 +975,13 @@ export default function DeviceStatusTab() {
                       onChange={(e) => setForm({ ...form, locationName: e.target.value })}
                       className="w-full bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/40 cursor-pointer"
                     >
-                      {(orgBranches && orgBranches.length > 0
-                        ? orgBranches
-                        : ['Bigwing', 'Phursungi', 'Redwing', 'Wadki', 'Saswad', 'Urlikanchan', 'BT Gowde', 'Sasangenagar', 'Hairport']
-                      ).map(branch => (
-                        <option key={branch} value={branch}>{branch}</option>
-                      ))}
+                      {(!orgBranches || orgBranches.length === 0) ? (
+                        <option value="">No branches defined</option>
+                      ) : (
+                        orgBranches.map(branch => (
+                          <option key={branch} value={branch}>{branch}</option>
+                        ))
+                      )}
                     </select>
                   </div>
 
@@ -1084,15 +1105,13 @@ export default function DeviceStatusTab() {
                         onChange={(e) => setEditForm({ ...editForm, locationName: e.target.value })}
                         className="w-full bg-slate-50 dark:bg-[#1A2333] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
                       >
-                        <option value="Bigwing">Bigwing</option>
-                        <option value="Phursungi">Phursungi</option>
-                        <option value="Redwing">Redwing</option>
-                        <option value="Wadki">Wadki</option>
-                        <option value="Saswad">Saswad</option>
-                        <option value="Urlikanchan">Urlikanchan</option>
-                        <option value="BT Gowde">BT Gowde</option>
-                        <option value="Sasangenagar">Sasangenagar</option>
-                        <option value="Hairport">Hairport</option>
+                        {(!orgBranches || orgBranches.length === 0) ? (
+                          <option value="">No branches defined</option>
+                        ) : (
+                          orgBranches.map(branch => (
+                            <option key={branch} value={branch}>{branch}</option>
+                          ))
+                        )}
                       </select>
                     </div>
 
