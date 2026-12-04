@@ -1190,12 +1190,13 @@ export default function DeviceStatusTab() {
               filteredStaged.every((u) => selectedPins.includes(String(u.pin)));
 
             return (
-              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs overflow-y-auto">
                 <div
-                  className="bg-white dark:bg-slate-900 rounded-2xl border border-red-200 border-t-4 border-t-red-600 shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
+                  className="bg-white dark:bg-slate-900 rounded-2xl border border-red-200 border-t-4 border-t-red-600 shadow-2xl w-full max-w-2xl"
+                  style={{ maxHeight: '85vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
                 >
                   {/* Header */}
-                  <div className="px-5 py-4 border-b border-red-100 flex items-center justify-between gap-3 bg-red-50/40">
+                  <div className="px-5 py-4 border-b border-red-100 flex items-center justify-between gap-3 bg-red-50/40" style={{ flexShrink: 0 }}>
                     <div>
                       <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
                         Select Employees to Sync from Machine
@@ -1215,7 +1216,7 @@ export default function DeviceStatusTab() {
                   </div>
 
                   {/* Body */}
-                  <div className="p-4 flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+                  <div className="p-4 gap-3" style={{ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                     {isFetchingStaging && stagingUsers.length === 0 ? (
                       <div className="py-12 flex flex-col items-center justify-center gap-3 text-center">
                         <i className="fa-solid fa-spinner fa-spin text-2xl text-red-600"></i>
@@ -1253,15 +1254,19 @@ export default function DeviceStatusTab() {
                     ) : (
                       <>
                         {/* Search & Bulk Select Bar */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          <div className="relative flex-1">
-                            <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400"></i>
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2" style={{ flexShrink: 0 }}>
+                          <div
+                            className="flex items-center gap-2 flex-1 border border-slate-200 rounded-lg bg-white focus-within:border-red-400"
+                            style={{ padding: '0 10px' }}
+                          >
+                            <i className="fa-solid fa-magnifying-glass text-xs text-slate-400 shrink-0" aria-hidden="true"></i>
                             <input
                               type="text"
                               value={stagingSearch}
                               onChange={(e) => setStagingSearch(e.target.value)}
                               placeholder="Search machine users by name or Punch ID..."
-                              className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-red-400"
+                              className="w-full text-xs bg-transparent focus:outline-none"
+                              style={{ border: 'none', boxShadow: 'none', padding: '7px 0', outline: 'none' }}
                             />
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
@@ -1295,7 +1300,10 @@ export default function DeviceStatusTab() {
                         </div>
 
                         {/* Checklist Table */}
-                        <div className="flex-1 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+                        <div
+                          className="border border-slate-200 rounded-xl divide-y divide-slate-100 custom-scrollbar"
+                          style={{ flex: '1 1 auto', minHeight: '160px', maxHeight: '48vh', overflowY: 'auto' }}
+                        >
                           {filteredStaged.map((u) => {
                             const pinStr = String(u.pin);
                             const checked = selectedPins.includes(pinStr);
@@ -1340,14 +1348,14 @@ export default function DeviceStatusTab() {
                   </div>
 
                   {/* Footer */}
-                  <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2.5">
+                  <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2.5" style={{ flexShrink: 0 }}>
                     <button
                       type="button"
                       onClick={handleCancelSyncModal}
                       style={{ backgroundColor: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
                       className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer hover:bg-slate-100"
                     >
-                      Cancel
+                      Exit
                     </button>
                     <button
                       type="button"
