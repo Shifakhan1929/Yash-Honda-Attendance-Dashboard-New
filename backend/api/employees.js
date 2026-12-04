@@ -836,14 +836,15 @@ async function handleUpdateEmployee(req, res) {
 
     broadcastToOrg(orgKey, { type: 'EMPLOYEE_UPDATED', resource: 'employee', action: 'updated', empKey: updatedEmp?.emp_key || '' });
 
-    // Recalculate the employee's existing attendance against the newly assigned
-    // shift so Late / Early-Going codes always follow the assigned shift timings.
+    // Recalculate today's attendance (from today onward) against the newly assigned
+    // shift so past days retain their historical shift timings and LT/EG status.
     if (shiftAssignmentChanged) {
       try {
         await reconcileEmployeeAttendanceHistory({
           orgKey,
           empKeys: [targetEmpKey],
-          actor
+          actor,
+          effectiveFromToday: true
         });
       } catch (recErr) {
         console.warn('[employees] Post-update shift re-reconciliation warning:', recErr.message);

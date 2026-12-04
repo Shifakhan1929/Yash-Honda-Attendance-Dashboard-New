@@ -557,7 +557,7 @@ async function executeReconciliation(options = {}) {
  * @param {number} [options.maxLookbackMonths=13] - Hard bound on how far back to replay
  * @returns {Promise<Object|null>}
  */
-async function reconcileEmployeeAttendanceHistory({ orgKey, empKeys = [], actor = 'ShiftUpdate', maxLookbackMonths = 13 } = {}) {
+async function reconcileEmployeeAttendanceHistory({ orgKey, empKeys = [], actor = 'ShiftUpdate', maxLookbackMonths = 13, effectiveFromToday = false } = {}) {
   const keys = (Array.isArray(empKeys) ? empKeys : [empKeys]).map(String).filter(Boolean);
   if (!orgKey || keys.length === 0) return null;
   if (getDatabaseMode() !== 'postgres') return null;
@@ -568,28 +568,32 @@ async function reconcileEmployeeAttendanceHistory({ orgKey, empKeys = [], actor 
   const todayIso = formatDateIso(ist);
   let startIso = null;
 
-  try {
-    const row = await pgQueryOne(
-      `SELECT TO_CHAR(MIN(make_date(year, month_idx + 1, 1)), 'YYYY-MM-DD') AS start_date
-         FROM attendance_monthly
-        WHERE org_key = $1 AND emp_key = ANY($2::text[])`,
-      [orgKey, keys]
-    );
-    startIso = row && row.start_date ? String(row.start_date) : null;
-  } catch {
-    startIso = null;
-  }
+  if (effectiveFromToday) {
+    startIso = todayIso;
+  } else {
+    try {
+      const row = await pgQueryOne(
+        `SELECT TO_CHAR(MIN(make_date(year, month_idx + 1, 1)), 'YYYY-MM-DD') AS start_date
+           FROM attendance_monthly
+          WHERE org_key = $1 AND emp_key = ANY($2::text[])`,
+        [orgKey, keys]
+      );
+      startIso = row && row.start_date ? String(row.start_date) : null;
+    } catch {
+      startIso = null;
+    }
 
-  // Fall back to the current month when no attendance history exists yet.
-  if (!startIso || startIso > todayIso) {
-    startIso = `${ist.getUTCFullYear()}-${String(ist.getUTCMonth() + 1).padStart(2, '0')}-01`;
-  }
+    // Fall back to the current month when no attendance history exists yet.
+    if (!startIso || startIso > todayIso) {
+      startIso = `${ist.getUTCFullYear()}-${String(ist.getUTCMonth() + 1).padStart(2, '0')}-01`;
+    }
 
-  // Bound the replay window: a shift change must not turn one request into years of
-  // recomputation (serverless timeout), while still covering the periods the UI shows.
-  const floor = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() - Math.max(1, maxLookbackMonths) + 1, 1));
-  const floorIso = `${floor.getUTCFullYear()}-${String(floor.getUTCMonth() + 1).padStart(2, '0')}-01`;
-  if (startIso < floorIso) startIso = floorIso;
+    // Bound the replay window: a shift change must not turn one request into years of
+    // recomputation (serverless timeout), while still covering the periods the UI shows.
+    const floor = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() - Math.max(1, maxLookbackMonths) + 1, 1));
+    const floorIso = `${floor.getUTCFullYear()}-${String(floor.getUTCMonth() + 1).padStart(2, '0')}-01`;
+    if (startIso < floorIso) startIso = floorIso;
+  }
 
   return executeReconciliation({
     orgKey,

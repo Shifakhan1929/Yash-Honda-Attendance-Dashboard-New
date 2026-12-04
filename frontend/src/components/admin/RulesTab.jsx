@@ -133,31 +133,53 @@ export default function RulesTab() {
     }
   }, [deptList, selectedDeptOverride]);
 
-  const handleAddDeptOverride = () => {
+  const computeDeptHours = (startStr, endStr) => {
+    const [sh, sm] = String(startStr || '09:30').split(':').map(Number);
+    const [eh, em] = String(endStr || '18:30').split(':').map(Number);
+    if (isNaN(sh) || isNaN(sm) || isNaN(eh) || isNaN(em)) return 9;
+    const sMin = sh * 60 + sm;
+    const eMin = eh * 60 + em;
+    const span = eMin > sMin ? (eMin - sMin) : ((1440 - sMin) + eMin);
+    return Math.round((span / 60) * 100) / 100;
+  };
+
+  const handleAddDeptOverride = async () => {
     if (!selectedDeptOverride) {
       toast('Please select a department for the shift override.', 'info');
       return;
     }
-    setForm(prev => ({
-      ...prev,
+    const reqHours = computeDeptHours(deptOverrideStart, deptOverrideEnd);
+    const nextForm = {
+      ...form,
       departmentShifts: {
-        ...(prev.departmentShifts || {}),
+        ...(form.departmentShifts || {}),
         [selectedDeptOverride]: {
           shiftStartTime: deptOverrideStart,
-          shiftEndTime: deptOverrideEnd
+          shiftEndTime: deptOverrideEnd,
+          requiredHours: reqHours
         }
       }
-    }));
-    toast(`Shift override applied for ${selectedDeptOverride} (${formatTime12(deptOverrideStart)} – ${formatTime12(deptOverrideEnd)})`, 'success');
+    };
+    setForm(nextForm);
+    const res = await saveRules(nextForm, currentOrgKey);
+    if (res && res.ok) {
+      toast(`Saved shift override for ${selectedDeptOverride} (${formatTime12(deptOverrideStart)} – ${formatTime12(deptOverrideEnd)}, ${reqHours}h)`, 'success');
+    } else {
+      toast(res?.error || 'Failed to persist department shift override.', 'error');
+    }
   };
 
-  const handleRemoveDeptOverride = (deptName) => {
-    setForm(prev => {
-      const updated = { ...(prev.departmentShifts || {}) };
-      delete updated[deptName];
-      return { ...prev, departmentShifts: updated };
-    });
-    toast(`Removed shift override for ${deptName}`, 'info');
+  const handleRemoveDeptOverride = async (deptName) => {
+    const updated = { ...(form.departmentShifts || {}) };
+    delete updated[deptName];
+    const nextForm = { ...form, departmentShifts: updated };
+    setForm(nextForm);
+    const res = await saveRules(nextForm, currentOrgKey);
+    if (res && res.ok) {
+      toast(`Removed shift override for ${deptName}`, 'info');
+    } else {
+      toast(res?.error || 'Failed to remove department shift override.', 'error');
+    }
   };
 
   // -------------------------------------------------------------
@@ -1143,7 +1165,6 @@ export default function RulesTab() {
                         <button
                           type="button"
                           onClick={handleAddDeptOverride}
-                          className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition shrink-0 cursor-pointer shadow-2xs"
                           style={{
                             background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
                             color: '#FFFFFF'

@@ -236,6 +236,22 @@ function resolveEmployeeShiftForDay({ emp, yr, monthIdx, dayNum, orgShifts = [],
       const weekdayMatches = candidates.filter(c => c.applicableDays.includes(dayOfWeek));
       if (weekdayMatches.length > 0) candidates = weekdayMatches;
 
+      let multiShiftWindow = null;
+      if (candidates.length > 1) {
+        let earliestStartMin = Infinity;
+        let latestStartMin = -Infinity;
+        for (const c of candidates) {
+          const sMin = parseClockMinutes(c.shift.start_time || c.shift.startTime);
+          if (sMin !== null) {
+            if (sMin < earliestStartMin) earliestStartMin = sMin;
+            if (sMin > latestStartMin) latestStartMin = sMin;
+          }
+        }
+        if (earliestStartMin !== Infinity && latestStartMin !== -Infinity) {
+          multiShiftWindow = { count: candidates.length, earliestStartMin, latestStartMin };
+        }
+      }
+
       // Smart Multi-Shift Matching: pick the applicable shift closest to actual punch-in time
       if (candidates.length > 1 && typeof inMinutes === 'number' && !isNaN(inMinutes)) {
         let best = null;
@@ -250,11 +266,19 @@ function resolveEmployeeShiftForDay({ emp, yr, monthIdx, dayNum, orgShifts = [],
             best = c;
           }
         }
-        if (best) return normalizeShiftObj(best.shift);
+        if (best) {
+          const norm = normalizeShiftObj(best.shift);
+          if (multiShiftWindow) norm._multiShiftWindow = multiShiftWindow;
+          return norm;
+        }
       }
 
       const primary = candidates.find(c => c.isPrimary) || candidates[0];
-      if (primary) return normalizeShiftObj(primary.shift);
+      if (primary) {
+        const norm = normalizeShiftObj(primary.shift);
+        if (multiShiftWindow) norm._multiShiftWindow = multiShiftWindow;
+        return norm;
+      }
     }
   }
 
@@ -286,12 +310,19 @@ function resolveEmployeeShiftForDay({ emp, yr, monthIdx, dayNum, orgShifts = [],
   const deptName = emp?._deptName || emp?.deptName || emp?.dept || '';
   const deptOverride = (rules?.departmentShifts && deptName && rules.departmentShifts[deptName]) || null;
   if (deptOverride && deptOverride.shiftStartTime && deptOverride.shiftEndTime) {
+    const dStart = parseClockMinutes(deptOverride.shiftStartTime);
+    const dEnd = parseClockMinutes(deptOverride.shiftEndTime);
+    let computedReqHours = Number(deptOverride.requiredHours) || 0;
+    if (!computedReqHours && dStart !== null && dEnd !== null) {
+      const spanMin = dEnd > dStart ? (dEnd - dStart) : ((1440 - dStart) + dEnd);
+      computedReqHours = Math.round((spanMin / 60) * 100) / 100;
+    }
     return normalizeShiftObj({
       shift_id: `dept_${deptName}`,
       name: `${deptName} Shift`,
       start_time: deptOverride.shiftStartTime,
       end_time: deptOverride.shiftEndTime,
-      required_hours: rules?.scheduledHours || 9.0,
+      required_hours: computedReqHours || rules?.scheduledHours || 9.0,
       break_minutes: rules?.lunchBreakMinutes || 60,
       grace_minutes: rules?.lateGraceMinutes ?? 5,
       early_grace_minutes: rules?.earlyGraceMinutes ?? 5
@@ -362,18 +393,37 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
     const inMin = detail?.inTime ? parseClockMinutes(detail.inTime) : null;
     const outMin = detail?.outTime ? parseClockMinutes(detail.outTime) : null;
 
+    const nowIst = new Date(Date.now() + 330 * 60000);
+    const todayIso = `${nowIst.getUTCFullYear()}-${String(nowIst.getUTCMonth() + 1).padStart(2, '0')}-${String(nowIst.getUTCDate()).padStart(2, '0')}`;
+    const cellIso = `${yr}-${String(selectedMonthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const isPastDay = cellIso < todayIso;
+
     if (detail && inMin !== null && outMin !== null && !isProtectedCode) {
-      // Re-evaluate dual-punch day dynamically against employee's assigned shift (or smart multi-shift)
-      const resolvedShift = resolveEmployeeShiftForDay({
-        emp,
-        yr,
-        monthIdx: selectedMonthIdx,
-        dayNum: d,
-        orgShifts,
-        shiftSchedules,
-        rules,
-        inMinutes: inMin
-      });
+      // Today-onward protection: if a past day already has a snapshotted shiftInfo, keep it
+      // so editing an employee's shift today never rewrites historical LT/EG values.
+      const hasHistoricalShift = isPastDay && detail.shiftInfo && detail.shiftInfo.start && detail.shiftInfo.end;
+      const resolvedShift = hasHistoricalShift
+        ? normalizeShiftObj({
+            shift_id: detail.shiftInfo.shiftId || 'historical_shift',
+            name: detail.shiftInfo.name || 'Shift',
+            start_time: detail.shiftInfo.start,
+            end_time: detail.shiftInfo.end,
+            required_hours: detail.shiftInfo.requiredHours || 9.0,
+            break_minutes: detail.shiftInfo.breakMinutes ?? 60,
+            break_policy: detail.shiftInfo.breakPolicy || 'inclusive',
+            grace_minutes: detail.shiftInfo.graceMinutes ?? rules.lateGraceMinutes ?? 5,
+            early_grace_minutes: detail.shiftInfo.earlyGraceMinutes ?? detail.shiftInfo.graceMinutes ?? rules.earlyGraceMinutes ?? 5
+          })
+        : resolveEmployeeShiftForDay({
+            emp,
+            yr,
+            monthIdx: selectedMonthIdx,
+            dayNum: d,
+            orgShifts,
+            shiftSchedules,
+            rules,
+            inMinutes: inMin
+          });
 
       const shiftStartMin = parseClockMinutes(resolvedShift.startTime) ?? 570;
       const shiftEndMin = parseClockMinutes(resolvedShift.endTime) ?? 1110;
@@ -391,10 +441,17 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
         : elapsedMinutes;
 
       const requiredMin = Math.round((resolvedShift.requiredHours || 9.0) * 60);
-      const absentCeilingMin = Math.round((rules.absentCeilingHours || 4.0) * 60);
-      const fullDayMin = Math.round((rules.fullDayHours || 7.5) * 60);
+      const rawAbsentCeilingMin = Math.round((rules.absentCeilingHours || 4.0) * 60);
+      const rawFullDayMin = Math.round((rules.fullDayHours || 7.5) * 60);
+      const absentCeilingMin = Math.min(rawAbsentCeilingMin, Math.round(requiredMin * 0.45));
+      const fullDayMin = Math.min(rawFullDayMin, Math.round(requiredMin * 0.85));
 
-      const rawLate = Math.max(0, inMin - shiftStartMin);
+      const multiWin = resolvedShift._multiShiftWindow || null;
+      const lateAnchorMin = (multiWin && typeof multiWin.latestStartMin === 'number')
+        ? multiWin.latestStartMin
+        : shiftStartMin;
+
+      const rawLate = Math.max(0, inMin - lateAnchorMin);
       lateM = (rawLate > 0 && rawLate <= effectiveLateGrace && waiveUnder) ? 0 : rawLate;
 
       const effectiveShiftEndMin = (shiftEndMin < shiftStartMin) ? (shiftEndMin + 1440) : shiftEndMin;
@@ -408,6 +465,17 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
         curCode = 'A';
       } else if (netWorkingMinutes < fullDayMin) {
         curCode = 'HD';
+      } else if (multiWin) {
+        if (lateM > 0) {
+          curCode = `LT-${lateM}`;
+        } else if (netWorkingMinutes >= requiredMin) {
+          earlyM = 0;
+          curCode = 'P';
+        } else {
+          const egVal = earlyM > 0 ? earlyM : Math.max(1, requiredMin - netWorkingMinutes);
+          earlyM = egVal;
+          curCode = `EG-${egVal}`;
+        }
       } else if (lateM > 0) {
         curCode = `LT-${lateM}`;
       } else if (earlyM > 0) {

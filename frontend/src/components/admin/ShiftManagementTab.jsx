@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
+import { useRules } from '../../context/RulesContext';
 
 function formatTime12h(hhmm) {
   if (!hhmm || !hhmm.includes(':')) return hhmm || '';
@@ -34,6 +35,7 @@ export default function ShiftManagementTab() {
 
   const { currentUser, hasRbacPermission } = useAuth();
   const { toast } = useModal();
+  const { rules } = useRules();
 
   const userRole = currentUser?.role || 'Employee';
   const isSovereign = ['SUPER_ADMIN', 'Admin', 'Owner', 'CEO'].includes(userRole);
@@ -571,6 +573,67 @@ export default function ShiftManagementTab() {
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Try adjusting your search query or create a new shift.
           </p>
+        </div>
+      )}
+
+      {/* DEPARTMENT SPECIAL SHIFTS (Configured in Attendance Rules) */}
+      {Object.keys(rules?.departmentShifts || {}).length > 0 && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-indigo-200/80 border-t-4 border-t-indigo-600 dark:border-white/10 shadow-xs overflow-hidden">
+          <div className="px-4 py-3 bg-indigo-50/70 dark:bg-slate-800/70 border-b border-indigo-100 dark:border-white/10 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <i className="fa-solid fa-building-user text-indigo-600 text-xs"></i>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-indigo-900 dark:text-indigo-200">
+                Department Special Shifts
+              </h3>
+            </div>
+            <span className="text-[10.5px] font-semibold text-indigo-600 dark:text-indigo-300">
+              Applies to assigned department only (editable in Rules &amp; Regulations)
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200/70 dark:border-white/10 text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <tr>
+                  <th className="py-2 px-4">Department</th>
+                  <th className="py-2 px-4">Type</th>
+                  <th className="py-2 px-4">Shift Timing</th>
+                  <th className="py-2 px-4">Required Hours</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                {Object.entries(rules.departmentShifts).map(([deptName, ds]) => {
+                  const [sh, sm] = String(ds?.shiftStartTime || '09:30').split(':').map(Number);
+                  const [eh, em] = String(ds?.shiftEndTime || '18:30').split(':').map(Number);
+                  let reqHrs = Number(ds?.requiredHours) || 0;
+                  if (!reqHrs && !isNaN(sh) && !isNaN(sm) && !isNaN(eh) && !isNaN(em)) {
+                    const sMin = sh * 60 + sm;
+                    const eMin = eh * 60 + em;
+                    const span = eMin > sMin ? (eMin - sMin) : ((1440 - sMin) + eMin);
+                    reqHrs = Math.round((span / 60) * 100) / 100;
+                  }
+                  const durText = `${Number.isInteger(reqHrs) ? reqHrs : reqHrs.toFixed(1)} Hours`;
+                  return (
+                    <tr key={deptName} className="hover:bg-indigo-50/30 dark:hover:bg-white/[0.02] transition">
+                      <td className="py-2.5 px-4 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                        {deptName}
+                      </td>
+                      <td className="py-2.5 px-4 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-[10px] font-bold text-indigo-700 uppercase">
+                          Department Special
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4 font-mono font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                        {formatTime12h(ds?.shiftStartTime)} &ndash; {formatTime12h(ds?.shiftEndTime)}
+                      </td>
+                      <td className="py-2.5 px-4 font-mono font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        {durText}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

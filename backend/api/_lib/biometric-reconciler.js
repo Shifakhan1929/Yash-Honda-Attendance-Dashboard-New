@@ -266,10 +266,15 @@ function reconcileDayPunches({
   const durationDiff = netWorkingMinutes - requiredMinutes;
   const shortfallMin = durationDiff < 0 ? Math.abs(durationDiff) : 0;
 
-  // Evaluate Late Arrival against Shift Start
+  // Evaluate Late Arrival against Shift Start (for multi-shift, against latest assigned shift start)
+  const multiWin = empShift && empShift._multiShiftWindow ? empShift._multiShiftWindow : null;
+  const effectiveLateAnchorMin = (multiWin && typeof multiWin.latestStartMin === 'number')
+    ? multiWin.latestStartMin
+    : shiftStartMin;
+
   let lateMin = 0;
   let isLateWaived = false;
-  const rawLateMin = Math.max(0, inMinutes - shiftStartMin);
+  const rawLateMin = Math.max(0, inMinutes - effectiveLateAnchorMin);
   if (rawLateMin > 0) {
     if (rawLateMin <= lateGrace && waiveUnder) {
       lateMin = 0;
@@ -317,6 +322,21 @@ function reconcileDayPunches({
     dayCode = 'A'; // Under absent threshold = Absent
   } else if (netWorkingMinutes < fullDayMin) {
     dayCode = 'HD'; // Between absent ceiling and full day = Half Day
+  } else if (multiWin) {
+    // Multi-shift smart evaluation:
+    // 1. Punched in after latest assigned shift start + grace -> LT
+    // 2. Otherwise, if required hours (e.g. 9h) completed -> P
+    // 3. Otherwise -> EG (left before completing required hours / shift end)
+    if (lateMin > 0) {
+      dayCode = `LT-${lateMin}`;
+    } else if (netWorkingMinutes >= requiredMinutes) {
+      earlyMin = 0;
+      dayCode = 'P';
+    } else {
+      const egVal = earlyMin > 0 ? earlyMin : Math.max(1, requiredMinutes - netWorkingMinutes);
+      earlyMin = egVal;
+      dayCode = `EG-${egVal}`;
+    }
   } else {
     // Full Day Worked (>= 7.5h)
     if (lateMin > 0) {
