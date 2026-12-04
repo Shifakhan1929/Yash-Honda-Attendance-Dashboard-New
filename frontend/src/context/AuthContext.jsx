@@ -30,7 +30,7 @@ export function AuthProvider({ children }) {
   const [isAuth, setIsAuth] = useState(() => {
     try {
       const hasToken = Boolean(getAuthToken());
-      const hasSession = sessionStorage.getItem(SESSION_AUTH_KEY) === 'true';
+      const hasSession = localStorage.getItem(SESSION_AUTH_KEY) === 'true' || sessionStorage.getItem(SESSION_AUTH_KEY) === 'true';
       return hasToken && hasSession;
     } catch {
       return false;
@@ -39,22 +39,22 @@ export function AuthProvider({ children }) {
 
   const [currentUser, setCurrentUser] = useState(() => {
     try {
-      const sessionStored = sessionStorage.getItem(CURRENT_USER_KEY);
-      if (sessionStored) return JSON.parse(sessionStored);
       const localStored = localStorage.getItem(CURRENT_USER_KEY);
       if (localStored) return JSON.parse(localStored);
+      const sessionStored = sessionStorage.getItem(CURRENT_USER_KEY);
+      if (sessionStored) return JSON.parse(sessionStored);
     } catch {}
     return null;
   });
 
   const [mustChangePassword, setMustChangePassword] = useState(() => {
     try {
-      if (sessionStorage.getItem('yashAttSuite.mustChangePassword') === 'true') {
+      if (localStorage.getItem('yashAttSuite.mustChangePassword') === 'true' || sessionStorage.getItem('yashAttSuite.mustChangePassword') === 'true') {
         return true;
       }
-      const sessionStored = sessionStorage.getItem(CURRENT_USER_KEY);
-      if (sessionStored) {
-        const u = JSON.parse(sessionStored);
+      const localStored = localStorage.getItem(CURRENT_USER_KEY) || sessionStorage.getItem(CURRENT_USER_KEY);
+      if (localStored) {
+        const u = JSON.parse(localStored);
         return Boolean(u.mustChangePassword);
       }
     } catch {}
@@ -104,13 +104,13 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  // Sync active user to sessionStorage
+  // Sync active user to localStorage (persists across browser restarts for 30 days)
   useEffect(() => {
     try {
       if (currentUser && isAuth) {
-        sessionStorage.setItem(CURRENT_USER_KEY, JSON.stringify(currentUser));
-        sessionStorage.setItem(SESSION_AUTH_KEY, 'true');
-        sessionStorage.setItem('yashAttSuite.mustChangePassword', String(Boolean(mustChangePassword)));
+        localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(currentUser));
+        localStorage.setItem(SESSION_AUTH_KEY, 'true');
+        localStorage.setItem('yashAttSuite.mustChangePassword', String(Boolean(mustChangePassword)));
       }
     } catch {}
   }, [currentUser, isAuth, mustChangePassword]);
@@ -244,9 +244,9 @@ export function AuthProvider({ children }) {
       setMustChangePassword(isMustChange);
 
       try {
-        sessionStorage.setItem(SESSION_AUTH_KEY, 'true');
-        sessionStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
-        sessionStorage.setItem('yashAttSuite.mustChangePassword', String(isMustChange));
+        localStorage.setItem(SESSION_AUTH_KEY, 'true');
+        localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
+        localStorage.setItem('yashAttSuite.mustChangePassword', String(isMustChange));
       } catch {}
 
       return {
@@ -288,7 +288,8 @@ export function AuthProvider({ children }) {
       // Password updated successfully: clear mustChangePassword state
       setMustChangePassword(false);
       try {
-        sessionStorage.setItem('yashAttSuite.mustChangePassword', 'false');
+        localStorage.setItem('yashAttSuite.mustChangePassword', 'false');
+        sessionStorage.removeItem('yashAttSuite.mustChangePassword');
       } catch {}
 
       if (res.user) {
@@ -325,6 +326,9 @@ export function AuthProvider({ children }) {
     setMustChangePassword(false);
 
     try {
+      localStorage.removeItem(SESSION_AUTH_KEY);
+      localStorage.removeItem(CURRENT_USER_KEY);
+      localStorage.removeItem('yashAttSuite.mustChangePassword');
       sessionStorage.removeItem(SESSION_AUTH_KEY);
       sessionStorage.removeItem(CURRENT_USER_KEY);
       sessionStorage.removeItem('yashAttSuite.mustChangePassword');
@@ -410,7 +414,7 @@ export function AuthProvider({ children }) {
     }
 
     try {
-      sessionStorage.setItem(SESSION_AUTH_KEY, 'true');
+      localStorage.setItem(SESSION_AUTH_KEY, 'true');
     } catch {}
     setIsAuth(true);
     setCurrentUser(matched);

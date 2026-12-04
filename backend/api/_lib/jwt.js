@@ -7,7 +7,7 @@
  * Security features:
  * - HMAC-SHA256 (HS256) signature generation with cryptographically enforced key length.
  * - Constant-time signature verification (crypto.timingSafeEqual) against timing attacks.
- * - Configurable token expiration (JWT_EXPIRES_IN; default: 8 hours).
+ * - Configurable token expiration (JWT_EXPIRES_IN; default: 30 days).
  * - Production secret enforcement: In production (NODE_ENV=production), rejects secrets < 32 characters.
  * - Standard claims enforcement: sub, iat, exp, iss, org, role.
  * - Zero third-party runtime dependency bloat.
@@ -15,7 +15,7 @@
 
 const crypto = require('crypto');
 
-const DEFAULT_EXPIRES_IN_SECONDS = 8 * 60 * 60; // 8 hours
+const DEFAULT_EXPIRES_IN_SECONDS = 30 * 24 * 60 * 60; // 30 days
 const MIN_PRODUCTION_SECRET_LENGTH = 32;
 
 // Ephemeral cryptographically random secret generated at process startup when JWT_SECRET is unset in non-production.

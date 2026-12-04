@@ -5,36 +5,37 @@ export const AUTH_TOKEN_KEY = 'yashAttSuite.authToken';
 let inMemoryAuthToken = null;
 
 /**
- * Retrieve the current authentication JWT token from memory or sessionStorage.
+ * Retrieve the current authentication JWT token from memory or localStorage (with sessionStorage fallback).
  */
 export function getAuthToken() {
   if (inMemoryAuthToken) return inMemoryAuthToken;
   try {
-    if (typeof window !== 'undefined' && window.sessionStorage) {
-      const stored = sessionStorage.getItem(AUTH_TOKEN_KEY);
+    if (typeof window !== 'undefined') {
+      const stored = window.localStorage?.getItem(AUTH_TOKEN_KEY) || window.sessionStorage?.getItem(AUTH_TOKEN_KEY);
       if (stored) {
         inMemoryAuthToken = stored;
         return stored;
       }
     }
   } catch (e) {
-    console.warn('[apiClient] Failed to read auth token from sessionStorage:', e);
+    console.warn('[apiClient] Failed to read auth token from storage:', e);
   }
   return null;
 }
 
 /**
- * Store the JWT authentication token in memory and sessionStorage.
+ * Store the JWT authentication token in memory and localStorage (persists across browser restarts for 30d).
  * Pass null or empty string to clear the token.
  */
 export function setAuthToken(token) {
   inMemoryAuthToken = token || null;
   try {
-    if (typeof window !== 'undefined' && window.sessionStorage) {
+    if (typeof window !== 'undefined') {
       if (token) {
-        sessionStorage.setItem(AUTH_TOKEN_KEY, token);
+        window.localStorage?.setItem(AUTH_TOKEN_KEY, token);
       } else {
-        sessionStorage.removeItem(AUTH_TOKEN_KEY);
+        window.localStorage?.removeItem(AUTH_TOKEN_KEY);
+        window.sessionStorage?.removeItem(AUTH_TOKEN_KEY);
       }
     }
   } catch (e) {
