@@ -19,7 +19,7 @@ const CORE_GROUP_META = {
 
 export default function UserGroupTab() {
   const { currentOrgKey, orgBranches, allRosterEmployees, reloadFromCloud, deleteEmployeeMaster } = useOrgStore();
-  const { currentUser, setRbacConfig } = useAuth();
+  const { currentUser, setRbacConfig, provisionedUsers } = useAuth();
   const { openModal, toast } = useModal();
 
   const userRole = String(currentUser?.role || 'Employee').toLowerCase();
@@ -81,6 +81,41 @@ export default function UserGroupTab() {
 
   const orderedGroupKeys = useMemo(() => ['admin', 'manager', 'employee'], []);
 
+  const instantGroupsData = useMemo(() => {
+    const grouped = { owner: [], admin: [], manager: [], employee: [] };
+    (provisionedUsers || []).forEach(u => {
+      const r = String(u.roleKey || u.role || 'Employee').trim().toLowerCase();
+      const item = {
+        userKey: u.userKey || u.phone || u.empKey,
+        empKey: u.empKey || '',
+        name: u.name || 'Staff',
+        phone: u.phone || '',
+        punch: u.punch || '',
+        role: u.role || 'Employee',
+        roleKey: u.roleKey || u.role || 'Employee',
+        location: u.location || u.loc || 'HQ',
+        dept: u.dept || '',
+        desig: u.desig || ''
+      };
+      if (r === 'owner' || r === 'ceo' || r === 'super_admin') grouped.owner.push(item);
+      else if (r === 'admin') grouped.admin.push(item);
+      else if (r === 'manager') grouped.manager.push(item);
+      else grouped.employee.push(item);
+    });
+    return {
+      ok: true,
+      groups: grouped,
+      customGroups: [],
+      counts: {
+        owner: grouped.owner.length,
+        admin: grouped.admin.length,
+        manager: grouped.manager.length,
+        employee: grouped.employee.length,
+        total: (provisionedUsers || []).length
+      }
+    };
+  }, [provisionedUsers]);
+
   const queryClient = useQueryClient();
   const {
     data: userGroupsRes,
@@ -96,11 +131,13 @@ export default function UserGroupTab() {
       }
       return res;
     },
+    placeholderData: (provisionedUsers && provisionedUsers.length > 0) ? instantGroupsData : undefined,
     staleTime: 5 * 60 * 1000
   });
 
   useEffect(() => {
-    setLoading(queryGroupsLoading);
+    const hasInstant = (provisionedUsers && provisionedUsers.length > 0);
+    setLoading(queryGroupsLoading && !hasInstant && !userGroupsRes);
     if (queryGroupsError) {
       setErrorMsg(queryGroupsError.message || 'Failed to load user groups.');
     } else if (userGroupsRes) {

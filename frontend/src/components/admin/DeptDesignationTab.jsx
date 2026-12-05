@@ -249,20 +249,50 @@ export default function DeptDesignationTab({ mode = 'all' }) {
             newName: clean
           });
 
-      if (res && res.ok) {
+      let finalRes = res;
+      // If a transient network reset occurred after the backend wrote to DB, verify once before showing error
+      if ((!finalRes || finalRes.networkError) && modalState.mode === 'add') {
+        const verifyRes = await fetchDefinedDeptsAndDesigs(currentOrgKey || 'yashhonda').catch(() => null);
+        if (verifyRes && verifyRes.ok) {
+          const checkList = modalState.type === 'department' ? verifyRes.departments : verifyRes.designations;
+          if (Array.isArray(checkList) && checkList.some(it => String(it.name || '').toLowerCase() === clean.toLowerCase())) {
+            finalRes = { ok: true, departments: verifyRes.departments, designations: verifyRes.designations };
+          }
+        }
+      }
+
+      if (finalRes && finalRes.ok) {
         toast(
           modalState.mode === 'add'
             ? `Added ${modalState.type} "${clean}".`
             : `Renamed "${modalState.oldName}" to "${clean}".`,
           'success'
         );
+        if (modalState.type === 'department') {
+          setDepartments(prev => {
+            if (Array.isArray(finalRes.departments)) return finalRes.departments;
+            if (modalState.mode === 'add') {
+              return prev.some(d => d.name.toLowerCase() === clean.toLowerCase()) ? prev : [...prev, { name: clean, employeeCount: 0 }].sort((a, b) => a.name.localeCompare(b.name));
+            }
+            return prev.map(d => (d.name.toLowerCase() === modalState.oldName.toLowerCase() ? { ...d, name: clean } : d));
+          });
+        } else {
+          setDesignations(prev => {
+            if (Array.isArray(finalRes.designations)) return finalRes.designations;
+            if (modalState.mode === 'add') {
+              return prev.some(d => d.name.toLowerCase() === clean.toLowerCase()) ? prev : [...prev, { name: clean, employeeCount: 0 }].sort((a, b) => a.name.localeCompare(b.name));
+            }
+            return prev.map(d => (d.name.toLowerCase() === modalState.oldName.toLowerCase() ? { ...d, name: clean } : d));
+          });
+        }
         setModalState(null);
         setNameInput('');
-        await loadData();
-        if (reloadDefinedDeptsAndDesigs) await reloadDefinedDeptsAndDesigs();
-        if (modalState.mode === 'rename' && reloadFromCloud) await reloadFromCloud();
+        // Refresh shared context in the background so saving feels instantaneous
+        loadData(false).catch(() => {});
+        if (reloadDefinedDeptsAndDesigs) Promise.resolve(reloadDefinedDeptsAndDesigs()).catch(() => {});
+        if (modalState.mode === 'rename' && reloadFromCloud) Promise.resolve(reloadFromCloud()).catch(() => {});
       } else {
-        toast(res?.error || 'Failed to save changes.', 'error');
+        toast(finalRes?.error || 'Failed to save changes.', 'error');
       }
     } catch (err) {
       toast(err?.message || 'Error saving changes.', 'error');

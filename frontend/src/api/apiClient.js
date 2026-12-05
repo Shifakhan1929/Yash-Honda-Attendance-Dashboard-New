@@ -161,6 +161,10 @@ export async function apiFetch(endpoint, options = {}) {
     return data;
   } catch (err) {
     if (timer) clearTimeout(timer);
+    if (method === 'GET' && !options._retried && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      await new Promise(r => setTimeout(r, 300));
+      return apiFetch(endpoint, { ...options, _retried: true });
+    }
     if (err && err.name === 'AbortError') {
       const msg = 'Request timed out. The server took too long to respond—please try again.';
       return {

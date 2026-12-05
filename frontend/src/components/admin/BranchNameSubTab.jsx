@@ -10,7 +10,7 @@ import { useModal } from '../../context/ModalContext';
 import { fetchBranches, createBranch, renameBranch, deleteBranch } from '../../api/apiClient';
 
 export default function BranchNameSubTab() {
-  const { currentOrgKey, reloadFromCloud, reloadBranches } = useOrgStore();
+  const { currentOrgKey, orgBranches, allRosterEmployees, reloadFromCloud, reloadBranches } = useOrgStore();
   const { currentUser, hasRbacPermission, canDelete: authCanDelete } = useAuth();
   const { toast } = useModal();
   const queryClient = useQueryClient();
@@ -28,9 +28,31 @@ export default function BranchNameSubTab() {
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState('');
 
+  const instantBranches = useMemo(() => {
+    const names = Array.isArray(orgBranches) ? orgBranches : [];
+    return names.map(name => {
+      const nLower = String(name || '').trim().toLowerCase();
+      let active = 0;
+      let inactive = 0;
+      (allRosterEmployees || []).forEach(e => {
+        if (String(e.loc || '').trim().toLowerCase() === nLower) {
+          if (e.terminated || e.isTerminated) inactive++;
+          else active++;
+        }
+      });
+      return {
+        name,
+        totalEmployees: active + inactive,
+        activeEmployees: active,
+        inactiveEmployees: inactive,
+        deviceCount: 0
+      };
+    });
+  }, [orgBranches, allRosterEmployees]);
+
   const {
     data: branchData,
-    isLoading: loading,
+    isLoading: queryLoading,
     error: queryError,
     refetch
   } = useQuery({
@@ -42,10 +64,12 @@ export default function BranchNameSubTab() {
       }
       return res.branches;
     },
+    placeholderData: instantBranches.length > 0 ? instantBranches : undefined,
     staleTime: 10 * 60 * 1000
   });
 
-  const branches = branchData || [];
+  const branches = (branchData && branchData.length > 0) ? branchData : instantBranches;
+  const loading = queryLoading && branches.length === 0;
   const errorMsg = queryError ? (queryError.message || 'Failed to load branches.') : '';
 
   const loadBranches = useCallback(async () => {
@@ -112,7 +136,19 @@ export default function BranchNameSubTab() {
       if (res && res.ok) {
         toast(res.message || 'Branch saved successfully.', 'success');
         setModalState(null);
-        await Promise.all([loadBranches(), reloadFromCloud()]);
+        // Optimistic immediate UI update without blocking on sequential reloads
+        queryClient.setQueryData(QUERY_KEYS.branches(currentOrgKey), (prev) => {
+          const list = Array.isArray(prev) ? [...prev] : [...instantBranches];
+          if (modalState?.mode === 'add') {
+            if (!list.some(b => String(b.name || '').toLowerCase() === clean.toLowerCase())) {
+              list.push({ name: clean, totalEmployees: 0, activeEmployees: 0, inactiveEmployees: 0, deviceCount: 0 });
+            }
+          } else if (modalState?.mode === 'rename') {
+            return list.map(b => (b.name === modalState.oldName ? { ...b, name: clean } : b));
+          }
+          return list;
+        });
+        Promise.all([loadBranches(), reloadFromCloud()]).catch(() => {});
       } else {
         setModalError(res?.error || 'Failed to save branch.');
       }
