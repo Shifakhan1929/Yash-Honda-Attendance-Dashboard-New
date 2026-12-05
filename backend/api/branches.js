@@ -11,7 +11,7 @@
 
 const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode } = require('./_lib/db');
-const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES, requireOwnerForDelete } = require('./_lib/auth');
+const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES, isOwnerOrSuperAdmin, requireOwnerForDelete } = require('./_lib/auth');
 const { broadcastToOrg } = require('./_lib/ws-server');
 
 const DEFAULT_BRANCHES = ['Bigwing'];
@@ -91,7 +91,8 @@ async function handleListBranches(req, res, authUser) {
       pgQuery('SELECT device_id, location_name FROM biometric_devices WHERE org_key = $1', [orgKey]).catch(() => ({ rows: [] }))
     ]);
 
-    const baseList = Array.isArray(orgRow?.locations)
+    const hasExplicitLocations = Array.isArray(orgRow?.locations);
+    const baseList = hasExplicitLocations
       ? orgRow.locations.map(x => String(x || '').trim()).filter(Boolean)
       : [...DEFAULT_BRANCHES];
 
@@ -107,9 +108,12 @@ async function handleListBranches(req, res, authUser) {
     }
 
     for (const emp of (empRes.rows || [])) {
-      const norm = normalizeBranchName(emp.loc, baseList);
+      const rawLoc = String(emp.loc || '').trim();
+      const norm = normalizeBranchName(rawLoc, baseList);
       const key = norm.toLowerCase();
       if (!branchMap.has(key)) {
+        // Never resurrect deleted branches when organizations.locations is already explicitly managed
+        if (hasExplicitLocations) continue;
         branchMap.set(key, {
           name: norm,
           totalEmployees: 0,
@@ -324,7 +328,10 @@ async function handleDeleteBranch(req, res, authUser) {
 
       const aliases = getAllAliasesForBranch(branchName);
 
-      // Safe-delete check 1: Assigned employees
+      const updatedList = currentList.filter((_, i) => i !== idx);
+      const fallbackLoc = updatedList[0] || '';
+
+      // Safe-delete check 1: Assigned employees (Owner can force-delete & reassign)
       const empCountRes = await tx.query(
         `SELECT COUNT(*)::int AS cnt FROM org_employees
          WHERE org_key = $1 AND LOWER(TRIM(COALESCE(loc, ''))) = ANY($2::text[])`,
@@ -332,13 +339,25 @@ async function handleDeleteBranch(req, res, authUser) {
       );
       const assignedEmployees = empCountRes.rows[0]?.cnt || 0;
       if (assignedEmployees > 0) {
-        return sendJson(res, 409, {
-          ok: false,
-          error: `Cannot delete branch "${branchName}" because ${assignedEmployees} employee(s) are currently assigned to it. Please reassign those employees to another branch first.`
-        });
+        if (!isOwnerOrSuperAdmin(authUser)) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: `Cannot delete branch "${branchName}" because ${assignedEmployees} employee(s) are currently assigned to it. Please reassign those employees to another branch first.`
+          });
+        }
+        await tx.query(
+          `UPDATE org_employees SET loc = $1, updated_at = NOW()
+           WHERE org_key = $2 AND LOWER(TRIM(COALESCE(loc, ''))) = ANY($3::text[])`,
+          [fallbackLoc, orgKey, aliases]
+        );
+        await tx.query(
+          `UPDATE provisioned_users SET location = $1, updated_at = NOW()
+           WHERE org_key = $2 AND LOWER(TRIM(COALESCE(location, ''))) = ANY($3::text[])`,
+          [fallbackLoc, orgKey, aliases]
+        );
       }
 
-      // Safe-delete check 2: Registered biometric devices
+      // Safe-delete check 2: Registered biometric devices (Owner can force-delete & reassign)
       const devCountRes = await tx.query(
         `SELECT COUNT(*)::int AS cnt FROM biometric_devices
          WHERE org_key = $1 AND LOWER(TRIM(COALESCE(location_name, ''))) = ANY($2::text[])`,
@@ -346,13 +365,18 @@ async function handleDeleteBranch(req, res, authUser) {
       );
       const assignedDevices = devCountRes.rows[0]?.cnt || 0;
       if (assignedDevices > 0) {
-        return sendJson(res, 409, {
-          ok: false,
-          error: `Cannot delete branch "${branchName}" because ${assignedDevices} biometric device(s) are registered to it. Reassign or remove the device(s) first.`
-        });
+        if (!isOwnerOrSuperAdmin(authUser)) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: `Cannot delete branch "${branchName}" because ${assignedDevices} biometric device(s) are registered to it. Reassign or remove the device(s) first.`
+          });
+        }
+        await tx.query(
+          `UPDATE biometric_devices SET location_name = $1, updated_at = NOW()
+           WHERE org_key = $2 AND LOWER(TRIM(COALESCE(location_name, ''))) = ANY($3::text[])`,
+          [fallbackLoc, orgKey, aliases]
+        );
       }
-
-      const updatedList = currentList.filter((_, i) => i !== idx);
       await tx.query(
         'UPDATE organizations SET locations = $1::jsonb, updated_at = NOW() WHERE org_key = $2',
         [JSON.stringify(updatedList), orgKey]

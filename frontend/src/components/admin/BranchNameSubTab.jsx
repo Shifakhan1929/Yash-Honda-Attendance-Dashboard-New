@@ -27,6 +27,7 @@ export default function BranchNameSubTab() {
   const [branchInput, setBranchInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState('');
+  const [localError, setLocalError] = useState('');
 
   const instantBranches = useMemo(() => {
     const names = Array.isArray(orgBranches) ? orgBranches : [];
@@ -68,9 +69,9 @@ export default function BranchNameSubTab() {
     staleTime: 10 * 60 * 1000
   });
 
-  const branches = (branchData && branchData.length > 0) ? branchData : instantBranches;
-  const loading = queryLoading && branches.length === 0;
-  const errorMsg = queryError ? (queryError.message || 'Failed to load branches.') : '';
+  const branches = branchData !== undefined ? branchData : instantBranches;
+  const loading = queryLoading && branchData === undefined && instantBranches.length === 0;
+  const errorMsg = localError || (queryError ? (queryError.message || 'Failed to load branches.') : '');
 
   const loadBranches = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.branches(currentOrgKey) });
@@ -178,20 +179,25 @@ export default function BranchNameSubTab() {
       return;
     }
 
-    setErrorMsg('');
+    setLocalError('');
     try {
       const res = await deleteBranch(branch.name, currentOrgKey);
       if (res && res.ok) {
         toast(res.message || `Branch "${branch.name}" deleted.`, 'success');
-        await Promise.all([loadBranches(), reloadFromCloud()]);
+        queryClient.setQueryData(QUERY_KEYS.branches(currentOrgKey), (prev) =>
+          Array.isArray(prev)
+            ? prev.filter(b => String(b.name || '').toLowerCase() !== String(branch.name || '').toLowerCase())
+            : []
+        );
+        Promise.all([loadBranches(), reloadFromCloud()]).catch(() => {});
       } else {
         const msg = res?.error || 'Failed to delete branch.';
-        setErrorMsg(msg);
+        setLocalError(msg);
         toast(msg, 'error');
       }
     } catch (err) {
       const msg = err?.message || 'Error deleting branch.';
-      setErrorMsg(msg);
+      setLocalError(msg);
       toast(msg, 'error');
     }
   };
