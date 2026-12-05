@@ -185,15 +185,17 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
       dobMonth: emp.dob_month || '',
       shift: emp.shift || '',
       isDynamicShift: Boolean(emp.is_dynamic_shift),
-      assignedShiftId: emp.assigned_shift_id || 'shift_general',
+      assignedShiftId: emp.assigned_shift_id || null,
       assignedShifts: assignedShifts.length > 0
         ? assignedShifts
-        : [{
-            shiftId: emp.assigned_shift_id || 'shift_general',
-            slotOrder: 1,
-            isPrimary: true,
-            applicableDays: [0, 1, 2, 3, 4, 5, 6]
-          }],
+        : (emp.assigned_shift_id
+            ? [{
+                shiftId: emp.assigned_shift_id,
+                slotOrder: 1,
+                isPrimary: true,
+                applicableDays: [0, 1, 2, 3, 4, 5, 6]
+              }]
+            : []),
       shiftSchedules,
       source: emp.source || '',
       emePerson: emp.eme_person || '',
@@ -312,7 +314,7 @@ async function persistOrgMonthBatchPostgres({
         dob_month: String(emp.dobMonth || ''),
         shift: String(emp.shift || ''),
         is_dynamic_shift: Boolean(emp.isDynamicShift),
-        assigned_shift_id: String(emp.assignedShiftId || 'shift_general'),
+        assigned_shift_id: emp.assignedShiftId ? String(emp.assignedShiftId) : null,
         source: String(emp.source || fileName || ''),
         eme_person: String(emp.emePerson || ''),
         eme_contact: String(emp.emeContact || ''),
