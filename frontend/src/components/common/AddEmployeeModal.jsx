@@ -6,6 +6,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
+import { useRules } from '../../context/RulesContext';
 import MultiLocationDropdown from './MultiLocationDropdown';
 
 const DEFAULT_DEPARTMENTS = [
@@ -235,7 +236,35 @@ export default function AddEmployeeModal() {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [allRosterEmployees]);
 
-  const activeShifts = useMemo(() => (shifts || []).filter(s => s.is_active !== false), [shifts]);
+  const { rules } = useRules();
+
+  const activeShifts = useMemo(() => {
+    const base = (shifts || []).filter(s => s.is_active !== false);
+    const existingIds = new Set(base.map(s => s.shift_id));
+    const deptShifts = (rules && rules.departmentShifts && typeof rules.departmentShifts === 'object')
+      ? rules.departmentShifts
+      : {};
+    const merged = [...base];
+    for (const [deptName, ds] of Object.entries(deptShifts)) {
+      const sTime = String(ds?.shiftStartTime || '').trim().slice(0, 5);
+      const eTime = String(ds?.shiftEndTime || '').trim().slice(0, 5);
+      if (!sTime || !eTime) continue;
+      const slug = String(deptName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+      const specId = `dept_special_${slug || 'custom'}`;
+      if (!existingIds.has(specId)) {
+        merged.push({
+          shift_id: specId,
+          name: `${deptName} Special Shift`,
+          start_time: sTime,
+          end_time: eTime,
+          is_active: true,
+          is_default: false,
+          config: { isDepartmentSpecial: true, targetDepartment: deptName }
+        });
+      }
+    }
+    return merged;
+  }, [shifts, rules]);
   const defaultShift = useMemo(
     () => (shifts || []).find(s => s.is_default) || activeShifts[0] || { shift_id: 'shift_general', name: 'General Shift', start_time: '09:30', end_time: '18:30' },
     [shifts, activeShifts]

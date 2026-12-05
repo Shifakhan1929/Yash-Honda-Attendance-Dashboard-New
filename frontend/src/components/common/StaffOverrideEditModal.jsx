@@ -6,6 +6,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
+import { useRules } from '../../context/RulesContext';
 import { DEALERSHIP_LOCATIONS } from '../../utils/constants';
 import { getEmployeeKey } from '../../utils/dateHelpers';
 import { resetUserPassword } from '../../api/apiClient';
@@ -172,8 +173,35 @@ export default function StaffOverrideEditModal() {
   const canEditPassword = ['owner', 'ceo', 'admin', 'super_admin'].includes(userRole);
   const canDeleteEmployee = Boolean(canDelete || ['owner', 'ceo', 'super_admin'].includes(userRole));
 
+  const { rules } = useRules();
   const emp = activeModal?.payload?.employee;
-  const activeShifts = useMemo(() => (shifts || []).filter(s => s.is_active !== false), [shifts]);
+  const activeShifts = useMemo(() => {
+    const base = (shifts || []).filter(s => s.is_active !== false);
+    const existingIds = new Set(base.map(s => s.shift_id));
+    const deptShifts = (rules && rules.departmentShifts && typeof rules.departmentShifts === 'object')
+      ? rules.departmentShifts
+      : {};
+    const merged = [...base];
+    for (const [deptName, ds] of Object.entries(deptShifts)) {
+      const sTime = String(ds?.shiftStartTime || '').trim().slice(0, 5);
+      const eTime = String(ds?.shiftEndTime || '').trim().slice(0, 5);
+      if (!sTime || !eTime) continue;
+      const slug = String(deptName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+      const specId = `dept_special_${slug || 'custom'}`;
+      if (!existingIds.has(specId)) {
+        merged.push({
+          shift_id: specId,
+          name: `${deptName} Special Shift`,
+          start_time: sTime,
+          end_time: eTime,
+          is_active: true,
+          is_default: false,
+          config: { isDepartmentSpecial: true, targetDepartment: deptName }
+        });
+      }
+    }
+    return merged;
+  }, [shifts, rules]);
   const defaultShift = useMemo(
     () => (shifts || []).find(s => s.is_default) || activeShifts[0] || { shift_id: 'shift_general', name: 'General Shift', start_time: '09:30', end_time: '18:30' },
     [shifts, activeShifts]
@@ -823,7 +851,7 @@ export default function StaffOverrideEditModal() {
                         }}
                         className="h-6 px-1.5 rounded border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-900 focus:outline-none focus:border-red-500"
                       >
-                        {(shifts || []).map(s => {
+                        {activeShifts.map(s => {
                           const cfg = s?.config && typeof s.config === 'object' ? s.config : {};
                           const isSpecial = String(s?.shift_id || '').startsWith('dept_special_') || Boolean(cfg.isDepartmentSpecial);
                           const targetDept = String(cfg.targetDepartment || s?.name?.replace(/\s*Special Shift$/i, '') || '').trim();

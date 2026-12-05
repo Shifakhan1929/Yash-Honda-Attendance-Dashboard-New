@@ -248,6 +248,32 @@ async function handleCreateEmployee(req, res) {
       );
       const sList = Array.isArray(sRows) ? sRows : (sRows?.rows || []);
       const sMap = new Map(sList.map(r => [r.shift_id, r]));
+
+      // Auto-materialize any dept_special_* shift from rules.departmentShifts if not yet in org_shifts
+      if (validatedMultiShifts.some(it => String(it.shiftId).startsWith('dept_special_') && !sMap.has(it.shiftId))) {
+        const { getOrgAttendanceRules } = require('./_lib/rules');
+        const rules = await getOrgAttendanceRules(orgKey).catch(() => ({}));
+        const deptShifts = (rules && rules.departmentShifts && typeof rules.departmentShifts === 'object') ? rules.departmentShifts : {};
+        for (const [dName, ds] of Object.entries(deptShifts)) {
+          const slug = String(dName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+          const specId = `dept_special_${slug || 'custom'}`;
+          if (!sMap.has(specId) && ds?.shiftStartTime && ds?.shiftEndTime) {
+            const sTime = String(ds.shiftStartTime).trim().slice(0, 5);
+            const eTime = String(ds.shiftEndTime).trim().slice(0, 5);
+            const [sh, sm] = sTime.split(':').map(Number);
+            const [eh, em] = eTime.split(':').map(Number);
+            const spanHrs = (!isNaN(sh) && !isNaN(eh)) ? Math.round(((eh * 60 + em > sh * 60 + sm ? (eh * 60 + em - (sh * 60 + sm)) : (1440 - (sh * 60 + sm) + eh * 60 + em)) / 60) * 100) / 100 : 9;
+            const ins = await pgQueryOne(
+              `INSERT INTO org_shifts (shift_id, org_key, name, start_time, end_time, required_hours, break_minutes, break_policy, grace_minutes, early_grace_minutes, is_active, is_default, config, created_at, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, 60, 'inclusive', 5, 5, TRUE, FALSE, $7::jsonb, NOW(), NOW())
+               ON CONFLICT (shift_id) DO UPDATE SET start_time = EXCLUDED.start_time, end_time = EXCLUDED.end_time, is_active = TRUE
+               RETURNING shift_id, name, start_time, end_time, is_active, config`,
+              [specId, orgKey, `${dName} Special Shift`, sTime, eTime, Number(ds.requiredHours) || spanHrs, JSON.stringify({ isDepartmentSpecial: true, targetDepartment: dName })]
+            ).catch(() => null);
+            if (ins) sMap.set(specId, ins);
+          }
+        }
+      }
       for (const it of validatedMultiShifts) {
         const sr = sMap.get(it.shiftId);
         if (!sr) return sendJson(res, 400, { ok: false, error: `Assigned shift "${it.shiftId}" not found for organization "${orgKey}".` });
