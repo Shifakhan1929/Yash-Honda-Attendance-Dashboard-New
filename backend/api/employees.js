@@ -620,6 +620,33 @@ async function handleUpdateEmployee(req, res) {
         const primaryIt = validatedMultiShifts.find(it => it.isPrimary) || validatedMultiShifts[0];
         assignedShiftId = primaryIt.shiftId;
         isDynamicShift = true;
+
+        // Materialize any dept_special_* shift from rules.departmentShifts if not yet in org_shifts
+        if (validatedMultiShifts.some(it => String(it.shiftId).startsWith('dept_special_'))) {
+          const { getOrgAttendanceRules } = require('./_lib/rules');
+          const rules = await getOrgAttendanceRules(orgKey).catch(() => ({}));
+          const deptShifts = (rules && rules.departmentShifts && typeof rules.departmentShifts === 'object') ? rules.departmentShifts : {};
+          for (const [dName, ds] of Object.entries(deptShifts)) {
+            const slug = String(dName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+            const specId = `dept_special_${slug || 'custom'}`;
+            if (validatedMultiShifts.some(it => it.shiftId === specId) && ds?.shiftStartTime && ds?.shiftEndTime) {
+              if (String(deptName || '').trim().toLowerCase() !== String(dName).trim().toLowerCase()) {
+                return sendJson(res, 400, { ok: false, error: `Special shift "${dName} Special Shift" can only be assigned to employees in "${dName}".` });
+              }
+              const sTime = String(ds.shiftStartTime).trim().slice(0, 5);
+              const eTime = String(ds.shiftEndTime).trim().slice(0, 5);
+              const [sh, sm] = sTime.split(':').map(Number);
+              const [eh, em] = eTime.split(':').map(Number);
+              const spanHrs = (!isNaN(sh) && !isNaN(eh)) ? Math.round(((eh * 60 + em > sh * 60 + sm ? (eh * 60 + em - (sh * 60 + sm)) : (1440 - (sh * 60 + sm) + eh * 60 + em)) / 60) * 100) / 100 : 9;
+              await pgQuery(
+                `INSERT INTO org_shifts (shift_id, org_key, name, start_time, end_time, required_hours, break_minutes, break_policy, grace_minutes, early_grace_minutes, is_active, is_default, config, created_at, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, 60, 'inclusive', 5, 5, TRUE, FALSE, $7::jsonb, NOW(), NOW())
+                 ON CONFLICT (shift_id) DO UPDATE SET start_time = EXCLUDED.start_time, end_time = EXCLUDED.end_time, required_hours = EXCLUDED.required_hours, is_active = TRUE`,
+                [specId, orgKey, `${dName} Special Shift`, sTime, eTime, Number(ds.requiredHours) || spanHrs, JSON.stringify({ isDepartmentSpecial: true, targetDepartment: dName })]
+              ).catch(() => {});
+            }
+          }
+        }
       } else {
         isDynamicShift = false;
       }

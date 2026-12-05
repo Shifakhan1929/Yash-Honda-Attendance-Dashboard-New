@@ -266,7 +266,7 @@ export default function StaffOverrideEditModal() {
       deptId: emp.dept_id || emp.deptId || '',
       desig: emp.desig || '',
       assignedShifts: (() => {
-        const validIds = new Set((shifts || []).map(s => s.shift_id));
+        const validIds = new Set((activeShifts || []).map(s => s.shift_id));
         const rawList = Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 0
           ? emp.assignedShifts
           : [{
@@ -344,9 +344,15 @@ export default function StaffOverrideEditModal() {
 
   if (!isModalOpen || !form) return null;
 
+  const parseShiftCfg = (s) => {
+    if (!s || !s.config) return {};
+    if (typeof s.config === 'object') return s.config;
+    try { return JSON.parse(s.config); } catch { return {}; }
+  };
+
   const isShiftAllowedForDept = (s, deptVal) => {
     const sid = String(s?.shift_id || '');
-    const cfg = s?.config && typeof s.config === 'object' ? s.config : {};
+    const cfg = parseShiftCfg(s);
     if (!sid.startsWith('dept_special_') && !cfg.isDepartmentSpecial) return true;
     const td = String(cfg.targetDepartment || s?.name?.replace(/\s*Special Shift$/i, '') || '').trim().toLowerCase();
     return td && String(deptVal || '').trim().toLowerCase() === td;
@@ -444,7 +450,7 @@ export default function StaffOverrideEditModal() {
       return;
     }
 
-    const validShiftIds = new Set((shifts || []).map(s => s.shift_id));
+    const validShiftIds = new Set((activeShifts || []).map(s => s.shift_id));
     const rawAssignedList = Array.isArray(form.assignedShifts) && form.assignedShifts.length > 0
       ? form.assignedShifts
       : [{ shiftId: defaultShift.shift_id, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }];
@@ -453,7 +459,7 @@ export default function StaffOverrideEditModal() {
       shiftId: (validShiftIds.size === 0 || validShiftIds.has(a.shiftId)) ? a.shiftId : defaultShift.shift_id
     }));
     const primaryAssign = assignedList.find(a => a.isPrimary) || assignedList[0];
-    const chosenShift = (shifts || []).find(s => s.shift_id === primaryAssign.shiftId) || defaultShift;
+    const chosenShift = (activeShifts || []).find(s => s.shift_id === primaryAssign.shiftId) || defaultShift;
     const shiftStr = chosenShift ? `${chosenShift.start_time} - ${chosenShift.end_time}` : (emp.shift || '09:30 - 18:30');
 
     const terminated = !form.isActive;
