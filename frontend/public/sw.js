@@ -8,7 +8,7 @@
  * - Attendance punches and mutations always require live server communication.
  */
 
-const CACHE_NAME = 'yash-attendance-static-v4';
+const CACHE_NAME = 'yash-attendance-static-v5';
 
 const PRECACHE_ASSETS = [
   '/',
