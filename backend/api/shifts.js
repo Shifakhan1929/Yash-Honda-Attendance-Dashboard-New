@@ -142,6 +142,23 @@ async function handleCreateShift(req, res, authUser) {
         return sendJson(res, 409, { ok: false, error: `A shift named "${name}" already exists.` });
       }
 
+      // Prevent normal shift from duplicating an existing Department Special Shift timing
+      if (!shiftId.startsWith('dept_special_')) {
+        const dupSpecial = await tx.query(
+          `SELECT name FROM org_shifts
+           WHERE org_key = $1 AND shift_id LIKE 'dept_special_%'
+             AND LEFT(start_time, 5) = $2 AND LEFT(end_time, 5) = $3
+           LIMIT 1`,
+          [orgKey, startTime.slice(0, 5), endTime.slice(0, 5)]
+        );
+        if (dupSpecial.rows.length > 0) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: `Timing ${startTime} - ${endTime} is already used by Department Special Shift "${dupSpecial.rows[0].name}". Use a distinct timing.`
+          });
+        }
+      }
+
       // If setting this shift as default, unset existing default
       if (isDefault) {
         await tx.query(
@@ -274,6 +291,23 @@ async function handleUpdateShift(req, res, authUser) {
         );
         if (dupName.rows.length > 0) {
           return sendJson(res, 409, { ok: false, error: `A shift named "${name}" already exists.` });
+        }
+      }
+
+      // Prevent normal shift from duplicating an existing Department Special Shift timing
+      if (!String(shiftId).startsWith('dept_special_')) {
+        const dupSpecial = await tx.query(
+          `SELECT name FROM org_shifts
+           WHERE org_key = $1 AND shift_id LIKE 'dept_special_%'
+             AND LEFT(start_time, 5) = $2 AND LEFT(end_time, 5) = $3
+           LIMIT 1`,
+          [orgKey, startTime.slice(0, 5), endTime.slice(0, 5)]
+        );
+        if (dupSpecial.rows.length > 0) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: `Timing ${startTime} - ${endTime} is already used by Department Special Shift "${dupSpecial.rows[0].name}". Use a distinct timing.`
+          });
         }
       }
 

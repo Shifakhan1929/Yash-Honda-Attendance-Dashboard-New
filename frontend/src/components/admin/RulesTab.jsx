@@ -22,7 +22,7 @@ export default function RulesTab() {
   const { rules, saveRules, rulesSaving } = useRules();
   const { currentUser, hasRbacPermission } = useAuth();
   const { toast } = useModal();
-  const { activeDepartments, allRosterEmployees, currentOrgKey } = useOrgStore();
+  const { activeDepartments, allRosterEmployees, currentOrgKey, shifts, reloadShifts } = useOrgStore();
 
   const userRole = currentUser?.role || 'Admin';
   const isSovereign = ['Admin', 'Owner', 'CEO'].includes(userRole);
@@ -148,6 +148,17 @@ export default function RulesTab() {
       toast('Please select a department for the shift override.', 'info');
       return;
     }
+    const sNorm = String(deptOverrideStart || '').trim().slice(0, 5);
+    const eNorm = String(deptOverrideEnd || '').trim().slice(0, 5);
+    const dupNormal = (shifts || []).find(s =>
+      !String(s.shift_id || '').startsWith('dept_special_') &&
+      String(s.start_time || '').trim().slice(0, 5) === sNorm &&
+      String(s.end_time || '').trim().slice(0, 5) === eNorm
+    );
+    if (dupNormal) {
+      toast(`Timing ${sNorm} – ${eNorm} matches existing normal shift "${dupNormal.name}". Choose a distinct timing for a Special Shift.`, 'error');
+      return;
+    }
     const reqHours = computeDeptHours(deptOverrideStart, deptOverrideEnd);
     const nextForm = {
       ...form,
@@ -163,7 +174,8 @@ export default function RulesTab() {
     setForm(nextForm);
     const res = await saveRules(nextForm, currentOrgKey);
     if (res && res.ok) {
-      toast(`Saved shift override for ${selectedDeptOverride} (${formatTime12(deptOverrideStart)} – ${formatTime12(deptOverrideEnd)}, ${reqHours}h)`, 'success');
+      if (reloadShifts) await reloadShifts();
+      toast(`Saved special shift for ${selectedDeptOverride} (${formatTime12(deptOverrideStart)} – ${formatTime12(deptOverrideEnd)}, ${reqHours}h)`, 'success');
     } else {
       toast(res?.error || 'Failed to persist department shift override.', 'error');
     }
@@ -176,7 +188,8 @@ export default function RulesTab() {
     setForm(nextForm);
     const res = await saveRules(nextForm, currentOrgKey);
     if (res && res.ok) {
-      toast(`Removed shift override for ${deptName}`, 'info');
+      if (reloadShifts) await reloadShifts();
+      toast(`Removed special shift for ${deptName}`, 'info');
     } else {
       toast(res?.error || 'Failed to remove department shift override.', 'error');
     }

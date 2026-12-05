@@ -482,6 +482,11 @@ export default function ShiftManagementTab() {
                               Default
                             </span>
                           )}
+                          {(String(shift.shift_id || '').startsWith('dept_special_') || shift.config?.isDepartmentSpecial) && (
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9px] font-bold uppercase">
+                              Department Special
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="py-2.5 px-4 font-mono font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
@@ -576,8 +581,11 @@ export default function ShiftManagementTab() {
         </div>
       )}
 
-      {/* DEPARTMENT SPECIAL SHIFTS (Configured in Attendance Rules) */}
-      {Object.keys(rules?.departmentShifts || {}).length > 0 && (
+      {/* DEPARTMENT SPECIAL SHIFTS (Legacy fallback if not yet synced to org_shifts) */}
+      {Object.entries(rules?.departmentShifts || {}).filter(([deptName]) =>
+        !(shifts || []).some(s => String(s.shift_id || '').startsWith('dept_special_') &&
+          String(s.config?.targetDepartment || '').toLowerCase() === String(deptName).toLowerCase())
+      ).length > 0 && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-indigo-200/80 border-t-4 border-t-indigo-600 dark:border-white/10 shadow-xs overflow-hidden">
           <div className="px-4 py-3 bg-indigo-50/70 dark:bg-slate-800/70 border-b border-indigo-100 dark:border-white/10 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">

@@ -316,7 +316,25 @@ export default function StaffOverrideEditModal() {
 
   if (!isModalOpen || !form) return null;
 
-  const setField = (key, val) => setForm(prev => ({ ...prev, [key]: val }));
+  const isShiftAllowedForDept = (s, deptVal) => {
+    const sid = String(s?.shift_id || '');
+    const cfg = s?.config && typeof s.config === 'object' ? s.config : {};
+    if (!sid.startsWith('dept_special_') && !cfg.isDepartmentSpecial) return true;
+    const td = String(cfg.targetDepartment || s?.name?.replace(/\s*Special Shift$/i, '') || '').trim().toLowerCase();
+    return td && String(deptVal || '').trim().toLowerCase() === td;
+  };
+
+  const setField = (key, val) => setForm(prev => {
+    const next = { ...prev, [key]: val };
+    if (key === 'deptName' && Array.isArray(prev.assignedShifts)) {
+      const fallbackId = (shifts || []).find(s => isShiftAllowedForDept(s, val))?.shift_id || defaultShift.shift_id;
+      next.assignedShifts = prev.assignedShifts.map(a => {
+        const sObj = (shifts || []).find(s => s.shift_id === a.shiftId);
+        return (sObj && !isShiftAllowedForDept(sObj, val)) ? { ...a, shiftId: fallbackId } : a;
+      });
+    }
+    return next;
+  });
 
   const handleFileRead = (fieldKey, file) => {
     if (file.size > MAX_UPLOAD_BYTES) {
@@ -767,7 +785,7 @@ export default function StaffOverrideEditModal() {
                           return;
                         }
                         const used = new Set(form.assignedShifts.map(a => a.shiftId));
-                        const nextShift = activeShifts.find(s => !used.has(s.shift_id));
+                        const nextShift = activeShifts.find(s => !used.has(s.shift_id) && isShiftAllowedForDept(s, form.deptName));
                         if (!nextShift) {
                           toast(`Only ${activeShifts.length} active shift(s) defined. Create another shift in Shift Division to assign up to 3 distinct shifts.`, 'warning');
                           return;
@@ -805,11 +823,17 @@ export default function StaffOverrideEditModal() {
                         }}
                         className="h-6 px-1.5 rounded border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-900 focus:outline-none focus:border-red-500"
                       >
-                        {(shifts || []).map(s => (
-                          <option key={s.shift_id} value={s.shift_id}>
-                            {s.name} ({s.start_time} - {s.end_time})
-                          </option>
-                        ))}
+                        {(shifts || []).map(s => {
+                          const cfg = s?.config && typeof s.config === 'object' ? s.config : {};
+                          const isSpecial = String(s?.shift_id || '').startsWith('dept_special_') || Boolean(cfg.isDepartmentSpecial);
+                          const targetDept = String(cfg.targetDepartment || s?.name?.replace(/\s*Special Shift$/i, '') || '').trim();
+                          const allowed = isShiftAllowedForDept(s, form.deptName);
+                          return (
+                            <option key={s.shift_id} value={s.shift_id} disabled={!allowed}>
+                              {s.name} ({s.start_time} - {s.end_time}){isSpecial && !allowed && targetDept ? ` — ${targetDept} Only` : ''}
+                            </option>
+                          );
+                        })}
                       </select>
                       {form.assignedShifts.length > 1 && (
                         <>

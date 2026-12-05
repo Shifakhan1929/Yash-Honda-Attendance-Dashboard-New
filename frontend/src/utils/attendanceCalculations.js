@@ -275,6 +275,37 @@ function resolveEmployeeShiftForDay({ emp, yr, monthIdx, dayNum, orgShifts = [],
 
       const primary = candidates.find(c => c.isPrimary) || candidates[0];
       if (primary) {
+        if (candidates.length === 1 && primary.shift?.is_default) {
+          const dName = String(emp?._deptName || emp?.deptName || emp?.dept || '').trim();
+          if (dName) {
+            const deptSpecial = (orgShifts || []).find(s => {
+              const cfg = s?.config && typeof s.config === 'object' ? s.config : {};
+              return (String(s?.shift_id || '').startsWith('dept_special_') || cfg.isDepartmentSpecial) &&
+                String(cfg.targetDepartment || '').trim().toLowerCase() === dName.toLowerCase();
+            });
+            if (deptSpecial) return normalizeShiftObj(deptSpecial);
+            const deptOv = (rules?.departmentShifts && rules.departmentShifts[dName]) || null;
+            if (deptOv && deptOv.shiftStartTime && deptOv.shiftEndTime) {
+              const dStart = parseClockMinutes(deptOv.shiftStartTime);
+              const dEnd = parseClockMinutes(deptOv.shiftEndTime);
+              let computedReqHours = Number(deptOv.requiredHours) || 0;
+              if (!computedReqHours && dStart !== null && dEnd !== null) {
+                const spanMin = dEnd > dStart ? (dEnd - dStart) : ((1440 - dStart) + dEnd);
+                computedReqHours = Math.round((spanMin / 60) * 100) / 100;
+              }
+              return normalizeShiftObj({
+                shift_id: `dept_${dName}`,
+                name: `${dName} Special Shift`,
+                start_time: deptOv.shiftStartTime,
+                end_time: deptOv.shiftEndTime,
+                required_hours: computedReqHours || rules?.scheduledHours || 9.0,
+                break_minutes: rules?.lunchBreakMinutes || 60,
+                grace_minutes: rules?.lateGraceMinutes ?? 5,
+                early_grace_minutes: rules?.earlyGraceMinutes ?? 5
+              });
+            }
+          }
+        }
         const norm = normalizeShiftObj(primary.shift);
         if (multiShiftWindow) norm._multiShiftWindow = multiShiftWindow;
         return norm;

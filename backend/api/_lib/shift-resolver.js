@@ -291,9 +291,44 @@ function resolveEmployeeShiftForDate({
     }
 
     // 3. Primary assigned shift (or first matching candidate)
+    // If the employee only has the org's generic default shift assigned and their department
+    // has a Department Special Shift, let the Department Special Shift take precedence.
     const primary = candidates.find(es => es.is_primary) || candidates[0];
     if (primary) {
       const pShift = shiftsMap.get(primary.shift_id);
+      if (candidates.length === 1 && pShift && pShift.is_default) {
+        const dName = String(empMeta?.dept_name || '').trim();
+        if (dName) {
+          for (const s of shiftsMap.values()) {
+            const cfg = s.config && typeof s.config === 'object' ? s.config : {};
+            if ((String(s.shift_id || '').startsWith('dept_special_') || cfg.isDepartmentSpecial) &&
+                String(cfg.targetDepartment || '').trim().toLowerCase() === dName.toLowerCase()) {
+              return s;
+            }
+          }
+          const deptOv = (rules && rules.departmentShifts && rules.departmentShifts[dName]) || null;
+          if (deptOv && deptOv.shiftStartTime && deptOv.shiftEndTime) {
+            const dStart = parseShiftTimeToMinutes(deptOv.shiftStartTime);
+            const dEnd = parseShiftTimeToMinutes(deptOv.shiftEndTime);
+            let computedReqHours = Number(deptOv.requiredHours) || 0;
+            if (!computedReqHours && dStart !== null && dEnd !== null) {
+              const spanMin = dEnd > dStart ? (dEnd - dStart) : ((1440 - dStart) + dEnd);
+              computedReqHours = Math.round((spanMin / 60) * 100) / 100;
+            }
+            return {
+              shift_id: `dept_${dName}`,
+              name: `${dName} Special Shift`,
+              start_time: deptOv.shiftStartTime,
+              end_time: deptOv.shiftEndTime,
+              required_hours: computedReqHours || rules.scheduledHours || 9.0,
+              break_minutes: rules.lunchBreakMinutes || 60,
+              break_policy: 'inclusive',
+              grace_minutes: rules.lateGraceMinutes ?? 5,
+              early_grace_minutes: rules.earlyGraceMinutes ?? 5
+            };
+          }
+        }
+      }
       return multiShiftWindow ? { ...pShift, _multiShiftWindow: multiShiftWindow } : pShift;
     }
   }

@@ -243,7 +243,7 @@ async function handleCreateEmployee(req, res) {
     if (validatedMultiShifts && validatedMultiShifts.length > 0) {
       const sIds = validatedMultiShifts.map(it => it.shiftId);
       const sRows = await pgQuery(
-        'SELECT shift_id, name, start_time, end_time, is_active FROM org_shifts WHERE org_key = $1 AND shift_id = ANY($2::text[])',
+        'SELECT shift_id, name, start_time, end_time, is_active, config FROM org_shifts WHERE org_key = $1 AND shift_id = ANY($2::text[])',
         [orgKey, sIds]
       );
       const sList = Array.isArray(sRows) ? sRows : (sRows?.rows || []);
@@ -252,6 +252,12 @@ async function handleCreateEmployee(req, res) {
         const sr = sMap.get(it.shiftId);
         if (!sr) return sendJson(res, 400, { ok: false, error: `Assigned shift "${it.shiftId}" not found for organization "${orgKey}".` });
         if (!sr.is_active) return sendJson(res, 400, { ok: false, error: `Cannot assign inactive shift "${sr.name}".` });
+        const cfg = sr.config && typeof sr.config === 'object' ? sr.config : {};
+        if ((sr.shift_id.startsWith('dept_special_') || cfg.isDepartmentSpecial) && cfg.targetDepartment) {
+          if (String(deptName || '').trim().toLowerCase() !== String(cfg.targetDepartment).trim().toLowerCase()) {
+            return sendJson(res, 400, { ok: false, error: `Special shift "${sr.name}" can only be assigned to employees in "${cfg.targetDepartment}".` });
+          }
+        }
       }
       const primarySr = sMap.get(assignedShiftId);
       if (!shift && primarySr) shift = `${primarySr.start_time} - ${primarySr.end_time}`;

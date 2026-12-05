@@ -838,8 +838,15 @@ export default function AddEmployeeModal() {
                           toast('No active shifts defined. Please create a shift in Shift Division first.', 'warning');
                           return;
                         }
+                        const isAllowedForDept = (s) => {
+                          const sid = String(s?.shift_id || '');
+                          const cfg = s?.config && typeof s.config === 'object' ? s.config : {};
+                          if (!sid.startsWith('dept_special_') && !cfg.isDepartmentSpecial) return true;
+                          const td = String(cfg.targetDepartment || s?.name?.replace(/\s*Special Shift$/i, '') || '').trim().toLowerCase();
+                          return td && String(formData.dept || '').trim().toLowerCase() === td;
+                        };
                         const used = new Set(formData.assignedShifts.map(a => a.shiftId));
-                        const nextShift = activeShifts.find(s => !used.has(s.shift_id));
+                        const nextShift = activeShifts.find(s => !used.has(s.shift_id) && isAllowedForDept(s));
                         if (!nextShift) {
                           toast(`Only ${activeShifts.length} active shift(s) defined. Create another shift in Shift Division to assign up to 3 distinct shifts.`, 'warning');
                           return;
@@ -883,11 +890,18 @@ export default function AddEmployeeModal() {
                         {activeShifts.length === 0 ? (
                           <option value="">No active shifts defined</option>
                         ) : (
-                          activeShifts.map(s => (
-                            <option key={s.shift_id} value={s.shift_id}>
-                              {s.name} ({s.start_time} - {s.end_time})
-                            </option>
-                          ))
+                          activeShifts.map(s => {
+                            const sid = String(s?.shift_id || '');
+                            const cfg = s?.config && typeof s.config === 'object' ? s.config : {};
+                            const isSpecial = sid.startsWith('dept_special_') || Boolean(cfg.isDepartmentSpecial);
+                            const targetDept = String(cfg.targetDepartment || s?.name?.replace(/\s*Special Shift$/i, '') || '').trim();
+                            const allowed = !isSpecial || (targetDept && String(formData.dept || '').trim().toLowerCase() === targetDept.toLowerCase());
+                            return (
+                              <option key={s.shift_id} value={s.shift_id} disabled={!allowed}>
+                                {s.name} ({s.start_time} - {s.end_time}){!allowed && targetDept ? ` — ${targetDept} Only` : ''}
+                              </option>
+                            );
+                          })
                         )}
                       </select>
                       {formData.assignedShifts.length > 1 && (
