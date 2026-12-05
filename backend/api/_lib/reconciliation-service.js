@@ -271,11 +271,11 @@ async function executeReconciliation(options = {}) {
     }
 
     // Ensure employees with 0 punches in the target current month still get blank past days evaluated
-    if (includeProcessed && Array.isArray(empKeys) && empKeys.length > 0 && endDate) {
+    if (includeProcessed && Array.isArray(targetEmpKeys) && targetEmpKeys.length > 0 && endDate) {
       const [eY, eM] = String(endDate).split('-').map(Number);
       if (eY && eM) {
         const targetMIdx = eM - 1;
-        for (const ek of empKeys) {
+        for (const ek of targetEmpKeys) {
           const gKey = `${ek}::${eY}::${targetMIdx}`;
           if (!empMonthMap.has(gKey)) {
             empMonthMap.set(gKey, {
