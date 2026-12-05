@@ -270,6 +270,25 @@ async function executeReconciliation(options = {}) {
       });
     }
 
+    // Ensure employees with 0 punches in the target current month still get blank past days evaluated
+    if (includeProcessed && Array.isArray(empKeys) && empKeys.length > 0 && endDate) {
+      const [eY, eM] = String(endDate).split('-').map(Number);
+      if (eY && eM) {
+        const targetMIdx = eM - 1;
+        for (const ek of empKeys) {
+          const gKey = `${ek}::${eY}::${targetMIdx}`;
+          if (!empMonthMap.has(gKey)) {
+            empMonthMap.set(gKey, {
+              empKey: ek,
+              year: eY,
+              monthIdx: targetMIdx,
+              days: new Map()
+            });
+          }
+        }
+      }
+    }
+
     // 4. Same-Day & Overnight Multi-Punch Resolution:
     // Gather any previously processed punches for the same employees on the affected dates.
     const empKeysArray = Array.from(affectedEmpKeys);
@@ -395,6 +414,19 @@ async function executeReconciliation(options = {}) {
 
         incomingDays[dStr] = result.code;
         incomingDetails[dStr] = result.detail;
+      }
+
+      // Fill blank past working days (0 punches, no existing status, on/after DOJ, 365-day calendar) as Absent (A)
+      const istTodayIso = formatDateIso(getIstToday());
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dStr = String(d);
+        if (daysMap.has(d)) continue;
+        if (existingDays[dStr] && String(existingDays[dStr]).trim() !== '') continue;
+        const dIso = `${bYear}-${String(bMonthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (dIso < istTodayIso && !isDateBeforeDoj(dIso, empMeta.doj)) {
+          incomingDays[dStr] = 'A';
+          incomingDetails[dStr] = { status: 'A', inTime: '', outTime: '', duration: '', shortfallMin: 0 };
+        }
       }
 
       // Apply 14-day lock retention merge (preserves locked days verbatim)
