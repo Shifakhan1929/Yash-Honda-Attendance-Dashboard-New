@@ -460,23 +460,72 @@ export default function RulesTab() {
   // -------------------------------------------------------------
   const [simInTime, setSimInTime] = useState('09:34');
   const [simOutTime, setSimOutTime] = useState('18:30');
+  const [simShifts, setSimShifts] = useState(() => [
+    { start: form.shiftStartTime || '09:30', end: form.shiftEndTime || '18:30' }
+  ]);
+
+  const handleAddSimShift = () => {
+    setSimShifts(prev => {
+      if (prev.length >= 3) return prev;
+      const last = prev[prev.length - 1] || { start: '09:30', end: '18:30' };
+      const nextStartMin = (timeToMins(last.start) + 60) % 1440;
+      const nextEndMin = (timeToMins(last.end) + 60) % 1440;
+      const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+      return [...prev, { start: fmt(nextStartMin), end: fmt(nextEndMin) }];
+    });
+  };
+
+  const handleUpdateSimShift = (idx, field, val) => {
+    setSimShifts(prev => prev.map((s, i) => (i === idx ? { ...s, [field]: val } : s)));
+  };
+
+  const handleRemoveSimShift = (idx) => {
+    setSimShifts(prev => (prev.length <= 1 ? prev : prev.filter((_, i) => i !== idx)));
+  };
 
   const simOutcome = useMemo(() => {
     const inM = timeToMins(simInTime);
     const outM = timeToMins(simOutTime);
-    const shiftStartM = timeToMins(form.shiftStartTime || '09:30');
-    const shiftEndM = timeToMins(form.shiftEndTime || '18:30');
+    const activeSimShifts = (simShifts && simShifts.length > 0)
+      ? simShifts
+      : [{ start: form.shiftStartTime || '09:30', end: form.shiftEndTime || '18:30' }];
 
-    const lateGrace = Number(form.lateGraceMinutes || 5);
-    const earlyGrace = Number(form.earlyGraceMinutes || 5);
-    const waiveGrace = Boolean(form.waiveGraceUnderThreshold);
+    // Smart Multi-Shift Matching: find closest shift start to punch-in + window bounds
+    let earliestStartM = Infinity;
+    let latestStartM = -Infinity;
+    let matchedShift = activeSimShifts[0];
+    let bestDist = Infinity;
 
-    // In Time Evaluation
-    const rawLate = Math.max(0, inM - shiftStartM);
+    activeSimShifts.forEach(s => {
+      const sM = timeToMins(s.start || '09:30');
+      if (sM < earliestStartM) earliestStartM = sM;
+      if (sM > latestStartM) latestStartM = sM;
+      const diff = Math.abs(inM - sM);
+      const wrapDist = Math.min(diff, 1440 - diff);
+      if (wrapDist < bestDist) {
+        bestDist = wrapDist;
+        matchedShift = s;
+      }
+    });
+
+    const isMultiShift = activeSimShifts.length > 1;
+    const shiftStartM = timeToMins(matchedShift.start || '09:30');
+    const shiftEndM = timeToMins(matchedShift.end || '18:30');
+    const requiredMins = shiftEndM > shiftStartM ? (shiftEndM - shiftStartM) : ((1440 - shiftStartM) + shiftEndM);
+
+    const lateGrace = Number(form.lateGraceMinutes ?? 5);
+    const earlyGrace = Number(form.earlyGraceMinutes ?? 5);
+    const waiveGrace = Boolean(form.waiveGraceUnderThreshold !== false);
+
+    const lateAnchorM = isMultiShift ? latestStartM : shiftStartM;
+    const rawLate = Math.max(0, inM - lateAnchorM);
     const isLateWaived = rawLate > 0 && rawLate <= lateGrace && waiveGrace;
+    const effectiveLateM = isLateWaived ? 0 : rawLate;
 
     let inVerdict = {
-      text: 'On-Time Arrival (No late)',
+      text: isMultiShift
+        ? `Within Shift Window (${formatTime12(matchedShift.start)}–${formatTime12(matchedShift.end)})`
+        : 'On-Time Arrival (No late)',
       className: 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200'
     };
     if (rawLate > 0) {
@@ -493,9 +542,11 @@ export default function RulesTab() {
       }
     }
 
-    // Out Time Evaluation
-    const rawEarly = Math.max(0, shiftEndM - outM);
-    const isEarlyWaived = rawEarly > 0 && rawEarly <= earlyGrace;
+    const effectiveShiftEndM = shiftEndM < shiftStartM ? shiftEndM + 1440 : shiftEndM;
+    const effectiveOutM = (outM < inM || (shiftEndM < shiftStartM && outM < shiftStartM)) ? outM + 1440 : outM;
+    const rawEarly = Math.max(0, effectiveShiftEndM - effectiveOutM);
+    const isEarlyWaived = rawEarly > 0 && rawEarly <= earlyGrace && waiveGrace;
+    const effectiveEarlyM = isEarlyWaived ? 0 : rawEarly;
 
     let outVerdict = {
       text: `On Time (${formatTime12(simOutTime)})`,
@@ -515,60 +566,65 @@ export default function RulesTab() {
       }
     }
 
-    // Day Duration & Classification
-    let durationMins = Math.max(0, outM - inM);
-    const lunchMins = Number(form.lunchBreakMinutes || 60);
-    const netMins = Math.max(0, durationMins - lunchMins);
-    const netHours = netMins / 60;
+    let durationMins = effectiveOutM - inM;
+    if (durationMins < 0) durationMins = 0;
+    const elapsedHours = durationMins / 60;
+    const reqHoursNum = requiredMins / 60;
 
-    const fullDayMin = Number(form.fullDayMinHours || 7.5);
-    const halfDayMin = Number(form.halfDayMinHours || 4.0);
-    const absentMax = Number(form.absentCeilingHours || 4.0);
+    const fullDayMin = Math.min(Number(form.fullDayMinHours || 7.5), Math.round(reqHoursNum * 0.85 * 100) / 100);
+    const absentMax = Math.min(Number(form.absentCeilingHours || 4.0), Math.round(reqHoursNum * 0.45 * 100) / 100);
 
-    let dayVerdict = {
-      text: `Full Day (${Math.floor(netMins / 60)}h ${String(netMins % 60).padStart(2, '0')}m net)`,
-      className: 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200'
-    };
-
-    if (netHours < absentMax) {
-      dayVerdict = {
-        text: `Absent (${Math.floor(netMins / 60)}h ${String(netMins % 60).padStart(2, '0')}m net < ${absentMax}h)`,
-        className: 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-200'
-      };
-    } else if (netHours < fullDayMin && netHours >= halfDayMin) {
-      dayVerdict = {
-        text: `Half Day (${Math.floor(netMins / 60)}h ${String(netMins % 60).padStart(2, '0')}m net)`,
-        className: 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200'
-      };
+    let musterCode = 'P';
+    if (elapsedHours < absentMax) {
+      musterCode = 'A';
+    } else if (elapsedHours < fullDayMin) {
+      musterCode = 'HD';
+    } else if (isMultiShift) {
+      if (effectiveLateM > 0) {
+        musterCode = `LT-${effectiveLateM}`;
+      } else if (durationMins >= requiredMins) {
+        musterCode = 'P';
+      } else {
+        const egVal = effectiveEarlyM > 0 ? effectiveEarlyM : Math.max(1, requiredMins - durationMins);
+        musterCode = `EG-${egVal}`;
+      }
+    } else if (effectiveLateM > 0) {
+      musterCode = `LT-${effectiveLateM}`;
+    } else if (effectiveEarlyM > 0) {
+      musterCode = `EG-${effectiveEarlyM}`;
     }
 
-    // Overtime Evaluation
-    const scheduledHours = Number(form.scheduledHours || 8.0);
-    const otBufferMins = Number(form.overtimeBufferMinutes || 60);
-    const rawOtMins = Math.max(0, netMins - (scheduledHours * 60));
+    const durLabel = `${Math.floor(durationMins / 60)}h ${String(durationMins % 60).padStart(2, '0')}m`;
+    const reqLabel = `${Math.floor(requiredMins / 60)}h ${String(requiredMins % 60).padStart(2, '0')}m`;
 
+    let dayVerdict = {
+      text: `${musterCode} • ${durLabel} worked (Target ${reqLabel})`,
+      className: musterCode === 'P'
+        ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200'
+        : (musterCode === 'HD'
+          ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200'
+          : 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-200')
+    };
+
+    const otBufferMins = Number(form.overtimeBufferMinutes || 60);
+    const rawOtMins = Math.max(0, durationMins - requiredMins);
     let otVerdict = {
       text: `0m OT (≤ ${otBufferMins}m buffer)`,
       className: 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300'
     };
-
-    if (rawOtMins > otBufferMins) {
-      const payableOtMins = rawOtMins;
+    if (rawOtMins >= otBufferMins && effectiveOutM >= effectiveShiftEndM) {
       otVerdict = {
-        text: `${Math.floor(payableOtMins / 60)}h ${String(payableOtMins % 60).padStart(2, '0')}m Approved OT`,
+        text: `${Math.floor(rawOtMins / 60)}h ${String(rawOtMins % 60).padStart(2, '0')}m Approved OT`,
         className: 'bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-200'
       };
     }
 
-    // Grace Impact Analysis Text
-    let comparison = `With ${lateGrace}m grace enabled, arriving at ${formatTime12(simInTime)} saves the employee from being penalized for late coming. Without grace, this would be logged as LT-${rawLate}.`;
-    if (rawLate === 0) {
-      comparison = `Employee arrived on time at ${formatTime12(simInTime)} (Standard Shift Start: ${formatTime12(form.shiftStartTime)}). Punctuality score remains 100%.`;
-    } else if (rawLate > lateGrace) {
-      comparison = `Arriving at ${formatTime12(simInTime)} exceeds the ${lateGrace}m grace buffer by ${rawLate - lateGrace} mins. A late punch of ${rawLate} mins will be logged.`;
-    }
+    let comparison = isMultiShift
+      ? `Multi-Shift (${activeSimShifts.length} shifts): Closest shift ${formatTime12(matchedShift.start)}–${formatTime12(matchedShift.end)} (Window start up to ${formatTime12(`${String(Math.floor(latestStartM / 60)).padStart(2, '0')}:${String(latestStartM % 60).padStart(2, '0')}`)} + ${lateGrace}m grace). Worked ${durLabel} vs ${reqLabel} required → ${musterCode}.`
+      : `Single Shift (${formatTime12(matchedShift.start)}–${formatTime12(matchedShift.end)}): Worked ${durLabel} vs ${reqLabel} required → ${musterCode}.`;
 
     return {
+      musterCode,
       inVerdict,
       outVerdict,
       dayVerdict,
@@ -577,7 +633,7 @@ export default function RulesTab() {
       inDisplay: formatTime12(simInTime),
       outDisplay: formatTime12(simOutTime)
     };
-  }, [simInTime, simOutTime, form]);
+  }, [simInTime, simOutTime, simShifts, form]);
 
   // Spectrum Bar Widths Calculation (Card 2)
   const spectrumWidths = useMemo(() => {
@@ -2224,6 +2280,55 @@ export default function RulesTab() {
 
               {openAccordions[8] && (
                 <div id="rule-acc-body-8" className="p-5 pt-3 border-t border-slate-100 dark:border-white/[0.06] space-y-4">
+                  {/* Up to 3 Shifts Configuration for Multi-Shift Logic Testing */}
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 uppercase tracking-wide">
+                        Test Shifts ({simShifts.length}/3)
+                      </span>
+                      {simShifts.length < 3 && (
+                        <button
+                          type="button"
+                          onClick={handleAddSimShift}
+                          className="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[10.5px] font-bold cursor-pointer transition inline-flex items-center gap-1"
+                        >
+                          <i className="fa-solid fa-plus text-[9px]"></i>
+                          <span>Add Shift</span>
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {simShifts.map((s, idx) => (
+                        <div key={idx} className="flex items-center gap-1.5 bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2 py-1.5">
+                          <span className="text-[10px] font-black text-red-600 shrink-0">#{idx + 1}</span>
+                          <input
+                            type="time"
+                            value={s.start}
+                            onChange={(e) => handleUpdateSimShift(idx, 'start', e.target.value)}
+                            className="w-full bg-transparent text-[11px] font-mono font-bold text-slate-900 dark:text-white focus:outline-none"
+                          />
+                          <span className="text-[10px] text-slate-400">–</span>
+                          <input
+                            type="time"
+                            value={s.end}
+                            onChange={(e) => handleUpdateSimShift(idx, 'end', e.target.value)}
+                            className="w-full bg-transparent text-[11px] font-mono font-bold text-slate-900 dark:text-white focus:outline-none"
+                          />
+                          {simShifts.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveSimShift(idx)}
+                              className="text-slate-400 hover:text-red-600 px-1 cursor-pointer"
+                              title="Remove Shift"
+                            >
+                              <i className="fa-solid fa-xmark text-[10px]"></i>
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
                   {/* Sandbox Inputs with Clock Model Theme */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
