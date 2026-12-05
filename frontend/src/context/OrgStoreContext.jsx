@@ -280,8 +280,11 @@ export function OrgStoreProvider({ children }) {
       if (Array.isArray(currentShifts) && currentShifts.length > 0) {
         setShifts(currentShifts);
       }
+      if (Array.isArray(data.provisionedUsers) && setProvisionedUsers) {
+        setProvisionedUsers(data.provisionedUsers);
+      }
     }
-  }, [currentOrgKey]);
+  }, [currentOrgKey, setProvisionedUsers]);
 
   // Cloud state hydration triggered on authentication & when session is active
   const reloadFromCloud = useCallback(async (orgOverride = currentOrgKey) => {
@@ -876,6 +879,10 @@ export function OrgStoreProvider({ children }) {
               const k = getEmployeeKey(emp);
               if (k === empKey || String(emp.punc) === String(empKey)) {
                 Object.assign(emp, updatedFields);
+                if (res.employee?.role) {
+                  emp.role = res.employee.role;
+                  emp.role_key = res.employee.role;
+                }
                 if (newDeptName && String(dept.name || '').trim().toLowerCase() !== newDeptName.toLowerCase()) {
                   emp.dept = newDeptName;
                   emp.dept_name = newDeptName;
@@ -904,6 +911,20 @@ export function OrgStoreProvider({ children }) {
 
           return copy;
         });
+        if (setProvisionedUsers && (res.employee?.role || updatedFields.role)) {
+          const nextRole = res.employee?.role || updatedFields.role;
+          setProvisionedUsers(prev => {
+            const list = Array.isArray(prev) ? [...prev] : [];
+            const idx = list.findIndex(u =>
+              (empKey && (u.empKey === empKey || u.emp_key === empKey)) ||
+              (updatedFields.phone && u.phone === updatedFields.phone)
+            );
+            if (idx >= 0) {
+              list[idx] = { ...list[idx], role: nextRole, roleKey: nextRole, dept: updatedFields.deptName || list[idx].dept };
+            }
+            return list;
+          });
+        }
         await reloadFromCloud();
       }
       return res || { ok: false, error: 'Unable to update employee details.' };

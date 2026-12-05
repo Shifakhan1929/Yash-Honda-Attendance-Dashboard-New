@@ -722,6 +722,9 @@ async function handleUpdateEmployee(req, res) {
       terminationDate,
       auditNotes
     };
+    delete extraMeta.dept;
+    delete extraMeta.deptName;
+    delete extraMeta.dept_name;
 
     // Check duplicate phone if phone changed
     if (phone && phone !== existing.phone) {
@@ -842,9 +845,11 @@ async function handleUpdateEmployee(req, res) {
     }
     const nextPassHash = newPassword ? await hashPassword(newPassword) : null;
     const nextPassEnc = newPassword ? encryptAdminViewPassword(newPassword) : null;
-    await pgQuery(
+    const effectivePhone = phone || existing.phone || '';
+    const updUsersRes = await pgQuery(
       `UPDATE provisioned_users
-       SET name = $1,
+       SET emp_key = COALESCE(NULLIF(emp_key, ''), $14),
+           name = $1,
            phone = COALESCE(NULLIF($2, ''), phone),
            punch = COALESCE(NULLIF($3, ''), punch),
            location = $4,
@@ -857,9 +862,15 @@ async function handleUpdateEmployee(req, res) {
            password_hash = COALESCE($11, password_hash),
            password_value = COALESCE($12, password_value),
            must_change_password = CASE WHEN $11 IS NOT NULL THEN FALSE ELSE must_change_password END,
-           token_version = CASE WHEN $11 IS NOT NULL THEN COALESCE(token_version, 1) + 1 ELSE token_version END,
+           token_version = CASE WHEN $11 IS NOT NULL OR $9 IS NOT NULL THEN COALESCE(token_version, 1) + 1 ELSE token_version END,
            updated_at = NOW()
-       WHERE org_key = $13 AND (emp_key = $14 OR ($15 <> '' AND phone = $15))`,
+       WHERE org_key = $13
+         AND (
+           emp_key = $14
+           OR ($15 <> '' AND (phone = $15 OR regexp_replace(phone, '\\D', '', 'g') = $15))
+           OR ($16 <> '' AND (phone = $16 OR regexp_replace(phone, '\\D', '', 'g') = $16))
+         )
+       RETURNING user_key, role, role_key`,
       [
         name,
         phone || '',
@@ -875,9 +886,98 @@ async function handleUpdateEmployee(req, res) {
         nextPassEnc,
         orgKey,
         targetEmpKey,
-        existing.phone || ''
+        existing.phone || '',
+        effectivePhone
       ]
     );
+
+    let keptUserKey = updUsersRes.rows?.[0]?.user_key || null;
+
+    // If employee had no provisioned_users row yet (e.g. biometric machine import) and has a valid phone,
+    // create/upsert one so role promotion (Employee -> Admin) and login work immediately.
+    if ((!updUsersRes.rows || updUsersRes.rows.length === 0) && effectivePhone.length >= 10 && (putRoleInfo || newPassword)) {
+      const targetRole = putRoleInfo ? putRoleInfo.role : 'Employee';
+      const targetRoleKey = putRoleInfo ? putRoleInfo.roleKey : 'Employee';
+      await pgQueryOne(
+        `INSERT INTO roles (role_key, label, title, is_super_admin, is_immutable)
+         VALUES ($1, $1, $1, FALSE, FALSE)
+         ON CONFLICT (role_key) DO NOTHING`,
+        [targetRoleKey]
+      ).catch(() => {});
+
+      const userKey = `phone_${effectivePhone}`;
+      const pwdHash = nextPassHash || await hashPassword(effectivePhone).catch(() => null);
+      const pwdVal = nextPassEnc || '[RESET_REQUIRED]';
+      const mustChg = !newPassword;
+      const upsertRes = await pgQueryOne(
+        `INSERT INTO provisioned_users (
+           user_key, org_key, emp_key, name, phone, punch, role, role_key,
+           location, dept, desig, doj, salary, password_value, password_hash,
+           must_change_password, created_at, updated_at
+         ) VALUES (
+           $1, $2, $3, $4, $5, $6, $7, $8,
+           $9, $10, $11, $12, $13, $14, $15,
+           $16, NOW(), NOW()
+         )
+         ON CONFLICT (user_key) DO UPDATE SET
+           org_key = EXCLUDED.org_key,
+           emp_key = EXCLUDED.emp_key,
+           name = EXCLUDED.name,
+           phone = EXCLUDED.phone,
+           punch = COALESCE(NULLIF(EXCLUDED.punch, ''), provisioned_users.punch),
+           role = EXCLUDED.role,
+           role_key = EXCLUDED.role_key,
+           location = EXCLUDED.location,
+           dept = EXCLUDED.dept,
+           desig = EXCLUDED.desig,
+           doj = EXCLUDED.doj,
+           salary = EXCLUDED.salary,
+           password_value = CASE WHEN $17 THEN EXCLUDED.password_value ELSE provisioned_users.password_value END,
+           password_hash = COALESCE(CASE WHEN $17 THEN EXCLUDED.password_hash ELSE NULL END, provisioned_users.password_hash, EXCLUDED.password_hash),
+           must_change_password = CASE WHEN $17 THEN FALSE ELSE provisioned_users.must_change_password END,
+           updated_at = NOW()
+         RETURNING user_key, role, role_key`,
+        [
+          userKey,
+          orgKey,
+          targetEmpKey,
+          name,
+          effectivePhone,
+          nextPunch || existing.punc || '',
+          targetRole,
+          targetRoleKey,
+          loc,
+          deptName,
+          desig,
+          doj,
+          salary,
+          pwdVal,
+          pwdHash,
+          mustChg,
+          Boolean(newPassword)
+        ]
+      );
+      keptUserKey = upsertRes?.user_key || userKey;
+    }
+
+    // Deduplicate any stale provisioned_users rows for this employee/phone in this org
+    if (keptUserKey) {
+      await pgQuery(
+        `DELETE FROM provisioned_users
+         WHERE org_key = $1
+           AND user_key <> $2
+           AND (
+             emp_key = $3
+             OR ($4 <> '' AND (phone = $4 OR regexp_replace(phone, '\\D', '', 'g') = $4))
+           )`,
+        [orgKey, keptUserKey, targetEmpKey, effectivePhone]
+      ).catch(() => {});
+    }
+
+    updatedEmp.role = putRoleInfo
+      ? putRoleInfo.role
+      : (updUsersRes.rows?.[0]?.role_key || updUsersRes.rows?.[0]?.role || linkedUser?.role_key || linkedUser?.role || 'Employee');
+    updatedEmp.role_key = updatedEmp.role;
 
     // 4. Audit Log
     const actor = authUser.name || authUser.phone || authUser.role || 'Admin';

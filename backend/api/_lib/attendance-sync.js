@@ -173,6 +173,9 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
       // Kept on the roster so staff-edit screens never have to guess (a missing
       // role used to fall back to 'Employee' and silently demote Admin accounts).
       role: emp.role || extra.role || '',
+      dept: emp.dept_name || '',
+      deptName: emp.dept_name || '',
+      dept_name: emp.dept_name || '',
       desig: emp.desig || '',
       loc: emp.loc || 'ALL',
       phone: emp.phone || '',

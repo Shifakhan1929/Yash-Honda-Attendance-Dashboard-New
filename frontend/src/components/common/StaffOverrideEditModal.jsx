@@ -557,12 +557,19 @@ export default function StaffOverrideEditModal() {
       leftReason: terminated ? form.leftReason.trim() : '',
       auditNotes: terminated ? form.leftReason.trim() : ''
     };
+    delete extraMeta.dept;
+    delete extraMeta.deptName;
+    delete extraMeta.dept_name;
 
     // Only send `role` when the operator actually changed it, and flag it explicitly so the
     // backend never treats an unrelated master-data edit as a role change.
     // Permanent Admin Lock: an Admin cannot be changed to Employee or Manager via edit.
     const isPermanentAdmin = String(initialRole || '').trim().toLowerCase() === 'admin';
     const roleChanged = !isPermanentAdmin && String(form.role || '').trim().toLowerCase() !== String(initialRole || '').trim().toLowerCase();
+    if (roleChanged && cleanPhone.length < 10) {
+      setErrorMsg('A valid 10-digit mobile number is required to promote or change account role.');
+      return;
+    }
 
     const payload = {
       name: cleanName,
