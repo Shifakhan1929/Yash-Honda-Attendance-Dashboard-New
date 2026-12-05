@@ -771,13 +771,13 @@ export function OrgStoreProvider({ children }) {
           rules,
           selectedMonthIdx,
           daysInMonth,
-          org.shifts || [],
+          (shifts && shifts.length > 0 ? shifts : (org.shifts || [])),
           org.shiftSchedules || []
         );
       });
       return clonedDept;
     });
-  }, [orgStore, currentOrgKey, selectedMonthIdx, selectedYear, rules]);
+  }, [orgStore, currentOrgKey, selectedMonthIdx, selectedYear, rules, shifts]);
 
   // Flat list of all employees in current org
   const allRosterEmployees = useMemo(() => {

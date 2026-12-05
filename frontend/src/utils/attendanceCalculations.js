@@ -351,16 +351,21 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
       });
 
       if (!resolvedShift) {
-        // No shift assigned by admin -> do not apply any default shift or LT/EG penalties
-        curCode = 'P';
-        lateM = 0;
-        earlyM = 0;
-        detail.lateMin = 0;
-        detail.earlyMin = 0;
-        detail.shortfallMin = 0;
-        detail.requiredMinutes = 0;
-        detail.status = 'P';
-        detail.shiftInfo = null;
+        if (!Array.isArray(orgShifts) || orgShifts.length === 0) {
+          // Shifts catalog not loaded yet; preserve authoritative backend status
+          curCode = rawCode || 'P';
+        } else {
+          // No shift assigned by admin -> do not apply any default shift or LT/EG penalties
+          curCode = 'P';
+          lateM = 0;
+          earlyM = 0;
+          detail.lateMin = 0;
+          detail.earlyMin = 0;
+          detail.shortfallMin = 0;
+          detail.requiredMinutes = 0;
+          detail.status = 'P';
+          detail.shiftInfo = null;
+        }
       } else {
         const shiftStartMin = parseClockMinutes(resolvedShift.startTime);
         const shiftEndMin = parseClockMinutes(resolvedShift.endTime);
