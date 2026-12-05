@@ -181,14 +181,8 @@ function reconcileDayPunches({
   const isSinglePunch = punches.length === 1 || (firstPunch.timeStr === lastPunch.timeStr) || (punchSpanMin < 15);
 
   if (isSinglePunch) {
-    // Priority for Single Punch Policy: Shift override > Branch override > Global rules.singlePunchPolicy > 'MP'
-    const shiftId = empShift?.shift_id || empShift?.shiftId || '';
-    const byShift = rules?.singlePunchPolicyByShift && shiftId ? rules.singlePunchPolicyByShift[shiftId] : null;
-    const byBranch = rules?.singlePunchPolicyByBranch && inLocation ? rules.singlePunchPolicyByBranch[inLocation] : null;
-    const configuredPolicy = String(byShift || byBranch || rules?.singlePunchPolicy || 'MP').trim().toUpperCase();
-    const resolvedSingleCode = ['P', 'HD', 'A', 'MP'].includes(configuredPolicy) ? configuredPolicy : 'MP';
-
-    let dayCode = resolvedSingleCode;
+    // Single Punch (only Punch IN, no Punch OUT yet) always marks MP (Miss Punch)
+    let dayCode = 'MP';
     if (isProtectedCode) {
       dayCode = cleanExistingCode;
     } else if (isHoliday) {
