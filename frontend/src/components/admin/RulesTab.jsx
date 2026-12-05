@@ -266,8 +266,6 @@ export default function RulesTab() {
     else if (fieldId === 'shiftEndTime') currentVal = form.shiftEndTime || '18:30';
     else if (fieldId === 'simInTime') currentVal = simInTime || '09:34';
     else if (fieldId === 'simOutTime') currentVal = simOutTime || '18:30';
-    else if (fieldId === 'deptOverrideStart') currentVal = deptOverrideStart || '09:00';
-    else if (fieldId === 'deptOverrideEnd') currentVal = deptOverrideEnd || '18:00';
 
     const parts = (currentVal || '09:30').split(':');
     let h = parseInt(parts[0], 10) || 9;
@@ -336,10 +334,6 @@ export default function RulesTab() {
       setSimInTime(time24);
     } else if (clockTargetField === 'simOutTime') {
       setSimOutTime(time24);
-    } else if (clockTargetField === 'deptOverrideStart') {
-      setDeptOverrideStart(time24);
-    } else if (clockTargetField === 'deptOverrideEnd') {
-      setDeptOverrideEnd(time24);
     }
 
     closeClockPickerModal();

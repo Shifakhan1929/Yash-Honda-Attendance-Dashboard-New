@@ -306,7 +306,7 @@ export default function AddEmployeeModal() {
       setFormSuccess('');
       setPreviewDoc(null);
     }
-  }, [isOpen, activeModal?.payload?.defaultRole, activeModal?.data?.defaultRole, defaultShift?.shift_id]);
+  }, [isOpen, activeModal?.payload?.defaultRole, activeModal?.data?.defaultRole, activeShifts[0]?.shift_id]);
 
   if (!isOpen) return null;
 
@@ -484,12 +484,10 @@ export default function AddEmployeeModal() {
       const cleanDept = formData.dept.trim();
       const cleanDesig = formData.desig.trim();
       const cleanLoc = formData.loc.trim();
-      const assignedList = Array.isArray(formData.assignedShifts) && formData.assignedShifts.length > 0
-        ? formData.assignedShifts
-        : [{ shiftId: defaultShift.shift_id, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }];
-      const primaryAssign = assignedList.find(a => a.isPrimary) || assignedList[0];
-      const chosenShift = (shifts || []).find(s => s.shift_id === primaryAssign.shiftId) || defaultShift;
-      const shiftStr = chosenShift ? `${chosenShift.start_time} - ${chosenShift.end_time}` : '09:30 - 18:30';
+      const assignedList = Array.isArray(formData.assignedShifts) ? formData.assignedShifts : [];
+      const primaryAssign = assignedList.find(a => a.isPrimary) || assignedList[0] || null;
+      const chosenShift = primaryAssign ? (shifts || []).find(s => s.shift_id === primaryAssign.shiftId) : null;
+      const shiftStr = chosenShift ? `${chosenShift.start_time} - ${chosenShift.end_time}` : '';
       const chosenPassword = formData.passwordMode === 'change' ? formData.customPassword.trim() : cleanPhone;
 
       const extraMeta = {
