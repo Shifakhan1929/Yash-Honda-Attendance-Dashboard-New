@@ -781,7 +781,7 @@ export function OrgStoreProvider({ children }) {
     const list = [];
     activeDepartments.forEach(d => {
       (d.employees || []).forEach(e => {
-        list.push({ ...e, _deptName: d.name, _deptId: d.id, _deptBadge: d.badgeColor });
+        list.push({ ...e, _deptName: d.name, deptName: d.name, dept_name: d.name, _deptId: d.id, _deptBadge: d.badgeColor });
       });
     });
     return list;

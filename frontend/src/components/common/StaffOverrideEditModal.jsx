@@ -225,7 +225,10 @@ export default function StaffOverrideEditModal() {
   const [initialRole, setInitialRole] = useState('Employee');
 
   useEffect(() => {
-    if (!emp || !isModalOpen) return;
+    if (!emp || !isModalOpen) {
+      setForm(null);
+      return;
+    }
     if (reloadDefinedDeptsAndDesigs) reloadDefinedDeptsAndDesigs();
     if (reloadShifts) reloadShifts();
 
@@ -325,18 +328,46 @@ export default function StaffOverrideEditModal() {
     setPreviewDoc(null);
   }, [emp, isModalOpen, defaultShift.shift_id]);
 
+  // Keep deptName & desig aligned with exact option casing if definedDepartments/definedDesignations reload
+  useEffect(() => {
+    if (!isModalOpen) return;
+    setForm(prev => {
+      if (!prev) return prev;
+      let changed = false;
+      let nextDept = prev.deptName;
+      let nextDesig = prev.desig;
+      if (prev.deptName && Array.isArray(definedDepartments) && definedDepartments.length > 0) {
+        const m = definedDepartments.find(d => String(d || '').trim().toLowerCase() === String(prev.deptName).trim().toLowerCase());
+        if (m && m !== prev.deptName) {
+          nextDept = m;
+          changed = true;
+        }
+      }
+      if (prev.desig && Array.isArray(definedDesignations) && definedDesignations.length > 0) {
+        const m = definedDesignations.find(d => String(d || '').trim().toLowerCase() === String(prev.desig).trim().toLowerCase());
+        if (m && m !== prev.desig) {
+          nextDesig = m;
+          changed = true;
+        }
+      }
+      return changed ? { ...prev, deptName: nextDept, desig: nextDesig } : prev;
+    });
+  }, [isModalOpen, definedDepartments, definedDesignations]);
+
   const departmentOptions = useMemo(() => {
     const list = Array.isArray(definedDepartments) ? [...definedDepartments] : [];
-    if (form?.deptName && !list.some(d => d.toLowerCase() === form.deptName.toLowerCase())) {
-      list.unshift(form.deptName);
+    const cur = String(form?.deptName || '').trim();
+    if (cur && !list.some(d => String(d || '').trim().toLowerCase() === cur.toLowerCase())) {
+      list.unshift(cur);
     }
     return list;
   }, [definedDepartments, form?.deptName]);
 
   const designationOptions = useMemo(() => {
     const list = Array.isArray(definedDesignations) ? [...definedDesignations] : [];
-    if (form?.desig && !list.some(d => d.toLowerCase() === form.desig.toLowerCase())) {
-      list.unshift(form.desig);
+    const cur = String(form?.desig || '').trim();
+    if (cur && !list.some(d => String(d || '').trim().toLowerCase() === cur.toLowerCase())) {
+      list.unshift(cur);
     }
     return list;
   }, [definedDesignations, form?.desig]);
