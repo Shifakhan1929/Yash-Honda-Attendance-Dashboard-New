@@ -139,14 +139,9 @@ function reconcileDayPunches({
     : ((typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5);
   const waiveUnder = rules.waiveGraceUnderThreshold !== false;
 
-  const rawAbsentCeilingMin = ((typeof rules.absentCeilingHours === 'number') ? rules.absentCeilingHours : 4.0) * 60;
-  const rawFullDayMin = ((typeof rules.fullDayMinHours === 'number') ? rules.fullDayMinHours : 7.5) * 60;
-  const absentCeilingMin = requiredMinutes > 0
-    ? Math.min(rawAbsentCeilingMin, requiredMinutes)
-    : rawAbsentCeilingMin;
-  const fullDayMin = requiredMinutes > 0
-    ? Math.min(rawFullDayMin, requiredMinutes)
-    : rawFullDayMin;
+  // Strict Phase 2 thresholds: Absent < 4h (240m), Half Day 4h..7.5h (240m..450m), LT/EG 7.5h..<requiredHours, Present >= requiredHours
+  const absentCeilingMin = requiredMinutes > 0 ? Math.min(240, requiredMinutes) : 240;
+  const fullDayMin = requiredMinutes > 0 ? Math.min(450, requiredMinutes) : 450;
   const otBuffer = (typeof rules.overtimeBufferMinutes === 'number') ? rules.overtimeBufferMinutes : 60;
   const otRounding = (typeof rules.otRoundingMinutes === 'number') ? rules.otRoundingMinutes : 30;
 

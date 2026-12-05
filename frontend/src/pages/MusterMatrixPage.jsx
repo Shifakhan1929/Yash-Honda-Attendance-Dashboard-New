@@ -1111,7 +1111,7 @@ export default function MusterMatrixPage() {
                     <span className="truncate">
                       <i className="fa-solid fa-location-dot text-red-500 mr-1"></i>
                       {(Array.isArray(editingCell.dayDetail.punchLocations) && editingCell.dayDetail.punchLocations.length > 0)
-                        ? editingCell.dayDetail.punchLocations.join(', ')
+                        ? (Array.from(new Set(editingCell.dayDetail.punchLocations.map(p => (p && typeof p === 'object') ? (p.loc || p.location || p.time || '') : String(p || '')).filter(Boolean))).join(', ') || 'Biometric')
                         : (editingCell.dayDetail.inLocation || editingCell.dayDetail.outLocation || 'Biometric')}
                     </span>
                     <span className="shrink-0 font-mono font-bold text-red-600 dark:text-red-400">

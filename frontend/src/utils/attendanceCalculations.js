@@ -378,11 +378,10 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
           : elapsedMinutes;
 
         // Dynamic Total Required Hours = (Shift End Time - Shift Start Time)
+        // Strict Phase 2 thresholds: Absent < 4h (240m), Half Day 4h..7.5h (240m..450m), LT/EG 7.5h..<requiredMin
         const requiredMin = computeSpanMinutes(resolvedShift.startTime, resolvedShift.endTime);
-        const rawAbsentCeilingMin = Math.round((rules.absentCeilingHours || 4.0) * 60);
-        const rawFullDayMin = Math.round((rules.fullDayHours || 7.5) * 60);
-        const absentCeilingMin = requiredMin > 0 ? Math.min(rawAbsentCeilingMin, requiredMin) : rawAbsentCeilingMin;
-        const fullDayMin = requiredMin > 0 ? Math.min(rawFullDayMin, requiredMin) : rawFullDayMin;
+        const absentCeilingMin = requiredMin > 0 ? Math.min(240, requiredMin) : 240;
+        const fullDayMin = requiredMin > 0 ? Math.min(450, requiredMin) : 450;
 
         const multiWin = resolvedShift._multiShiftWindow || null;
         const lateAnchorMin = (multiWin && typeof multiWin.latestStartMin === 'number')
