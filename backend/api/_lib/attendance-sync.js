@@ -128,11 +128,13 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
       store[orgKey] = { label: getOrgLabel(orgKey), departments: [], locations: null, companyProfile: {} };
     }
     if (!deptBuckets[orgKey]) deptBuckets[orgKey] = new Map();
-    const deptId = emp.dept_id || 'dept-general';
-    if (!deptBuckets[orgKey].has(deptId)) {
-      deptBuckets[orgKey].set(deptId, {
+    const deptNameClean = String(emp.dept_name || 'GENERAL').trim() || 'GENERAL';
+    const deptBucketKey = deptNameClean.toLowerCase();
+    const deptId = 'dept-' + (deptBucketKey.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'general');
+    if (!deptBuckets[orgKey].has(deptBucketKey)) {
+      deptBuckets[orgKey].set(deptBucketKey, {
         id: deptId,
-        name: emp.dept_name || 'GENERAL',
+        name: deptNameClean,
         badgeColor: emp.badge_color || 'bg-indigo-600',
         isExpanded: true,
         employees: []
@@ -204,7 +206,7 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
       stats: { P: 0, A: 0, HD: 0, WO: 0, H: 0, L: 0 }
     };
 
-    deptBuckets[orgKey].get(deptId).employees.push(empObj);
+    deptBuckets[orgKey].get(deptBucketKey).employees.push(empObj);
   }
 
   for (const [orgKey, dMap] of Object.entries(deptBuckets)) {

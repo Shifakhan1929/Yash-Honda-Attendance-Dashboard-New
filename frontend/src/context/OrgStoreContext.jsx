@@ -866,14 +866,42 @@ export function OrgStoreProvider({ children }) {
           const org = copy[orgKey];
           if (!org || !org.departments) return prev;
 
+          const newDeptName = String(updatedFields.deptName || updatedFields.dept || '').trim();
+          let movedEmp = null;
+
           org.departments.forEach(dept => {
-            (dept.employees || []).forEach(emp => {
+            const list = dept.employees || [];
+            for (let i = list.length - 1; i >= 0; i--) {
+              const emp = list[i];
               const k = getEmployeeKey(emp);
               if (k === empKey || String(emp.punc) === String(empKey)) {
                 Object.assign(emp, updatedFields);
+                if (newDeptName && String(dept.name || '').trim().toLowerCase() !== newDeptName.toLowerCase()) {
+                  emp.dept = newDeptName;
+                  emp.dept_name = newDeptName;
+                  emp._deptName = newDeptName;
+                  movedEmp = emp;
+                  list.splice(i, 1);
+                }
               }
-            });
+            }
           });
+
+          if (movedEmp && newDeptName) {
+            let targetDept = org.departments.find(d => String(d.name || '').trim().toLowerCase() === newDeptName.toLowerCase());
+            if (!targetDept) {
+              targetDept = {
+                id: 'dept-' + newDeptName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+                name: newDeptName,
+                badgeColor: 'bg-indigo-600',
+                isExpanded: true,
+                employees: []
+              };
+              org.departments.push(targetDept);
+            }
+            targetDept.employees.push(movedEmp);
+          }
+
           return copy;
         });
         await reloadFromCloud();

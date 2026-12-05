@@ -519,7 +519,9 @@ export default function StaffOverrideEditModal() {
       name: cleanName,
       punch: form.punch ? form.punch.trim() : undefined,
       punc: form.punch ? form.punch.trim() : undefined,
-      deptId: form.deptId || undefined,
+      deptId: form.deptName.trim()
+        ? ('dept-' + form.deptName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))
+        : (form.deptId || undefined),
       deptName: form.deptName.trim(),
       desig: form.desig.trim(),
       loc: form.loc,

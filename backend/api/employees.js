@@ -600,7 +600,13 @@ async function handleUpdateEmployee(req, res) {
     const desig = body.desig !== undefined ? String(body.desig).trim() : existing.desig;
     const loc = body.loc !== undefined ? String(body.loc).trim() : existing.loc;
     const deptName = body.deptName !== undefined ? String(body.deptName).trim() : existing.dept_name;
-    const deptId = body.deptId !== undefined ? String(body.deptId).trim() : existing.dept_id;
+    const deptChanged = body.deptName !== undefined && deptName.toLowerCase() !== String(existing.dept_name || '').trim().toLowerCase();
+    const derivedDeptId = deptName
+      ? ('dept-' + deptName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))
+      : (existing.dept_id || 'dept-general');
+    const deptId = deptChanged
+      ? derivedDeptId
+      : (body.deptId !== undefined && String(body.deptId).trim() ? String(body.deptId).trim() : derivedDeptId);
     let shift = body.shift !== undefined ? String(body.shift).trim() : existing.shift;
     let isDynamicShift = body.isDynamicShift !== undefined
       ? Boolean(body.isDynamicShift)
