@@ -286,8 +286,8 @@ export default function AddEmployeeModal() {
       emePerson: 'Spouse',
       punch: '',
       loc: locationOptions[0] || '',
-      dept: departmentOptions[0] || '',
-      desig: designationOptions[0] || '',
+      dept: '',
+      desig: '',
       proofType: 'Aadhaar Card',
       proofFile: null,
       reportingManager: '',
@@ -829,9 +829,12 @@ export default function AddEmployeeModal() {
                   {departmentOptions.length === 0 ? (
                     <option value="">There is no defined data</option>
                   ) : (
-                    departmentOptions.map(d => (
-                      <option key={d} value={d}>{d}</option>
-                    ))
+                    <>
+                      <option value="">Select Department</option>
+                      {departmentOptions.map(d => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </>
                   )}
                 </select>
               </InlineCell>
@@ -844,9 +847,12 @@ export default function AddEmployeeModal() {
                   {designationOptions.length === 0 ? (
                     <option value="">There is no defined data</option>
                   ) : (
-                    designationOptions.map(d => (
-                      <option key={d} value={d}>{d}</option>
-                    ))
+                    <>
+                      <option value="">Select Designation</option>
+                      {designationOptions.map(d => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </>
                   )}
                 </select>
               </InlineCell>

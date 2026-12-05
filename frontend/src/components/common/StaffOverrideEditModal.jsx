@@ -262,7 +262,10 @@ export default function StaffOverrideEditModal() {
       proofType: docs.proofType || 'Aadhaar Card',
       proofFile: docs.proofFile || null,
       loc: emp.loc || 'Bigwing',
-      deptName: emp.dept_name || emp.deptName || emp._deptName || emp.dept || '',
+      deptName: (() => {
+        const rawDept = String(emp.dept_name || emp.deptName || emp._deptName || emp.dept || '').trim();
+        return /^(unassigned|general|none|n\/a|-)$/i.test(rawDept) ? '' : rawDept;
+      })(),
       deptId: emp.dept_id || emp.deptId || '',
       desig: emp.desig || '',
       assignedShifts: (() => {
@@ -782,9 +785,12 @@ export default function StaffOverrideEditModal() {
                   {departmentOptions.length === 0 ? (
                     <option value="">No departments defined</option>
                   ) : (
-                    departmentOptions.map(d => (
-                      <option key={d} value={d}>{d}</option>
-                    ))
+                    <>
+                      <option value="">Select Department</option>
+                      {departmentOptions.map(d => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </>
                   )}
                 </select>
               </InlineCell>
@@ -797,9 +803,12 @@ export default function StaffOverrideEditModal() {
                   {designationOptions.length === 0 ? (
                     <option value="">There is no defined data</option>
                   ) : (
-                    designationOptions.map(d => (
-                      <option key={d} value={d}>{d}</option>
-                    ))
+                    <>
+                      <option value="">Select Designation</option>
+                      {designationOptions.map(d => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </>
                   )}
                 </select>
               </InlineCell>
