@@ -264,10 +264,17 @@ export default function StaffOverrideEditModal() {
       loc: emp.loc || 'Bigwing',
       deptName: (() => {
         const rawDept = String(emp.dept_name || emp.deptName || emp._deptName || emp.dept || '').trim();
-        return /^(unassigned|general|none|n\/a|-)$/i.test(rawDept) ? '' : rawDept;
+        if (!rawDept || /^(unassigned|general|none|n\/a|-)$/i.test(rawDept)) return '';
+        const matched = (definedDepartments || []).find(d => String(d || '').trim().toLowerCase() === rawDept.toLowerCase());
+        return matched || rawDept;
       })(),
       deptId: emp.dept_id || emp.deptId || '',
-      desig: emp.desig || '',
+      desig: (() => {
+        const rawDesig = String(emp.desig || '').trim();
+        if (!rawDesig) return '';
+        const matched = (definedDesignations || []).find(d => String(d || '').trim().toLowerCase() === rawDesig.toLowerCase());
+        return matched || rawDesig;
+      })(),
       assignedShifts: (() => {
         const validIds = new Set((activeShifts || []).map(s => s.shift_id));
         const rawList = Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 0
@@ -438,6 +445,14 @@ export default function StaffOverrideEditModal() {
     }
     if (!form.punch || !String(form.punch).trim()) {
       setErrorMsg('Punch ID is required.');
+      return;
+    }
+    if (!form.deptName || !String(form.deptName).trim()) {
+      setErrorMsg('Department is required.');
+      return;
+    }
+    if (!form.desig || !String(form.desig).trim()) {
+      setErrorMsg('Designation is required.');
       return;
     }
     if (!Array.isArray(form.assignedShifts) || form.assignedShifts.length === 0 || !form.assignedShifts[0]?.shiftId) {

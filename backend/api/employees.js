@@ -599,8 +599,10 @@ async function handleUpdateEmployee(req, res) {
     const newPassword = body.password !== undefined ? String(body.password).trim() : '';
     const desig = body.desig !== undefined ? String(body.desig).trim() : existing.desig;
     const loc = body.loc !== undefined ? String(body.loc).trim() : existing.loc;
-    const deptName = body.deptName !== undefined ? String(body.deptName).trim() : existing.dept_name;
-    const deptChanged = body.deptName !== undefined && deptName.toLowerCase() !== String(existing.dept_name || '').trim().toLowerCase();
+    const deptName = (body.deptName !== undefined && String(body.deptName).trim() !== '')
+      ? String(body.deptName).trim()
+      : existing.dept_name;
+    const deptChanged = Boolean(deptName) && deptName.toLowerCase() !== String(existing.dept_name || '').trim().toLowerCase();
     const derivedDeptId = deptName
       ? ('dept-' + deptName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))
       : (existing.dept_id || 'dept-general');
