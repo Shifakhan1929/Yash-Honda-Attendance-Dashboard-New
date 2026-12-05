@@ -381,8 +381,8 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
         const requiredMin = computeSpanMinutes(resolvedShift.startTime, resolvedShift.endTime);
         const rawAbsentCeilingMin = Math.round((rules.absentCeilingHours || 4.0) * 60);
         const rawFullDayMin = Math.round((rules.fullDayHours || 7.5) * 60);
-        const absentCeilingMin = requiredMin > 0 ? Math.min(rawAbsentCeilingMin, Math.round(requiredMin * 0.45)) : rawAbsentCeilingMin;
-        const fullDayMin = requiredMin > 0 ? Math.min(rawFullDayMin, Math.round(requiredMin * 0.85)) : rawFullDayMin;
+        const absentCeilingMin = requiredMin > 0 ? Math.min(rawAbsentCeilingMin, requiredMin) : rawAbsentCeilingMin;
+        const fullDayMin = requiredMin > 0 ? Math.min(rawFullDayMin, requiredMin) : rawFullDayMin;
 
         const multiWin = resolvedShift._multiShiftWindow || null;
         const lateAnchorMin = (multiWin && typeof multiWin.latestStartMin === 'number')
@@ -403,22 +403,25 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
           curCode = 'A';
         } else if (netWorkingMinutes < fullDayMin) {
           curCode = 'HD';
-        } else if (multiWin) {
+        } else if (netWorkingMinutes < requiredMin) {
+          // 7.5h <= Net Working Hours < Total Required Hours -> CANNOT be marked Present.
           if (lateM > 0) {
             curCode = `LT-${lateM}`;
-          } else if (netWorkingMinutes >= requiredMin) {
-            earlyM = 0;
-            curCode = 'P';
+          } else if (earlyM > 0) {
+            curCode = `EG-${earlyM}`;
+          } else if (rawLate >= rawEarly) {
+            const ltVal = rawLate > 0 ? rawLate : Math.max(1, requiredMin - netWorkingMinutes);
+            lateM = ltVal;
+            curCode = `LT-${ltVal}`;
           } else {
-            const egVal = earlyM > 0 ? earlyM : Math.max(1, requiredMin - netWorkingMinutes);
+            const egVal = rawEarly > 0 ? rawEarly : Math.max(1, requiredMin - netWorkingMinutes);
             earlyM = egVal;
             curCode = `EG-${egVal}`;
           }
-        } else if (lateM > 0) {
-          curCode = `LT-${lateM}`;
-        } else if (earlyM > 0) {
-          curCode = `EG-${earlyM}`;
         } else {
+          // Net Working Hours >= Total Required Hours -> Present (P)
+          lateM = 0;
+          earlyM = 0;
           curCode = 'P';
         }
 

@@ -142,10 +142,10 @@ function reconcileDayPunches({
   const rawAbsentCeilingMin = ((typeof rules.absentCeilingHours === 'number') ? rules.absentCeilingHours : 4.0) * 60;
   const rawFullDayMin = ((typeof rules.fullDayMinHours === 'number') ? rules.fullDayMinHours : 7.5) * 60;
   const absentCeilingMin = requiredMinutes > 0
-    ? Math.min(rawAbsentCeilingMin, Math.round(requiredMinutes * 0.45))
+    ? Math.min(rawAbsentCeilingMin, requiredMinutes)
     : rawAbsentCeilingMin;
   const fullDayMin = requiredMinutes > 0
-    ? Math.min(rawFullDayMin, Math.round(requiredMinutes * 0.85))
+    ? Math.min(rawFullDayMin, requiredMinutes)
     : rawFullDayMin;
   const otBuffer = (typeof rules.overtimeBufferMinutes === 'number') ? rules.overtimeBufferMinutes : 60;
   const otRounding = (typeof rules.otRoundingMinutes === 'number') ? rules.otRoundingMinutes : 30;
@@ -343,7 +343,7 @@ function reconcileDayPunches({
     otMin = Math.floor(rawOtCandidate / otRounding) * otRounding;
   }
 
-  // Determine Daily Attendance Code
+  // Determine Daily Attendance Code (Phase 2: Strict Evaluation Order)
   let dayCode = 'P';
 
   if (isProtectedCode) {
@@ -351,33 +351,33 @@ function reconcileDayPunches({
   } else if (isHoliday) {
     dayCode = 'H';
   } else if (netWorkingMinutes < absentCeilingMin) {
-    dayCode = 'A'; // Under absent threshold = Absent
+    dayCode = 'A'; // 1. Net Working Hours < 4 hours -> Absent
   } else if (netWorkingMinutes < fullDayMin) {
-    dayCode = 'HD'; // Between absent ceiling and full day = Half Day
-  } else if (multiWin) {
-    // Multi-shift smart evaluation:
-    // 1. Punched in after latest assigned shift start + grace -> LT
-    // 2. Otherwise, if required hours (e.g. 9h) completed -> P
-    // 3. Otherwise -> EG (left before completing required hours / shift end)
+    dayCode = 'HD'; // 2. 4 hours <= Net Working Hours < 7.5 hours -> Half Day
+  } else if (netWorkingMinutes < requiredMinutes) {
+    // 3. 7.5 hours <= Net Working Hours < Total Required Hours -> CANNOT be marked Present.
+    // Check Punch In vs Shift Start + Grace (LT), else Punch Out vs Shift End - Grace (EG),
+    // else default to whichever side of the shift was missed more.
     if (lateMin > 0) {
       dayCode = `LT-${lateMin}`;
-    } else if (netWorkingMinutes >= requiredMinutes) {
-      earlyMin = 0;
-      dayCode = 'P';
+    } else if (earlyMin > 0) {
+      dayCode = `EG-${earlyMin}`;
+    } else if (rawLateMin >= rawEarlyMin) {
+      const ltVal = rawLateMin > 0 ? rawLateMin : Math.max(1, requiredMinutes - netWorkingMinutes);
+      lateMin = ltVal;
+      isLateWaived = false;
+      dayCode = `LT-${ltVal}`;
     } else {
-      const egVal = earlyMin > 0 ? earlyMin : Math.max(1, requiredMinutes - netWorkingMinutes);
+      const egVal = rawEarlyMin > 0 ? rawEarlyMin : Math.max(1, requiredMinutes - netWorkingMinutes);
       earlyMin = egVal;
+      isEarlyWaived = false;
       dayCode = `EG-${egVal}`;
     }
   } else {
-    // Full Day Worked (>= 7.5h)
-    if (lateMin > 0) {
-      dayCode = `LT-${lateMin}`; // Late takes precedence for salary deduction tracking
-    } else if (earlyMin > 0) {
-      dayCode = `EG-${earlyMin}`;
-    } else {
-      dayCode = 'P';
-    }
+    // 4. Net Working Hours >= Total Required Hours -> Present (P)
+    lateMin = 0;
+    earlyMin = 0;
+    dayCode = 'P';
   }
 
   const isCrossLocation = Boolean(inLocation && outLocation && inLocation.toLowerCase() !== outLocation.toLowerCase());

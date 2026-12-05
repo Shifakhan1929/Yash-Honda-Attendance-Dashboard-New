@@ -4,7 +4,7 @@
  * Mount points:
  * - GET  /api/employees/bulk-template -> Download ExcelJS .xlsx template pre-filled with existing employees
  * - POST /api/employees/bulk-preview  -> Parse & validate uploaded .xlsx (base64) or JSON rows
- * - POST /api/employees/bulk-upload   -> Transactional upsert into org_employees (+ provisioned_users) + WS broadcast
+ * - POST /api/employees/bulk-upload   -> Transactional upsert into org_employees (+ provisioned_users, employee_shifts) + WS broadcast
  */
 
 const ExcelJS = require('exceljs');
@@ -13,40 +13,216 @@ const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDat
 const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES } = require('./_lib/auth');
 const { hashPassword } = require('./_lib/security');
 const { broadcastToOrg } = require('./_lib/ws-server');
+const { syncEmployeeShifts } = require('./_lib/shift-resolver');
 
 const TEMPLATE_COLUMNS = [
-  { header: 'Employee ID', key: 'employeeId', width: 16 },
-  { header: 'Full Name', key: 'fullName', width: 26 },
+  { header: 'Name', key: 'name', width: 24 },
+  { header: 'DOB', key: 'dob', width: 14 },
+  { header: 'DOJ', key: 'doj', width: 14 },
+  { header: 'Mobile Number', key: 'phone', width: 16 },
+  { header: 'Anniversary', key: 'anniversaryDate', width: 14 },
+  { header: 'Employee Type', key: 'employeeType', width: 16 },
+  { header: 'Emergency Contact Number', key: 'emeContact', width: 22 },
+  { header: 'Emergency Contact Relation', key: 'emePerson', width: 22 },
+  { header: 'Punch ID', key: 'punchId', width: 16 },
+  { header: 'Proof Type', key: 'proofType', width: 16 },
+  { header: 'Proof Document', key: 'proofDocumentRef', width: 22 },
   { header: 'Location', key: 'location', width: 18 },
   { header: 'Department', key: 'department', width: 20 },
   { header: 'Designation', key: 'designation', width: 22 },
-  { header: 'Shift', key: 'shift', width: 24 },
-  { header: 'Phone Number', key: 'phone', width: 16 },
-  { header: 'Email', key: 'email', width: 26 },
-  { header: 'Joining Date (YYYY-MM-DD)', key: 'doj', width: 22 },
-  { header: 'Status', key: 'status', width: 14 }
+  { header: 'Shift 1', key: 'shift1', width: 22 },
+  { header: 'Shift 2', key: 'shift2', width: 22 },
+  { header: 'Shift 3', key: 'shift3', width: 22 },
+  { header: 'ESIC (Yes/No)', key: 'esicEnabled', width: 14 },
+  { header: 'ESIC Number', key: 'esicNumber', width: 18 },
+  { header: 'Provident Fund (Yes/No)', key: 'pfEnabled', width: 22 },
+  { header: 'PF Number', key: 'pfNumber', width: 18 },
+  { header: 'Global (Yes/No)', key: 'globalFacility', width: 15 },
+  { header: 'Uniforms (Yes/No)', key: 'uniformsEnabled', width: 16 },
+  { header: 'Uniform Date', key: 'uniformIssueDate', width: 14 },
+  { header: 'Overtime (Yes/No)', key: 'overtimeEnabled', width: 16 },
+  { header: 'Group Personal Accident (Yes/No)', key: 'groupPersonalAccident', width: 28 },
+  { header: 'Group Personal Accident Date', key: 'accidentInsuranceDate', width: 26 },
+  { header: 'Bank Account Type', key: 'bankAccountType', width: 18 },
+  { header: 'Bank Name', key: 'bankName', width: 20 },
+  { header: 'Bank Account Number', key: 'bankAccountNumber', width: 22 },
+  { header: 'IFSC Code', key: 'bankIfsc', width: 15 },
+  { header: 'Bank Document Reference', key: 'bankDocumentRef', width: 24 },
+  { header: 'Salary Account (Yes/No)', key: 'salaryAccountEnabled', width: 22 },
+  { header: 'Salary Account Number', key: 'salaryAccountNumber', width: 22 },
+  { header: 'Salary Account IFSC Code', key: 'salaryAccountIfsc', width: 24 },
+  { header: 'Salary Account Document Reference', key: 'salaryAccountDocumentRef', width: 30 },
+  { header: 'Active (Yes/No)', key: 'activeStatus', width: 15 }
 ];
 
-function slugDeptId(deptName) {
-  const clean = String(deptName || 'UNASSIGNED').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  return `dept-${clean || 'unassigned'}`;
-}
+// Flexible header aliases for both the new 37-column template and legacy 10-column templates
+const HEADER_ALIAS_MAP = {
+  'name': 'name',
+  'full name': 'name',
+  'employee name': 'name',
+  'dob': 'dob',
+  'date of birth': 'dob',
+  'doj': 'doj',
+  'joining date': 'doj',
+  'joining date (yyyy-mm-dd)': 'doj',
+  'mobile number': 'phone',
+  'phone number': 'phone',
+  'phone': 'phone',
+  'mobile': 'phone',
+  'anniversary': 'anniversaryDate',
+  'anniversary date': 'anniversaryDate',
+  'employee type': 'employeeType',
+  'role': 'employeeType',
+  'emergency contact number': 'emeContact',
+  'emergency contact': 'emeContact',
+  'emergency': 'emeContact',
+  'emergency contact relation': 'emePerson',
+  'relation': 'emePerson',
+  'punch id': 'punchId',
+  'employee id': 'punchId',
+  'punch': 'punchId',
+  'proof type': 'proofType',
+  'proof document': 'proofDocumentRef',
+  'proof document reference': 'proofDocumentRef',
+  'location': 'location',
+  'department': 'department',
+  'designation': 'designation',
+  'shift': 'shift1',
+  'shift 1': 'shift1',
+  'shift1': 'shift1',
+  'shift 2': 'shift2',
+  'shift2': 'shift2',
+  'shift 3': 'shift3',
+  'shift3': 'shift3',
+  'email': 'email',
+  'esic (yes/no)': 'esicEnabled',
+  'esic': 'esicEnabled',
+  'esic number': 'esicNumber',
+  'provident fund (yes/no)': 'pfEnabled',
+  'pf (yes/no)': 'pfEnabled',
+  'provident fund': 'pfEnabled',
+  'pf number': 'pfNumber',
+  'global (yes/no)': 'globalFacility',
+  'global': 'globalFacility',
+  'uniforms (yes/No)': 'uniformsEnabled',
+  'uniforms (yes/no)': 'uniformsEnabled',
+  'uniforms': 'uniformsEnabled',
+  'uniform date': 'uniformIssueDate',
+  'uniform issue date': 'uniformIssueDate',
+  'overtime (yes/no)': 'overtimeEnabled',
+  'overtime': 'overtimeEnabled',
+  'group personal accident (yes/no)': 'groupPersonalAccident',
+  'group personal accident': 'groupPersonalAccident',
+  'group personal accident date': 'accidentInsuranceDate',
+  'bank account type': 'bankAccountType',
+  'bank account type (savings/current)': 'bankAccountType',
+  'bank name': 'bankName',
+  'bank account number': 'bankAccountNumber',
+  'ifsc code': 'bankIfsc',
+  'bank document reference': 'bankDocumentRef',
+  'bank document/image reference': 'bankDocumentRef',
+  'salary account (yes/no)': 'salaryAccountEnabled',
+  'salary account': 'salaryAccountEnabled',
+  'salary account number': 'salaryAccountNumber',
+  'salary account ifsc code': 'salaryAccountIfsc',
+  'salary account document reference': 'salaryAccountDocumentRef',
+  'salary account document/image reference': 'salaryAccountDocumentRef',
+  'active (yes/no)': 'activeStatus',
+  'active': 'activeStatus',
+  'status': 'activeStatus'
+};
 
-function normalizeDateCell(val) {
-  if (!val) return '';
-  if (val instanceof Date && !isNaN(val.getTime())) {
-    return val.toISOString().slice(0, 10);
-  }
-  return String(val).trim();
+function slugDeptId(deptName) {
+  const clean = String(deptName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return clean ? `dept-${clean}` : 'dept-general';
 }
 
 function normalizeCellText(val) {
   if (val === undefined || val === null) return '';
-  if (typeof val === 'object' && val.text) return String(val.text).trim();
-  if (typeof val === 'object' && Array.isArray(val.richText)) {
-    return val.richText.map(r => r.text || '').join('').trim();
+  if (typeof val === 'object') {
+    if (val.text !== undefined) return String(val.text).trim();
+    if (Array.isArray(val.richText)) return val.richText.map(r => r.text || '').join('').trim();
+    if (val.result !== undefined) return String(val.result).trim();
   }
   return String(val).trim();
+}
+
+function isValidCalendarDate(y, m, d) {
+  if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && (dt.getUTCMonth() + 1) === m && dt.getUTCDate() === d;
+}
+
+/**
+ * Normalize Excel/string date cells into YYYY-MM-DD (or '' if blank, or 'INVALID:<raw>' if malformed).
+ * Supports DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD, Date instances, and Excel serial numbers.
+ */
+function normalizeDateCell(val) {
+  if (val === undefined || val === null || val === '') return '';
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    const y = val.getUTCFullYear();
+    const m = String(val.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(val.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  if (typeof val === 'number' && !isNaN(val) && val > 1000 && val < 100000) {
+    const utcDays = Math.floor(val - 25569);
+    const dt = new Date(utcDays * 86400 * 1000);
+    if (!isNaN(dt.getTime())) {
+      return dt.toISOString().slice(0, 10);
+    }
+  }
+  const str = normalizeCellText(val);
+  if (!str) return '';
+
+  // YYYY-MM-DD or YYYY/MM/DD
+  let m = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (m) {
+    const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+    if (isValidCalendarDate(y, mo, d)) {
+      return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+    return `INVALID:${str}`;
+  }
+
+  // DD/MM/YYYY or DD-MM-YYYY
+  m = str.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  if (m) {
+    const d = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
+    if (isValidCalendarDate(y, mo, d)) {
+      return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+    return `INVALID:${str}`;
+  }
+
+  return `INVALID:${str}`;
+}
+
+function formatIsoToDisplayDate(isoStr) {
+  const s = String(isoStr || '').trim();
+  if (!s) return '';
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return s;
+}
+
+function parseYesNo(val, allowActiveWords = false) {
+  const s = normalizeCellText(val).toLowerCase();
+  if (!s) return null;
+  if (['yes', 'y', 'true', '1'].includes(s) || (allowActiveWords && s === 'active')) return true;
+  if (['no', 'n', 'false', '0'].includes(s) || (allowActiveWords && s === 'inactive')) return false;
+  return 'INVALID';
+}
+
+function normalizeEmployeeRole(val) {
+  const s = normalizeCellText(val);
+  if (!s) return '';
+  const lower = s.toLowerCase();
+  if (lower === 'employee' || lower === 'staff') return 'Employee';
+  if (lower === 'manager') return 'Manager';
+  if (lower === 'admin') return 'Admin';
+  if (lower === 'owner' || lower === 'ceo') return 'Owner';
+  return `INVALID:${s}`;
 }
 
 async function loadOrgDropdownMetadata(orgKey) {
@@ -65,24 +241,17 @@ async function loadOrgDropdownMetadata(orgKey) {
   ]);
 
   const prof = (orgRow && orgRow.company_profile && typeof orgRow.company_profile === 'object') ? orgRow.company_profile : {};
-  const locations = Array.isArray(orgRow?.locations) && orgRow.locations.length > 0
-    ? orgRow.locations.map(String).filter(Boolean)
-    : ['Hairpot'];
-  const departments = Array.isArray(prof.defined_departments) && prof.defined_departments.length > 0
-    ? prof.defined_departments.map(String).filter(Boolean)
-    : ['Sales', 'Service', 'Spares', 'Accounts', 'HR', 'Admin'];
-  const designations = Array.isArray(prof.defined_designations) && prof.defined_designations.length > 0
-    ? prof.defined_designations.map(String).filter(Boolean)
-    : ['Sales Executive', 'Technician', 'Service Advisor', 'Manager', 'Staff'];
-  const shifts = (shiftRes && shiftRes.rows && shiftRes.rows.length > 0)
-    ? shiftRes.rows
-    : [{ shift_id: 'shift_general', name: 'General Shift', start_time: '09:30', end_time: '18:30' }];
+  const locations = Array.isArray(orgRow?.locations) ? orgRow.locations.map(String).filter(Boolean) : [];
+  const departments = Array.isArray(prof.defined_departments) ? prof.defined_departments.map(String).filter(Boolean) : [];
+  const designations = Array.isArray(prof.defined_designations) ? prof.defined_designations.map(String).filter(Boolean) : [];
+  const shifts = (shiftRes && shiftRes.rows) ? shiftRes.rows : [];
 
   return { locations, departments, designations, shifts };
 }
 
-function validateBulkRows(rawRows, existingPuncSet) {
-  const seenIds = new Set();
+function validateBulkRows(rawRows, existingIndex = { byPunc: new Map(), byPhone: new Map() }) {
+  const seenPunc = new Set();
+  const seenPhoneNoPunc = new Set();
   const validRows = [];
   const errors = [];
   let newCount = 0;
@@ -90,74 +259,207 @@ function validateBulkRows(rawRows, existingPuncSet) {
 
   rawRows.forEach((raw, idx) => {
     const rowNumber = Number(raw.rowNumber || idx + 2);
-    const employeeId = normalizeCellText(raw.employeeId);
-    const fullName = normalizeCellText(raw.fullName);
+    const punchId = normalizeCellText(raw.punchId !== undefined ? raw.punchId : raw.employeeId);
+    const name = normalizeCellText(raw.name !== undefined ? raw.name : raw.fullName);
+    const dob = normalizeDateCell(raw.dob);
+    const doj = normalizeDateCell(raw.doj);
+    const phone = normalizeCellText(raw.phone).replace(/\s+/g, '');
+    const anniversaryDate = normalizeDateCell(raw.anniversaryDate);
+    const employeeType = normalizeEmployeeRole(raw.employeeType);
+    const emeContact = normalizeCellText(raw.emeContact).replace(/\s+/g, '');
+    const emePerson = normalizeCellText(raw.emePerson);
+    const proofType = normalizeCellText(raw.proofType);
+    const proofDocumentRef = normalizeCellText(raw.proofDocumentRef);
     const location = normalizeCellText(raw.location);
     const department = normalizeCellText(raw.department);
     const designation = normalizeCellText(raw.designation);
-    const shift = normalizeCellText(raw.shift);
-    const phone = normalizeCellText(raw.phone).replace(/\s+/g, '');
+    const shift1 = normalizeCellText(raw.shift1 !== undefined ? raw.shift1 : raw.shift);
+    const shift2 = normalizeCellText(raw.shift2);
+    const shift3 = normalizeCellText(raw.shift3);
     const email = normalizeCellText(raw.email);
-    const doj = normalizeDateCell(raw.doj);
-    const statusRaw = normalizeCellText(raw.status) || 'Active';
-    const status = statusRaw.toLowerCase() === 'inactive' ? 'Inactive' : (statusRaw.toLowerCase() === 'active' ? 'Active' : statusRaw);
 
-    // Skip completely empty rows
-    if (!employeeId && !fullName && !location && !department && !designation && !phone && !email && !doj) {
-      return;
-    }
+    const esicEnabled = parseYesNo(raw.esicEnabled);
+    const esicNumber = normalizeCellText(raw.esicNumber);
+    const pfEnabled = parseYesNo(raw.pfEnabled);
+    const pfNumber = normalizeCellText(raw.pfNumber);
+
+    const globalFacility = parseYesNo(raw.globalFacility);
+    const uniformsEnabled = parseYesNo(raw.uniformsEnabled);
+    const uniformIssueDate = normalizeDateCell(raw.uniformIssueDate);
+    const overtimeEnabled = parseYesNo(raw.overtimeEnabled);
+    const groupPersonalAccident = parseYesNo(raw.groupPersonalAccident);
+    const accidentInsuranceDate = normalizeDateCell(raw.accidentInsuranceDate);
+
+    const bankAccountTypeRaw = normalizeCellText(raw.bankAccountType);
+    const bankAccountType = bankAccountTypeRaw
+      ? (/^savings?$/i.test(bankAccountTypeRaw) ? 'Savings' : (/^current$/i.test(bankAccountTypeRaw) ? 'Current' : `INVALID:${bankAccountTypeRaw}`))
+      : '';
+    const bankName = normalizeCellText(raw.bankName);
+    const bankAccountNumber = normalizeCellText(raw.bankAccountNumber);
+    const bankIfsc = normalizeCellText(raw.bankIfsc).toUpperCase();
+    const bankDocumentRef = normalizeCellText(raw.bankDocumentRef);
+
+    const salaryAccountEnabled = parseYesNo(raw.salaryAccountEnabled);
+    const salaryAccountNumber = normalizeCellText(raw.salaryAccountNumber);
+    const salaryAccountIfsc = normalizeCellText(raw.salaryAccountIfsc).toUpperCase();
+    const salaryAccountDocumentRef = normalizeCellText(raw.salaryAccountDocumentRef);
+
+    const activeParsed = parseYesNo(
+      raw.activeStatus !== undefined ? raw.activeStatus : raw.status,
+      true
+    );
+
+    // Skip completely blank rows
+    const hasAnyValue = [
+      punchId, name, dob, doj, phone, anniversaryDate, raw.employeeType, emeContact, emePerson,
+      proofType, proofDocumentRef, location, department, designation, shift1, shift2, shift3, email,
+      raw.esicEnabled, esicNumber, raw.pfEnabled, pfNumber, raw.globalFacility, raw.uniformsEnabled,
+      uniformIssueDate, raw.overtimeEnabled, raw.groupPersonalAccident, accidentInsuranceDate,
+      bankAccountTypeRaw, bankName, bankAccountNumber, bankIfsc, bankDocumentRef,
+      raw.salaryAccountEnabled, salaryAccountNumber, salaryAccountIfsc, salaryAccountDocumentRef,
+      raw.activeStatus, raw.status
+    ].some(v => v !== undefined && v !== null && String(v).trim() !== '');
+
+    if (!hasAnyValue) return;
+
+    const existingEmp =
+      (punchId && existingIndex.byPunc.get(punchId.toLowerCase())) ||
+      (phone && existingIndex.byPhone.get(phone)) ||
+      null;
 
     const rowMsgs = [];
-    if (!employeeId) {
-      rowMsgs.push('Missing Employee ID');
-    } else if (seenIds.has(employeeId.toLowerCase())) {
-      rowMsgs.push(`Duplicate Employee ID "${employeeId}" in sheet`);
-    } else {
-      seenIds.add(employeeId.toLowerCase());
+    if (punchId) {
+      if (seenPunc.has(punchId.toLowerCase())) {
+        rowMsgs.push(`Duplicate Punch ID "${punchId}" in sheet`);
+      } else {
+        seenPunc.add(punchId.toLowerCase());
+      }
+    } else if (phone) {
+      if (seenPhoneNoPunc.has(phone)) {
+        rowMsgs.push(`Duplicate Mobile Number "${phone}" in sheet`);
+      } else {
+        seenPhoneNoPunc.add(phone);
+      }
     }
 
-    if (!fullName || fullName.length < 2) {
-      rowMsgs.push('Missing Full Name (min 2 chars)');
+    if (!existingEmp && (!name || name.length < 2)) {
+      rowMsgs.push('Missing Name (min 2 chars)');
+    } else if (name && name.length < 2) {
+      rowMsgs.push('Name must be at least 2 characters');
     }
 
     if (phone && !/^\d{10}$/.test(phone)) {
-      rowMsgs.push('Invalid 10-digit Phone Number');
+      rowMsgs.push('Invalid 10-digit Mobile Number');
     }
-
+    if (emeContact && !/^\d{10}$/.test(emeContact)) {
+      rowMsgs.push('Invalid 10-digit Emergency Contact Number');
+    }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       rowMsgs.push('Invalid Email format');
     }
 
-    if (doj && (!/^\d{4}-\d{2}-\d{2}$/.test(doj) || isNaN(Date.parse(doj)))) {
-      rowMsgs.push('Invalid Date format (expected YYYY-MM-DD)');
+    const dateChecks = [
+      ['DOB', dob],
+      ['DOJ', doj],
+      ['Anniversary', anniversaryDate],
+      ['Uniform Date', uniformIssueDate],
+      ['Group Personal Accident Date', accidentInsuranceDate]
+    ];
+    for (const [label, val] of dateChecks) {
+      if (String(val).startsWith('INVALID:')) {
+        rowMsgs.push(`Invalid ${label} "${val.slice(8)}" (expected DD/MM/YYYY)`);
+      }
     }
 
-    if (!['Active', 'Inactive'].includes(status)) {
-      rowMsgs.push('Status must be Active or Inactive');
+    if (String(employeeType).startsWith('INVALID:')) {
+      rowMsgs.push(`Invalid Employee Type "${employeeType.slice(8)}" (use Employee, Manager, or Admin)`);
+    }
+
+    const ynChecks = [
+      ['ESIC (Yes/No)', esicEnabled],
+      ['Provident Fund (Yes/No)', pfEnabled],
+      ['Global (Yes/No)', globalFacility],
+      ['Uniforms (Yes/No)', uniformsEnabled],
+      ['Overtime (Yes/No)', overtimeEnabled],
+      ['Group Personal Accident (Yes/No)', groupPersonalAccident],
+      ['Salary Account (Yes/No)', salaryAccountEnabled],
+      ['Active (Yes/No)', activeParsed]
+    ];
+    for (const [label, val] of ynChecks) {
+      if (val === 'INVALID') {
+        rowMsgs.push(`${label} must be Yes or No`);
+      }
+    }
+
+    if (String(bankAccountType).startsWith('INVALID:')) {
+      rowMsgs.push('Bank Account Type must be Savings or Current');
     }
 
     if (rowMsgs.length > 0) {
-      errors.push({ rowNumber, employeeId, fullName, messages: rowMsgs });
+      errors.push({
+        rowNumber,
+        employeeId: punchId || phone || '-',
+        fullName: name || existingEmp?.name || '-',
+        messages: rowMsgs,
+        errors: rowMsgs
+      });
       return;
     }
 
-    const isUpdate = existingPuncSet.has(employeeId);
+    const isUpdate = Boolean(existingEmp);
     if (isUpdate) updateCount++;
     else newCount++;
 
+    const statusLabel = activeParsed === null
+      ? (existingEmp ? (existingEmp.isInactive ? 'Inactive' : 'Active') : 'Active')
+      : (activeParsed ? 'Active' : 'Inactive');
+
     validRows.push({
       rowNumber,
-      employeeId,
-      fullName,
-      location: location || 'Hairpot',
-      department: department || 'UNASSIGNED',
-      designation: designation || '',
-      shift: shift || '',
+      employeeId: punchId || existingEmp?.punc || phone || `Row-${rowNumber}`,
+      punchId,
+      fullName: name,
+      name,
+      dob,
+      doj,
       phone,
       email,
-      doj,
-      status,
-      actionType: isUpdate ? 'update' : 'new'
+      anniversaryDate,
+      employeeType,
+      emeContact,
+      emePerson,
+      proofType,
+      proofDocumentRef,
+      location,
+      department,
+      designation,
+      shift: [shift1, shift2, shift3].filter(Boolean).join(' | '),
+      shift1,
+      shift2,
+      shift3,
+      esicEnabled,
+      esicNumber,
+      pfEnabled,
+      pfNumber,
+      globalFacility,
+      uniformsEnabled,
+      uniformIssueDate,
+      overtimeEnabled,
+      groupPersonalAccident,
+      accidentInsuranceDate,
+      bankAccountType,
+      bankName,
+      bankAccountNumber,
+      bankIfsc,
+      bankDocumentRef,
+      salaryAccountEnabled,
+      salaryAccountNumber,
+      salaryAccountIfsc,
+      salaryAccountDocumentRef,
+      activeParsed,
+      status: statusLabel,
+      actionType: isUpdate ? 'update' : 'new',
+      existingEmpKey: existingEmp?.emp_key || null
     });
   });
 
@@ -188,24 +490,49 @@ async function parseUploadedExcelRows(body) {
   const sheet = workbook.worksheets[0];
   if (!sheet) return [];
 
+  // Build dynamic header map from Row 1 for full backward compatibility
+  const headerRow = sheet.getRow(1);
+  const colKeyByIndex = new Map();
+  headerRow.eachCell((cell, colNumber) => {
+    const rawHeader = normalizeCellText(cell.value).toLowerCase().replace(/\s+/g, ' ');
+    const mappedKey = HEADER_ALIAS_MAP[rawHeader];
+    if (mappedKey) {
+      colKeyByIndex.set(colNumber, mappedKey);
+    }
+  });
+
+  // Fallback to legacy 10-column positional mapping if Row 1 had no recognized headers
+  if (colKeyByIndex.size === 0) {
+    const legacyKeys = ['punchId', 'name', 'location', 'department', 'designation', 'shift1', 'phone', 'email', 'doj', 'status'];
+    legacyKeys.forEach((k, idx) => colKeyByIndex.set(idx + 1, k));
+  }
+
   const rows = [];
   sheet.eachRow((row, rowIdx) => {
-    if (rowIdx === 1) return; // header
-    rows.push({
-      rowNumber: rowIdx,
-      employeeId: normalizeCellText(row.getCell(1).value),
-      fullName: normalizeCellText(row.getCell(2).value),
-      location: normalizeCellText(row.getCell(3).value),
-      department: normalizeCellText(row.getCell(4).value),
-      designation: normalizeCellText(row.getCell(5).value),
-      shift: normalizeCellText(row.getCell(6).value),
-      phone: normalizeCellText(row.getCell(7).value),
-      email: normalizeCellText(row.getCell(8).value),
-      doj: normalizeDateCell(row.getCell(9).value),
-      status: normalizeCellText(row.getCell(10).value)
-    });
+    if (rowIdx === 1) return;
+    const obj = { rowNumber: rowIdx };
+    for (const [colIdx, key] of colKeyByIndex.entries()) {
+      obj[key] = row.getCell(colIdx).value;
+    }
+    rows.push(obj);
   });
   return rows;
+}
+
+function formatShiftOption(s) {
+  return s ? `${s.start_time} - ${s.end_time}` : '';
+}
+
+function matchShiftRow(cellVal, shiftRows) {
+  const clean = String(cellVal || '').trim();
+  if (!clean) return null;
+  const lower = clean.toLowerCase();
+  return shiftRows.find(s =>
+    `${s.start_time} - ${s.end_time}`.toLowerCase() === lower ||
+    String(s.name || '').trim().toLowerCase() === lower ||
+    String(s.shift_id || '').trim().toLowerCase() === lower ||
+    `${s.name} (${s.start_time} - ${s.end_time})`.toLowerCase() === lower
+  ) || null;
 }
 
 /**
@@ -219,18 +546,39 @@ async function bulkTemplateHandler(req, res) {
   if (!enforceOrgAccess(req, res, orgKey)) return;
 
   try {
-    const [meta, empRes] = await Promise.all([
+    const [meta, empRes, userRes, empShiftsRes] = await Promise.all([
       loadOrgDropdownMetadata(orgKey),
       getDatabaseMode() === 'postgres'
         ? pgQuery(
-            `SELECT punc, name, loc, dept_name, desig, shift, phone, email, doj, extra_meta
+            `SELECT emp_key, punc, name, dob, doj, phone, eme_contact, eme_person, loc, dept_name, desig, shift, assigned_shift_id, extra_meta
              FROM org_employees
              WHERE org_key = $1
              ORDER BY sl ASC, created_at ASC`,
             [orgKey]
           )
+        : Promise.resolve({ rows: [] }),
+      getDatabaseMode() === 'postgres'
+        ? pgQuery('SELECT emp_key, phone, role, role_key FROM provisioned_users WHERE org_key = $1', [orgKey]).catch(() => ({ rows: [] }))
+        : Promise.resolve({ rows: [] }),
+      getDatabaseMode() === 'postgres'
+        ? pgQuery('SELECT emp_key, shift_id, slot_order, is_primary FROM employee_shifts WHERE org_key = $1 ORDER BY slot_order ASC', [orgKey]).catch(() => ({ rows: [] }))
         : Promise.resolve({ rows: [] })
     ]);
+
+    const roleByEmpKey = new Map();
+    const roleByPhone = new Map();
+    for (const u of (userRes.rows || [])) {
+      const rVal = u.role || u.role_key || '';
+      if (u.emp_key && rVal) roleByEmpKey.set(u.emp_key, rVal);
+      if (u.phone && rVal) roleByPhone.set(String(u.phone).trim(), rVal);
+    }
+
+    const shiftsById = new Map((meta.shifts || []).map(s => [s.shift_id, s]));
+    const empShiftsMap = new Map();
+    for (const es of (empShiftsRes.rows || [])) {
+      if (!empShiftsMap.has(es.emp_key)) empShiftsMap.set(es.emp_key, []);
+      empShiftsMap.get(es.emp_key).push(es);
+    }
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'Yash Honda Attendance Suite';
@@ -239,11 +587,11 @@ async function bulkTemplateHandler(req, res) {
 
     // Style header row
     const headerRow = sheet.getRow(1);
-    headerRow.height = 24;
-    headerRow.eachCell((cell, colIdx) => {
-      cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colIdx <= 2 ? 'FFB91C1C' : 'FFDC2626' } };
-      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    headerRow.height = 26;
+    headerRow.eachCell((cell) => {
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10.5 };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDC2626' } };
+      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
       cell.border = {
         top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
         bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
@@ -251,52 +599,103 @@ async function bulkTemplateHandler(req, res) {
         right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
       };
     });
-    sheet.getCell('A1').note = 'Required. Biometric Machine Punch ID. Do not alter existing IDs.';
-    sheet.getCell('B1').note = 'Required. Employee Full Name.';
-    sheet.getCell('G1').note = '10-digit mobile number (without +91).';
-    sheet.getCell('I1').note = 'Format: YYYY-MM-DD (e.g. 2026-11-01).';
+    sheet.getCell('A1').note = 'Employee Full Name. All other columns are optional.';
+    sheet.getCell('B1').note = 'Date format: DD/MM/YYYY (e.g. 15/08/1995)';
+    sheet.getCell('C1').note = 'Date format: DD/MM/YYYY (e.g. 01/11/2026)';
+    sheet.getCell('D1').note = '10-digit mobile number (without +91).';
+    sheet.getCell('I1').note = 'Biometric Machine Punch ID. Do not alter existing IDs.';
 
     const existingEmps = empRes.rows || [];
     for (const emp of existingEmps) {
-      const em = emp.extra_meta || {};
+      const em = (emp.extra_meta && typeof emp.extra_meta === 'object') ? emp.extra_meta : {};
+      const docs = em.documents || {};
+      const stat = em.statutory || {};
+      const fac = em.facilities || {};
+      const ins = em.insurance || {};
+      const bank = em.bankDetails || {};
+      const salAcc = em.salaryAccount || {};
       const isInactive = Boolean(em.terminated) || String(em.status || '').toLowerCase() === 'inactive';
+
+      const assignedList = empShiftsMap.get(emp.emp_key) || [];
+      const s1 = assignedList[0] ? formatShiftOption(shiftsById.get(assignedList[0].shift_id)) : (emp.assigned_shift_id ? formatShiftOption(shiftsById.get(emp.assigned_shift_id)) : (emp.shift || ''));
+      const s2 = assignedList[1] ? formatShiftOption(shiftsById.get(assignedList[1].shift_id)) : '';
+      const s3 = assignedList[2] ? formatShiftOption(shiftsById.get(assignedList[2].shift_id)) : '';
+
+      const empRole = roleByEmpKey.get(emp.emp_key) || roleByPhone.get(String(emp.phone || '').trim()) || 'Employee';
+
       sheet.addRow({
-        employeeId: emp.punc || '',
-        fullName: emp.name || '',
-        location: emp.loc || '',
-        department: emp.dept_name && emp.dept_name !== 'UNASSIGNED' ? emp.dept_name : '',
-        designation: emp.desig || '',
-        shift: emp.shift || '',
+        name: emp.name || '',
+        dob: formatIsoToDisplayDate(emp.dob),
+        doj: formatIsoToDisplayDate(emp.doj),
         phone: emp.phone || '',
-        email: emp.email || '',
-        doj: emp.doj || '',
-        status: isInactive ? 'Inactive' : 'Active'
+        anniversaryDate: formatIsoToDisplayDate(em.anniversaryDate),
+        employeeType: empRole,
+        emeContact: emp.eme_contact || '',
+        emePerson: emp.eme_person || '',
+        punchId: emp.punc || '',
+        proofType: docs.proofType || '',
+        proofDocumentRef: docs.proofDocumentRef || docs.proofFile?.name || '',
+        location: emp.loc || '',
+        department: emp.dept_name && !/^(UNASSIGNED|GENERAL)$/i.test(emp.dept_name) ? emp.dept_name : '',
+        designation: emp.desig || '',
+        shift1: s1,
+        shift2: s2,
+        shift3: s3,
+        esicEnabled: stat.esicEnabled === true ? 'Yes' : (stat.esicEnabled === false ? 'No' : ''),
+        esicNumber: stat.esicNumber || '',
+        pfEnabled: stat.pfEnabled === true ? 'Yes' : (stat.pfEnabled === false ? 'No' : ''),
+        pfNumber: stat.pfNumber || '',
+        globalFacility: fac.global === true ? 'Yes' : (fac.global === false ? 'No' : ''),
+        uniformsEnabled: fac.uniforms === true ? 'Yes' : (fac.uniforms === false ? 'No' : ''),
+        uniformIssueDate: formatIsoToDisplayDate(fac.uniformIssueDate),
+        overtimeEnabled: fac.overtime === true ? 'Yes' : (fac.overtime === false ? 'No' : ''),
+        groupPersonalAccident: ins.groupPersonalAccident === true ? 'Yes' : (ins.groupPersonalAccident === false ? 'No' : ''),
+        accidentInsuranceDate: formatIsoToDisplayDate(ins.date),
+        bankAccountType: bank.accountType || '',
+        bankName: bank.bankName || '',
+        bankAccountNumber: bank.accountNumber || '',
+        bankIfsc: bank.ifscCode || '',
+        bankDocumentRef: bank.documentRef || bank.document?.name || '',
+        salaryAccountEnabled: salAcc.enabled === true ? 'Yes' : (salAcc.enabled === false ? 'No' : ''),
+        salaryAccountNumber: salAcc.accountNumber || '',
+        salaryAccountIfsc: salAcc.ifscCode || '',
+        salaryAccountDocumentRef: salAcc.documentRef || salAcc.document?.name || '',
+        activeStatus: isInactive ? 'No' : 'Yes'
       });
     }
 
-    const totalDataRows = Math.max(existingEmps.length + 25, 35);
-    const locFormula = `"${meta.locations.join(',').slice(0, 240)}"`;
-    const deptFormula = `"${meta.departments.join(',').slice(0, 240)}"`;
-    const desigFormula = `"${meta.designations.join(',').slice(0, 240)}"`;
-    const shiftOptions = meta.shifts.map(s => `${s.start_time} - ${s.end_time}`).filter(Boolean);
-    const shiftFormula = `"${Array.from(new Set(shiftOptions)).join(',').slice(0, 240)}"`;
+    const totalDataRows = Math.max(existingEmps.length + 30, 40);
+    const locFormula = meta.locations.length > 0 ? `"${meta.locations.join(',').slice(0, 240)}"` : null;
+    const deptFormula = meta.departments.length > 0 ? `"${meta.departments.join(',').slice(0, 240)}"` : null;
+    const desigFormula = meta.designations.length > 0 ? `"${meta.designations.join(',').slice(0, 240)}"` : null;
+    const shiftOptions = meta.shifts.map(formatShiftOption).filter(Boolean);
+    const shiftFormula = shiftOptions.length > 0 ? `"${Array.from(new Set(shiftOptions)).join(',').slice(0, 240)}"` : null;
+
+    const textColIndices = [2, 3, 4, 5, 7, 9, 19, 21, 24, 27, 30, 34];
+    const yesNoColIndices = [18, 20, 22, 23, 25, 26, 33, 37];
 
     for (let r = 2; r <= totalDataRows; r++) {
       const row = sheet.getRow(r);
-      row.getCell(7).numFmt = '@';
-      row.getCell(9).numFmt = '@';
-      row.getCell(3).dataValidation = { type: 'list', allowBlank: true, formulae: [locFormula] };
-      row.getCell(4).dataValidation = { type: 'list', allowBlank: true, formulae: [deptFormula] };
-      if (meta.designations.length > 0) {
-        row.getCell(5).dataValidation = { type: 'list', allowBlank: true, formulae: [desigFormula] };
+      for (const cIdx of textColIndices) {
+        row.getCell(cIdx).numFmt = '@';
       }
-      if (shiftOptions.length > 0) {
-        row.getCell(6).dataValidation = { type: 'list', allowBlank: true, formulae: [shiftFormula] };
+      row.getCell(6).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Employee,Manager,Admin"'] };
+      row.getCell(10).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Aadhaar Card,PAN Card,Driving License,Passport,Voter ID"'] };
+      if (locFormula) row.getCell(12).dataValidation = { type: 'list', allowBlank: true, formulae: [locFormula] };
+      if (deptFormula) row.getCell(13).dataValidation = { type: 'list', allowBlank: true, formulae: [deptFormula] };
+      if (desigFormula) row.getCell(14).dataValidation = { type: 'list', allowBlank: true, formulae: [desigFormula] };
+      if (shiftFormula) {
+        row.getCell(15).dataValidation = { type: 'list', allowBlank: true, formulae: [shiftFormula] };
+        row.getCell(16).dataValidation = { type: 'list', allowBlank: true, formulae: [shiftFormula] };
+        row.getCell(17).dataValidation = { type: 'list', allowBlank: true, formulae: [shiftFormula] };
       }
-      row.getCell(10).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Active,Inactive"'] };
+      for (const cIdx of yesNoColIndices) {
+        row.getCell(cIdx).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Yes,No"'] };
+      }
+      row.getCell(28).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Savings,Current"'] };
     }
 
-    sheet.views = [{ state: 'frozen', ySplit: 1 }];
+    sheet.views = [{ state: 'frozen', xSplit: 1, ySplit: 1 }];
 
     const buffer = await workbook.xlsx.writeBuffer();
     res.statusCode = 200;
@@ -306,6 +705,31 @@ async function bulkTemplateHandler(req, res) {
   } catch (err) {
     return sendJson(res, 500, { ok: false, error: 'Failed to generate bulk template: ' + err.message });
   }
+}
+
+async function buildExistingEmployeeIndex(orgKey) {
+  const byPunc = new Map();
+  const byPhone = new Map();
+  if (getDatabaseMode() !== 'postgres') return { byPunc, byPhone };
+
+  const empRes = await pgQuery(
+    'SELECT emp_key, punc, name, phone, extra_meta FROM org_employees WHERE org_key = $1',
+    [orgKey]
+  );
+  for (const r of (empRes.rows || [])) {
+    const em = (r.extra_meta && typeof r.extra_meta === 'object') ? r.extra_meta : {};
+    const entry = {
+      emp_key: r.emp_key,
+      punc: r.punc ? String(r.punc).trim() : '',
+      name: r.name || '',
+      phone: r.phone ? String(r.phone).trim() : '',
+      extra_meta: em,
+      isInactive: Boolean(em.terminated) || String(em.status || '').toLowerCase() === 'inactive'
+    };
+    if (entry.punc) byPunc.set(entry.punc.toLowerCase(), entry);
+    if (entry.phone) byPhone.set(entry.phone, entry);
+  }
+  return { byPunc, byPhone };
 }
 
 /**
@@ -321,18 +745,78 @@ async function bulkPreviewHandler(req, res) {
 
   try {
     const rawRows = await parseUploadedExcelRows(body);
-    const existingSet = new Set();
-    if (getDatabaseMode() === 'postgres') {
-      const empRes = await pgQuery('SELECT punc FROM org_employees WHERE org_key = $1 AND punc IS NOT NULL', [orgKey]);
-      for (const r of (empRes.rows || [])) {
-        if (r.punc) existingSet.add(String(r.punc).trim());
-      }
-    }
-    const result = validateBulkRows(rawRows, existingSet);
+    const existingIndex = await buildExistingEmployeeIndex(orgKey);
+    const result = validateBulkRows(rawRows, existingIndex);
     return sendJson(res, 200, { ok: true, ...result });
   } catch (err) {
     return sendJson(res, 400, { ok: false, error: 'Failed to parse Excel file: ' + err.message });
   }
+}
+
+function mergeExtraMetaNonDestructive(existingMeta, row, isNew) {
+  const prev = (existingMeta && typeof existingMeta === 'object') ? existingMeta : {};
+  const next = { ...prev };
+
+  if (row.anniversaryDate) next.anniversaryDate = row.anniversaryDate;
+
+  if (row.proofType || row.proofDocumentRef) {
+    next.documents = { ...(prev.documents || {}) };
+    if (row.proofType) next.documents.proofType = row.proofType;
+    if (row.proofDocumentRef) next.documents.proofDocumentRef = row.proofDocumentRef;
+  }
+
+  if (row.esicEnabled !== null || row.esicNumber || row.pfEnabled !== null || row.pfNumber) {
+    next.statutory = { ...(prev.statutory || {}) };
+    if (row.esicEnabled !== null) next.statutory.esicEnabled = row.esicEnabled;
+    if (row.esicNumber) next.statutory.esicNumber = row.esicNumber;
+    if (row.pfEnabled !== null) next.statutory.pfEnabled = row.pfEnabled;
+    if (row.pfNumber) next.statutory.pfNumber = row.pfNumber;
+  }
+
+  if (row.globalFacility !== null || row.uniformsEnabled !== null || row.uniformIssueDate || row.overtimeEnabled !== null) {
+    next.facilities = { ...(prev.facilities || {}) };
+    if (row.globalFacility !== null) next.facilities.global = row.globalFacility;
+    if (row.uniformsEnabled !== null) next.facilities.uniforms = row.uniformsEnabled;
+    if (row.uniformIssueDate) next.facilities.uniformIssueDate = row.uniformIssueDate;
+    if (row.overtimeEnabled !== null) next.facilities.overtime = row.overtimeEnabled;
+  }
+
+  if (row.groupPersonalAccident !== null || row.accidentInsuranceDate) {
+    next.insurance = { ...(prev.insurance || {}) };
+    if (row.groupPersonalAccident !== null) next.insurance.groupPersonalAccident = row.groupPersonalAccident;
+    if (row.accidentInsuranceDate) next.insurance.date = row.accidentInsuranceDate;
+  }
+
+  if (row.bankAccountType || row.bankName || row.bankAccountNumber || row.bankIfsc || row.bankDocumentRef) {
+    next.bankDetails = { ...(prev.bankDetails || {}) };
+    if (row.bankAccountType) next.bankDetails.accountType = row.bankAccountType;
+    if (row.bankName) next.bankDetails.bankName = row.bankName;
+    if (row.bankAccountNumber) next.bankDetails.accountNumber = row.bankAccountNumber;
+    if (row.bankIfsc) next.bankDetails.ifscCode = row.bankIfsc;
+    if (row.bankDocumentRef) next.bankDetails.documentRef = row.bankDocumentRef;
+  }
+
+  if (row.salaryAccountEnabled !== null || row.salaryAccountNumber || row.salaryAccountIfsc || row.salaryAccountDocumentRef) {
+    next.salaryAccount = { ...(prev.salaryAccount || {}) };
+    if (row.salaryAccountEnabled !== null) next.salaryAccount.enabled = row.salaryAccountEnabled;
+    if (row.salaryAccountNumber) next.salaryAccount.accountNumber = row.salaryAccountNumber;
+    if (row.salaryAccountIfsc) next.salaryAccount.ifscCode = row.salaryAccountIfsc;
+    if (row.salaryAccountDocumentRef) next.salaryAccount.documentRef = row.salaryAccountDocumentRef;
+  }
+
+  if (row.activeParsed !== null) {
+    const isInactive = !row.activeParsed;
+    next.status = isInactive ? 'inactive' : 'active';
+    next.terminated = isInactive;
+    next.terminationType = isInactive ? (prev.terminationType === 'specific_date' ? 'specific_date' : 'full_month') : 'active';
+  } else if (isNew) {
+    next.status = 'active';
+    next.terminated = false;
+    next.terminationType = 'active';
+  }
+
+  next.bulkImportedAt = new Date().toISOString();
+  return next;
 }
 
 /**
@@ -353,15 +837,9 @@ async function bulkUploadHandler(req, res) {
 
   try {
     const rawRows = await parseUploadedExcelRows(body);
-    const existingSet = new Set();
-    if (getDatabaseMode() === 'postgres') {
-      const empRes = await pgQuery('SELECT punc FROM org_employees WHERE org_key = $1 AND punc IS NOT NULL', [orgKey]);
-      for (const r of (empRes.rows || [])) {
-        if (r.punc) existingSet.add(String(r.punc).trim());
-      }
-    }
+    const existingIndex = await buildExistingEmployeeIndex(orgKey);
 
-    const validation = validateBulkRows(rawRows, existingSet);
+    const validation = validateBulkRows(rawRows, existingIndex);
     if (validation.errors.length > 0 && !body.skipInvalid) {
       return sendJson(res, 400, {
         ok: false,
@@ -383,102 +861,148 @@ async function bulkUploadHandler(req, res) {
       });
     }
 
-    const shiftRes = await pgQuery('SELECT shift_id, start_time, end_time FROM org_shifts WHERE org_key = $1', [orgKey]);
+    const shiftRes = await pgQuery('SELECT shift_id, name, start_time, end_time FROM org_shifts WHERE org_key = $1', [orgKey]);
     const shiftRows = shiftRes.rows || [];
-    const defaultShiftId = shiftRows[0]?.shift_id || 'shift_general';
 
     await pgTransaction(async (tx) => {
       const maxSlRes = await tx.query('SELECT COALESCE(MAX(sl), 0) AS max_sl FROM org_employees WHERE org_key = $1', [orgKey]);
       let nextSl = parseInt(maxSlRes.rows[0]?.max_sl || '0', 10) + 1;
 
       for (const row of validation.validRows) {
-        const empKey = `punc_${row.employeeId}`;
-        const deptId = slugDeptId(row.department);
-        const matchedShift = shiftRows.find(s => `${s.start_time} - ${s.end_time}` === row.shift || s.shift_id === row.shift);
-        const assignedShiftId = matchedShift ? matchedShift.shift_id : defaultShiftId;
-        const isInactive = row.status === 'Inactive';
-        const extraMeta = {
-          status: isInactive ? 'inactive' : 'active',
-          terminated: isInactive,
-          terminationType: isInactive ? 'full_month' : 'active',
-          bulkImportedAt: new Date().toISOString()
-        };
+        const existing =
+          (row.existingEmpKey && Array.from(existingIndex.byPunc.values()).find(e => e.emp_key === row.existingEmpKey)) ||
+          (row.existingEmpKey && Array.from(existingIndex.byPhone.values()).find(e => e.emp_key === row.existingEmpKey)) ||
+          null;
+
+        const isNew = !existing;
+        const empKey = existing
+          ? existing.emp_key
+          : (row.punchId
+              ? `punc_${row.punchId}`
+              : (row.phone
+                  ? `phone_${row.phone}`
+                  : `emp_${String(row.name).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || row.rowNumber}_${Date.now()}`));
+
+        const deptId = row.department ? slugDeptId(row.department) : '';
+        const deptName = row.department ? row.department.toUpperCase() : '';
+
+        // Resolve up to 3 shifts ONLY if provided in Excel
+        const rawShiftVals = [row.shift1, row.shift2, row.shift3].filter(Boolean);
+        const matchedShifts = [];
+        const seenShiftIds = new Set();
+        for (const sv of rawShiftVals) {
+          const m = matchShiftRow(sv, shiftRows);
+          if (m && !seenShiftIds.has(m.shift_id)) {
+            seenShiftIds.add(m.shift_id);
+            matchedShifts.push(m);
+          }
+        }
+        const primaryShift = matchedShifts[0] || null;
+        const shiftStr = primaryShift ? `${primaryShift.start_time} - ${primaryShift.end_time}` : (rawShiftVals[0] || '');
+        const assignedShiftId = primaryShift ? primaryShift.shift_id : null;
+
+        const mergedExtraMeta = mergeExtraMetaNonDestructive(existing?.extra_meta, row, isNew);
 
         await tx.query(
           `INSERT INTO org_employees (
              org_key, emp_key, sl, punc, name, dept_id, dept_name, badge_color,
-             desig, loc, phone, email, doj, shift, is_dynamic_shift, assigned_shift_id,
+             desig, loc, phone, email, dob, doj, eme_contact, eme_person,
+             shift, is_dynamic_shift, assigned_shift_id,
              extra_meta, created_at, updated_at
            ) VALUES (
              $1, $2, $3, $4, $5, $6, $7, 'bg-indigo-600',
-             $8, $9, $10, $11, $12, $13, TRUE, $14,
-             $15::jsonb, NOW(), NOW()
+             $8, $9, $10, $11, $12, $13, $14, $15,
+             $16, $17, $18,
+             $19::jsonb, NOW(), NOW()
            )
            ON CONFLICT (org_key, emp_key) DO UPDATE SET
-             punc = EXCLUDED.punc,
-             name = EXCLUDED.name,
-             dept_id = EXCLUDED.dept_id,
-             dept_name = EXCLUDED.dept_name,
+             punc = COALESCE(NULLIF(EXCLUDED.punc, ''), org_employees.punc),
+             name = COALESCE(NULLIF(EXCLUDED.name, ''), org_employees.name),
+             dept_id = COALESCE(NULLIF(EXCLUDED.dept_id, ''), org_employees.dept_id),
+             dept_name = COALESCE(NULLIF(EXCLUDED.dept_name, ''), org_employees.dept_name),
              desig = COALESCE(NULLIF(EXCLUDED.desig, ''), org_employees.desig),
              loc = COALESCE(NULLIF(EXCLUDED.loc, ''), org_employees.loc),
              phone = COALESCE(NULLIF(EXCLUDED.phone, ''), org_employees.phone),
              email = COALESCE(NULLIF(EXCLUDED.email, ''), org_employees.email),
+             dob = COALESCE(NULLIF(EXCLUDED.dob, ''), org_employees.dob),
              doj = COALESCE(NULLIF(EXCLUDED.doj, ''), org_employees.doj),
+             eme_contact = COALESCE(NULLIF(EXCLUDED.eme_contact, ''), org_employees.eme_contact),
+             eme_person = COALESCE(NULLIF(EXCLUDED.eme_person, ''), org_employees.eme_person),
              shift = COALESCE(NULLIF(EXCLUDED.shift, ''), org_employees.shift),
-             assigned_shift_id = EXCLUDED.assigned_shift_id,
-             extra_meta = COALESCE(org_employees.extra_meta, '{}'::jsonb) || EXCLUDED.extra_meta,
+             is_dynamic_shift = CASE WHEN EXCLUDED.assigned_shift_id IS NOT NULL THEN TRUE ELSE org_employees.is_dynamic_shift END,
+             assigned_shift_id = COALESCE(EXCLUDED.assigned_shift_id, org_employees.assigned_shift_id),
+             extra_meta = EXCLUDED.extra_meta,
              updated_at = NOW()`,
           [
             orgKey,
             empKey,
             nextSl++,
-            row.employeeId,
-            row.fullName,
+            row.punchId || '',
+            row.name || existing?.name || '',
             deptId,
-            row.department.toUpperCase(),
-            row.designation || null,
-            row.location || 'Hairpot',
-            row.phone || null,
-            row.email || null,
-            row.doj || null,
-            row.shift || null,
+            deptName,
+            row.designation || '',
+            row.location || '',
+            row.phone || '',
+            row.email || '',
+            row.dob || '',
+            row.doj || '',
+            row.emeContact || '',
+            row.emePerson || '',
+            shiftStr,
+            Boolean(assignedShiftId),
             assignedShiftId,
-            JSON.stringify(extraMeta)
+            JSON.stringify(mergedExtraMeta)
           ]
         );
+
+        if (matchedShifts.length > 0) {
+          const shiftItems = matchedShifts.map((ms, i) => ({
+            shiftId: ms.shift_id,
+            isPrimary: i === 0,
+            applicableDays: [0, 1, 2, 3, 4, 5, 6]
+          }));
+          await syncEmployeeShifts(tx, { orgKey, empKey, items: shiftItems });
+        }
 
         if (row.phone) {
           const userKey = `phone_${row.phone}`;
           const passHash = await hashPassword(row.phone);
+          const roleVal = row.employeeType || '';
           await tx.query(
             `INSERT INTO provisioned_users (
                user_key, org_key, emp_key, name, phone, punch, role, role_key,
                location, dept, desig, doj, password_value, password_hash, must_change_password, created_at, updated_at
              ) VALUES (
-               $1, $2, $3, $4, $5, $6, 'Employee', 'Employee',
-               $7, $8, $9, $10, '[RESET_REQUIRED]', $11, TRUE, NOW(), NOW()
+               $1, $2, $3, $4, $5, $6, $7, $8,
+               $9, $10, $11, $12, '[RESET_REQUIRED]', $13, TRUE, NOW(), NOW()
              )
              ON CONFLICT (user_key) DO UPDATE SET
                emp_key = EXCLUDED.emp_key,
-               name = EXCLUDED.name,
-               punch = EXCLUDED.punch,
-               location = EXCLUDED.location,
-               dept = EXCLUDED.dept,
-               desig = EXCLUDED.desig,
+               name = COALESCE(NULLIF(EXCLUDED.name, ''), provisioned_users.name),
+               punch = COALESCE(NULLIF(EXCLUDED.punch, ''), provisioned_users.punch),
+               role = COALESCE(NULLIF($14, ''), provisioned_users.role),
+               role_key = COALESCE(NULLIF($14, ''), provisioned_users.role_key),
+               location = COALESCE(NULLIF(EXCLUDED.location, ''), provisioned_users.location),
+               dept = COALESCE(NULLIF(EXCLUDED.dept, ''), provisioned_users.dept),
+               desig = COALESCE(NULLIF(EXCLUDED.desig, ''), provisioned_users.desig),
                doj = COALESCE(NULLIF(EXCLUDED.doj, ''), provisioned_users.doj),
                updated_at = NOW()`,
             [
               userKey,
               orgKey,
               empKey,
-              row.fullName,
+              row.name || existing?.name || '',
               row.phone,
-              row.employeeId,
-              row.location || 'Hairpot',
-              row.department,
-              row.designation || 'Staff',
+              row.punchId || '',
+              roleVal || 'Employee',
+              roleVal || 'Employee',
+              row.location || '',
+              row.department || '',
+              row.designation || '',
               row.doj || '',
-              passHash
+              passHash,
+              roleVal
             ]
           );
         }
@@ -515,5 +1039,14 @@ async function bulkUploadHandler(req, res) {
 module.exports = {
   bulkTemplateHandler,
   bulkPreviewHandler,
-  bulkUploadHandler
+  bulkUploadHandler,
+  // Exported for unit testing
+  _internal: {
+    TEMPLATE_COLUMNS,
+    parseUploadedExcelRows,
+    validateBulkRows,
+    mergeExtraMetaNonDestructive,
+    normalizeDateCell,
+    formatIsoToDisplayDate
+  }
 };
