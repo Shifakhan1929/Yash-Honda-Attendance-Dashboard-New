@@ -114,30 +114,22 @@ function reconcileDayPunches({
     cleanExistingCode.startsWith('FLEX') ||
     Boolean(existingDetail && (existingDetail.is_manual || existingDetail.approved_cr));
 
-  // Determine shift timings:
-  // Priority: 1. empShift (Dynamic shift) -> 2. deptOverride -> 3. rules.shiftStartTime/rules.shiftEndTime -> 4. default "09:30"/"18:30"
-  const deptOverride = (rules && rules.departmentShifts && deptName && rules.departmentShifts[deptName])
-    ? rules.departmentShifts[deptName]
-    : null;
+  // Determine shift timings strictly from the employee's explicitly assigned shift (no dept/default/fallback shift).
+  const shiftStartStr = (empShift && (empShift.start_time || empShift.startTime)) || '';
+  const shiftEndStr = (empShift && (empShift.end_time || empShift.endTime)) || '';
+  const hasAssignedShift = Boolean(shiftStartStr && shiftEndStr);
 
-  const shiftStartStr = (empShift && (empShift.start_time || empShift.startTime)) ||
-    (deptOverride && deptOverride.shiftStartTime) ||
-    rules.shiftStartTime ||
-    '09:30';
+  const shiftStartMin = hasAssignedShift ? parseTimeToMinutes(shiftStartStr) : null;
+  const shiftEndMin = hasAssignedShift ? parseTimeToMinutes(shiftEndStr) : null;
 
-  const shiftEndStr = (empShift && (empShift.end_time || empShift.endTime)) ||
-    (deptOverride && deptOverride.shiftEndTime) ||
-    rules.shiftEndTime ||
-    '18:30';
+  // Dynamic Total Required Hours = (Shift End Time - Shift Start Time)
+  const requiredMinutes = (shiftStartMin !== null && shiftEndMin !== null)
+    ? (shiftEndMin > shiftStartMin ? (shiftEndMin - shiftStartMin) : ((1440 - shiftStartMin) + shiftEndMin))
+    : 0;
+  const requiredHours = Math.round((requiredMinutes / 60) * 100) / 100;
 
-  const requiredHours = Number((empShift && (empShift.required_hours || empShift.requiredHours)) || rules.scheduledHours || 9.0);
-  const requiredMinutes = Math.round(requiredHours * 60);
-
-  const breakMinutes = parseInt((empShift && (empShift.break_minutes || empShift.breakMinutes)) || rules.lunchBreakMinutes || 60, 10);
+  const breakMinutes = parseInt((empShift && (empShift.break_minutes ?? empShift.breakMinutes)) ?? rules.lunchBreakMinutes ?? 60, 10);
   const breakPolicy = String((empShift && (empShift.break_policy || empShift.breakPolicy)) || 'inclusive').toLowerCase().trim();
-
-  const shiftStartMin = parseTimeToMinutes(shiftStartStr);
-  const shiftEndMin = parseTimeToMinutes(shiftEndStr);
 
   const lateGrace = (empShift && (empShift.grace_minutes !== undefined || empShift.graceMinutes !== undefined))
     ? parseInt(empShift.grace_minutes ?? empShift.graceMinutes, 10)
@@ -149,8 +141,12 @@ function reconcileDayPunches({
 
   const rawAbsentCeilingMin = ((typeof rules.absentCeilingHours === 'number') ? rules.absentCeilingHours : 4.0) * 60;
   const rawFullDayMin = ((typeof rules.fullDayMinHours === 'number') ? rules.fullDayMinHours : 7.5) * 60;
-  const absentCeilingMin = Math.min(rawAbsentCeilingMin, Math.round(requiredMinutes * 0.45));
-  const fullDayMin = Math.min(rawFullDayMin, Math.round(requiredMinutes * 0.85));
+  const absentCeilingMin = requiredMinutes > 0
+    ? Math.min(rawAbsentCeilingMin, Math.round(requiredMinutes * 0.45))
+    : rawAbsentCeilingMin;
+  const fullDayMin = requiredMinutes > 0
+    ? Math.min(rawFullDayMin, Math.round(requiredMinutes * 0.85))
+    : rawFullDayMin;
   const otBuffer = (typeof rules.overtimeBufferMinutes === 'number') ? rules.overtimeBufferMinutes : 60;
   const otRounding = (typeof rules.otRoundingMinutes === 'number') ? rules.otRoundingMinutes : 30;
 
@@ -251,7 +247,7 @@ function reconcileDayPunches({
 
   // Support overnight shifts if shift ends past midnight or outMinutes < inMinutes
   let elapsedMinutes = outMinutes - inMinutes;
-  if (elapsedMinutes < 0 || (shiftEndMin < shiftStartMin && outMinutes < shiftStartMin)) {
+  if (elapsedMinutes < 0 || (hasAssignedShift && shiftEndMin < shiftStartMin && outMinutes < shiftStartMin)) {
     elapsedMinutes = (outMinutes + 1440) - inMinutes;
   }
   elapsedMinutes = Math.max(0, elapsedMinutes);
@@ -262,9 +258,45 @@ function reconcileDayPunches({
     ? Math.max(0, elapsedMinutes - breakMinutes)
     : elapsedMinutes;
 
-  // Working Duration Shortfall against 9-hour requirement (or shift required duration)
-  const durationDiff = netWorkingMinutes - requiredMinutes;
-  const shortfallMin = durationDiff < 0 ? Math.abs(durationDiff) : 0;
+  // Working Duration Shortfall against assigned shift required duration (0 if no shift assigned)
+  const durationDiff = hasAssignedShift ? (netWorkingMinutes - requiredMinutes) : 0;
+  const shortfallMin = (hasAssignedShift && durationDiff < 0) ? Math.abs(durationDiff) : 0;
+
+  // If no shift is assigned by admin, do not apply any default shift or LT/EG penalties
+  if (!hasAssignedShift) {
+    let dayCode = 'P';
+    if (isProtectedCode) dayCode = cleanExistingCode;
+    else if (isHoliday) dayCode = 'H';
+    const isCrossLocation = Boolean(inLocation && outLocation && inLocation.toLowerCase() !== outLocation.toLowerCase());
+    return {
+      code: dayCode,
+      detail: {
+        inTime,
+        outTime,
+        inLocation,
+        outLocation,
+        inDeviceSn,
+        outDeviceSn,
+        isCrossLocation,
+        punchLocations: punches.map(p => ({ time: p.timeStr, loc: p.location || 'HQ', sn: p.deviceSn || '' })),
+        duration,
+        totDuration: duration,
+        elapsedMinutes,
+        netWorkingMinutes,
+        requiredMinutes: 0,
+        shortfallMin: 0,
+        lateMin: 0,
+        earlyMin: 0,
+        otMin: 0,
+        status: dayCode,
+        isLateWaived: false,
+        isEarlyWaived: false,
+        singlePunch: false,
+        punchCount: punches.length,
+        shiftInfo: null
+      }
+    };
+  }
 
   // Evaluate Late Arrival against Shift Start (for multi-shift, against latest assigned shift start)
   const multiWin = empShift && empShift._multiShiftWindow ? empShift._multiShiftWindow : null;

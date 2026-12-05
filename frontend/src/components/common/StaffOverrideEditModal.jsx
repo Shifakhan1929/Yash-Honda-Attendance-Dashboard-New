@@ -6,7 +6,6 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
-import { useRules } from '../../context/RulesContext';
 import { DEALERSHIP_LOCATIONS } from '../../utils/constants';
 import { getEmployeeKey } from '../../utils/dateHelpers';
 import { resetUserPassword } from '../../api/apiClient';
@@ -173,39 +172,12 @@ export default function StaffOverrideEditModal() {
   const canEditPassword = ['owner', 'ceo', 'admin', 'super_admin'].includes(userRole);
   const canDeleteEmployee = Boolean(canDelete || ['owner', 'ceo', 'super_admin'].includes(userRole));
 
-  const { rules } = useRules();
   const emp = activeModal?.payload?.employee;
   const activeShifts = useMemo(() => {
-    const base = (shifts || []).filter(s => s.is_active !== false);
-    const existingIds = new Set(base.map(s => s.shift_id));
-    const deptShifts = (rules && rules.departmentShifts && typeof rules.departmentShifts === 'object')
-      ? rules.departmentShifts
-      : {};
-    const merged = [...base];
-    for (const [deptName, ds] of Object.entries(deptShifts)) {
-      const sTime = String(ds?.shiftStartTime || '').trim().slice(0, 5);
-      const eTime = String(ds?.shiftEndTime || '').trim().slice(0, 5);
-      if (!sTime || !eTime) continue;
-      const slug = String(deptName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-      const specId = `dept_special_${slug || 'custom'}`;
-      if (!existingIds.has(specId)) {
-        merged.push({
-          shift_id: specId,
-          name: `${deptName} Special Shift`,
-          start_time: sTime,
-          end_time: eTime,
-          is_active: true,
-          is_default: false,
-          config: { isDepartmentSpecial: true, targetDepartment: deptName }
-        });
-      }
-    }
-    return merged;
-  }, [shifts, rules]);
-  const defaultShift = useMemo(
-    () => (shifts || []).find(s => s.is_default) || activeShifts[0] || { shift_id: 'shift_general', name: 'General Shift', start_time: '09:30', end_time: '18:30' },
-    [shifts, activeShifts]
-  );
+    return (shifts || []).filter(
+      s => s.is_active !== false && !String(s.shift_id || '').startsWith('dept_special_') && !s.config?.isDepartmentSpecial
+    );
+  }, [shifts]);
 
   const isModalOpen = (
     activeModal?.id === 'staffOverrideEditModal' ||
@@ -280,24 +252,23 @@ export default function StaffOverrideEditModal() {
       })(),
       assignedShifts: (() => {
         const validIds = new Set((activeShifts || []).map(s => s.shift_id));
+        const explicitId = emp.assignedShiftId || emp.assigned_shift_id;
         const rawList = Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 0
           ? emp.assignedShifts
-          : [{
-            shiftId: emp.assignedShiftId || emp.assigned_shift_id || defaultShift.shift_id,
-            isPrimary: true,
-            applicableDays: [0, 1, 2, 3, 4, 5, 6]
-          }];
-        return rawList.map((as, idx) => {
-          const sid = typeof as === 'string' ? as : (as.shiftId || as.shift_id);
-          const resolvedId = (validIds.size === 0 || validIds.has(sid)) ? sid : defaultShift.shift_id;
-          return {
-            shiftId: resolvedId,
-            isPrimary: Boolean(as?.isPrimary ?? as?.is_primary ?? (idx === 0)),
-            applicableDays: Array.isArray(as?.applicableDays)
-              ? as.applicableDays
-              : (Array.isArray(as?.applicable_days) ? as.applicable_days : [0, 1, 2, 3, 4, 5, 6])
-          };
-        });
+          : (explicitId ? [{ shiftId: explicitId, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }] : []);
+        return rawList
+          .map((as, idx) => {
+            const sid = typeof as === 'string' ? as : (as.shiftId || as.shift_id);
+            if (!sid || (validIds.size > 0 && !validIds.has(sid))) return null;
+            return {
+              shiftId: sid,
+              isPrimary: Boolean(as?.isPrimary ?? as?.is_primary ?? (idx === 0)),
+              applicableDays: Array.isArray(as?.applicableDays)
+                ? as.applicableDays
+                : (Array.isArray(as?.applicable_days) ? as.applicable_days : [0, 1, 2, 3, 4, 5, 6])
+            };
+          })
+          .filter(Boolean);
       })(),
       esicEnabled: Boolean(stat.esicEnabled),
       esicNumber: stat.esicNumber || '',
@@ -326,7 +297,7 @@ export default function StaffOverrideEditModal() {
     setCustomPasswordInput('');
     setErrorMsg('');
     setPreviewDoc(null);
-  }, [emp, isModalOpen, defaultShift.shift_id]);
+  }, [emp, isModalOpen]);
 
   // Keep deptName & desig aligned with exact option casing if definedDepartments/definedDesignations reload
   useEffect(() => {
@@ -385,31 +356,7 @@ export default function StaffOverrideEditModal() {
 
   if (!isModalOpen || !form) return null;
 
-  const parseShiftCfg = (s) => {
-    if (!s || !s.config) return {};
-    if (typeof s.config === 'object') return s.config;
-    try { return JSON.parse(s.config); } catch { return {}; }
-  };
-
-  const isShiftAllowedForDept = (s, deptVal) => {
-    const sid = String(s?.shift_id || '');
-    const cfg = parseShiftCfg(s);
-    if (!sid.startsWith('dept_special_') && !cfg.isDepartmentSpecial) return true;
-    const td = String(cfg.targetDepartment || s?.name?.replace(/\s*Special Shift$/i, '') || '').trim().toLowerCase();
-    return td && String(deptVal || '').trim().toLowerCase() === td;
-  };
-
-  const setField = (key, val) => setForm(prev => {
-    const next = { ...prev, [key]: val };
-    if (key === 'deptName' && Array.isArray(prev.assignedShifts)) {
-      const fallbackId = (shifts || []).find(s => isShiftAllowedForDept(s, val))?.shift_id || defaultShift.shift_id;
-      next.assignedShifts = prev.assignedShifts.map(a => {
-        const sObj = (shifts || []).find(s => s.shift_id === a.shiftId);
-        return (sObj && !isShiftAllowedForDept(sObj, val)) ? { ...a, shiftId: fallbackId } : a;
-      });
-    }
-    return next;
-  });
+  const setField = (key, val) => setForm(prev => ({ ...prev, [key]: val }));
 
   const handleFileRead = (fieldKey, file) => {
     if (file.size > MAX_UPLOAD_BYTES) {
@@ -500,16 +447,11 @@ export default function StaffOverrideEditModal() {
     }
 
     const validShiftIds = new Set((activeShifts || []).map(s => s.shift_id));
-    const rawAssignedList = Array.isArray(form.assignedShifts) && form.assignedShifts.length > 0
-      ? form.assignedShifts
-      : [{ shiftId: defaultShift.shift_id, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }];
-    const assignedList = rawAssignedList.map(a => ({
-      ...a,
-      shiftId: (validShiftIds.size === 0 || validShiftIds.has(a.shiftId)) ? a.shiftId : defaultShift.shift_id
-    }));
-    const primaryAssign = assignedList.find(a => a.isPrimary) || assignedList[0];
-    const chosenShift = (activeShifts || []).find(s => s.shift_id === primaryAssign.shiftId) || defaultShift;
-    const shiftStr = chosenShift ? `${chosenShift.start_time} - ${chosenShift.end_time}` : (emp.shift || '09:30 - 18:30');
+    const rawAssignedList = Array.isArray(form.assignedShifts) ? form.assignedShifts : [];
+    const assignedList = rawAssignedList.filter(a => a?.shiftId && (validShiftIds.size === 0 || validShiftIds.has(a.shiftId)));
+    const primaryAssign = assignedList.find(a => a.isPrimary) || assignedList[0] || null;
+    const chosenShift = primaryAssign ? (activeShifts || []).find(s => s.shift_id === primaryAssign.shiftId) : null;
+    const shiftStr = chosenShift ? `${chosenShift.start_time} - ${chosenShift.end_time}` : '';
 
     const terminated = !form.isActive;
     const terminationType = terminated ? (form.leftDate ? 'specific_date' : 'full_month') : 'active';
@@ -883,7 +825,7 @@ export default function StaffOverrideEditModal() {
                           return;
                         }
                         const used = new Set(form.assignedShifts.map(a => a.shiftId));
-                        const nextShift = activeShifts.find(s => !used.has(s.shift_id) && isShiftAllowedForDept(s, form.deptName));
+                        const nextShift = activeShifts.find(s => !used.has(s.shift_id));
                         if (!nextShift) {
                           toast(`Only ${activeShifts.length} active shift(s) defined. Create another shift in Shift Division to assign up to 3 distinct shifts.`, 'warning');
                           return;
@@ -921,17 +863,11 @@ export default function StaffOverrideEditModal() {
                         }}
                         className="h-6 px-1.5 rounded border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-900 focus:outline-none focus:border-red-500"
                       >
-                        {activeShifts.map(s => {
-                          const cfg = s?.config && typeof s.config === 'object' ? s.config : {};
-                          const isSpecial = String(s?.shift_id || '').startsWith('dept_special_') || Boolean(cfg.isDepartmentSpecial);
-                          const targetDept = String(cfg.targetDepartment || s?.name?.replace(/\s*Special Shift$/i, '') || '').trim();
-                          const allowed = isShiftAllowedForDept(s, form.deptName);
-                          return (
-                            <option key={s.shift_id} value={s.shift_id} disabled={!allowed}>
-                              {s.name} ({s.start_time} - {s.end_time}){isSpecial && !allowed && targetDept ? ` — ${targetDept} Only` : ''}
-                            </option>
-                          );
-                        })}
+                        {activeShifts.map(s => (
+                          <option key={s.shift_id} value={s.shift_id}>
+                            {s.name} ({s.start_time} - {s.end_time})
+                          </option>
+                        ))}
                       </select>
                       {form.assignedShifts.length > 1 && (
                         <>

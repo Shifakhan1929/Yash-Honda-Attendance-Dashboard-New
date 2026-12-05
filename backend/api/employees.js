@@ -239,51 +239,20 @@ async function handleCreateEmployee(req, res) {
   }
 
   try {
-    // Resolve multi-shift, dynamic shift, or default shift
+    // Resolve multi-shift or explicit single shift (no default or department-special fallback)
     if (validatedMultiShifts && validatedMultiShifts.length > 0) {
       const sIds = validatedMultiShifts.map(it => it.shiftId);
       const sRows = await pgQuery(
-        'SELECT shift_id, name, start_time, end_time, is_active, config FROM org_shifts WHERE org_key = $1 AND shift_id = ANY($2::text[])',
+        'SELECT shift_id, name, start_time, end_time, is_active FROM org_shifts WHERE org_key = $1 AND shift_id = ANY($2::text[])',
         [orgKey, sIds]
       );
       const sList = Array.isArray(sRows) ? sRows : (sRows?.rows || []);
       const sMap = new Map(sList.map(r => [r.shift_id, r]));
 
-      // Auto-materialize any dept_special_* shift from rules.departmentShifts if not yet in org_shifts
-      if (validatedMultiShifts.some(it => String(it.shiftId).startsWith('dept_special_') && !sMap.has(it.shiftId))) {
-        const { getOrgAttendanceRules } = require('./_lib/rules');
-        const rules = await getOrgAttendanceRules(orgKey).catch(() => ({}));
-        const deptShifts = (rules && rules.departmentShifts && typeof rules.departmentShifts === 'object') ? rules.departmentShifts : {};
-        for (const [dName, ds] of Object.entries(deptShifts)) {
-          const slug = String(dName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-          const specId = `dept_special_${slug || 'custom'}`;
-          if (!sMap.has(specId) && ds?.shiftStartTime && ds?.shiftEndTime) {
-            const sTime = String(ds.shiftStartTime).trim().slice(0, 5);
-            const eTime = String(ds.shiftEndTime).trim().slice(0, 5);
-            const [sh, sm] = sTime.split(':').map(Number);
-            const [eh, em] = eTime.split(':').map(Number);
-            const spanHrs = (!isNaN(sh) && !isNaN(eh)) ? Math.round(((eh * 60 + em > sh * 60 + sm ? (eh * 60 + em - (sh * 60 + sm)) : (1440 - (sh * 60 + sm) + eh * 60 + em)) / 60) * 100) / 100 : 9;
-            const ins = await pgQueryOne(
-              `INSERT INTO org_shifts (shift_id, org_key, name, start_time, end_time, required_hours, break_minutes, break_policy, grace_minutes, early_grace_minutes, is_active, is_default, config, created_at, updated_at)
-               VALUES ($1, $2, $3, $4, $5, $6, 60, 'inclusive', 5, 5, TRUE, FALSE, $7::jsonb, NOW(), NOW())
-               ON CONFLICT (shift_id) DO UPDATE SET start_time = EXCLUDED.start_time, end_time = EXCLUDED.end_time, is_active = TRUE
-               RETURNING shift_id, name, start_time, end_time, is_active, config`,
-              [specId, orgKey, `${dName} Special Shift`, sTime, eTime, Number(ds.requiredHours) || spanHrs, JSON.stringify({ isDepartmentSpecial: true, targetDepartment: dName })]
-            ).catch(() => null);
-            if (ins) sMap.set(specId, ins);
-          }
-        }
-      }
       for (const it of validatedMultiShifts) {
         const sr = sMap.get(it.shiftId);
         if (!sr) return sendJson(res, 400, { ok: false, error: `Assigned shift "${it.shiftId}" not found for organization "${orgKey}".` });
         if (!sr.is_active) return sendJson(res, 400, { ok: false, error: `Cannot assign inactive shift "${sr.name}".` });
-        const cfg = sr.config && typeof sr.config === 'object' ? sr.config : {};
-        if ((sr.shift_id.startsWith('dept_special_') || cfg.isDepartmentSpecial) && cfg.targetDepartment) {
-          if (String(deptName || '').trim().toLowerCase() !== String(cfg.targetDepartment).trim().toLowerCase()) {
-            return sendJson(res, 400, { ok: false, error: `Special shift "${sr.name}" can only be assigned to employees in "${cfg.targetDepartment}".` });
-          }
-        }
       }
       const primarySr = sMap.get(assignedShiftId);
       if (!shift && primarySr) shift = `${primarySr.start_time} - ${primarySr.end_time}`;
@@ -301,17 +270,9 @@ async function handleCreateEmployee(req, res) {
       assignedShiftId = shiftRow.shift_id;
       if (!shift) shift = `${shiftRow.start_time} - ${shiftRow.end_time}`;
     } else {
-      const defaultShiftRow = await pgQueryOne(
-        'SELECT shift_id, name, start_time, end_time FROM org_shifts WHERE org_key = $1 AND is_default = TRUE LIMIT 1',
-        [orgKey]
-      );
-      if (defaultShiftRow) {
-        assignedShiftId = defaultShiftRow.shift_id;
-        if (!shift) shift = `${defaultShiftRow.start_time} - ${defaultShiftRow.end_time}`;
-      } else {
-        assignedShiftId = 'shift_general';
-        if (!shift) shift = '09:30 - 18:30';
-      }
+      assignedShiftId = null;
+      isDynamicShift = false;
+      if (!shift) shift = '';
     }
     // 1. Check duplicate punch ID
     if (punch) {
@@ -614,8 +575,8 @@ async function handleUpdateEmployee(req, res) {
       ? Boolean(body.isDynamicShift)
       : (body.is_dynamic_shift !== undefined ? Boolean(body.is_dynamic_shift) : Boolean(existing.is_dynamic_shift));
     let assignedShiftId = body.assignedShiftId !== undefined
-      ? String(body.assignedShiftId).trim()
-      : (body.assigned_shift_id !== undefined ? String(body.assigned_shift_id).trim() : (existing.assigned_shift_id || 'shift_general'));
+      ? (String(body.assignedShiftId).trim() || null)
+      : (body.assigned_shift_id !== undefined ? (String(body.assigned_shift_id).trim() || null) : (existing.assigned_shift_id || null));
 
     let validatedMultiShifts = null;
     if (Array.isArray(body.assignedShifts)) {
@@ -628,35 +589,10 @@ async function handleUpdateEmployee(req, res) {
         const primaryIt = validatedMultiShifts.find(it => it.isPrimary) || validatedMultiShifts[0];
         assignedShiftId = primaryIt.shiftId;
         isDynamicShift = true;
-
-        // Materialize any dept_special_* shift from rules.departmentShifts if not yet in org_shifts
-        if (validatedMultiShifts.some(it => String(it.shiftId).startsWith('dept_special_'))) {
-          const { getOrgAttendanceRules } = require('./_lib/rules');
-          const rules = await getOrgAttendanceRules(orgKey).catch(() => ({}));
-          const deptShifts = (rules && rules.departmentShifts && typeof rules.departmentShifts === 'object') ? rules.departmentShifts : {};
-          for (const [dName, ds] of Object.entries(deptShifts)) {
-            const slug = String(dName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-            const specId = `dept_special_${slug || 'custom'}`;
-            if (validatedMultiShifts.some(it => it.shiftId === specId) && ds?.shiftStartTime && ds?.shiftEndTime) {
-              if (String(deptName || '').trim().toLowerCase() !== String(dName).trim().toLowerCase()) {
-                return sendJson(res, 400, { ok: false, error: `Special shift "${dName} Special Shift" can only be assigned to employees in "${dName}".` });
-              }
-              const sTime = String(ds.shiftStartTime).trim().slice(0, 5);
-              const eTime = String(ds.shiftEndTime).trim().slice(0, 5);
-              const [sh, sm] = sTime.split(':').map(Number);
-              const [eh, em] = eTime.split(':').map(Number);
-              const spanHrs = (!isNaN(sh) && !isNaN(eh)) ? Math.round(((eh * 60 + em > sh * 60 + sm ? (eh * 60 + em - (sh * 60 + sm)) : (1440 - (sh * 60 + sm) + eh * 60 + em)) / 60) * 100) / 100 : 9;
-              await pgQuery(
-                `INSERT INTO org_shifts (shift_id, org_key, name, start_time, end_time, required_hours, break_minutes, break_policy, grace_minutes, early_grace_minutes, is_active, is_default, config, created_at, updated_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, 60, 'inclusive', 5, 5, TRUE, FALSE, $7::jsonb, NOW(), NOW())
-                 ON CONFLICT (shift_id) DO UPDATE SET start_time = EXCLUDED.start_time, end_time = EXCLUDED.end_time, required_hours = EXCLUDED.required_hours, is_active = TRUE`,
-                [specId, orgKey, `${dName} Special Shift`, sTime, eTime, Number(ds.requiredHours) || spanHrs, JSON.stringify({ isDepartmentSpecial: true, targetDepartment: dName })]
-              ).catch(() => {});
-            }
-          }
-        }
       } else {
+        assignedShiftId = null;
         isDynamicShift = false;
+        shift = '';
       }
     }
 
@@ -674,15 +610,9 @@ async function handleUpdateEmployee(req, res) {
       }
       shift = `${shiftRow.start_time} - ${shiftRow.end_time}`;
     } else if (!isDynamicShift && (body.isDynamicShift === false || body.is_dynamic_shift === false)) {
-      // Revert to organization default shift
-      const defaultShiftRow = await pgQueryOne(
-        'SELECT shift_id, name, start_time, end_time FROM org_shifts WHERE org_key = $1 AND is_default = TRUE LIMIT 1',
-        [orgKey]
-      );
-      if (defaultShiftRow) {
-        assignedShiftId = defaultShiftRow.shift_id;
-        shift = `${defaultShiftRow.start_time} - ${defaultShiftRow.end_time}`;
-      }
+      // Clear shift assignment (no default shift fallback)
+      assignedShiftId = null;
+      shift = '';
     }
     const salary = body.salary !== undefined ? Number(body.salary) : existing.salary;
     const doj = body.doj !== undefined ? String(body.doj).trim() : existing.doj;
@@ -1003,15 +933,14 @@ async function handleUpdateEmployee(req, res) {
 
     broadcastToOrg(orgKey, { type: 'EMPLOYEE_UPDATED', resource: 'employee', action: 'updated', empKey: updatedEmp?.emp_key || '' });
 
-    // Recalculate today's attendance (from today onward) against the newly assigned
-    // shift so past days retain their historical shift timings and LT/EG status.
+    // Recalculate all past, present, and future attendance against the newly assigned shift.
     if (shiftAssignmentChanged) {
       try {
         await reconcileEmployeeAttendanceHistory({
           orgKey,
           empKeys: [targetEmpKey],
           actor,
-          effectiveFromToday: true
+          effectiveFromToday: false
         });
       } catch (recErr) {
         console.warn('[employees] Post-update shift re-reconciliation warning:', recErr.message);

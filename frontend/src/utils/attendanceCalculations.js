@@ -170,18 +170,27 @@ function parseClockMinutes(timeStr) {
   return parts[0] * 60 + parts[1];
 }
 
+function computeSpanMinutes(startStr, endStr) {
+  const sMin = parseClockMinutes(startStr);
+  const eMin = parseClockMinutes(endStr);
+  if (sMin === null || eMin === null) return 0;
+  return eMin > sMin ? (eMin - sMin) : ((1440 - sMin) + eMin);
+}
+
 function normalizeShiftObj(s) {
   if (!s) return null;
-  const startTime = s.start_time || s.startTime || '09:30';
-  const endTime = s.end_time || s.endTime || '18:30';
-  const requiredHours = Number(s.required_hours ?? s.requiredHours ?? 9.0) || 9.0;
+  const startTime = s.start_time || s.startTime || '';
+  const endTime = s.end_time || s.endTime || '';
+  if (!startTime || !endTime) return null;
+  const spanMin = computeSpanMinutes(startTime, endTime);
+  const requiredHours = spanMin > 0 ? (Math.round((spanMin / 60) * 100) / 100) : (Number(s.required_hours ?? s.requiredHours ?? 0) || 0);
   const breakMinutes = Number(s.break_minutes ?? s.breakMinutes ?? 60) || 0;
   const breakPolicy = s.break_policy || s.breakPolicy || 'inclusive';
   const graceMinutes = Number(s.grace_minutes ?? s.graceMinutes ?? 5);
   const earlyGraceMinutes = Number(s.early_grace_minutes ?? s.earlyGraceMinutes ?? graceMinutes);
   return {
-    shiftId: s.shift_id || s.shiftId || 'shift_general',
-    name: s.name || 'General Shift',
+    shiftId: s.shift_id || s.shiftId,
+    name: s.name || 'Assigned Shift',
     startTime,
     endTime,
     requiredHours,
@@ -192,29 +201,16 @@ function normalizeShiftObj(s) {
   };
 }
 
-function resolveEmployeeShiftForDay({ emp, yr, monthIdx, dayNum, orgShifts = [], shiftSchedules = [], rules = {}, inMinutes = null }) {
+function resolveEmployeeShiftForDay({ emp, yr, monthIdx, dayNum, orgShifts = [], inMinutes = null }) {
   const shiftsMap = new Map();
-  let defaultShift = null;
   for (const s of orgShifts || []) {
     const id = s.shift_id || s.shiftId;
     if (id) shiftsMap.set(id, s);
-    if (s.is_default || s.isDefault) defaultShift = s;
   }
 
-  const dateStr = `${yr}-${String(monthIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
   const dayOfWeek = new Date(yr, monthIdx, dayNum).getDay();
-  const empKey = emp?.empKey || emp?.emp_key || (emp?.punc ? `punc_${emp.punc}` : '');
 
-  // 1. Date-specific override in shiftSchedules
-  if (empKey && Array.isArray(shiftSchedules) && shiftSchedules.length > 0) {
-    const sched = shiftSchedules.find(sc => sc.emp_key === empKey && sc.schedule_date === dateStr);
-    const schedShiftId = sched?.shift_id || sched?.shiftId;
-    if (schedShiftId && shiftsMap.has(schedShiftId)) {
-      return normalizeShiftObj(shiftsMap.get(schedShiftId));
-    }
-  }
-
-  // 2. Multi-shift assignments (emp.assignedShifts)
+  // 1. Assigned shift(s) only (emp.assignedShifts)
   if (Array.isArray(emp?.assignedShifts) && emp.assignedShifts.length > 0) {
     let candidates = emp.assignedShifts
       .map(as => {
@@ -236,6 +232,10 @@ function resolveEmployeeShiftForDay({ emp, yr, monthIdx, dayNum, orgShifts = [],
       const weekdayMatches = candidates.filter(c => c.applicableDays.includes(dayOfWeek));
       if (weekdayMatches.length > 0) candidates = weekdayMatches;
 
+      if (candidates.length === 1) {
+        return normalizeShiftObj(candidates[0].shift);
+      }
+
       let multiShiftWindow = null;
       if (candidates.length > 1) {
         let earliestStartMin = Infinity;
@@ -252,7 +252,6 @@ function resolveEmployeeShiftForDay({ emp, yr, monthIdx, dayNum, orgShifts = [],
         }
       }
 
-      // Smart Multi-Shift Matching: pick the applicable shift closest to actual punch-in time
       if (candidates.length > 1 && typeof inMinutes === 'number' && !isNaN(inMinutes)) {
         let best = null;
         let bestDist = Infinity;
@@ -268,112 +267,28 @@ function resolveEmployeeShiftForDay({ emp, yr, monthIdx, dayNum, orgShifts = [],
         }
         if (best) {
           const norm = normalizeShiftObj(best.shift);
-          if (multiShiftWindow) norm._multiShiftWindow = multiShiftWindow;
+          if (norm && multiShiftWindow) norm._multiShiftWindow = multiShiftWindow;
           return norm;
         }
       }
 
       const primary = candidates.find(c => c.isPrimary) || candidates[0];
       if (primary) {
-        if (candidates.length === 1 && primary.shift?.is_default) {
-          const dName = String(emp?._deptName || emp?.deptName || emp?.dept || '').trim();
-          if (dName) {
-            const deptSpecial = (orgShifts || []).find(s => {
-              const cfg = s?.config && typeof s.config === 'object' ? s.config : {};
-              return (String(s?.shift_id || '').startsWith('dept_special_') || cfg.isDepartmentSpecial) &&
-                String(cfg.targetDepartment || '').trim().toLowerCase() === dName.toLowerCase();
-            });
-            if (deptSpecial) return normalizeShiftObj(deptSpecial);
-            const deptOv = (rules?.departmentShifts && rules.departmentShifts[dName]) || null;
-            if (deptOv && deptOv.shiftStartTime && deptOv.shiftEndTime) {
-              const dStart = parseClockMinutes(deptOv.shiftStartTime);
-              const dEnd = parseClockMinutes(deptOv.shiftEndTime);
-              let computedReqHours = Number(deptOv.requiredHours) || 0;
-              if (!computedReqHours && dStart !== null && dEnd !== null) {
-                const spanMin = dEnd > dStart ? (dEnd - dStart) : ((1440 - dStart) + dEnd);
-                computedReqHours = Math.round((spanMin / 60) * 100) / 100;
-              }
-              return normalizeShiftObj({
-                shift_id: `dept_${dName}`,
-                name: `${dName} Special Shift`,
-                start_time: deptOv.shiftStartTime,
-                end_time: deptOv.shiftEndTime,
-                required_hours: computedReqHours || rules?.scheduledHours || 9.0,
-                break_minutes: rules?.lunchBreakMinutes || 60,
-                grace_minutes: rules?.lateGraceMinutes ?? 5,
-                early_grace_minutes: rules?.earlyGraceMinutes ?? 5
-              });
-            }
-          }
-        }
         const norm = normalizeShiftObj(primary.shift);
-        if (multiShiftWindow) norm._multiShiftWindow = multiShiftWindow;
+        if (norm && multiShiftWindow) norm._multiShiftWindow = multiShiftWindow;
         return norm;
       }
     }
   }
 
-  // 3. Single assignedShiftId
+  // 2. Single assignedShiftId (only if explicitly defined in orgShifts)
   const singleId = emp?.assignedShiftId || emp?.assigned_shift_id;
   if (singleId && shiftsMap.has(singleId)) {
     return normalizeShiftObj(shiftsMap.get(singleId));
   }
 
-  // 4. Match by emp.shift string name or embedded HH:MM - HH:MM
-  if (emp?.shift) {
-    const rawShiftName = String(emp.shift).trim();
-    const byName = (orgShifts || []).find(s => String(s.name || '').trim().toLowerCase() === rawShiftName.toLowerCase());
-    if (byName) return normalizeShiftObj(byName);
-    const timeRange = rawShiftName.match(/(\d{1,2}:\d{2})\s*[-–to]+\s*(\d{1,2}:\d{2})/i);
-    if (timeRange) {
-      return normalizeShiftObj({
-        shift_id: singleId || 'emp_custom_shift',
-        name: rawShiftName,
-        start_time: timeRange[1],
-        end_time: timeRange[2],
-        grace_minutes: rules?.lateGraceMinutes ?? 5,
-        early_grace_minutes: rules?.earlyGraceMinutes ?? 5
-      });
-    }
-  }
-
-  // 5. Department shift override
-  const deptName = emp?._deptName || emp?.deptName || emp?.dept || '';
-  const deptOverride = (rules?.departmentShifts && deptName && rules.departmentShifts[deptName]) || null;
-  if (deptOverride && deptOverride.shiftStartTime && deptOverride.shiftEndTime) {
-    const dStart = parseClockMinutes(deptOverride.shiftStartTime);
-    const dEnd = parseClockMinutes(deptOverride.shiftEndTime);
-    let computedReqHours = Number(deptOverride.requiredHours) || 0;
-    if (!computedReqHours && dStart !== null && dEnd !== null) {
-      const spanMin = dEnd > dStart ? (dEnd - dStart) : ((1440 - dStart) + dEnd);
-      computedReqHours = Math.round((spanMin / 60) * 100) / 100;
-    }
-    return normalizeShiftObj({
-      shift_id: `dept_${deptName}`,
-      name: `${deptName} Shift`,
-      start_time: deptOverride.shiftStartTime,
-      end_time: deptOverride.shiftEndTime,
-      required_hours: computedReqHours || rules?.scheduledHours || 9.0,
-      break_minutes: rules?.lunchBreakMinutes || 60,
-      grace_minutes: rules?.lateGraceMinutes ?? 5,
-      early_grace_minutes: rules?.earlyGraceMinutes ?? 5
-    });
-  }
-
-  // 6. Org default shift
-  if (defaultShift) return normalizeShiftObj(defaultShift);
-
-  // 7. Rules fallback
-  return normalizeShiftObj({
-    shift_id: 'shift_general',
-    name: 'General Shift',
-    start_time: rules?.shiftStartTime || '09:30',
-    end_time: rules?.shiftEndTime || '18:30',
-    required_hours: rules?.scheduledHours || 9.0,
-    break_minutes: rules?.lunchBreakMinutes || 60,
-    grace_minutes: rules?.lateGraceMinutes ?? 5,
-    early_grace_minutes: rules?.earlyGraceMinutes ?? 5
-  });
+  // 3. No shift explicitly assigned -> return null (no default or fallback shift)
+  return null;
 }
 
 export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, daysInMonth = 31, orgShifts = [], shiftSchedules = []) {
@@ -424,113 +339,106 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
     const inMin = detail?.inTime ? parseClockMinutes(detail.inTime) : null;
     const outMin = detail?.outTime ? parseClockMinutes(detail.outTime) : null;
 
-    const nowIst = new Date(Date.now() + 330 * 60000);
-    const todayIso = `${nowIst.getUTCFullYear()}-${String(nowIst.getUTCMonth() + 1).padStart(2, '0')}-${String(nowIst.getUTCDate()).padStart(2, '0')}`;
-    const cellIso = `${yr}-${String(selectedMonthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    const isPastDay = cellIso < todayIso;
-
     if (detail && inMin !== null && outMin !== null && !isProtectedCode) {
-      // Today-onward protection: if a past day already has a snapshotted shiftInfo, keep it
-      // so editing an employee's shift today never rewrites historical LT/EG values.
-      const hasHistoricalShift = isPastDay && detail.shiftInfo && detail.shiftInfo.start && detail.shiftInfo.end;
-      const resolvedShift = hasHistoricalShift
-        ? normalizeShiftObj({
-            shift_id: detail.shiftInfo.shiftId || 'historical_shift',
-            name: detail.shiftInfo.name || 'Shift',
-            start_time: detail.shiftInfo.start,
-            end_time: detail.shiftInfo.end,
-            required_hours: detail.shiftInfo.requiredHours || 9.0,
-            break_minutes: detail.shiftInfo.breakMinutes ?? 60,
-            break_policy: detail.shiftInfo.breakPolicy || 'inclusive',
-            grace_minutes: detail.shiftInfo.graceMinutes ?? rules.lateGraceMinutes ?? 5,
-            early_grace_minutes: detail.shiftInfo.earlyGraceMinutes ?? detail.shiftInfo.graceMinutes ?? rules.earlyGraceMinutes ?? 5
-          })
-        : resolveEmployeeShiftForDay({
-            emp,
-            yr,
-            monthIdx: selectedMonthIdx,
-            dayNum: d,
-            orgShifts,
-            shiftSchedules,
-            rules,
-            inMinutes: inMin
-          });
+      // Dynamic Historical Recalculation (No Snapshots): always resolve current assigned shift(s)
+      const resolvedShift = resolveEmployeeShiftForDay({
+        emp,
+        yr,
+        monthIdx: selectedMonthIdx,
+        dayNum: d,
+        orgShifts,
+        inMinutes: inMin
+      });
 
-      const shiftStartMin = parseClockMinutes(resolvedShift.startTime) ?? 570;
-      const shiftEndMin = parseClockMinutes(resolvedShift.endTime) ?? 1110;
-      const effectiveLateGrace = resolvedShift.graceMinutes ?? rules.lateGraceMinutes ?? 5;
-      const effectiveEarlyGrace = resolvedShift.earlyGraceMinutes ?? resolvedShift.graceMinutes ?? rules.earlyGraceMinutes ?? 5;
-
-      let elapsedMinutes = outMin - inMin;
-      if (elapsedMinutes < 0 || (shiftEndMin < shiftStartMin && outMin < shiftStartMin)) {
-        elapsedMinutes = (outMin + 1440) - inMin;
-      }
-      elapsedMinutes = Math.max(0, elapsedMinutes);
-
-      const netWorkingMinutes = resolvedShift.breakPolicy === 'exclusive'
-        ? Math.max(0, elapsedMinutes - (resolvedShift.breakMinutes || 0))
-        : elapsedMinutes;
-
-      const requiredMin = Math.round((resolvedShift.requiredHours || 9.0) * 60);
-      const rawAbsentCeilingMin = Math.round((rules.absentCeilingHours || 4.0) * 60);
-      const rawFullDayMin = Math.round((rules.fullDayHours || 7.5) * 60);
-      const absentCeilingMin = Math.min(rawAbsentCeilingMin, Math.round(requiredMin * 0.45));
-      const fullDayMin = Math.min(rawFullDayMin, Math.round(requiredMin * 0.85));
-
-      const multiWin = resolvedShift._multiShiftWindow || null;
-      const lateAnchorMin = (multiWin && typeof multiWin.latestStartMin === 'number')
-        ? multiWin.latestStartMin
-        : shiftStartMin;
-
-      const rawLate = Math.max(0, inMin - lateAnchorMin);
-      lateM = (rawLate > 0 && rawLate <= effectiveLateGrace && waiveUnder) ? 0 : rawLate;
-
-      const effectiveShiftEndMin = (shiftEndMin < shiftStartMin) ? (shiftEndMin + 1440) : shiftEndMin;
-      const effectiveOutMin = (outMin < inMin || (shiftEndMin < shiftStartMin && outMin < shiftStartMin))
-        ? (outMin + 1440)
-        : outMin;
-      const rawEarly = Math.max(0, effectiveShiftEndMin - effectiveOutMin);
-      earlyM = (rawEarly > 0 && rawEarly <= effectiveEarlyGrace && waiveUnder) ? 0 : rawEarly;
-
-      if (netWorkingMinutes < absentCeilingMin) {
-        curCode = 'A';
-      } else if (netWorkingMinutes < fullDayMin) {
-        curCode = 'HD';
-      } else if (multiWin) {
-        if (lateM > 0) {
-          curCode = `LT-${lateM}`;
-        } else if (netWorkingMinutes >= requiredMin) {
-          earlyM = 0;
-          curCode = 'P';
-        } else {
-          const egVal = earlyM > 0 ? earlyM : Math.max(1, requiredMin - netWorkingMinutes);
-          earlyM = egVal;
-          curCode = `EG-${egVal}`;
-        }
-      } else if (lateM > 0) {
-        curCode = `LT-${lateM}`;
-      } else if (earlyM > 0) {
-        curCode = `EG-${earlyM}`;
-      } else {
+      if (!resolvedShift) {
+        // No shift assigned by admin -> do not apply any default shift or LT/EG penalties
         curCode = 'P';
-      }
+        lateM = 0;
+        earlyM = 0;
+        detail.lateMin = 0;
+        detail.earlyMin = 0;
+        detail.shortfallMin = 0;
+        detail.requiredMinutes = 0;
+        detail.status = 'P';
+        detail.shiftInfo = null;
+      } else {
+        const shiftStartMin = parseClockMinutes(resolvedShift.startTime);
+        const shiftEndMin = parseClockMinutes(resolvedShift.endTime);
+        const effectiveLateGrace = resolvedShift.graceMinutes ?? rules.lateGraceMinutes ?? 5;
+        const effectiveEarlyGrace = resolvedShift.earlyGraceMinutes ?? resolvedShift.graceMinutes ?? rules.earlyGraceMinutes ?? 5;
 
-      detail.lateMin = lateM;
-      detail.earlyMin = earlyM;
-      detail.shortfallMin = Math.max(0, requiredMin - netWorkingMinutes);
-      detail.requiredMinutes = requiredMin;
-      detail.status = curCode;
-      detail.shiftInfo = {
-        shiftId: resolvedShift.shiftId,
-        name: resolvedShift.name,
-        start: resolvedShift.startTime,
-        end: resolvedShift.endTime,
-        requiredHours: resolvedShift.requiredHours,
-        graceMinutes: effectiveLateGrace,
-        earlyGraceMinutes: effectiveEarlyGrace,
-        breakMinutes: resolvedShift.breakMinutes,
-        breakPolicy: resolvedShift.breakPolicy
-      };
+        let elapsedMinutes = outMin - inMin;
+        if (elapsedMinutes < 0 || (shiftEndMin < shiftStartMin && outMin < shiftStartMin)) {
+          elapsedMinutes = (outMin + 1440) - inMin;
+        }
+        elapsedMinutes = Math.max(0, elapsedMinutes);
+
+        const netWorkingMinutes = resolvedShift.breakPolicy === 'exclusive'
+          ? Math.max(0, elapsedMinutes - (resolvedShift.breakMinutes || 0))
+          : elapsedMinutes;
+
+        // Dynamic Total Required Hours = (Shift End Time - Shift Start Time)
+        const requiredMin = computeSpanMinutes(resolvedShift.startTime, resolvedShift.endTime);
+        const rawAbsentCeilingMin = Math.round((rules.absentCeilingHours || 4.0) * 60);
+        const rawFullDayMin = Math.round((rules.fullDayHours || 7.5) * 60);
+        const absentCeilingMin = requiredMin > 0 ? Math.min(rawAbsentCeilingMin, Math.round(requiredMin * 0.45)) : rawAbsentCeilingMin;
+        const fullDayMin = requiredMin > 0 ? Math.min(rawFullDayMin, Math.round(requiredMin * 0.85)) : rawFullDayMin;
+
+        const multiWin = resolvedShift._multiShiftWindow || null;
+        const lateAnchorMin = (multiWin && typeof multiWin.latestStartMin === 'number')
+          ? multiWin.latestStartMin
+          : shiftStartMin;
+
+        const rawLate = Math.max(0, inMin - lateAnchorMin);
+        lateM = (rawLate > 0 && rawLate <= effectiveLateGrace && waiveUnder) ? 0 : rawLate;
+
+        const effectiveShiftEndMin = (shiftEndMin < shiftStartMin) ? (shiftEndMin + 1440) : shiftEndMin;
+        const effectiveOutMin = (outMin < inMin || (shiftEndMin < shiftStartMin && outMin < shiftStartMin))
+          ? (outMin + 1440)
+          : outMin;
+        const rawEarly = Math.max(0, effectiveShiftEndMin - effectiveOutMin);
+        earlyM = (rawEarly > 0 && rawEarly <= effectiveEarlyGrace && waiveUnder) ? 0 : rawEarly;
+
+        if (netWorkingMinutes < absentCeilingMin) {
+          curCode = 'A';
+        } else if (netWorkingMinutes < fullDayMin) {
+          curCode = 'HD';
+        } else if (multiWin) {
+          if (lateM > 0) {
+            curCode = `LT-${lateM}`;
+          } else if (netWorkingMinutes >= requiredMin) {
+            earlyM = 0;
+            curCode = 'P';
+          } else {
+            const egVal = earlyM > 0 ? earlyM : Math.max(1, requiredMin - netWorkingMinutes);
+            earlyM = egVal;
+            curCode = `EG-${egVal}`;
+          }
+        } else if (lateM > 0) {
+          curCode = `LT-${lateM}`;
+        } else if (earlyM > 0) {
+          curCode = `EG-${earlyM}`;
+        } else {
+          curCode = 'P';
+        }
+
+        detail.lateMin = lateM;
+        detail.earlyMin = earlyM;
+        detail.shortfallMin = Math.max(0, requiredMin - netWorkingMinutes);
+        detail.requiredMinutes = requiredMin;
+        detail.status = curCode;
+        detail.shiftInfo = {
+          shiftId: resolvedShift.shiftId,
+          name: resolvedShift.name,
+          start: resolvedShift.startTime,
+          end: resolvedShift.endTime,
+          requiredHours: Math.round((requiredMin / 60) * 100) / 100,
+          graceMinutes: effectiveLateGrace,
+          earlyGraceMinutes: effectiveEarlyGrace,
+          breakMinutes: resolvedShift.breakMinutes,
+          breakPolicy: resolvedShift.breakPolicy
+        };
+      }
     } else {
       if (detail && typeof detail.lateMin === 'number') {
         lateM = detail.lateMin;

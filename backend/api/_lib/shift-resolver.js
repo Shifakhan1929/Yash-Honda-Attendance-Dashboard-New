@@ -196,14 +196,12 @@ async function syncEmployeeShifts(tx, { orgKey, empKey, items, allowInactiveExis
 /**
  * Deterministically resolve which shift applies to an employee on a given date.
  *
- * Priority:
- *  1. Date-specific override in employee_shift_schedules (org_key, emp_key, schedule_date)
- *  2. Assigned shift in employee_shifts whose applicable_days includes dayOfWeek (ordered by slot_order)
- *  3. Employee's primary assigned shift (or first assigned shift)
- *  4. Legacy org_employees.assigned_shift_id (when is_dynamic_shift is true)
- *  5. Department shift override in rules.departmentShifts[deptName]
- *  6. Organization default shift (org_shifts WHERE is_default = TRUE)
- *  7. Attendance rules fallback (09:30 - 18:30)
+ * Strict Assigned-Shifts-Only Priority:
+ *  1. Assigned shift(s) in employee_shifts (up to 3 shifts, filtered by applicable_days):
+ *     - If 1 shift applies -> apply strictly
+ *     - If >1 shifts apply -> pick the shift whose start_time is closest to IN punch
+ *  2. Legacy org_employees.assigned_shift_id (only if explicitly defined in shiftsMap)
+ *  3. Otherwise -> null (no default or fallback shift applied)
  */
 function parseShiftTimeToMinutes(timeStr) {
   if (!timeStr) return null;
@@ -212,27 +210,34 @@ function parseShiftTimeToMinutes(timeStr) {
   return parts[0] * 60 + parts[1];
 }
 
+function computeShiftSpanHours(startStr, endStr) {
+  const sMin = parseShiftTimeToMinutes(startStr);
+  const eMin = parseShiftTimeToMinutes(endStr);
+  if (sMin === null || eMin === null) return 0;
+  const spanMin = eMin > sMin ? (eMin - sMin) : ((1440 - sMin) + eMin);
+  return Math.round((spanMin / 60) * 100) / 100;
+}
+
+function withDynamicRequiredHours(shiftObj, multiShiftWindow = null) {
+  if (!shiftObj) return null;
+  const startStr = shiftObj.start_time || shiftObj.startTime;
+  const endStr = shiftObj.end_time || shiftObj.endTime;
+  const dynamicHours = computeShiftSpanHours(startStr, endStr);
+  return {
+    ...shiftObj,
+    required_hours: dynamicHours > 0 ? dynamicHours : Number(shiftObj.required_hours || shiftObj.requiredHours || 0),
+    ...(multiShiftWindow ? { _multiShiftWindow: multiShiftWindow } : {})
+  };
+}
+
 function resolveEmployeeShiftForDate({
-  empKey,
-  dateStr,
   dayOfWeek,
   empMeta = {},
   empShiftsList = [],
-  dateSchedulesMap = new Map(),
   shiftsMap = new Map(),
-  defaultShift = null,
-  rules = {},
   inMinutes = null
 }) {
-  // 1. Explicit date schedule override
-  if (empKey && dateStr) {
-    const schedShiftId = dateSchedulesMap.get(`${empKey}::${dateStr}`);
-    if (schedShiftId && shiftsMap.has(schedShiftId)) {
-      return shiftsMap.get(schedShiftId);
-    }
-  }
-
-  // 2. Weekday match from assigned employee_shifts (up to 3 shifts, ordered by slot_order)
+  // 1. Assigned shifts in employee_shifts (up to 3 shifts, ordered by slot_order)
   if (Array.isArray(empShiftsList) && empShiftsList.length > 0) {
     let candidates = empShiftsList.filter(es => shiftsMap.has(es.shift_id));
     if (typeof dayOfWeek === 'number' && dayOfWeek >= 0 && dayOfWeek <= 6) {
@@ -245,10 +250,10 @@ function resolveEmployeeShiftForDate({
       }
     }
 
-    // Smart Multi-Shift Matching: if multiple shifts apply on this day and we have an actual
-    // punch-in time, pick the assigned shift whose start time is closest to the punch-in,
-    // and attach _multiShiftWindow so late/early evaluation respects the full shift window.
-    let multiShiftWindow = null;
+    if (candidates.length === 1) {
+      return withDynamicRequiredHours(shiftsMap.get(candidates[0].shift_id));
+    }
+
     if (candidates.length > 1) {
       let earliestStartMin = Infinity;
       let latestStartMin = -Infinity;
@@ -260,127 +265,45 @@ function resolveEmployeeShiftForDate({
           if (sMin > latestStartMin) latestStartMin = sMin;
         }
       }
-      if (earliestStartMin !== Infinity && latestStartMin !== -Infinity) {
-        multiShiftWindow = {
-          count: candidates.length,
-          earliestStartMin,
-          latestStartMin
-        };
-      }
-    }
+      const multiShiftWindow = (earliestStartMin !== Infinity && latestStartMin !== -Infinity)
+        ? { count: candidates.length, earliestStartMin, latestStartMin }
+        : null;
 
-    if (candidates.length > 1 && typeof inMinutes === 'number' && !isNaN(inMinutes)) {
-      let bestShift = null;
-      let bestDist = Infinity;
-      let bestIsPrimary = false;
-      for (const es of candidates) {
-        const s = shiftsMap.get(es.shift_id);
-        const startMin = parseShiftTimeToMinutes(s?.start_time || s?.startTime);
-        if (startMin === null) continue;
-        const diff = Math.abs(inMinutes - startMin);
-        const wrapDist = Math.min(diff, 1440 - diff);
-        if (wrapDist < bestDist || (wrapDist === bestDist && es.is_primary && !bestIsPrimary)) {
-          bestDist = wrapDist;
-          bestShift = s;
-          bestIsPrimary = Boolean(es.is_primary);
-        }
-      }
-      if (bestShift) {
-        return multiShiftWindow ? { ...bestShift, _multiShiftWindow: multiShiftWindow } : bestShift;
-      }
-    }
-
-    // 3. Primary assigned shift (or first matching candidate)
-    // If the employee only has the org's generic default shift assigned and their department
-    // has a Department Special Shift, let the Department Special Shift take precedence.
-    const primary = candidates.find(es => es.is_primary) || candidates[0];
-    if (primary) {
-      const pShift = shiftsMap.get(primary.shift_id);
-      if (candidates.length === 1 && pShift && pShift.is_default) {
-        const dName = String(empMeta?.dept_name || '').trim();
-        if (dName) {
-          for (const s of shiftsMap.values()) {
-            const cfg = s.config && typeof s.config === 'object' ? s.config : {};
-            if ((String(s.shift_id || '').startsWith('dept_special_') || cfg.isDepartmentSpecial) &&
-                String(cfg.targetDepartment || '').trim().toLowerCase() === dName.toLowerCase()) {
-              return s;
-            }
-          }
-          const deptOv = (rules && rules.departmentShifts && rules.departmentShifts[dName]) || null;
-          if (deptOv && deptOv.shiftStartTime && deptOv.shiftEndTime) {
-            const dStart = parseShiftTimeToMinutes(deptOv.shiftStartTime);
-            const dEnd = parseShiftTimeToMinutes(deptOv.shiftEndTime);
-            let computedReqHours = Number(deptOv.requiredHours) || 0;
-            if (!computedReqHours && dStart !== null && dEnd !== null) {
-              const spanMin = dEnd > dStart ? (dEnd - dStart) : ((1440 - dStart) + dEnd);
-              computedReqHours = Math.round((spanMin / 60) * 100) / 100;
-            }
-            return {
-              shift_id: `dept_${dName}`,
-              name: `${dName} Special Shift`,
-              start_time: deptOv.shiftStartTime,
-              end_time: deptOv.shiftEndTime,
-              required_hours: computedReqHours || rules.scheduledHours || 9.0,
-              break_minutes: rules.lunchBreakMinutes || 60,
-              break_policy: 'inclusive',
-              grace_minutes: rules.lateGraceMinutes ?? 5,
-              early_grace_minutes: rules.earlyGraceMinutes ?? 5
-            };
+      if (typeof inMinutes === 'number' && !isNaN(inMinutes)) {
+        let bestShift = null;
+        let bestDist = Infinity;
+        let bestIsPrimary = false;
+        for (const es of candidates) {
+          const s = shiftsMap.get(es.shift_id);
+          const startMin = parseShiftTimeToMinutes(s?.start_time || s?.startTime);
+          if (startMin === null) continue;
+          const diff = Math.abs(inMinutes - startMin);
+          const wrapDist = Math.min(diff, 1440 - diff);
+          if (wrapDist < bestDist || (wrapDist === bestDist && es.is_primary && !bestIsPrimary)) {
+            bestDist = wrapDist;
+            bestShift = s;
+            bestIsPrimary = Boolean(es.is_primary);
           }
         }
+        if (bestShift) {
+          return withDynamicRequiredHours(bestShift, multiShiftWindow);
+        }
       }
-      return multiShiftWindow ? { ...pShift, _multiShiftWindow: multiShiftWindow } : pShift;
+
+      const primary = candidates.find(es => es.is_primary) || candidates[0];
+      if (primary) {
+        return withDynamicRequiredHours(shiftsMap.get(primary.shift_id), multiShiftWindow);
+      }
     }
   }
 
-  // 4. Legacy single assigned_shift_id
+  // 2. Legacy single assigned_shift_id (only if explicitly defined in shiftsMap)
   if (empMeta && empMeta.assigned_shift_id && shiftsMap.has(empMeta.assigned_shift_id)) {
-    return shiftsMap.get(empMeta.assigned_shift_id);
+    return withDynamicRequiredHours(shiftsMap.get(empMeta.assigned_shift_id));
   }
 
-  // 5. Department shift override
-  const deptName = empMeta?.dept_name || '';
-  const deptOverride = (rules && rules.departmentShifts && deptName && rules.departmentShifts[deptName])
-    ? rules.departmentShifts[deptName]
-    : null;
-  if (deptOverride && deptOverride.shiftStartTime && deptOverride.shiftEndTime) {
-    const dStart = parseShiftTimeToMinutes(deptOverride.shiftStartTime);
-    const dEnd = parseShiftTimeToMinutes(deptOverride.shiftEndTime);
-    let computedReqHours = Number(deptOverride.requiredHours) || 0;
-    if (!computedReqHours && dStart !== null && dEnd !== null) {
-      const spanMin = dEnd > dStart ? (dEnd - dStart) : ((1440 - dStart) + dEnd);
-      computedReqHours = Math.round((spanMin / 60) * 100) / 100;
-    }
-    return {
-      shift_id: `dept_${deptName}`,
-      name: `${deptName} Shift`,
-      start_time: deptOverride.shiftStartTime,
-      end_time: deptOverride.shiftEndTime,
-      required_hours: computedReqHours || rules.scheduledHours || 9.0,
-      break_minutes: rules.lunchBreakMinutes || 60,
-      break_policy: 'inclusive',
-      grace_minutes: rules.lateGraceMinutes ?? 5,
-      early_grace_minutes: rules.earlyGraceMinutes ?? 5
-    };
-  }
-
-  // 6. Org default shift
-  if (defaultShift) {
-    return defaultShift;
-  }
-
-  // 7. Rules fallback
-  return {
-    shift_id: 'shift_general',
-    name: 'General Shift',
-    start_time: rules?.shiftStartTime || '09:30',
-    end_time: rules?.shiftEndTime || '18:30',
-    required_hours: rules?.scheduledHours || 9.0,
-    break_minutes: rules?.lunchBreakMinutes || 60,
-    break_policy: 'inclusive',
-    grace_minutes: rules?.lateGraceMinutes ?? 5,
-    early_grace_minutes: rules?.earlyGraceMinutes ?? 5
-  };
+  // 3. No shift explicitly assigned -> do not apply any default or fallback shift
+  return null;
 }
 
 module.exports = {

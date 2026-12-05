@@ -6,7 +6,6 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
-import { useRules } from '../../context/RulesContext';
 import MultiLocationDropdown from './MultiLocationDropdown';
 
 const DEFAULT_DEPARTMENTS = [
@@ -236,42 +235,14 @@ export default function AddEmployeeModal() {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [allRosterEmployees]);
 
-  const { rules } = useRules();
-
   const activeShifts = useMemo(() => {
-    const base = (shifts || []).filter(s => s.is_active !== false);
-    const existingIds = new Set(base.map(s => s.shift_id));
-    const deptShifts = (rules && rules.departmentShifts && typeof rules.departmentShifts === 'object')
-      ? rules.departmentShifts
-      : {};
-    const merged = [...base];
-    for (const [deptName, ds] of Object.entries(deptShifts)) {
-      const sTime = String(ds?.shiftStartTime || '').trim().slice(0, 5);
-      const eTime = String(ds?.shiftEndTime || '').trim().slice(0, 5);
-      if (!sTime || !eTime) continue;
-      const slug = String(deptName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-      const specId = `dept_special_${slug || 'custom'}`;
-      if (!existingIds.has(specId)) {
-        merged.push({
-          shift_id: specId,
-          name: `${deptName} Special Shift`,
-          start_time: sTime,
-          end_time: eTime,
-          is_active: true,
-          is_default: false,
-          config: { isDepartmentSpecial: true, targetDepartment: deptName }
-        });
-      }
-    }
-    return merged;
-  }, [shifts, rules]);
-  const defaultShift = useMemo(
-    () => (shifts || []).find(s => s.is_default) || activeShifts[0] || { shift_id: 'shift_general', name: 'General Shift', start_time: '09:30', end_time: '18:30' },
-    [shifts, activeShifts]
-  );
+    return (shifts || []).filter(
+      s => s.is_active !== false && !String(s.shift_id || '').startsWith('dept_special_') && !s.config?.isDepartmentSpecial
+    );
+  }, [shifts]);
 
   const buildInitialForm = () => {
-    const defId = defaultShift?.shift_id || 'shift_general';
+    const firstShiftId = activeShifts[0]?.shift_id || '';
     const today = new Date().toISOString().slice(0, 10);
     return {
       name: '',
@@ -291,7 +262,7 @@ export default function AddEmployeeModal() {
       proofType: 'Aadhaar Card',
       proofFile: null,
       reportingManager: '',
-      assignedShifts: [{ shiftId: defId, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }],
+      assignedShifts: firstShiftId ? [{ shiftId: firstShiftId, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }] : [],
       esicEnabled: false,
       esicNumber: '',
       pfEnabled: false,
@@ -873,15 +844,8 @@ export default function AddEmployeeModal() {
                           toast('No active shifts defined. Please create a shift in Shift Division first.', 'warning');
                           return;
                         }
-                        const isAllowedForDept = (s) => {
-                          const sid = String(s?.shift_id || '');
-                          const cfg = s?.config && typeof s.config === 'object' ? s.config : {};
-                          if (!sid.startsWith('dept_special_') && !cfg.isDepartmentSpecial) return true;
-                          const td = String(cfg.targetDepartment || s?.name?.replace(/\s*Special Shift$/i, '') || '').trim().toLowerCase();
-                          return td && String(formData.dept || '').trim().toLowerCase() === td;
-                        };
                         const used = new Set(formData.assignedShifts.map(a => a.shiftId));
-                        const nextShift = activeShifts.find(s => !used.has(s.shift_id) && isAllowedForDept(s));
+                        const nextShift = activeShifts.find(s => !used.has(s.shift_id));
                         if (!nextShift) {
                           toast(`Only ${activeShifts.length} active shift(s) defined. Create another shift in Shift Division to assign up to 3 distinct shifts.`, 'warning');
                           return;
@@ -925,18 +889,11 @@ export default function AddEmployeeModal() {
                         {activeShifts.length === 0 ? (
                           <option value="">No active shifts defined</option>
                         ) : (
-                          activeShifts.map(s => {
-                            const sid = String(s?.shift_id || '');
-                            const cfg = s?.config && typeof s.config === 'object' ? s.config : {};
-                            const isSpecial = sid.startsWith('dept_special_') || Boolean(cfg.isDepartmentSpecial);
-                            const targetDept = String(cfg.targetDepartment || s?.name?.replace(/\s*Special Shift$/i, '') || '').trim();
-                            const allowed = !isSpecial || (targetDept && String(formData.dept || '').trim().toLowerCase() === targetDept.toLowerCase());
-                            return (
-                              <option key={s.shift_id} value={s.shift_id} disabled={!allowed}>
-                                {s.name} ({s.start_time} - {s.end_time}){!allowed && targetDept ? ` — ${targetDept} Only` : ''}
-                              </option>
-                            );
-                          })
+                          activeShifts.map(s => (
+                            <option key={s.shift_id} value={s.shift_id}>
+                              {s.name} ({s.start_time} - {s.end_time})
+                            </option>
+                          ))
                         )}
                       </select>
                       {formData.assignedShifts.length > 1 && (

@@ -6,7 +6,6 @@ import { createPortal } from 'react-dom';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
-import { useRules } from '../../context/RulesContext';
 
 function formatTime12h(hhmm) {
   if (!hhmm || !hhmm.includes(':')) return hhmm || '';
@@ -27,15 +26,12 @@ export default function ShiftManagementTab() {
     editShift,
     removeShift,
     assignEmployeeShift,
-    saveEmployeeShiftSchedule,
-    clearEmployeeShiftSchedule,
     allRosterEmployees,
     currentOrgKey
   } = useOrgStore();
 
   const { currentUser, hasRbacPermission } = useAuth();
   const { toast } = useModal();
-  const { rules } = useRules();
 
   const userRole = currentUser?.role || 'Employee';
   const isSovereign = ['SUPER_ADMIN', 'Admin', 'Owner', 'CEO'].includes(userRole);
@@ -64,7 +60,6 @@ export default function ShiftManagementTab() {
     };
   }, [assigningShift]);
   const [viewingEmployeesShift, setViewingEmployeesShift] = useState(null);
-  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const initialForm = {
@@ -87,12 +82,6 @@ export default function ShiftManagementTab() {
   const [assignDynamic, setAssignDynamic] = useState(true);
   const [staffSearch, setStaffSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('ALL');
-
-  // Date-specific Schedule Override State
-  const [schedEmpKey, setSchedEmpKey] = useState('');
-  const [schedDate, setSchedDate] = useState(new Date().toISOString().slice(0, 10));
-  const [schedShiftId, setSchedShiftId] = useState('');
-  const [schedNotes, setSchedNotes] = useState('');
 
   // Stats calculation
   const stats = useMemo(() => {
@@ -152,10 +141,6 @@ export default function ShiftManagementTab() {
 
   const activeShifts = useMemo(() => (shifts || []).filter(s => s.is_active), [shifts]);
 
-  const selectedSchedEmp = useMemo(() => {
-    return (allRosterEmployees || []).find(e => (e.empKey || e.id) === schedEmpKey) || null;
-  }, [allRosterEmployees, schedEmpKey]);
-
   const handleOpenCreate = () => {
     setEditingShift(null);
     setShiftForm(initialForm);
@@ -192,14 +177,6 @@ export default function ShiftManagementTab() {
     setAssignDynamic(true);
     setStaffSearch('');
     setDeptFilter('ALL');
-  };
-
-  const handleOpenScheduleModal = () => {
-    const firstEmp = (allRosterEmployees || [])[0];
-    setSchedEmpKey(firstEmp ? (firstEmp.empKey || firstEmp.id) : '');
-    setSchedShiftId(activeShifts[0]?.shift_id || 'shift_general');
-    setSchedNotes('');
-    setIsScheduleModalOpen(true);
   };
 
   const handleSaveShiftModal = async (e) => {
@@ -297,47 +274,6 @@ export default function ShiftManagementTab() {
       toast(err.message, 'error');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleSaveDateSchedule = async (e) => {
-    e.preventDefault();
-    if (!schedEmpKey || !schedDate || !schedShiftId) {
-      toast('Select an employee, date, and shift.', 'error');
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const res = await saveEmployeeShiftSchedule({
-        empKey: schedEmpKey,
-        scheduleDate: schedDate,
-        shiftId: schedShiftId,
-        notes: schedNotes
-      });
-      if (res && res.ok) {
-        toast(res.message || `Scheduled shift for ${schedDate}.`, 'success');
-        setSchedNotes('');
-      } else {
-        toast(res?.error || 'Failed to save schedule.', 'error');
-      }
-    } catch (err) {
-      toast(err.message, 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleClearDateSchedule = async (dateStr) => {
-    if (!schedEmpKey) return;
-    try {
-      const res = await clearEmployeeShiftSchedule(schedEmpKey, dateStr);
-      if (res && res.ok) {
-        toast(`Cleared schedule override for ${dateStr}.`, 'info');
-      } else {
-        toast(res?.error || 'Failed to clear schedule.', 'error');
-      }
-    } catch (err) {
-      toast(err.message, 'error');
     }
   };
 
@@ -482,11 +418,6 @@ export default function ShiftManagementTab() {
                               Default
                             </span>
                           )}
-                          {(String(shift.shift_id || '').startsWith('dept_special_') || shift.config?.isDepartmentSpecial) && (
-                            <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9px] font-bold uppercase">
-                              Department Special
-                            </span>
-                          )}
                         </div>
                       </td>
                       <td className="py-2.5 px-4 font-mono font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
@@ -578,70 +509,6 @@ export default function ShiftManagementTab() {
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Try adjusting your search query or create a new shift.
           </p>
-        </div>
-      )}
-
-      {/* DEPARTMENT SPECIAL SHIFTS (Legacy fallback if not yet synced to org_shifts) */}
-      {Object.entries(rules?.departmentShifts || {}).filter(([deptName]) =>
-        !(shifts || []).some(s => String(s.shift_id || '').startsWith('dept_special_') &&
-          String(s.config?.targetDepartment || '').toLowerCase() === String(deptName).toLowerCase())
-      ).length > 0 && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-indigo-200/80 border-t-4 border-t-indigo-600 dark:border-white/10 shadow-xs overflow-hidden">
-          <div className="px-4 py-3 bg-indigo-50/70 dark:bg-slate-800/70 border-b border-indigo-100 dark:border-white/10 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <i className="fa-solid fa-building-user text-indigo-600 text-xs"></i>
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-indigo-900 dark:text-indigo-200">
-                Department Special Shifts
-              </h3>
-            </div>
-            <span className="text-[10.5px] font-semibold text-indigo-600 dark:text-indigo-300">
-              Applies to assigned department only (editable in Rules &amp; Regulations)
-            </span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200/70 dark:border-white/10 text-[10px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                <tr>
-                  <th className="py-2 px-4">Department</th>
-                  <th className="py-2 px-4">Type</th>
-                  <th className="py-2 px-4">Shift Timing</th>
-                  <th className="py-2 px-4">Required Hours</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                {Object.entries(rules.departmentShifts).map(([deptName, ds]) => {
-                  const [sh, sm] = String(ds?.shiftStartTime || '09:30').split(':').map(Number);
-                  const [eh, em] = String(ds?.shiftEndTime || '18:30').split(':').map(Number);
-                  let reqHrs = Number(ds?.requiredHours) || 0;
-                  if (!reqHrs && !isNaN(sh) && !isNaN(sm) && !isNaN(eh) && !isNaN(em)) {
-                    const sMin = sh * 60 + sm;
-                    const eMin = eh * 60 + em;
-                    const span = eMin > sMin ? (eMin - sMin) : ((1440 - sMin) + eMin);
-                    reqHrs = Math.round((span / 60) * 100) / 100;
-                  }
-                  const durText = `${Number.isInteger(reqHrs) ? reqHrs : reqHrs.toFixed(1)} Hours`;
-                  return (
-                    <tr key={deptName} className="hover:bg-indigo-50/30 dark:hover:bg-white/[0.02] transition">
-                      <td className="py-2.5 px-4 font-bold text-slate-900 dark:text-white whitespace-nowrap">
-                        {deptName}
-                      </td>
-                      <td className="py-2.5 px-4 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-[10px] font-bold text-indigo-700 uppercase">
-                          Department Special
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-4 font-mono font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                        {formatTime12h(ds?.shiftStartTime)} &ndash; {formatTime12h(ds?.shiftEndTime)}
-                      </td>
-                      <td className="py-2.5 px-4 font-mono font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                        {durText}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
         </div>
       )}
 
@@ -792,145 +659,6 @@ export default function ShiftManagementTab() {
                   {submitting ? 'Saving...' : (shiftModalMode === 'create' ? 'Create Shift' : 'Save Changes')}
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* DATE-SPECIFIC SHIFT SCHEDULE MODAL */}
-      {isScheduleModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
-          <div
-            style={{ maxHeight: '85dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
-            className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden flex flex-col"
-          >
-            <div className="p-4 border-b border-red-100 dark:border-white/10 flex items-center justify-between bg-red-50/40 dark:bg-slate-900 shrink-0">
-              <div>
-                <h3 className="font-display font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
-                  <i className="fa-regular fa-calendar-days text-red-600"></i>
-                  <span>Date-Specific Shift Allocation</span>
-                </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Override which assigned shift applies on a specific date without altering historical attendance
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsScheduleModalOpen(false)}
-                className="text-slate-400 hover:text-red-600 p-1 rounded-lg cursor-pointer"
-              >
-                <i className="fa-solid fa-xmark text-sm"></i>
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveDateSchedule} className="p-5 space-y-4 overflow-y-auto">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Employee
-                  </label>
-                  <select
-                    value={schedEmpKey}
-                    onChange={(e) => setSchedEmpKey(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-red-200/80 dark:border-white/10 rounded-xl text-slate-900 dark:text-white"
-                  >
-                    {(allRosterEmployees || []).map(emp => {
-                      const k = emp.empKey || emp.id;
-                      return (
-                        <option key={k} value={k}>
-                          {emp.name} (#{emp.punc || '—'})
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Target Date
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={schedDate}
-                    onChange={(e) => setSchedDate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-slate-800 border border-red-200/80 dark:border-white/10 rounded-xl text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Shift for This Date
-                  </label>
-                  <select
-                    value={schedShiftId}
-                    onChange={(e) => setSchedShiftId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-red-200/80 dark:border-white/10 rounded-xl text-slate-900 dark:text-white"
-                  >
-                    {activeShifts.map(s => (
-                      <option key={s.shift_id} value={s.shift_id}>
-                        {s.name} ({s.start_time} - {s.end_time})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Notes (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={schedNotes}
-                    onChange={(e) => setSchedNotes(e.target.value)}
-                    placeholder="e.g. Swap with evening shift"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-red-200/80 dark:border-white/10 rounded-xl text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl transition cursor-pointer disabled:opacity-50"
-                >
-                  {submitting ? 'Saving...' : 'Apply Date Schedule'}
-                </button>
-              </div>
-
-              {/* Existing date overrides for selected employee */}
-              {selectedSchedEmp && selectedSchedEmp.shiftSchedules && Object.keys(selectedSchedEmp.shiftSchedules).length > 0 && (
-                <div className="pt-3 border-t border-red-100 dark:border-white/10 space-y-2">
-                  <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Active Date Overrides for {selectedSchedEmp.name}
-                  </h4>
-                  <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                    {Object.entries(selectedSchedEmp.shiftSchedules).map(([dt, sId]) => {
-                      const sObj = (shifts || []).find(x => x.shift_id === sId);
-                      return (
-                        <div key={dt} className="flex items-center justify-between px-3 py-2 rounded-xl bg-red-50/50 dark:bg-slate-800 border border-red-100 dark:border-white/5 text-xs">
-                          <div>
-                            <span className="font-mono font-bold text-slate-900 dark:text-white">{dt}</span>
-                            <span className="mx-2 text-slate-400">&rarr;</span>
-                            <span className="font-bold text-red-700 dark:text-red-300">
-                              {sObj ? `${sObj.name} (${sObj.start_time}-${sObj.end_time})` : sId}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleClearDateSchedule(dt)}
-                            className="text-slate-400 hover:text-red-600 cursor-pointer"
-                            title="Remove date override"
-                          >
-                            <i className="fa-solid fa-trash-can text-[11px]"></i>
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
             </form>
           </div>
         </div>

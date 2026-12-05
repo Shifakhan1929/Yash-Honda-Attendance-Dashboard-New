@@ -173,13 +173,12 @@ async function executeReconciliation(options = {}) {
       };
     }
 
-    // 2. Pre-load employee metadata, authoritative organization shifts, multi-shift assignments & date schedules
+    // 2. Pre-load employee metadata, authoritative organization shifts & multi-shift assignments
     // (Loaded before bucketing so overnight shift punches are attributed to the intended shift attendance date)
-    const [empRowsRes, shiftsRes, empShiftsRes, schedulesRes, holidaysRes, exceptionsRes] = await Promise.all([
+    const [empRowsRes, shiftsRes, empShiftsRes, holidaysRes, exceptionsRes] = await Promise.all([
       tx.query('SELECT emp_key, dept_name, loc, shift, is_dynamic_shift, assigned_shift_id, doj FROM org_employees WHERE org_key = $1', [orgKey]),
       tx.query('SELECT * FROM org_shifts WHERE org_key = $1', [orgKey]),
       tx.query('SELECT emp_key, shift_id, slot_order, is_primary, applicable_days FROM employee_shifts WHERE org_key = $1 ORDER BY slot_order ASC', [orgKey]).catch(() => ({ rows: [] })),
-      tx.query("SELECT emp_key, TO_CHAR(schedule_date, 'YYYY-MM-DD') AS schedule_date, shift_id FROM employee_shift_schedules WHERE org_key = $1", [orgKey]).catch(() => ({ rows: [] })),
       tx.query("SELECT id, name, TO_CHAR(holiday_date, 'YYYY-MM-DD') AS holiday_date, branch, is_active FROM org_holidays WHERE org_key = $1 AND is_active = TRUE", [orgKey]).catch(() => ({ rows: [] })),
       tx.query("SELECT id, name, TO_CHAR(exception_date, 'YYYY-MM-DD') AS exception_date, branch, exception_type, custom_start_time, custom_end_time, custom_required_hours, is_active FROM org_exception_days WHERE org_key = $1 AND is_active = TRUE", [orgKey]).catch(() => ({ rows: [] }))
     ]);
@@ -190,19 +189,13 @@ async function executeReconciliation(options = {}) {
       empMetaMap.set(er.emp_key, er);
     }
     const shiftsMap = new Map();
-    let defaultShift = null;
     for (const s of (shiftsRes.rows || [])) {
       shiftsMap.set(s.shift_id, s);
-      if (s.is_default) defaultShift = s;
     }
     const empShiftsMap = new Map();
     for (const es of (empShiftsRes.rows || [])) {
       if (!empShiftsMap.has(es.emp_key)) empShiftsMap.set(es.emp_key, []);
       empShiftsMap.get(es.emp_key).push(es);
-    }
-    const dateSchedulesMap = new Map();
-    for (const sc of (schedulesRes.rows || [])) {
-      dateSchedulesMap.set(`${sc.emp_key}::${sc.schedule_date}`, sc.shift_id);
     }
 
     // Helper: Resolve intended attendance date (handles overnight shifts where morning OUT belongs to previous day)
@@ -215,15 +208,10 @@ async function executeReconciliation(options = {}) {
       const prevDow = prevUtc.getUTCDay();
 
       const prevShift = resolveEmployeeShiftForDate({
-        empKey,
-        dateStr: prevDateStr,
         dayOfWeek: prevDow,
         empMeta: empMetaMap.get(empKey) || {},
         empShiftsList: empShiftsMap.get(empKey) || [],
-        dateSchedulesMap,
-        shiftsMap,
-        defaultShift,
-        rules
+        shiftsMap
       });
 
       if (prevShift && prevShift.start_time && prevShift.end_time) {
@@ -373,15 +361,10 @@ async function executeReconciliation(options = {}) {
           : null;
 
         const baseShift = resolveEmployeeShiftForDate({
-          empKey,
-          dateStr,
           dayOfWeek,
           empMeta,
           empShiftsList,
-          dateSchedulesMap,
           shiftsMap,
-          defaultShift,
-          rules,
           inMinutes: firstInMin
         });
 

@@ -19,7 +19,6 @@ const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES, r
 const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-resolver');
 const { broadcastToOrg } = require('./_lib/ws-server');
 const { executeReconciliation, reconcileEmployeeAttendanceHistory } = require('./_lib/reconciliation-service');
-const { getOrgAttendanceRules } = require('./_lib/rules');
 const { getIstToday, formatDateIso } = require('./_lib/locks');
 
 function validateTimeFormat(t) {
@@ -69,64 +68,7 @@ async function handleListShifts(req, res, authUser) {
       ORDER BY s.is_default DESC, s.is_active DESC, s.start_time ASC, s.name ASC
     `;
     const result = await pgQuery(sql, [reqOrgKey]);
-    let rows = result.rows || [];
-
-    // Ensure any Department Special Shifts configured in attendance_rules.departmentShifts
-    // are synced into org_shifts so they appear in Shift Management & Employee Master.
-    try {
-      const rules = await getOrgAttendanceRules(reqOrgKey);
-      const deptShifts = (rules && rules.departmentShifts && typeof rules.departmentShifts === 'object') ? rules.departmentShifts : {};
-      const existingIds = new Set(rows.map(r => r.shift_id));
-      let syncedAny = false;
-      for (const [deptName, ds] of Object.entries(deptShifts)) {
-        const sTime = String(ds?.shiftStartTime || '').trim().slice(0, 5);
-        const eTime = String(ds?.shiftEndTime || '').trim().slice(0, 5);
-        if (!sTime || !eTime) continue;
-        const slug = String(deptName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-        const specId = `dept_special_${slug || 'custom'}`;
-        if (!existingIds.has(specId)) {
-          const [sh, sm] = sTime.split(':').map(Number);
-          const [eh, em] = eTime.split(':').map(Number);
-          let reqHrs = Number(ds?.requiredHours) || 0;
-          if (!reqHrs && !isNaN(sh) && !isNaN(sm) && !isNaN(eh) && !isNaN(em)) {
-            const sMin = sh * 60 + sm;
-            const eMin = eh * 60 + em;
-            reqHrs = Math.round(((eMin > sMin ? (eMin - sMin) : (1440 - sMin + eMin)) / 60) * 100) / 100;
-          }
-          await pgQuery(
-            `INSERT INTO org_shifts (
-               shift_id, org_key, name, start_time, end_time, required_hours,
-               break_minutes, break_policy, grace_minutes, early_grace_minutes,
-               is_active, is_default, config, created_at, updated_at
-             ) VALUES (
-               $1, $2, $3, $4, $5, $6,
-               $7, 'inclusive', $8, $9,
-               TRUE, FALSE, $10::jsonb, NOW(), NOW()
-             )
-             ON CONFLICT (shift_id) DO NOTHING`,
-            [
-              specId,
-              reqOrgKey,
-              `${deptName} Special Shift`,
-              sTime,
-              eTime,
-              reqHrs || Number(rules.scheduledHours || 9),
-              Number(rules.lunchBreakMinutes ?? 60),
-              Number(rules.lateGraceMinutes ?? 5),
-              Number(rules.earlyGraceMinutes ?? rules.lateGraceMinutes ?? 5),
-              JSON.stringify({ isDepartmentSpecial: true, targetDepartment: deptName })
-            ]
-          );
-          syncedAny = true;
-        }
-      }
-      if (syncedAny) {
-        const refreshed = await pgQuery(sql, [reqOrgKey]);
-        rows = refreshed.rows || rows;
-      }
-    } catch (syncErr) {
-      console.warn('[shifts] Non-fatal dept special shift sync warning:', syncErr.message);
-    }
+    const rows = (result.rows || []).filter(r => !String(r.shift_id || '').startsWith('dept_special_'));
 
     return sendJson(res, 200, {
       ok: true,
@@ -202,22 +144,6 @@ async function handleCreateShift(req, res, authUser) {
       }
 
       // Prevent normal shift from duplicating an existing Department Special Shift timing
-      if (!shiftId.startsWith('dept_special_')) {
-        const dupSpecial = await tx.query(
-          `SELECT name FROM org_shifts
-           WHERE org_key = $1 AND shift_id LIKE 'dept_special_%'
-             AND LEFT(start_time, 5) = $2 AND LEFT(end_time, 5) = $3
-           LIMIT 1`,
-          [orgKey, startTime.slice(0, 5), endTime.slice(0, 5)]
-        );
-        if (dupSpecial.rows.length > 0) {
-          return sendJson(res, 409, {
-            ok: false,
-            error: `Timing ${startTime} - ${endTime} is already used by Department Special Shift "${dupSpecial.rows[0].name}". Use a distinct timing.`
-          });
-        }
-      }
-
       // If setting this shift as default, unset existing default
       if (isDefault) {
         await tx.query(
@@ -350,23 +276,6 @@ async function handleUpdateShift(req, res, authUser) {
         );
         if (dupName.rows.length > 0) {
           return sendJson(res, 409, { ok: false, error: `A shift named "${name}" already exists.` });
-        }
-      }
-
-      // Prevent normal shift from duplicating an existing Department Special Shift timing
-      if (!String(shiftId).startsWith('dept_special_')) {
-        const dupSpecial = await tx.query(
-          `SELECT name FROM org_shifts
-           WHERE org_key = $1 AND shift_id LIKE 'dept_special_%'
-             AND LEFT(start_time, 5) = $2 AND LEFT(end_time, 5) = $3
-           LIMIT 1`,
-          [orgKey, startTime.slice(0, 5), endTime.slice(0, 5)]
-        );
-        if (dupSpecial.rows.length > 0) {
-          return sendJson(res, 409, {
-            ok: false,
-            error: `Timing ${startTime} - ${endTime} is already used by Department Special Shift "${dupSpecial.rows[0].name}". Use a distinct timing.`
-          });
         }
       }
 
