@@ -40,6 +40,84 @@ function getStatusBg(code) {
   return 'bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 font-bold';
 }
 
+function fmtShiftClock(val) {
+  const s = String(val || '').trim();
+  const m = s.match(/^(\d{1,2}:\d{2})(?::\d{2})?$/);
+  return m ? m[1] : s;
+}
+
+function extractEmpShiftTimings(emp, dayDetail, orgShifts = []) {
+  if (!emp) return [];
+  const shiftById = new Map();
+  (Array.isArray(orgShifts) ? orgShifts : []).forEach((s) => {
+    const sid = s?.shift_id || s?.shiftId;
+    if (sid) shiftById.set(sid, s);
+  });
+
+  const matchedId = dayDetail?.shiftInfo?.shiftId || '';
+  const results = [];
+  const seenIds = new Set();
+
+  if (Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 0) {
+    const sorted = [...emp.assignedShifts].sort(
+      (a, b) => Number(a?.slotOrder ?? a?.slot_order ?? 99) - Number(b?.slotOrder ?? b?.slot_order ?? 99)
+    );
+    for (const assign of sorted) {
+      const sid = typeof assign === 'string' ? assign : (assign?.shiftId || assign?.shift_id || '');
+      if (!sid || seenIds.has(sid)) continue;
+      seenIds.add(sid);
+      const def = shiftById.get(sid);
+      const start = fmtShiftClock(def?.start_time || def?.startTime || assign?.start_time || assign?.startTime);
+      const end = fmtShiftClock(def?.end_time || def?.endTime || assign?.end_time || assign?.endTime);
+      if (start && end) {
+        results.push({
+          id: sid,
+          label: `${start} - ${end}`,
+          isMatched: Boolean(matchedId && sid === matchedId)
+        });
+      }
+      if (results.length >= 3) break;
+    }
+  }
+
+  if (results.length === 0) {
+    const singleId = emp.assignedShiftId || emp.assigned_shift_id || '';
+    const singleDef = singleId ? shiftById.get(singleId) : null;
+    if (singleDef) {
+      const start = fmtShiftClock(singleDef.start_time || singleDef.startTime);
+      const end = fmtShiftClock(singleDef.end_time || singleDef.endTime);
+      if (start && end) {
+        results.push({
+          id: singleId,
+          label: `${start} - ${end}`,
+          isMatched: Boolean(matchedId && singleId === matchedId)
+        });
+      }
+    }
+  }
+
+  if (results.length === 0 && dayDetail?.shiftInfo) {
+    const start = fmtShiftClock(dayDetail.shiftInfo.start || dayDetail.shiftInfo.start_time);
+    const end = fmtShiftClock(dayDetail.shiftInfo.end || dayDetail.shiftInfo.end_time);
+    if (start && end) {
+      results.push({
+        id: matchedId || 'day-shift',
+        label: `${start} - ${end}`,
+        isMatched: true
+      });
+    }
+  }
+
+  if (results.length === 0 && emp.shift) {
+    const clean = String(emp.shift).trim();
+    if (clean && clean !== '-' && clean !== '--') {
+      results.push({ id: 'emp-shift', label: clean, isMatched: false });
+    }
+  }
+
+  return results.slice(0, 3);
+}
+
 const CELL_STYLE = { minWidth: '54px' };
 const ROW_STYLE = {};
 const COL_SL_STYLE = { left: '0px', width: '36px' };
@@ -240,6 +318,7 @@ export default function MusterMatrixPage() {
     currentActiveDay,
     currentOrgKey,
     currentOrgConfig,
+    shifts,
     regularizations,
     updateCellPunch,
     toggleDepartment,
@@ -546,9 +625,15 @@ export default function MusterMatrixPage() {
       existingLate = lateMatch[1];
     }
 
-    setEditingCell({ empKey, day: dayNum, empName: emp.name, dayDetail, currentVal, rawVal });
+    const shiftTimings = extractEmpShiftTimings(
+      emp,
+      dayDetail,
+      (Array.isArray(shifts) && shifts.length > 0) ? shifts : (currentOrgConfig?.shifts || [])
+    );
+
+    setEditingCell({ empKey, day: dayNum, empName: emp.name, dayDetail, currentVal, rawVal, shiftTimings });
     setCustomLateMins(existingLate || '');
-  }, [yearToUse, selectedMonthIdx, canInlineEdit, isCellLockedForEdit, curMonth.year, toast]);
+  }, [yearToUse, selectedMonthIdx, canInlineEdit, isCellLockedForEdit, curMonth.year, toast, shifts, currentOrgConfig]);
 
   const applyStatusCode = (code) => {
     if (!editingCell) return;
@@ -1121,6 +1206,29 @@ export default function MusterMatrixPage() {
                     </span>
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* Applied Shift Timings (up to 3 assigned shifts) */}
+            {editingCell.shiftTimings && editingCell.shiftTimings.length > 0 && (
+              <div className="px-2.5 py-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10">
+                <div className="text-[8.5px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase mb-1 flex items-center gap-1">
+                  <i className="fa-regular fa-clock text-red-500 text-[9px]"></i>
+                  <span>Applied Shift{editingCell.shiftTimings.length > 1 ? 's' : ''}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  {editingCell.shiftTimings.map((st, idx) => (
+                    <span
+                      key={st.id || idx}
+                      className={`px-1.5 py-0.5 rounded-md border text-[10px] font-mono font-bold whitespace-nowrap ${st.isMatched
+                        ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800/50 text-red-700 dark:text-red-300'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                        }`}
+                    >
+                      {st.label}
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
 
