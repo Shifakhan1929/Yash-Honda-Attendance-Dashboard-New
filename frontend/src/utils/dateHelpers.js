@@ -455,25 +455,38 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}) {
   if (detail && (detail.inTime || detail.outTime || detail.lateMin || detail.earlyMin || detail.status)) {
     const inT = detail.inTime || '';
     const outT = detail.outTime || '';
+    const alreadyReconciled = (
+      typeof detail.isLateWaived === 'boolean' ||
+      typeof detail.isEarlyWaived === 'boolean' ||
+      typeof detail.rawLateMin === 'number' ||
+      typeof detail.rawEarlyMin === 'number'
+    );
+    const waiveUnder = rules.waiveGraceUnderThreshold !== false;
+    const cfgLateGrace = (typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5;
+    const cfgEarlyGrace = (typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5;
+
     let lateM = detail.lateMin || 0;
     let earlyM = detail.earlyMin || 0;
     const otM = detail.otMin || 0;
 
-    let isLateWaived = false;
-    if (lateM > 0 && lateM <= (rules.lateGraceMinutes || 15) && rules.waiveGraceUnderThreshold) {
-      lateM = 0;
-      isLateWaived = true;
-    }
-
-    let isEarlyWaived = false;
-    if (earlyM > 0 && earlyM <= (rules.earlyGraceMinutes || 15) && rules.waiveGraceUnderThreshold) {
-      earlyM = 0;
-      isEarlyWaived = true;
-    }
-
+    let isLateWaived = Boolean(detail.isLateWaived);
+    let isEarlyWaived = Boolean(detail.isEarlyWaived);
     let st = detail.status || (code ? code : (inT || outT ? 'Present' : '-'));
-    if (isLateWaived && /LT/i.test(st)) st = 'Present';
-    if (isEarlyWaived && /EG/i.test(st)) st = 'Present';
+
+    if (!alreadyReconciled && waiveUnder) {
+      if (lateM > 0) {
+        lateM = Math.max(0, lateM - cfgLateGrace);
+        isLateWaived = lateM === 0;
+      }
+      if (earlyM > 0) {
+        earlyM = Math.max(0, earlyM - cfgEarlyGrace);
+        isEarlyWaived = earlyM === 0;
+      }
+      if (isLateWaived && /LT/i.test(st)) st = 'Present';
+      else if (lateM > 0 && /LT/i.test(st)) st = `LT-${lateM}`;
+      if (isEarlyWaived && /EG/i.test(st)) st = 'Present';
+      else if (earlyM > 0 && /EG/i.test(st)) st = `EG-${earlyM}`;
+    }
 
     let durStr = detail.duration || '';
     let totDurStr = detail.totDuration || '';
@@ -509,25 +522,23 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}) {
   let rawLateM = lateMatch ? parseInt(lateMatch[1], 10) : (isLate ? 25 : 0);
   let rawEarlyM = earlyMatch ? parseInt(earlyMatch[1], 10) : (isEarly ? 20 : 0);
 
-  let lateM = rawLateM;
-  let isLateWaived = false;
-  if (rawLateM > 0 && rawLateM <= (rules.lateGraceMinutes || 15) && rules.waiveGraceUnderThreshold) {
-    lateM = 0;
-    isLateWaived = true;
-  }
+  const waiveUnder = rules.waiveGraceUnderThreshold !== false;
+  const cfgLateGrace = (typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5;
+  const cfgEarlyGrace = (typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5;
 
-  let earlyM = rawEarlyM;
-  let isEarlyWaived = false;
-  if (rawEarlyM > 0 && rawEarlyM <= (rules.earlyGraceMinutes || 15) && rules.waiveGraceUnderThreshold) {
-    earlyM = 0;
-    isEarlyWaived = true;
-  }
+  let lateM = (rawLateM > 0 && waiveUnder) ? Math.max(0, rawLateM - cfgLateGrace) : rawLateM;
+  let isLateWaived = rawLateM > 0 && waiveUnder && lateM === 0;
+
+  let earlyM = (rawEarlyM > 0 && waiveUnder) ? Math.max(0, rawEarlyM - cfgEarlyGrace) : rawEarlyM;
+  let isEarlyWaived = rawEarlyM > 0 && waiveUnder && earlyM === 0;
 
   let finalStatus = code;
   if (isLateWaived && isLate && !isEarly) finalStatus = 'Present';
   else if (isEarlyWaived && isEarly && !isLate) finalStatus = 'Present';
   else if (isLateWaived && isLate && isEarly && !isEarlyWaived) finalStatus = `EG-${earlyM}`;
   else if (isEarlyWaived && isEarly && isLate && !isLateWaived) finalStatus = `LT-${lateM}`;
+  else if (!isLateWaived && isLate && lateM > 0) finalStatus = `LT-${lateM}`;
+  else if (!isEarlyWaived && isEarly && earlyM > 0) finalStatus = `EG-${earlyM}`;
 
   let inT = '';
   let outT = '';

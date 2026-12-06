@@ -302,22 +302,22 @@ function reconcileDayPunches({
     };
   }
 
-  // Evaluate Late Arrival against the resolved shift's start time
+  // Deduct configured Late Grace Minutes from raw late arrival (grace allowance deduction)
   const effectiveLateAnchorMin = shiftStartMin;
 
   let lateMin = 0;
   let isLateWaived = false;
   const rawLateMin = Math.max(0, inMinutes - effectiveLateAnchorMin);
   if (rawLateMin > 0) {
-    if (rawLateMin <= lateGrace && waiveUnder) {
-      lateMin = 0;
-      isLateWaived = true;
+    if (waiveUnder) {
+      lateMin = Math.max(0, rawLateMin - lateGrace);
+      isLateWaived = lateMin === 0;
     } else {
       lateMin = rawLateMin;
     }
   }
 
-  // Evaluate Early Departure against Shift End (overnight-safe)
+  // Deduct configured Early Grace Minutes from raw early departure (overnight-safe)
   const effectiveShiftEndMin = (shiftEndMin < shiftStartMin) ? (shiftEndMin + 1440) : shiftEndMin;
   const effectiveOutMin = (outMinutes < inMinutes || (shiftEndMin < shiftStartMin && outMinutes < shiftStartMin))
     ? (outMinutes + 1440)
@@ -327,9 +327,9 @@ function reconcileDayPunches({
   let isEarlyWaived = false;
   const rawEarlyMin = Math.max(0, effectiveShiftEndMin - effectiveOutMin);
   if (rawEarlyMin > 0) {
-    if (rawEarlyMin <= earlyGrace && waiveUnder) {
-      earlyMin = 0;
-      isEarlyWaived = true;
+    if (waiveUnder) {
+      earlyMin = Math.max(0, rawEarlyMin - earlyGrace);
+      isEarlyWaived = earlyMin === 0;
     } else {
       earlyMin = rawEarlyMin;
     }
@@ -404,6 +404,8 @@ function reconcileDayPunches({
     netWorkingMinutes,
     requiredMinutes,
     shortfallMin,
+    rawLateMin,
+    rawEarlyMin,
     lateMin,
     earlyMin,
     otMin,

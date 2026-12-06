@@ -37,29 +37,38 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
   if (detail && (detail.inTime || detail.outTime || detail.lateMin || detail.earlyMin || detail.status)) {
     const inT = detail.inTime || '';
     const outT = detail.outTime || '';
+    const alreadyReconciled = (
+      typeof detail.isLateWaived === 'boolean' ||
+      typeof detail.isEarlyWaived === 'boolean' ||
+      typeof detail.rawLateMin === 'number' ||
+      typeof detail.rawEarlyMin === 'number'
+    );
+
+    const effectiveLateGrace = (typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : (detail.shiftInfo?.graceMinutes ?? 5);
+    const effectiveEarlyGrace = (typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : (detail.shiftInfo?.earlyGraceMinutes ?? detail.shiftInfo?.graceMinutes ?? 5);
+
     let lateM = detail.lateMin || 0;
     let earlyM = detail.earlyMin || 0;
     const otM = detail.otMin || 0;
-
-    const effectiveLateGrace = detail.shiftInfo?.graceMinutes ?? rules.lateGraceMinutes ?? 5;
-    const effectiveEarlyGrace = detail.shiftInfo?.earlyGraceMinutes ?? detail.shiftInfo?.graceMinutes ?? rules.earlyGraceMinutes ?? 5;
-
-    let isLateWaived = false;
-    if (lateM > 0 && lateM <= effectiveLateGrace && rules.waiveGraceUnderThreshold !== false) {
-      lateM = 0;
-      isLateWaived = true;
-    }
-
-    let isEarlyWaived = false;
-    if (earlyM > 0 && earlyM <= effectiveEarlyGrace && rules.waiveGraceUnderThreshold !== false) {
-      earlyM = 0;
-      isEarlyWaived = true;
-    }
-
+    let isLateWaived = Boolean(detail.isLateWaived);
+    let isEarlyWaived = Boolean(detail.isEarlyWaived);
     let status = detail.status || code || (inT && outT ? 'P' : (inT || outT ? 'MP' : defaultStatus));
-    if (isLateWaived && isEarlyWaived && (/LT|EG/i.test(status))) status = 'P';
-    else if (isLateWaived && (/LT/i.test(status))) status = earlyM > 0 ? `EG-${earlyM}` : 'P';
-    else if (isEarlyWaived && (/EG/i.test(status))) status = lateM > 0 ? `LT-${lateM}` : 'P';
+
+    if (!alreadyReconciled && rules.waiveGraceUnderThreshold !== false) {
+      if (lateM > 0) {
+        lateM = Math.max(0, lateM - effectiveLateGrace);
+        isLateWaived = lateM === 0;
+      }
+      if (earlyM > 0) {
+        earlyM = Math.max(0, earlyM - effectiveEarlyGrace);
+        isEarlyWaived = earlyM === 0;
+      }
+      if (isLateWaived && isEarlyWaived && (/LT|EG/i.test(status))) status = 'P';
+      else if (isLateWaived && (/LT/i.test(status))) status = earlyM > 0 ? `EG-${earlyM}` : 'P';
+      else if (isEarlyWaived && (/EG/i.test(status))) status = lateM > 0 ? `LT-${lateM}` : 'P';
+      else if (lateM > 0 && (/LT/i.test(status))) status = `LT-${lateM}`;
+      else if (earlyM > 0 && (/EG/i.test(status))) status = `EG-${earlyM}`;
+    }
 
     // Compute duration in minutes if string formatted
     let durMinutes = 0;
@@ -122,21 +131,27 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
   const m2 = code.match(/EG[^\d]*(\d+)/i) || (/\bEG\b|EARLY/i.test(code) ? code.match(/(\d+)/) : null);
   if (m2) earlyM = parseInt(m2[1], 10) || 0;
 
+  const waiveUnder = rules.waiveGraceUnderThreshold !== false;
+  const cfgLateGrace = (typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5;
+  const cfgEarlyGrace = (typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5;
+
   let isLateWaived = false;
-  if (lateM > 0 && lateM <= (rules.lateGraceMinutes || 5) && rules.waiveGraceUnderThreshold) {
-    lateM = 0;
-    isLateWaived = true;
+  if (lateM > 0 && waiveUnder) {
+    lateM = Math.max(0, lateM - cfgLateGrace);
+    isLateWaived = lateM === 0;
   }
   let isEarlyWaived = false;
-  if (earlyM > 0 && earlyM <= (rules.earlyGraceMinutes || 5) && rules.waiveGraceUnderThreshold) {
-    earlyM = 0;
-    isEarlyWaived = true;
+  if (earlyM > 0 && waiveUnder) {
+    earlyM = Math.max(0, earlyM - cfgEarlyGrace);
+    isEarlyWaived = earlyM === 0;
   }
 
   let status = code || defaultStatus;
   if (isLateWaived && isEarlyWaived && (/LT|EG/i.test(status))) status = 'P';
   else if (isLateWaived && (/LT/i.test(status))) status = earlyM > 0 ? `EG-${earlyM}` : 'P';
   else if (isEarlyWaived && (/EG/i.test(status))) status = lateM > 0 ? `LT-${lateM}` : 'P';
+  else if (lateM > 0 && (/LT/i.test(status))) status = `LT-${lateM}`;
+  else if (earlyM > 0 && (/EG/i.test(status))) status = `EG-${earlyM}`;
 
   return {
     inTime: '',
@@ -404,16 +419,16 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
         const lateAnchorMin = shiftStartMin;
 
         const rawLate = Math.max(0, inMin - lateAnchorMin);
-        const isLateWaived = rawLate > 0 && rawLate <= effectiveLateGrace && waiveUnder;
-        lateM = isLateWaived ? 0 : rawLate;
+        const isLateWaived = rawLate > 0 && waiveUnder && rawLate <= effectiveLateGrace;
+        lateM = (rawLate > 0 && waiveUnder) ? Math.max(0, rawLate - effectiveLateGrace) : rawLate;
 
         const effectiveShiftEndMin = (shiftEndMin < shiftStartMin) ? (shiftEndMin + 1440) : shiftEndMin;
         const effectiveOutMin = (outMin < inMin || (shiftEndMin < shiftStartMin && outMin < shiftStartMin))
           ? (outMin + 1440)
           : outMin;
         const rawEarly = Math.max(0, effectiveShiftEndMin - effectiveOutMin);
-        const isEarlyWaived = rawEarly > 0 && rawEarly <= effectiveEarlyGrace && waiveUnder;
-        earlyM = isEarlyWaived ? 0 : rawEarly;
+        const isEarlyWaived = rawEarly > 0 && waiveUnder && rawEarly <= effectiveEarlyGrace;
+        earlyM = (rawEarly > 0 && waiveUnder) ? Math.max(0, rawEarly - effectiveEarlyGrace) : rawEarly;
 
         if (netWorkingMinutes < absentCeilingMin) {
           curCode = 'A';
@@ -445,8 +460,12 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
           curCode = 'P';
         }
 
+        detail.rawLateMin = rawLate;
+        detail.rawEarlyMin = rawEarly;
         detail.lateMin = lateM;
         detail.earlyMin = earlyM;
+        detail.isLateWaived = Boolean(isLateWaived && curCode !== `LT-${lateM}`);
+        detail.isEarlyWaived = Boolean(isEarlyWaived && curCode !== `EG-${earlyM}`);
         detail.shortfallMin = Math.max(0, requiredMin - netWorkingMinutes);
         detail.requiredMinutes = requiredMin;
         detail.status = curCode;
@@ -463,46 +482,45 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
         };
       }
     } else {
-      if (detail && typeof detail.lateMin === 'number') {
-        lateM = detail.lateMin;
-      } else {
-        const m = rawCode.match(/LT[^\d]*(\d+)/i) || (/\bLT\b|LATE/i.test(rawCode) ? rawCode.match(/(\d+)/) : null);
-        if (m) lateM = parseInt(m[1], 10);
-      }
-
-      if (detail && typeof detail.earlyMin === 'number') {
-        earlyM = detail.earlyMin;
-      } else {
-        const m = rawCode.match(/EG[^\d]*(\d+)/i) || (/\bEG\b|EARLY/i.test(rawCode) ? rawCode.match(/(\d+)/) : null);
-        if (m) earlyM = parseInt(m[1], 10);
-      }
-
       const effectiveLateGrace = (typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : (detail?.shiftInfo?.graceMinutes ?? 5);
       const effectiveEarlyGrace = (typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : (detail?.shiftInfo?.earlyGraceMinutes ?? detail?.shiftInfo?.graceMinutes ?? 5);
+      const hasRawBreakdown = Boolean(detail && (typeof detail.rawLateMin === 'number' || typeof detail.rawEarlyMin === 'number'));
+      const alreadyReconciled = Boolean(detail && (typeof detail.isLateWaived === 'boolean' || typeof detail.isEarlyWaived === 'boolean'));
 
-      const waiveLate = (lateM > 0 && lateM <= effectiveLateGrace && waiveUnder);
-      const waiveEarly = (earlyM > 0 && earlyM <= effectiveEarlyGrace && waiveUnder);
-
-      if (waiveLate && waiveEarly) {
-        curCode = (rawCode && /LT|EG/i.test(rawCode)) ? 'P' : rawCode;
-      } else if (waiveLate) {
-        if (earlyM > 0) curCode = `EG-${earlyM}`;
-        else if (/LT/i.test(rawCode)) curCode = 'P';
-      } else if (waiveEarly) {
-        if (lateM > 0) curCode = `LT-${lateM}`;
-        else if (/EG/i.test(rawCode)) curCode = 'P';
+      if (hasRawBreakdown) {
+        const rawLate = detail.rawLateMin ?? 0;
+        const rawEarly = detail.rawEarlyMin ?? 0;
+        lateM = (rawLate > 0 && waiveUnder) ? Math.max(0, rawLate - effectiveLateGrace) : rawLate;
+        earlyM = (rawEarly > 0 && waiveUnder) ? Math.max(0, rawEarly - effectiveEarlyGrace) : rawEarly;
+        if (!isProtectedCode) {
+          if (lateM > 0) curCode = `LT-${lateM}`;
+          else if (earlyM > 0) curCode = `EG-${earlyM}`;
+          else if (/LT|EG/i.test(rawCode)) curCode = 'P';
+        }
       } else {
-        curCode = rawCode;
+        if (detail && typeof detail.lateMin === 'number') {
+          lateM = detail.lateMin;
+        } else {
+          const m = rawCode.match(/LT[^\d]*(\d+)/i) || (/\bLT\b|LATE/i.test(rawCode) ? rawCode.match(/(\d+)/) : null);
+          if (m) lateM = parseInt(m[1], 10);
+        }
+
+        if (detail && typeof detail.earlyMin === 'number') {
+          earlyM = detail.earlyMin;
+        } else {
+          const m = rawCode.match(/EG[^\d]*(\d+)/i) || (/\bEG\b|EARLY/i.test(rawCode) ? rawCode.match(/(\d+)/) : null);
+          if (m) earlyM = parseInt(m[1], 10);
+        }
+
+        if (!alreadyReconciled && waiveUnder && !isProtectedCode) {
+          if (lateM > 0) lateM = Math.max(0, lateM - effectiveLateGrace);
+          if (earlyM > 0) earlyM = Math.max(0, earlyM - effectiveEarlyGrace);
+          if (lateM === 0 && earlyM === 0 && /LT|EG/i.test(rawCode)) curCode = 'P';
+          else if (lateM > 0 && /LT/i.test(rawCode)) curCode = `LT-${lateM}`;
+          else if (earlyM > 0 && /EG/i.test(rawCode)) curCode = `EG-${earlyM}`;
+        }
       }
-
-      if (waiveLate) lateM = 0;
-      if (waiveEarly) earlyM = 0;
     }
-
-    const effectiveLateGraceFinal = (typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : (detail?.shiftInfo?.graceMinutes ?? 5);
-    const effectiveEarlyGraceFinal = (typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : (detail?.shiftInfo?.earlyGraceMinutes ?? detail?.shiftInfo?.graceMinutes ?? 5);
-    const waiveLate = (lateM === 0 && (detail?.lateMin === 0));
-    const waiveEarly = (earlyM === 0 && (detail?.earlyMin === 0));
 
     const isRawAbsent = /(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP|ABSENT)/i.test(curCode);
     if (enableAtoWo && isRawAbsent && convertedAbsentCount < maxAtoWo) {
@@ -511,11 +529,11 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
       emp.autoWoDays[dStr] = true;
     }
 
-    if (lateM > 0 && !(lateM <= effectiveLateGraceFinal && waiveUnder)) {
+    if (lateM > 0) {
       effectiveLateCount++;
       effectiveLateMin += lateM;
     }
-    if (earlyM > 0 && !(earlyM <= effectiveEarlyGraceFinal && waiveUnder)) {
+    if (earlyM > 0) {
       effectiveEarlyCount++;
       effectiveEarlyMin += earlyM;
     }

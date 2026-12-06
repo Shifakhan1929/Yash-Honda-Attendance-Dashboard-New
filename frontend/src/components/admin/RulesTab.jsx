@@ -442,10 +442,10 @@ export default function RulesTab() {
     const earlyGrace = Number(form.earlyGraceMinutes ?? 5);
     const waiveGrace = Boolean(form.waiveGraceUnderThreshold !== false);
 
-    const lateAnchorM = isMultiShift ? latestStartM : shiftStartM;
+    const lateAnchorM = shiftStartM;
     const rawLate = Math.max(0, inM - lateAnchorM);
-    const isLateWaived = rawLate > 0 && rawLate <= lateGrace && waiveGrace;
-    const effectiveLateM = isLateWaived ? 0 : rawLate;
+    const effectiveLateM = (rawLate > 0 && waiveGrace) ? Math.max(0, rawLate - lateGrace) : rawLate;
+    const isLateWaived = rawLate > 0 && waiveGrace && effectiveLateM === 0;
 
     let inVerdict = {
       text: isMultiShift
@@ -461,7 +461,9 @@ export default function RulesTab() {
         };
       } else {
         inVerdict = {
-          text: `Late (${formatTime12(simInTime)} - LT-${rawLate})`,
+          text: waiveGrace && lateGrace > 0
+            ? `Late (${formatTime12(simInTime)} - LT-${effectiveLateM} [${rawLate}m - ${lateGrace}m grace])`
+            : `Late (${formatTime12(simInTime)} - LT-${effectiveLateM})`,
           className: 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-200'
         };
       }
@@ -470,8 +472,8 @@ export default function RulesTab() {
     const effectiveShiftEndM = shiftEndM < shiftStartM ? shiftEndM + 1440 : shiftEndM;
     const effectiveOutM = (outM < inM || (shiftEndM < shiftStartM && outM < shiftStartM)) ? outM + 1440 : outM;
     const rawEarly = Math.max(0, effectiveShiftEndM - effectiveOutM);
-    const isEarlyWaived = rawEarly > 0 && rawEarly <= earlyGrace && waiveGrace;
-    const effectiveEarlyM = isEarlyWaived ? 0 : rawEarly;
+    const effectiveEarlyM = (rawEarly > 0 && waiveGrace) ? Math.max(0, rawEarly - earlyGrace) : rawEarly;
+    const isEarlyWaived = rawEarly > 0 && waiveGrace && effectiveEarlyM === 0;
 
     let outVerdict = {
       text: `On Time (${formatTime12(simOutTime)})`,
@@ -485,7 +487,9 @@ export default function RulesTab() {
         };
       } else {
         outVerdict = {
-          text: `Early Out (${formatTime12(simOutTime)} - ${rawEarly}m Early)`,
+          text: waiveGrace && earlyGrace > 0
+            ? `Early Out (${formatTime12(simOutTime)} - EG-${effectiveEarlyM} [${rawEarly}m - ${earlyGrace}m grace])`
+            : `Early Out (${formatTime12(simOutTime)} - ${effectiveEarlyM}m Early)`,
           className: 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-200'
         };
       }

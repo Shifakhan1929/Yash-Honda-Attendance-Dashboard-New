@@ -348,15 +348,23 @@ export default function ExecutiveMusterPage() {
       otM = rawDetail.otMin;
     }
 
-    const isLateWaived = (lateM > 0 && lateM <= lateGrace && waiveUnder);
-    const isEarlyWaived = (earlyM > 0 && earlyM <= earlyGrace && waiveUnder);
+    const alreadyReconciled = Boolean(
+      rawDetail && (
+        typeof rawDetail.isLateWaived === 'boolean' ||
+        typeof rawDetail.isEarlyWaived === 'boolean' ||
+        typeof rawDetail.rawLateMin === 'number' ||
+        typeof rawDetail.rawEarlyMin === 'number'
+      )
+    );
+    const effectiveLateM = (!alreadyReconciled && lateM > 0 && waiveUnder) ? Math.max(0, lateM - lateGrace) : lateM;
+    const effectiveEarlyM = (!alreadyReconciled && earlyM > 0 && waiveUnder) ? Math.max(0, earlyM - earlyGrace) : earlyM;
 
     if (isHalfDay) {
       res.add('HALF_DAY');
-    } else if (lateM > 0 && !isLateWaived) {
+    } else if (effectiveLateM > 0) {
       res.add('LATE');
       res.add('PRESENT');
-    } else if (earlyM > 0 && !isEarlyWaived) {
+    } else if (effectiveEarlyM > 0) {
       res.add('EARLY');
       res.add('PRESENT');
     } else {
