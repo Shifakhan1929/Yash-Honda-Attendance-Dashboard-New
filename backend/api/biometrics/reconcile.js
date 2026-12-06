@@ -13,7 +13,7 @@
 
 const { sendJson, parseRequestBody } = require('../_lib/http');
 const { getDatabaseMode, getSanitizedDbInfo } = require('../_lib/db');
-const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES } = require('../_lib/auth');
+const { authenticateToken, hasPermission, enforceOrgAccess, SOVEREIGN_ROLES } = require('../_lib/auth');
 const { executeReconciliation } = require('../_lib/reconciliation-service');
 
 /**
@@ -47,8 +47,9 @@ module.exports = async function handler(req, res) {
   if (!authUser) return;
 
   // 2. Authorize Capability (dataIngestion / masterBiometric)
-  if (!checkPermission(req, res, 'dataIngestion') && !checkPermission(req, res, 'masterBiometric')) {
-    return;
+  const roleLower = String(authUser.role || '').trim().toLowerCase();
+  if (!SOVEREIGN_ROLES.has(roleLower) && !hasPermission(authUser.role, 'dataIngestion') && !hasPermission(authUser.role, 'masterBiometric')) {
+    return sendJson(res, 403, { ok: false, error: 'Forbidden: Insufficient permissions to reconcile biometric punches.' });
   }
 
   try {

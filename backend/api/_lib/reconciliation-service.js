@@ -174,14 +174,12 @@ async function executeReconciliation(options = {}) {
     }
 
     // 2. Pre-load employee metadata, authoritative organization shifts & multi-shift assignments
-    // (Loaded before bucketing so overnight shift punches are attributed to the intended shift attendance date)
-    const [empRowsRes, shiftsRes, empShiftsRes, holidaysRes, exceptionsRes] = await Promise.all([
-      tx.query('SELECT emp_key, dept_name, loc, shift, is_dynamic_shift, assigned_shift_id, doj FROM org_employees WHERE org_key = $1', [orgKey]),
-      tx.query('SELECT * FROM org_shifts WHERE org_key = $1', [orgKey]),
-      tx.query('SELECT emp_key, shift_id, slot_order, is_primary, applicable_days FROM employee_shifts WHERE org_key = $1 ORDER BY slot_order ASC', [orgKey]).catch(() => ({ rows: [] })),
-      tx.query("SELECT id, name, TO_CHAR(holiday_date, 'YYYY-MM-DD') AS holiday_date, branch, is_active FROM org_holidays WHERE org_key = $1 AND is_active = TRUE", [orgKey]).catch(() => ({ rows: [] })),
-      tx.query("SELECT id, name, TO_CHAR(exception_date, 'YYYY-MM-DD') AS exception_date, branch, exception_type, custom_start_time, custom_end_time, custom_required_hours, is_active FROM org_exception_days WHERE org_key = $1 AND is_active = TRUE", [orgKey]).catch(() => ({ rows: [] }))
-    ]);
+    // (Executed sequentially on tx to avoid concurrent client.query() deprecation in pg)
+    const empRowsRes = await tx.query('SELECT emp_key, dept_name, loc, shift, is_dynamic_shift, assigned_shift_id, doj FROM org_employees WHERE org_key = $1', [orgKey]);
+    const shiftsRes = await tx.query('SELECT * FROM org_shifts WHERE org_key = $1', [orgKey]);
+    const empShiftsRes = await tx.query('SELECT emp_key, shift_id, slot_order, is_primary, applicable_days FROM employee_shifts WHERE org_key = $1 ORDER BY slot_order ASC', [orgKey]).catch(() => ({ rows: [] }));
+    const holidaysRes = await tx.query("SELECT id, name, TO_CHAR(holiday_date, 'YYYY-MM-DD') AS holiday_date, branch, is_active FROM org_holidays WHERE org_key = $1 AND is_active = TRUE", [orgKey]).catch(() => ({ rows: [] }));
+    const exceptionsRes = await tx.query("SELECT id, name, TO_CHAR(exception_date, 'YYYY-MM-DD') AS exception_date, branch, exception_type, custom_start_time, custom_end_time, custom_required_hours, is_active FROM org_exception_days WHERE org_key = $1 AND is_active = TRUE", [orgKey]).catch(() => ({ rows: [] }));
     const orgHolidays = holidaysRes.rows || [];
     const orgExceptions = exceptionsRes.rows || [];
     const empMetaMap = new Map();
