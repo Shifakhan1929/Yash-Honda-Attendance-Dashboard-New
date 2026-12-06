@@ -1209,13 +1209,24 @@ export default function MusterMatrixPage() {
               </div>
             )}
 
-            {/* Applied Shift Timings (up to 3 assigned shifts) */}
-            {editingCell.shiftTimings && editingCell.shiftTimings.length > 0 && (
-              <div className="px-2.5 py-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10">
-                <div className="text-[8.5px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase mb-1 flex items-center gap-1">
+            {/* Applied Shift Timings & Dynamic Rule Grace Minutes */}
+            <div className="px-2.5 py-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[8.5px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase flex items-center gap-1">
                   <i className="fa-regular fa-clock text-red-500 text-[9px]"></i>
-                  <span>Applied Shift{editingCell.shiftTimings.length > 1 ? 's' : ''}</span>
+                  <span>Applied Shift{editingCell.shiftTimings?.length > 1 ? 's' : ''}</span>
                 </div>
+                <div
+                  className="flex items-center gap-1 text-[9.5px] font-bold text-slate-600 dark:text-slate-300 font-mono shrink-0"
+                  title="Grace minutes from Attendance Rules (Setup -> Rules & Regulation)"
+                >
+                  <span className="text-[8.5px] font-sans font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">Grace:</span>
+                  <span className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
+                    Late {Number.isFinite(Number(rules?.lateGraceMinutes)) ? Number(rules.lateGraceMinutes) : 0}m &bull; Early {Number.isFinite(Number(rules?.earlyGraceMinutes)) ? Number(rules.earlyGraceMinutes) : 0}m
+                  </span>
+                </div>
+              </div>
+              {editingCell.shiftTimings && editingCell.shiftTimings.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1">
                   {editingCell.shiftTimings.map((st, idx) => (
                     <span
@@ -1229,8 +1240,12 @@ export default function MusterMatrixPage() {
                     </span>
                   ))}
                 </div>
-              </div>
-            )}
+              ) : (
+                <div className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                  No shift assigned
+                </div>
+              )}
+            </div>
 
             {/* Current MP (Missing Punch) Notice when tapped cell is MP */}
             {/^(MP|MISS)/i.test(editingCell.rawVal || '') && (
@@ -1349,94 +1364,6 @@ export default function MusterMatrixPage() {
                   className="yh-btn-primary px-3 py-1 active:scale-95 font-extrabold text-xs rounded-md transition cursor-pointer shrink-0"
                 >
                   Save Changes
-                </button>
-              </div>
-            </div>
-
-            {/* SECTION 3: ABSENCE & LEAVE CODES */}
-            <div>
-              <h4 className="text-[9px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase mb-1">
-                ABSENCE & LEAVE CODES
-              </h4>
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => applyStatusCode('A')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'A'
-                    ? 'yh-active-pill border-red-600'
-                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                    }`}
-                >
-                  <i className="fa-solid fa-xmark text-[10px]"></i>
-                  <span>Absent (A)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => applyStatusCode('L')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'L' || editingCell.rawVal === 'CL' || editingCell.rawVal === 'SL' || editingCell.rawVal === 'PL'
-                    ? 'yh-active-pill border-red-600'
-                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                    }`}
-                >
-                  <i className="fa-solid fa-calendar-days text-[10px]"></i>
-                  <span>Leave (L)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => applyStatusCode('H')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'H'
-                    ? 'yh-active-pill border-red-600'
-                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                    }`}
-                >
-                  <i className="fa-solid fa-umbrella-beach text-[10px]"></i>
-                  <span>Holiday (H)</span>
-                </button>
-              </div>
-            </div>
-
-            {/* SECTION 4: FIELD, FLEX & MEDICAL */}
-            <div>
-              <h4 className="text-[9px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase mb-1">
-                FIELD, FLEX & MEDICAL
-              </h4>
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => applyStatusCode('FIL')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'FIL' || editingCell.rawVal === 'FILD'
-                    ? 'yh-active-pill border-red-600'
-                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                    }`}
-                >
-                  <i className="fa-solid fa-location-dot text-[10px]"></i>
-                  <span>Field (FILD)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => applyStatusCode('FLEX')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'FLEX'
-                    ? 'yh-active-pill border-red-600'
-                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                    }`}
-                >
-                  <i className="fa-solid fa-shuffle text-[10px]"></i>
-                  <span>Flexi (FLEX)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => applyStatusCode('HOSP')}
-                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'HOSP'
-                    ? 'yh-active-pill border-red-600'
-                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
-                    }`}
-                >
-                  <i className="fa-solid fa-hospital text-[10px]"></i>
-                  <span>Hospital (HOSP)</span>
                 </button>
               </div>
             </div>
