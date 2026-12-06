@@ -359,13 +359,19 @@ function reconcileDayPunches({
   } else if (netWorkingMinutes < fullDayMin) {
     dayCode = 'HD'; // 2. 4 hours <= Net Working Hours < 7.5 hours -> Half Day
   } else if (netWorkingMinutes < requiredMinutes) {
-    // 3. 7.5 hours <= Net Working Hours < Total Required Hours -> CANNOT be marked Present.
-    // Check Punch In vs Shift Start + Grace (LT), else Punch Out vs Shift End - Grace (EG),
-    // else default to whichever side of the shift was missed more.
+    // 3. 7.5 hours <= Net Working Hours < Total Required Hours:
+    // If arrival/departure crossed grace -> LT / EG.
+    // If strictly within waived grace threshold and waived mins cover the shortfall -> Present (P).
+    // Otherwise (e.g. break shortfall not covered by grace) -> LT or EG based on larger missed side.
+    const waivedGraceMinutes = (isLateWaived ? rawLateMin : 0) + (isEarlyWaived ? rawEarlyMin : 0);
     if (lateMin > 0) {
       dayCode = `LT-${lateMin}`;
     } else if (earlyMin > 0) {
       dayCode = `EG-${earlyMin}`;
+    } else if ((isLateWaived || isEarlyWaived) && (netWorkingMinutes + waivedGraceMinutes) >= requiredMinutes) {
+      lateMin = 0;
+      earlyMin = 0;
+      dayCode = 'P';
     } else if (rawLateMin >= rawEarlyMin) {
       const ltVal = rawLateMin > 0 ? rawLateMin : Math.max(1, requiredMinutes - netWorkingMinutes);
       lateMin = ltVal;

@@ -156,11 +156,11 @@ module.exports = async function handler(req, res) {
         const effectiveOrg = rawOrgParam || (isSovereign ? null : authUser.orgKey);
 
         const ORG_COLS = 'org_key, label, company_profile, locations';
-        const EMP_COLS = 'org_key, emp_key, sl, punc, name, dept_id, dept_name, badge_color, desig, loc, phone, email, doj, dob, dob_month, shift, source, eme_person, eme_contact, salary, new_joiner, master_overrides, extra_meta';
+        const EMP_COLS = 'org_key, emp_key, sl, punc, name, dept_id, dept_name, badge_color, desig, loc, phone, email, doj, dob, dob_month, shift, is_dynamic_shift, assigned_shift_id, source, eme_person, eme_contact, salary, new_joiner, master_overrides, extra_meta';
         const ATT_COLS = 'org_key, emp_key, year, month_idx, days, day_details, stats, is_locked, source_file';
         const LOCK_COLS = 'lock_key, org_key, year, month_idx, day_num, lock_date, locked_at, locked_by, reason';
-        const SHIFT_COLS = 'shift_id, org_key, name, start_time, end_time, grace_minutes, min_half_day_hours, min_full_day_hours, ot_threshold_hours, weekly_off_day, is_default, is_active, color_code';
-        const EMP_SHIFT_COLS = 'org_key, emp_key, shift_id, slot_order';
+        const SHIFT_COLS = 'shift_id, org_key, name, start_time, end_time, required_hours, break_minutes, break_policy, grace_minutes, early_grace_minutes, is_active, is_default, config';
+        const EMP_SHIFT_COLS = 'org_key, emp_key, shift_id, slot_order, is_primary, applicable_days';
         const USER_COLS = 'user_key, org_key, emp_key, name, phone, punch, role, role_key, location, dept, desig, doj, salary, must_change_password, is_platform_super_admin';
 
         let orgRows, empRows, attRows, lockRows, userRows, shiftRows, empShiftRows, shiftScheduleRows, holidayRows, exceptionRows;

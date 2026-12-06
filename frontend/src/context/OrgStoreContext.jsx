@@ -1127,12 +1127,15 @@ export function OrgStoreProvider({ children }) {
     }
     const res = await updateShift({ orgKey: currentOrgKey, ...shiftData });
     if (res && res.ok) {
-      reloadShifts(currentOrgKey).catch(() => {});
+      await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.shifts(currentOrgKey) });
+      await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.orgState(currentOrgKey) });
+      await reloadShifts(currentOrgKey);
+      await reloadFromCloud(currentOrgKey);
     } else {
       await reloadShifts(currentOrgKey);
     }
     return res;
-  }, [currentOrgKey, reloadShifts]);
+  }, [currentOrgKey, reloadShifts, reloadFromCloud]);
 
   const removeShift = useCallback(async (shiftId) => {
     const res = await deleteShift(shiftId, currentOrgKey);

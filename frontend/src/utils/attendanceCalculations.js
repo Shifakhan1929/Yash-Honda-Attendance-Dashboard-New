@@ -407,25 +407,31 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
           : shiftStartMin;
 
         const rawLate = Math.max(0, inMin - lateAnchorMin);
-        lateM = (rawLate > 0 && rawLate <= effectiveLateGrace && waiveUnder) ? 0 : rawLate;
+        const isLateWaived = rawLate > 0 && rawLate <= effectiveLateGrace && waiveUnder;
+        lateM = isLateWaived ? 0 : rawLate;
 
         const effectiveShiftEndMin = (shiftEndMin < shiftStartMin) ? (shiftEndMin + 1440) : shiftEndMin;
         const effectiveOutMin = (outMin < inMin || (shiftEndMin < shiftStartMin && outMin < shiftStartMin))
           ? (outMin + 1440)
           : outMin;
         const rawEarly = Math.max(0, effectiveShiftEndMin - effectiveOutMin);
-        earlyM = (rawEarly > 0 && rawEarly <= effectiveEarlyGrace && waiveUnder) ? 0 : rawEarly;
+        const isEarlyWaived = rawEarly > 0 && rawEarly <= effectiveEarlyGrace && waiveUnder;
+        earlyM = isEarlyWaived ? 0 : rawEarly;
 
         if (netWorkingMinutes < absentCeilingMin) {
           curCode = 'A';
         } else if (netWorkingMinutes < fullDayMin) {
           curCode = 'HD';
         } else if (netWorkingMinutes < requiredMin) {
-          // 7.5h <= Net Working Hours < Total Required Hours -> CANNOT be marked Present.
+          const waivedGraceMinutes = (isLateWaived ? rawLate : 0) + (isEarlyWaived ? rawEarly : 0);
           if (lateM > 0) {
             curCode = `LT-${lateM}`;
           } else if (earlyM > 0) {
             curCode = `EG-${earlyM}`;
+          } else if ((isLateWaived || isEarlyWaived) && (netWorkingMinutes + waivedGraceMinutes) >= requiredMin) {
+            lateM = 0;
+            earlyM = 0;
+            curCode = 'P';
           } else if (rawLate >= rawEarly) {
             const ltVal = rawLate > 0 ? rawLate : Math.max(1, requiredMin - netWorkingMinutes);
             lateM = ltVal;
@@ -474,8 +480,8 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
         if (m) earlyM = parseInt(m[1], 10);
       }
 
-      const effectiveLateGrace = detail?.shiftInfo?.graceMinutes ?? rules.lateGraceMinutes ?? 5;
-      const effectiveEarlyGrace = detail?.shiftInfo?.earlyGraceMinutes ?? detail?.shiftInfo?.graceMinutes ?? rules.earlyGraceMinutes ?? 5;
+      const effectiveLateGrace = (typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : (detail?.shiftInfo?.graceMinutes ?? 5);
+      const effectiveEarlyGrace = (typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : (detail?.shiftInfo?.earlyGraceMinutes ?? detail?.shiftInfo?.graceMinutes ?? 5);
 
       const waiveLate = (lateM > 0 && lateM <= effectiveLateGrace && waiveUnder);
       const waiveEarly = (earlyM > 0 && earlyM <= effectiveEarlyGrace && waiveUnder);
@@ -496,8 +502,8 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
       if (waiveEarly) earlyM = 0;
     }
 
-    const effectiveLateGraceFinal = detail?.shiftInfo?.graceMinutes ?? rules.lateGraceMinutes ?? 5;
-    const effectiveEarlyGraceFinal = detail?.shiftInfo?.earlyGraceMinutes ?? detail?.shiftInfo?.graceMinutes ?? rules.earlyGraceMinutes ?? 5;
+    const effectiveLateGraceFinal = (typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : (detail?.shiftInfo?.graceMinutes ?? 5);
+    const effectiveEarlyGraceFinal = (typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : (detail?.shiftInfo?.earlyGraceMinutes ?? detail?.shiftInfo?.graceMinutes ?? 5);
     const waiveLate = (lateM === 0 && (detail?.lateMin === 0));
     const waiveEarly = (earlyM === 0 && (detail?.earlyMin === 0));
 

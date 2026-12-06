@@ -361,6 +361,10 @@ async function handleUpdateShift(req, res, authUser) {
       let reconciliation = null;
       if (txRes.timingChanged) {
         try {
+          await pgQuery(
+            `UPDATE org_employees SET shift = $1, updated_at = NOW() WHERE org_key = $2 AND assigned_shift_id = $3`,
+            [`${txRes.updatedShift.start_time} - ${txRes.updatedShift.end_time}`, orgKey, shiftId]
+          );
           // Every employee currently mapped to this shift (multi-shift slots or the legacy
           // single assigned_shift_id) must be recalculated so Late / Early-Going codes follow
           // the edited timings instead of the values stored when the punches were ingested.
@@ -375,6 +379,7 @@ async function handleUpdateShift(req, res, authUser) {
             reconciliation = await reconcileEmployeeAttendanceHistory({
               orgKey,
               empKeys,
+              effectiveFromToday: false,
               actor: txRes.actor
             });
           }

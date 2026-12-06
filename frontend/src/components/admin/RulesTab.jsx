@@ -22,7 +22,7 @@ export default function RulesTab() {
   const { rules, saveRules, rulesSaving } = useRules();
   const { currentUser, hasRbacPermission } = useAuth();
   const { toast } = useModal();
-  const { activeDepartments, allRosterEmployees, currentOrgKey, shifts, reloadShifts } = useOrgStore();
+  const { activeDepartments, allRosterEmployees, currentOrgKey, shifts, reloadShifts, reloadFromCloud } = useOrgStore();
 
   const userRole = currentUser?.role || 'Admin';
   const isSovereign = ['Admin', 'Owner', 'CEO'].includes(userRole);
@@ -591,6 +591,8 @@ export default function RulesTab() {
       return;
     }
     saveApproverConfigToStorage(approverConfig);
+    if (reloadFromCloud) await reloadFromCloud(currentOrgKey);
+    if (reloadShifts) await reloadShifts(currentOrgKey);
     setShowAppliedBanner(true);
     toast(res?.message || 'Attendance rules saved to database and applied live across all rosters!', 'success');
   };
@@ -609,6 +611,8 @@ export default function RulesTab() {
         return;
       }
       setForm(resetForm);
+      if (reloadFromCloud) await reloadFromCloud(currentOrgKey);
+      if (reloadShifts) await reloadShifts(currentOrgKey);
 
       const defaultApprovers = { appointedRoles: ['hr'], appointedEmployees: [] };
       saveApproverConfigToStorage(defaultApprovers);
