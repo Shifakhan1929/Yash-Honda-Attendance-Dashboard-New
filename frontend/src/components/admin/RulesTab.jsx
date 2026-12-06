@@ -2,10 +2,9 @@
 // Exact UI & interaction replication matching dashboard-v1.html verbatim
 // Includes:
 // - Couture Analog Clock Model & Time Picker Modal (clockPickerModal) with 60-tick dial & baton/needle hands
-// - 8 Collapsible Accordion Policy Cards with summaries, badges, and expand/collapse
+// - Interactive Collapsible Accordion Policy Cards with summaries, badges, and expand/collapse
 // - Department-Specific Shift Overrides with add/remove chip list
 // - Working Hours Spectrum Visualizer Bar
-// - Approver Delegation & Governance (RBAC) with employee appointment & revoke
 // - Reactive Biometric Punch Simulator (Client-side Sandbox - zero DB writes)
 // - Top actions: Save & Apply Live, Reset Defaults, Floating recalculation banner
 
@@ -15,8 +14,6 @@ import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { DEFAULT_ATTENDANCE_RULES } from '../../utils/constants';
-
-const YASH_APPROVER_CONFIG_KEY = 'yash_approver_config';
 
 export default function RulesTab() {
   const { rules, saveRules, rulesSaving } = useRules();
@@ -49,16 +46,14 @@ export default function RulesTab() {
   // Floating banner visibility
   const [showAppliedBanner, setShowAppliedBanner] = useState(false);
 
-  // Accordions 0..8 open/collapsed state (Starts collapsed matching reference dashboard-v1)
+  // Accordion open/collapsed state (Starts collapsed matching reference dashboard-v1)
   const [openAccordions, setOpenAccordions] = useState({
     0: false,
     1: false,
     2: false,
-    3: false,
     4: false,
     5: false,
     6: false,
-    7: false,
     8: false
   });
 
@@ -76,11 +71,9 @@ export default function RulesTab() {
       0: nextState,
       1: nextState,
       2: nextState,
-      3: nextState,
       4: nextState,
       5: nextState,
       6: nextState,
-      7: nextState,
       8: nextState
     });
   };
@@ -112,105 +105,6 @@ export default function RulesTab() {
     });
     return { benefitedStaffCount: staffCount, recoveredDaysCount: daysCount };
   }, [allRosterEmployees, form.enableAbsentToWo, form.absentToWoCount]);
-
-  // -------------------------------------------------------------
-  // APPROVER DELEGATION (RBAC) STATE
-  // -------------------------------------------------------------
-  const [approverConfig, setApproverConfig] = useState(() => {
-    try {
-      const raw = localStorage.getItem(YASH_APPROVER_CONFIG_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch (e) {
-      console.warn('Failed to parse approver config from localStorage', e);
-    }
-    return {
-      appointedRoles: ['hr'],
-      appointedEmployees: []
-    };
-  });
-
-  const [selectedAppointEmpKey, setSelectedAppointEmpKey] = useState('');
-
-  const saveApproverConfigToStorage = (cfg) => {
-    setApproverConfig(cfg);
-    try {
-      localStorage.setItem(YASH_APPROVER_CONFIG_KEY, JSON.stringify(cfg));
-    } catch (e) {
-      console.error('Failed to save approver config', e);
-    }
-  };
-
-  const handleToggleRoleDelegation = (roleKey) => {
-    if (!canEditRules) {
-      toast('Only Owner or Admin can configure approver roles.', 'error');
-      return;
-    }
-    const currentRoles = approverConfig.appointedRoles || [];
-    const isAppointed = currentRoles.includes(roleKey);
-    const updatedRoles = isAppointed
-      ? currentRoles.filter(r => r !== roleKey)
-      : [...currentRoles, roleKey];
-
-    const updated = { ...approverConfig, appointedRoles: updatedRoles };
-    saveApproverConfigToStorage(updated);
-    toast(`${roleKey.toUpperCase()} role approval rights ${isAppointed ? 'revoked' : 'delegated'} successfully.`, 'info');
-  };
-
-  const handleAppointEmployee = () => {
-    if (!canEditRules) {
-      toast('Only Owner or Admin can appoint approvers.', 'error');
-      return;
-    }
-    if (!selectedAppointEmpKey) {
-      toast('Please select an employee from the dropdown list.', 'info');
-      return;
-    }
-
-    const emp = (allRosterEmployees || []).find(e => String(e.id || e.empKey || e.sl) === String(selectedAppointEmpKey));
-    if (!emp) {
-      toast('Employee not found in roster.', 'error');
-      return;
-    }
-
-    const existing = approverConfig.appointedEmployees || [];
-    if (existing.some(e => String(e.empKey) === String(selectedAppointEmpKey))) {
-      toast(`${emp.name} is already appointed as an approver.`, 'info');
-      return;
-    }
-
-    const updated = {
-      ...approverConfig,
-      appointedEmployees: [
-        ...existing,
-        {
-          empKey: selectedAppointEmpKey,
-          name: emp.name,
-          punc: emp.punc || emp.sl || '—',
-          dept: emp._deptName || emp.dept || 'General',
-          appointedAt: new Date().toISOString(),
-          appointedBy: currentUser?.name || 'Administrator'
-        }
-      ]
-    };
-
-    saveApproverConfigToStorage(updated);
-    setSelectedAppointEmpKey('');
-    toast(`Appointed ${emp.name} as an authorized Approver!`, 'success');
-  };
-
-  const handleRevokeEmployeeApprover = (empKey) => {
-    if (!canEditRules) {
-      toast('Only Owner or Admin can revoke approvers.', 'error');
-      return;
-    }
-    const existing = approverConfig.appointedEmployees || [];
-    const updated = {
-      ...approverConfig,
-      appointedEmployees: existing.filter(e => String(e.empKey) !== String(empKey))
-    };
-    saveApproverConfigToStorage(updated);
-    toast('Approver access revoked successfully.', 'info');
-  };
 
   // -------------------------------------------------------------
   // COUTURE ANALOG CLOCK MODEL & TIME PICKER MODAL STATE
@@ -594,7 +488,6 @@ export default function RulesTab() {
       toast(res.error || 'Failed to save attendance rules to server.', 'error');
       return;
     }
-    saveApproverConfigToStorage(approverConfig);
     if (reloadFromCloud) await reloadFromCloud(currentOrgKey);
     if (reloadShifts) await reloadShifts(currentOrgKey);
     setShowAppliedBanner(true);
@@ -607,7 +500,7 @@ export default function RulesTab() {
       toast('You do not have permission to reset attendance rules.', 'error');
       return;
     }
-    if (window.confirm('Reset all attendance rules and approvers to company factory defaults?')) {
+    if (window.confirm('Reset all attendance rules to company factory defaults?')) {
       const resetForm = { ...DEFAULT_ATTENDANCE_RULES };
       const res = await saveRules(resetForm, currentOrgKey);
       if (res && res.ok === false) {
@@ -617,9 +510,6 @@ export default function RulesTab() {
       setForm(resetForm);
       if (reloadFromCloud) await reloadFromCloud(currentOrgKey);
       if (reloadShifts) await reloadShifts(currentOrgKey);
-
-      const defaultApprovers = { appointedRoles: ['hr'], appointedEmployees: [] };
-      saveApproverConfigToStorage(defaultApprovers);
 
       setShowAppliedBanner(false);
       toast('Attendance rules reset to factory defaults and saved.', 'info');
@@ -735,7 +625,7 @@ export default function RulesTab() {
                 <i className="fa-solid fa-layer-group"></i>
               </span>
               <div>
-                <span className="text-xs font-extrabold text-slate-900">Attendance Policy Modules (9)</span>
+                <span className="text-xs font-extrabold text-slate-900">Attendance Policy Modules (7)</span>
                 <span className="text-[11px] text-slate-500 font-normal ml-2 hidden sm:inline">
                   • Click any policy row to expand settings and customize thresholds
                 </span>
@@ -1298,111 +1188,6 @@ export default function RulesTab() {
               )}
             </div>
 
-            {/* ACCORDION ROW 3: OVERTIME (OT) POLICY */}
-            <div
-              className="rounded-2xl bg-white dark:bg-honda-cardDark border border-slate-200/80 dark:border-white/10 shadow-sm transition-all overflow-hidden"
-              id="rule-acc-card-3"
-            >
-              <div
-                onClick={() => toggleAccordion(3)}
-                className="p-4 sm:p-5 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition select-none"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 border border-amber-500/20 flex items-center justify-center shrink-0 shadow-2xs">
-                    <i className="fa-solid fa-stopwatch-20 text-base"></i>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">Overtime (OT) Policy</h3>
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/40 font-mono">
-                        Compensation
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 truncate">
-                      Buffer threshold for post-shift overtime and calculation formula
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span
-                    id="rule-acc-sum-3"
-                    className="text-[11px] font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 rounded-lg border border-amber-200/80 dark:border-amber-800/40 hidden sm:inline-flex items-center gap-1.5"
-                  >
-                    <i className="fa-solid fa-circle-check text-[9px]"></i>
-                    <span id="rule-acc-sum-3-txt">{form.overtimeBufferMinutes}m Buffer • Flat Rate</span>
-                  </span>
-                  <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-400">
-                    <i
-                      id="rule-acc-chev-3"
-                      className={`fa-solid fa-chevron-down text-xs transition-transform duration-300 ${openAccordions[3] ? 'rotate-180' : ''}`}
-                    ></i>
-                  </div>
-                </div>
-              </div>
-
-              {openAccordions[3] && (
-                <div id="rule-acc-body-3" className="p-5 pt-3 border-t border-slate-100 dark:border-white/[0.06] space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    {/* OT Buffer */}
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          Overtime Qualifying Buffer
-                        </label>
-                        <span className="text-xs font-mono font-extrabold text-indigo-600">
-                          {form.overtimeBufferMinutes} Mins
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          id="rule-ot-buffer"
-                          min="0"
-                          max="180"
-                          step="15"
-                          value={form.overtimeBufferMinutes}
-                          onChange={(e) => setForm(prev => ({ ...prev, overtimeBufferMinutes: parseInt(e.target.value, 10) || 0 }))}
-                          className="w-full bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs font-mono font-bold text-slate-800 dark:text-slate-200"
-                        />
-                        <span className="text-xs font-bold text-slate-400">Mins</span>
-                      </div>
-                      <span className="text-[10px] text-slate-400 block">
-                        Work done beyond scheduled shift must exceed this buffer before OT starts calculating.
-                      </span>
-                    </div>
-
-                    {/* Standard Scheduled Working Hours */}
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                          Standard Scheduled Working Hours
-                        </label>
-                        <span className="text-xs font-mono font-extrabold text-indigo-600">
-                          {form.scheduledHours} Hours
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          id="rule-scheduled-hours"
-                          step="0.5"
-                          min="4"
-                          max="12"
-                          value={form.scheduledHours}
-                          onChange={(e) => setForm(prev => ({ ...prev, scheduledHours: parseFloat(e.target.value) || 0 }))}
-                          className="w-full bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs font-mono font-bold text-slate-800 dark:text-slate-200"
-                        />
-                        <span className="text-xs font-bold text-slate-400">Hours</span>
-                      </div>
-                      <span className="text-[10px] text-slate-400 block">
-                        Shift standard net working duration used to calculate overtime eligibility.
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
             {/* ACCORDION ROW 4: LATENESS PENALTY & SALARY DEDUCTIONS (LATE CUT) */}
             <div
               className="rounded-2xl bg-white dark:bg-honda-cardDark border border-slate-200/80 dark:border-white/10 shadow-sm transition-all overflow-hidden"
@@ -1877,199 +1662,6 @@ export default function RulesTab() {
                       </span>
                       <span className="text-[10px] text-slate-500 font-medium">staff</span>
                     </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* ACCORDION ROW 7: APPROVER DELEGATION & GOVERNANCE (RBAC) */}
-            <div
-              className="rounded-2xl bg-white dark:bg-honda-cardDark border border-slate-200/80 dark:border-white/10 shadow-sm transition-all overflow-hidden"
-              id="rule-acc-card-7"
-            >
-              <div
-                onClick={() => toggleAccordion(7)}
-                className="p-4 sm:p-5 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition select-none"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 border border-amber-500/20 flex items-center justify-center shrink-0 shadow-2xs">
-                    <i className="fa-solid fa-user-shield text-base"></i>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">
-                        Approver Delegation &amp; Governance (RBAC)
-                      </h3>
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/40 font-mono">
-                        Executive RBAC
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 truncate">
-                      Appoint delegated role approvers; sovereign reopen retained by Owner
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span
-                    id="rule-acc-sum-7"
-                    className="text-[11px] font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 rounded-lg border border-amber-200/80 dark:border-amber-800/40 hidden sm:inline-flex items-center gap-1.5"
-                  >
-                    <i className="fa-solid fa-circle-check text-[9px]"></i>
-                    <span id="rule-acc-sum-7-txt">Executive Sovereign</span>
-                  </span>
-                  <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-400">
-                    <i
-                      id="rule-acc-chev-7"
-                      className={`fa-solid fa-chevron-down text-xs transition-transform duration-300 ${openAccordions[7] ? 'rotate-180' : ''}`}
-                    ></i>
-                  </div>
-                </div>
-              </div>
-
-              {openAccordions[7] && (
-                <div id="rule-acc-body-7" className="p-5 pt-3 border-t border-slate-100 dark:border-white/[0.06] space-y-4">
-                  {/* Sovereign Approvers Status */}
-                  <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/40 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                        <i className="fa-solid fa-crown text-amber-500 text-xs"></i> Permanent Executive Approvers:
-                      </span>
-                      <span className="text-[10px] text-slate-400 font-mono">Non-Revocable</span>
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-black/30 text-amber-900 dark:text-amber-200 border border-amber-300/70 shadow-2xs flex items-center gap-1">
-                        👑 Owner
-                      </span>
-                      <span className="text-[11px] text-slate-500 ml-1">
-                        Has permanent full approval and exclusive archive reopening rights.
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Role-based Delegated Approvers */}
-                  <div className="space-y-2">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                      Appoint Delegated Role Approvers
-                    </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                      <label className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 cursor-pointer hover:bg-slate-100 dark:hover:bg-white/5 transition">
-                        <div className="flex items-center gap-2">
-                          <i className="fa-solid fa-user-gear text-indigo-500"></i>
-                          <div>
-                            <div className="font-bold text-slate-800 dark:text-slate-200">HR Admin</div>
-                            <div className="text-[10px] text-slate-400">Can approve/reject attendance requests</div>
-                          </div>
-                        </div>
-                        <input
-                          type="checkbox"
-                          id="rbac-role-hr"
-                          checked={(approverConfig.appointedRoles || []).includes('hr')}
-                          onChange={() => handleToggleRoleDelegation('hr')}
-                          className="w-4 h-4 accent-amber-600 cursor-pointer"
-                        />
-                      </label>
-
-                      <label className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 cursor-pointer hover:bg-slate-100 dark:hover:bg-white/5 transition">
-                        <div className="flex items-center gap-2">
-                          <i className="fa-solid fa-briefcase text-emerald-500"></i>
-                          <div>
-                            <div className="font-bold text-slate-800 dark:text-slate-200">Branch Operations (Ops)</div>
-                            <div className="text-[10px] text-slate-400">Can approve/reject attendance requests</div>
-                          </div>
-                        </div>
-                        <input
-                          type="checkbox"
-                          id="rbac-role-ops"
-                          checked={(approverConfig.appointedRoles || []).includes('ops')}
-                          onChange={() => handleToggleRoleDelegation('ops')}
-                          className="w-4 h-4 accent-amber-600 cursor-pointer"
-                        />
-                      </label>
-                    </div>
-                  </div>
-
-                  {/* Appoint Specific Employee Approver */}
-                  <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-white/[0.06]">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                      Appoint Specific Employee as Approver
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <select
-                        id="rbac-employee-select"
-                        value={selectedAppointEmpKey}
-                        onChange={(e) => setSelectedAppointEmpKey(e.target.value)}
-                        className="flex-1 bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-500"
-                      >
-                        <option value="">Select an employee from roster...</option>
-                        {(allRosterEmployees || []).map(emp => (
-                          <option key={emp.id || emp.empKey || emp.sl} value={emp.id || emp.empKey || emp.sl}>
-                            {emp.name} ({emp.dept || emp._deptName || 'General'} - #{emp.punc || emp.sl || '—'})
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={handleAppointEmployee}
-                        className="px-3.5 py-2 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-xl shadow transition cursor-pointer shrink-0"
-                        style={{
-                          background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
-                          color: '#FFFFFF'
-                        }}
-                        className="px-3.5 py-2 text-xs font-bold rounded-xl shadow transition cursor-pointer shrink-0 hover:opacity-95"
-                      >
-                        <i className="fa-solid fa-user-plus mr-1"></i> Appoint
-                      </button>
-                    </div>
-
-                    {/* List of Appointed Specific Employees */}
-                    <div id="rbac-appointed-employees-list" className="space-y-1.5 pt-1">
-                      {(!approverConfig.appointedEmployees || approverConfig.appointedEmployees.length === 0) ? (
-                        <div className="text-[11px] text-slate-400 italic py-1">
-                          No individual staff members currently appointed. Only Sovereign and delegated role approvers are authorized.
-                        </div>
-                      ) : (
-                        approverConfig.appointedEmployees.map((emp) => (
-                          <div
-                            key={emp.empKey}
-                            className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 text-xs"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <span className="w-6 h-6 rounded-lg bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-xs font-bold">
-                                <i className="fa-solid fa-user-check text-[10px]"></i>
-                              </span>
-                              <div>
-                                <span className="font-bold text-slate-900 dark:text-white">{emp.name}</span>
-                                <span className="text-[10px] text-slate-400 ml-2">
-                                  ({emp.dept} • #{emp.punc})
-                                </span>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleRevokeEmployeeApprover(emp.empKey)}
-                              className="px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
-                              style={{
-                                backgroundColor: '#FEF2F2',
-                                color: '#B91C1C',
-                                border: '1px solid #FECACA'
-                              }}
-                              className="px-2.5 py-1 text-[11px] font-bold hover:opacity-90 rounded-lg transition cursor-pointer"
-                            >
-                              <i className="fa-solid fa-trash-can mr-1"></i> Revoke
-                            </button>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Exclusive Authority Warning Notice */}
-                  <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 text-[11px] text-slate-600 dark:text-slate-400 flex items-start gap-2">
-                    <i className="fa-solid fa-lock text-amber-500 mt-0.5 shrink-0"></i>
-                    <span>
-                      <strong>Exclusive Reopen Power:</strong> Delegated approvers can only Accept or Reject pending requests.
-                      The authority to <strong>Reopen</strong> archived requests remains exclusively restricted to <strong>Owner</strong>.
-                    </span>
                   </div>
                 </div>
               )}
