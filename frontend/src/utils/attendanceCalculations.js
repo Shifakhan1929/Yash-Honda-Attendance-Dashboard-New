@@ -401,10 +401,7 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
         const absentCeilingMin = requiredMin > 0 ? Math.min(rawAbsentCeilingMin, requiredMin) : rawAbsentCeilingMin;
         const fullDayMin = requiredMin > 0 ? Math.min(rawFullDayMin, requiredMin) : rawFullDayMin;
 
-        const multiWin = resolvedShift._multiShiftWindow || null;
-        const lateAnchorMin = (multiWin && typeof multiWin.latestStartMin === 'number')
-          ? multiWin.latestStartMin
-          : shiftStartMin;
+        const lateAnchorMin = shiftStartMin;
 
         const rawLate = Math.max(0, inMin - lateAnchorMin);
         const isLateWaived = rawLate > 0 && rawLate <= effectiveLateGrace && waiveUnder;

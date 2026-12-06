@@ -302,11 +302,8 @@ function reconcileDayPunches({
     };
   }
 
-  // Evaluate Late Arrival against Shift Start (for multi-shift, against latest assigned shift start)
-  const multiWin = empShift && empShift._multiShiftWindow ? empShift._multiShiftWindow : null;
-  const effectiveLateAnchorMin = (multiWin && typeof multiWin.latestStartMin === 'number')
-    ? multiWin.latestStartMin
-    : shiftStartMin;
+  // Evaluate Late Arrival against the resolved shift's start time
+  const effectiveLateAnchorMin = shiftStartMin;
 
   let lateMin = 0;
   let isLateWaived = false;
