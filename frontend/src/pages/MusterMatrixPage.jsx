@@ -1209,24 +1209,13 @@ export default function MusterMatrixPage() {
               </div>
             )}
 
-            {/* Applied Shift Timings & Dynamic Rule Grace Minutes */}
-            <div className="px-2.5 py-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10 space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-[8.5px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase flex items-center gap-1">
+            {/* Applied Shift Timings (up to 3 assigned shifts) */}
+            {editingCell.shiftTimings && editingCell.shiftTimings.length > 0 && (
+              <div className="px-2.5 py-1.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/10">
+                <div className="text-[8.5px] font-extrabold tracking-wider text-slate-400 dark:text-slate-500 uppercase mb-1 flex items-center gap-1">
                   <i className="fa-regular fa-clock text-red-500 text-[9px]"></i>
-                  <span>Applied Shift{editingCell.shiftTimings?.length > 1 ? 's' : ''}</span>
+                  <span>Applied Shift{editingCell.shiftTimings.length > 1 ? 's' : ''}</span>
                 </div>
-                <div
-                  className="flex items-center gap-1 text-[9.5px] font-bold text-slate-600 dark:text-slate-300 font-mono shrink-0"
-                  title="Grace minutes from Attendance Rules (Setup -> Rules & Regulation)"
-                >
-                  <span className="text-[8.5px] font-sans font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">Grace:</span>
-                  <span className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
-                    Late {Number.isFinite(Number(rules?.lateGraceMinutes)) ? Number(rules.lateGraceMinutes) : 0}m &bull; Early {Number.isFinite(Number(rules?.earlyGraceMinutes)) ? Number(rules.earlyGraceMinutes) : 0}m
-                  </span>
-                </div>
-              </div>
-              {editingCell.shiftTimings && editingCell.shiftTimings.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1">
                   {editingCell.shiftTimings.map((st, idx) => (
                     <span
@@ -1240,12 +1229,8 @@ export default function MusterMatrixPage() {
                     </span>
                   ))}
                 </div>
-              ) : (
-                <div className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
-                  No shift assigned
-                </div>
-              )}
-            </div>
+              </div>
+            )}
 
             {/* Current MP (Missing Punch) Notice when tapped cell is MP */}
             {/^(MP|MISS)/i.test(editingCell.rawVal || '') && (
@@ -1368,12 +1353,17 @@ export default function MusterMatrixPage() {
               </div>
             </div>
 
-            {/* SECTION 5: MISSING PUNCH & SHORTCUT KEY */}
+            {/* SECTION 5: DYNAMIC RULE GRACE TIME & MISSING PUNCH */}
             <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800/40">
-              <div className="text-[9.5px] text-slate-600 dark:text-slate-300 leading-tight">
-                <strong className="text-red-600 dark:text-red-400">HD</strong> = Half Day &bull;{' '}
-                <strong className="text-red-600 dark:text-red-400">H</strong> = Holiday &bull;{' '}
-                <strong className="text-red-600 dark:text-red-400">MP</strong> = Missing Punch
+              <div
+                className="text-[10px] text-slate-600 dark:text-slate-300 leading-tight flex items-center gap-1 min-w-0"
+                title="Grace minutes configured by Admin in Setup -> Rules & Regulation"
+              >
+                <i className="fa-regular fa-hourglass-half text-red-500 text-[10px] shrink-0"></i>
+                <span className="font-bold text-slate-700 dark:text-slate-200 shrink-0">Grace:</span>
+                <span className="font-mono font-extrabold text-red-700 dark:text-red-300 truncate">
+                  Late {Number.isFinite(Number(rules?.lateGraceMinutes)) ? Number(rules.lateGraceMinutes) : 0}m &bull; Early {Number.isFinite(Number(rules?.earlyGraceMinutes)) ? Number(rules.earlyGraceMinutes) : 0}m
+                </span>
               </div>
               <button
                 type="button"
