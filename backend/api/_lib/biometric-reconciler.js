@@ -84,6 +84,55 @@ function formatMinutesToDuration(totalMinutes) {
 }
 
 /**
+ * Resolve Absent / Half-Day / Full-Day minute thresholds for a shift length,
+ * honoring per-shift-duration overrides in rules.shiftHourThresholds first
+ * and falling back dynamically to global rules. Unifies Absent & Half-Day
+ * cutoffs so no gap exists if halfDayMinHours > absentCeilingHours.
+ */
+function resolveDurationThresholdsMin(rules = {}, requiredMinutes = 0) {
+  const toPosNum = (v) => {
+    if (v === '' || v === null || v === undefined) return null;
+    const n = Number(v);
+    return (Number.isFinite(n) && n > 0) ? n : null;
+  };
+
+  let override = null;
+  const map = rules && rules.shiftHourThresholds && typeof rules.shiftHourThresholds === 'object'
+    ? rules.shiftHourThresholds
+    : null;
+  if (map && requiredMinutes > 0) {
+    const hrs = Math.round((requiredMinutes / 60) * 100) / 100;
+    for (const k of [String(hrs), `${hrs}h`]) {
+      if (map[k] && typeof map[k] === 'object') {
+        override = map[k];
+        break;
+      }
+    }
+  }
+
+  const absentCeilingHours = toPosNum(override?.absentCeilingHours) ?? toPosNum(rules?.absentCeilingHours) ?? 4.0;
+  const halfDayMinHours = toPosNum(override?.halfDayMinHours) ?? toPosNum(rules?.halfDayMinHours) ?? absentCeilingHours;
+  const fullDayMinHours = toPosNum(override?.fullDayMinHours) ?? toPosNum(rules?.fullDayMinHours ?? rules?.fullDayHours) ?? 7.5;
+
+  const rawAbsentMin = Math.round(absentCeilingHours * 60);
+  const rawHalfMin = Math.round(halfDayMinHours * 60);
+  const rawFullMin = Math.round(fullDayMinHours * 60);
+
+  const fullDayMin = requiredMinutes > 0 ? Math.min(rawFullMin, requiredMinutes) : rawFullMin;
+  const effectiveHalfStartMin = Math.max(rawAbsentMin, rawHalfMin);
+  const absentCeilingMin = Math.min(effectiveHalfStartMin, fullDayMin);
+
+  return {
+    absentCeilingHours,
+    halfDayMinHours,
+    fullDayMinHours,
+    absentCeilingMin,
+    halfDayMin: absentCeilingMin,
+    fullDayMin
+  };
+}
+
+/**
  * Reconcile a day's raw punches for an employee against organizational rules.
  *
  * @param {Object} params
@@ -143,14 +192,8 @@ function reconcileDayPunches({
         : 5);
   const waiveUnder = rules.waiveGraceUnderThreshold !== false;
 
-  // Dynamic thresholds from Rules (default: Absent < 4.0h, Half Day 4.0h..7.5h, LT/EG 7.5h..<requiredHours, Present >= requiredHours)
-  const rawAbsentCeilingMin = Math.round(((typeof rules.absentCeilingHours === 'number' && rules.absentCeilingHours > 0) ? rules.absentCeilingHours : 4.0) * 60);
-  const cfgFullDayHrs = (typeof rules.fullDayMinHours === 'number' && rules.fullDayMinHours > 0)
-    ? rules.fullDayMinHours
-    : ((typeof rules.fullDayHours === 'number' && rules.fullDayHours > 0) ? rules.fullDayHours : 7.5);
-  const rawFullDayMin = Math.round(cfgFullDayHrs * 60);
-  const absentCeilingMin = requiredMinutes > 0 ? Math.min(rawAbsentCeilingMin, requiredMinutes) : rawAbsentCeilingMin;
-  const fullDayMin = requiredMinutes > 0 ? Math.min(rawFullDayMin, requiredMinutes) : rawFullDayMin;
+  // Dynamic thresholds from Rules (per-shift-length overrides first, else global rules)
+  const { absentCeilingMin, fullDayMin } = resolveDurationThresholdsMin(rules, requiredMinutes);
   const otBuffer = (typeof rules.overtimeBufferMinutes === 'number') ? rules.overtimeBufferMinutes : 60;
   const otRounding = (typeof rules.otRoundingMinutes === 'number') ? rules.otRoundingMinutes : 30;
 
@@ -528,5 +571,6 @@ module.exports = {
   formatMinutesToDuration,
   reconcileDayPunches,
   recomputeMonthlyStats,
+  resolveDurationThresholdsMin,
   PROTECTED_CODES
 };

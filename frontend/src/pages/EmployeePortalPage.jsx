@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRules } from '../context/RulesContext';
 import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR } from '../utils/constants';
-import { getEmployeeDayBiometric } from '../utils/attendanceCalculations';
+import { getEmployeeDayBiometric, resolveDurationThresholdsMin } from '../utils/attendanceCalculations';
 
 export default function EmployeePortalPage() {
   const {
@@ -124,6 +124,58 @@ export default function EmployeePortalPage() {
     return getEmployeeDayBiometric(currentEmp, todayDayNum, rules, isTodaySun);
   }, [currentEmp, todayDayNum, rules, isTodaySun]);
 
+  // Scheduled Shift Times (Start / End) - resolve live assigned/scheduled/weekday shift before legacy fallback
+  const [scheduledIn, scheduledOut] = useMemo(() => {
+    const shiftLookup = new Map((shifts || []).map(s => [s.shift_id, s]));
+    const todayDate = new Date(targetYear, selectedMonthIdx, todayDayNum);
+    const todayIso = `${targetYear}-${String(selectedMonthIdx + 1).padStart(2, '0')}-${String(todayDayNum).padStart(2, '0')}`;
+    const dow = todayDate.getDay();
+
+    // 1. Date-specific schedule override
+    const schedId = currentEmp?.shiftSchedules?.[todayIso];
+    if (schedId && shiftLookup.has(schedId)) {
+      const s = shiftLookup.get(schedId);
+      if (s?.start_time && s?.end_time) return [s.start_time, s.end_time];
+    }
+
+    // 2. Weekday-specific or primary assigned shift from employee_shifts
+    if (Array.isArray(currentEmp?.assignedShifts) && currentEmp.assignedShifts.length > 0) {
+      const sorted = [...currentEmp.assignedShifts].sort((a, b) => (a.slotOrder || 1) - (b.slotOrder || 1));
+      const matched = sorted.find(a => Array.isArray(a.applicableDays) && a.applicableDays.includes(dow))
+        || sorted.find(a => a.isPrimary)
+        || sorted[0];
+      if (matched && shiftLookup.has(matched.shiftId)) {
+        const s = shiftLookup.get(matched.shiftId);
+        if (s?.start_time && s?.end_time) return [s.start_time, s.end_time];
+      }
+    }
+
+    // 3. Explicit shift string on employee record
+    if (currentEmp?.shift && currentEmp.shift.includes('-')) {
+      const parts = currentEmp.shift.split('-').map(s => s.trim());
+      if (parts.length === 2 && parts[0] && parts[1]) return [parts[0], parts[1]];
+    }
+
+    // 4. Historical day_details shiftInfo fallback
+    if (todayBio?.shiftInfo?.start && todayBio?.shiftInfo?.end) {
+      return [todayBio.shiftInfo.start, todayBio.shiftInfo.end];
+    }
+
+    return [rules?.shiftStartTime || '09:30', rules?.shiftEndTime || '18:30'];
+  }, [currentEmp, shifts, targetYear, selectedMonthIdx, todayDayNum, rules, todayBio]);
+
+  const scheduledSpanMinutes = useMemo(() => {
+    if (todayBio?.requiredMinutes > 0) return todayBio.requiredMinutes;
+    const toMins = (t) => {
+      const p = String(t || '').trim().split(':').map(Number);
+      return (p.length >= 2 && !isNaN(p[0]) && !isNaN(p[1])) ? (p[0] * 60 + p[1]) : null;
+    };
+    const s = toMins(scheduledIn);
+    const e = toMins(scheduledOut);
+    if (s === null || e === null) return 0;
+    return e > s ? (e - s) : ((1440 - s) + e);
+  }, [todayBio?.requiredMinutes, scheduledIn, scheduledOut]);
+
   const resolveEssDayStatus = (bio, rawCode) => {
     const cleanRaw = String(rawCode || '').trim().toUpperCase();
     const bioSt = String(bio?.status || '').trim().toUpperCase();
@@ -138,23 +190,15 @@ export default function EmployeePortalPage() {
       if (effectiveRaw === 'HD' || effectiveRaw === 'HALF') return 'HD';
       if (effectiveRaw === 'A' || effectiveRaw === 'LOP' || effectiveRaw === 'ABSENT') return 'A';
       if (effectiveRaw === 'WO' || effectiveRaw === 'SWO' || effectiveRaw === 'H') return effectiveRaw;
-      if (effectiveRaw.startsWith('LT') || effectiveRaw.startsWith('EG') || effectiveRaw === 'P' || effectiveRaw === 'PRESENT') {
-        const mins = Number(bio?.durationMin || 0);
-        if (mins > 0) {
-          const fullMin = Number(rules?.fullDayMinHours || 7.5) * 60;
-          const halfMin = Number(rules?.halfDayMinHours || 4.0) * 60;
-          if (mins >= fullMin) return 'P';
-          if (mins >= halfMin) return 'HD';
-          return 'A';
-        }
-        return 'P';
+      let mins = Number(bio?.durationMin || 0);
+      if (mins <= 0 && bio?.duration && String(bio.duration).includes(':')) {
+        const dp = String(bio.duration).split(':').map(Number);
+        if (!isNaN(dp[0]) && !isNaN(dp[1])) mins = dp[0] * 60 + dp[1];
       }
-      const mins = Number(bio?.durationMin || 0);
       if (mins > 0) {
-        const fullMin = Number(rules?.fullDayMinHours || 7.5) * 60;
-        const halfMin = Number(rules?.halfDayMinHours || 4.0) * 60;
-        if (mins >= fullMin) return 'P';
-        if (mins >= halfMin) return 'HD';
+        const { absentCeilingMin, fullDayMin } = resolveDurationThresholdsMin(rules, bio?.requiredMinutes || scheduledSpanMinutes);
+        if (mins >= fullDayMin) return 'P';
+        if (mins >= absentCeilingMin) return 'HD';
         return 'A';
       }
       return 'P';
@@ -250,46 +294,6 @@ export default function EmployeePortalPage() {
       subtitleText: 'No punch-in recorded yet for today.'
     };
   }, [todayStatus, todayBio]);
-
-  // Scheduled Shift Times (Start / End) - resolve live assigned/scheduled/weekday shift before legacy fallback
-  const [scheduledIn, scheduledOut] = useMemo(() => {
-    const shiftLookup = new Map((shifts || []).map(s => [s.shift_id, s]));
-    const todayDate = new Date(targetYear, selectedMonthIdx, todayDayNum);
-    const todayIso = `${targetYear}-${String(selectedMonthIdx + 1).padStart(2, '0')}-${String(todayDayNum).padStart(2, '0')}`;
-    const dow = todayDate.getDay();
-
-    // 1. Date-specific schedule override
-    const schedId = currentEmp?.shiftSchedules?.[todayIso];
-    if (schedId && shiftLookup.has(schedId)) {
-      const s = shiftLookup.get(schedId);
-      if (s?.start_time && s?.end_time) return [s.start_time, s.end_time];
-    }
-
-    // 2. Weekday-specific or primary assigned shift from employee_shifts
-    if (Array.isArray(currentEmp?.assignedShifts) && currentEmp.assignedShifts.length > 0) {
-      const sorted = [...currentEmp.assignedShifts].sort((a, b) => (a.slotOrder || 1) - (b.slotOrder || 1));
-      const matched = sorted.find(a => Array.isArray(a.applicableDays) && a.applicableDays.includes(dow))
-        || sorted.find(a => a.isPrimary)
-        || sorted[0];
-      if (matched && shiftLookup.has(matched.shiftId)) {
-        const s = shiftLookup.get(matched.shiftId);
-        if (s?.start_time && s?.end_time) return [s.start_time, s.end_time];
-      }
-    }
-
-    // 3. Explicit shift string on employee record
-    if (currentEmp?.shift && currentEmp.shift.includes('-')) {
-      const parts = currentEmp.shift.split('-').map(s => s.trim());
-      if (parts.length === 2 && parts[0] && parts[1]) return [parts[0], parts[1]];
-    }
-
-    // 4. Historical day_details shiftInfo fallback
-    if (todayBio?.shiftInfo?.start && todayBio?.shiftInfo?.end) {
-      return [todayBio.shiftInfo.start, todayBio.shiftInfo.end];
-    }
-
-    return [rules?.shiftStartTime || '09:30', rules?.shiftEndTime || '18:30'];
-  }, [currentEmp, shifts, targetYear, selectedMonthIdx, todayDayNum, rules, todayBio]);
 
   // Punch and Duration Display Values (never fabricate fake punch times)
   const displayInTime = todayBio.inTime || '--:--';

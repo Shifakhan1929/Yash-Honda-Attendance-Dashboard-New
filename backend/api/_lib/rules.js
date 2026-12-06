@@ -37,8 +37,30 @@ const DEFAULT_ATTENDANCE_RULES = {
   singlePunchPolicy: 'MP', // 'P' | 'HD' | 'A' | 'MP'
   singlePunchPolicyByBranch: {},
   singlePunchPolicyByShift: {},
-  departmentShifts: {}
+  departmentShifts: {},
+  shiftHourThresholds: {}
 };
+
+function sanitizeShiftHourThresholds(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const cleaned = {};
+  for (const [k, val] of Object.entries(raw)) {
+    const keyNum = parseFloat(String(k).replace(/h$/i, '').trim());
+    if (!Number.isFinite(keyNum) || keyNum <= 0 || keyNum > 24 || !val || typeof val !== 'object') continue;
+    const normKey = String(Math.round(keyNum * 100) / 100);
+    const entry = {};
+    for (const field of ['absentCeilingHours', 'halfDayMinHours', 'fullDayMinHours']) {
+      const n = Number(val[field]);
+      if (val[field] !== '' && val[field] !== null && val[field] !== undefined && Number.isFinite(n) && n > 0 && n <= 24) {
+        entry[field] = Math.round(n * 100) / 100;
+      }
+    }
+    if (Object.keys(entry).length > 0) {
+      cleaned[normKey] = entry;
+    }
+  }
+  return cleaned;
+}
 
 /**
  * Fetch the authoritative attendance rules for an organization.
@@ -81,7 +103,11 @@ async function getOrgAttendanceRules(orgKey) {
 async function saveOrgAttendanceRules(orgKey, updatedRules, actor = 'Admin') {
   const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
   const currentRules = await getOrgAttendanceRules(normalizedOrg);
-  const mergedRules = { ...currentRules, ...updatedRules };
+  const sanitizedPayload = { ...updatedRules };
+  if (Object.prototype.hasOwnProperty.call(sanitizedPayload, 'shiftHourThresholds')) {
+    sanitizedPayload.shiftHourThresholds = sanitizeShiftHourThresholds(sanitizedPayload.shiftHourThresholds);
+  }
+  const mergedRules = { ...currentRules, ...sanitizedPayload };
 
   // Fetch current profile to preserve non-rules metadata
   const row = await pgQueryOne(

@@ -77,7 +77,8 @@ export const DEFAULT_ATTENDANCE_RULES = {
   singlePunchPolicy: 'MP',
   singlePunchPolicyByBranch: {},
   singlePunchPolicyByShift: {},
-  departmentShifts: {}
+  departmentShifts: {},
+  shiftHourThresholds: {}
 };
 
 export const DEALERSHIP_LOCATIONS = [

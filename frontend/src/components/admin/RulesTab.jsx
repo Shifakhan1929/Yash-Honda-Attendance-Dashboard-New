@@ -14,12 +14,13 @@ import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { DEFAULT_ATTENDANCE_RULES } from '../../utils/constants';
+import { resolveDurationThresholdsMin } from '../../utils/attendanceCalculations';
 
 export default function RulesTab() {
   const { rules, saveRules, rulesSaving } = useRules();
   const { currentUser, hasRbacPermission } = useAuth();
   const { toast } = useModal();
-  const { activeDepartments, allRosterEmployees, currentOrgKey, shifts, reloadShifts, reloadFromCloud } = useOrgStore();
+  const { activeDepartments, allRosterEmployees, currentOrgKey, currentOrgConfig, shifts, reloadShifts, reloadFromCloud } = useOrgStore();
 
   const userRole = currentUser?.role || 'Admin';
   const isSovereign = ['Admin', 'Owner', 'CEO'].includes(userRole);
@@ -29,7 +30,8 @@ export default function RulesTab() {
   const [form, setForm] = useState(() => ({
     ...DEFAULT_ATTENDANCE_RULES,
     ...rules,
-    departmentShifts: { ...(DEFAULT_ATTENDANCE_RULES.departmentShifts || {}), ...(rules?.departmentShifts || {}) }
+    departmentShifts: { ...(DEFAULT_ATTENDANCE_RULES.departmentShifts || {}), ...(rules?.departmentShifts || {}) },
+    shiftHourThresholds: { ...(DEFAULT_ATTENDANCE_RULES.shiftHourThresholds || {}), ...(rules?.shiftHourThresholds || {}) }
   }));
 
   // Sync when external rules change
@@ -38,7 +40,8 @@ export default function RulesTab() {
       setForm(prev => ({
         ...prev,
         ...rules,
-        departmentShifts: { ...(prev.departmentShifts || {}), ...(rules.departmentShifts || {}) }
+        departmentShifts: { ...(prev.departmentShifts || {}), ...(rules.departmentShifts || {}) },
+        shiftHourThresholds: { ...(rules.shiftHourThresholds || {}) }
       }));
     }
   }, [rules]);
@@ -391,16 +394,13 @@ export default function RulesTab() {
 
     let durationMins = effectiveOutM - inM;
     if (durationMins < 0) durationMins = 0;
-    const elapsedHours = durationMins / 60;
-    const reqHoursNum = requiredMins / 60;
 
-    const fullDayMin = Math.min(Number(form.fullDayMinHours || 7.5), Math.round(reqHoursNum * 0.85 * 100) / 100);
-    const absentMax = Math.min(Number(form.absentCeilingHours || 4.0), Math.round(reqHoursNum * 0.45 * 100) / 100);
+    const { absentCeilingMin: simAbsentCeilingMin, fullDayMin: simFullDayMin } = resolveDurationThresholdsMin(form, requiredMins);
 
     let musterCode = 'P';
-    if (elapsedHours < absentMax) {
+    if (durationMins < simAbsentCeilingMin) {
       musterCode = 'A';
-    } else if (elapsedHours < fullDayMin) {
+    } else if (durationMins < simFullDayMin) {
       musterCode = 'HD';
     } else if (isMultiShift) {
       if (effectiveLateM > 0) {
@@ -458,15 +458,91 @@ export default function RulesTab() {
     };
   }, [simInTime, simOutTime, simShifts, form]);
 
+  // Effective global Half-Day cutoff avoids gaps when Half Day Minimum > Absent Ceiling
+  const effectiveAbsentHours = useMemo(() => {
+    const absVal = Number(form.absentCeilingHours || 0);
+    const halfVal = Number(form.halfDayMinHours || 0);
+    return Math.max(absVal, halfVal);
+  }, [form.absentCeilingHours, form.halfDayMinHours]);
+
+  // Dynamically detect distinct shift durations from org shifts + saved overrides
+  const detectedShiftDurations = useMemo(() => {
+    const byKey = new Map();
+    const shiftList = (Array.isArray(shifts) && shifts.length > 0)
+      ? shifts
+      : (Array.isArray(currentOrgConfig?.shifts) ? currentOrgConfig.shifts : []);
+
+    shiftList.forEach((s) => {
+      const st = String(s?.start_time || s?.startTime || '').trim();
+      const en = String(s?.end_time || s?.endTime || '').trim();
+      if (!st || !en) return;
+      const [sh, sm] = st.split(':').map(Number);
+      const [eh, em] = en.split(':').map(Number);
+      if (isNaN(sh) || isNaN(sm) || isNaN(eh) || isNaN(em)) return;
+      const sMin = sh * 60 + sm;
+      const eMin = eh * 60 + em;
+      const spanMin = eMin > sMin ? (eMin - sMin) : ((1440 - sMin) + eMin);
+      if (spanMin <= 0) return;
+      const hrs = Math.round((spanMin / 60) * 100) / 100;
+      const key = String(hrs);
+      if (!byKey.has(key)) byKey.set(key, { key, hours: hrs, shiftNames: [] });
+      if (s?.name) byKey.get(key).shiftNames.push(s.name);
+    });
+
+    Object.keys(form.shiftHourThresholds || {}).forEach((rawKey) => {
+      const hrs = parseFloat(String(rawKey).replace(/h$/i, '').trim());
+      if (!Number.isFinite(hrs) || hrs <= 0) return;
+      const normKey = String(Math.round(hrs * 100) / 100);
+      if (!byKey.has(normKey)) byKey.set(normKey, { key: normKey, hours: Math.round(hrs * 100) / 100, shiftNames: [] });
+    });
+
+    return Array.from(byKey.values()).sort((a, b) => a.hours - b.hours);
+  }, [shifts, currentOrgConfig?.shifts, form.shiftHourThresholds]);
+
+  const customShiftRuleCount = useMemo(() => {
+    const map = form.shiftHourThresholds || {};
+    return Object.values(map).filter(v => v && (v.absentCeilingHours || v.halfDayMinHours || v.fullDayMinHours)).length;
+  }, [form.shiftHourThresholds]);
+
+  const updateShiftHourThreshold = (durationKey, field, rawValue) => {
+    setForm((prev) => {
+      const nextMap = { ...(prev.shiftHourThresholds || {}) };
+      const curEntry = { ...(nextMap[durationKey] || {}) };
+      if (rawValue === '' || rawValue === null || rawValue === undefined) {
+        delete curEntry[field];
+      } else {
+        const parsed = parseFloat(rawValue);
+        if (Number.isFinite(parsed) && parsed > 0) {
+          curEntry[field] = parsed;
+        } else {
+          delete curEntry[field];
+        }
+      }
+      if (Object.keys(curEntry).length === 0) {
+        delete nextMap[durationKey];
+      } else {
+        nextMap[durationKey] = curEntry;
+      }
+      return { ...prev, shiftHourThresholds: nextMap };
+    });
+  };
+
+  const clearShiftHourThreshold = (durationKey) => {
+    setForm((prev) => {
+      const nextMap = { ...(prev.shiftHourThresholds || {}) };
+      delete nextMap[durationKey];
+      return { ...prev, shiftHourThresholds: nextMap };
+    });
+  };
+
   // Spectrum Bar Widths Calculation (Card 2)
   const spectrumWidths = useMemo(() => {
     const full = Math.max(0.1, Number(form.fullDayMinHours || 7.5));
-    const half = Math.max(0.1, Number(form.halfDayMinHours || 4.0));
-    const absent = Math.max(0.1, Number(form.absentCeilingHours || 4.0));
+    const absent = Math.max(0.1, effectiveAbsentHours || Number(form.absentCeilingHours || 4.0));
     const baseline = Math.max(11, full + 2);
 
     const absentPct = Math.min(40, Math.max(15, (absent / baseline) * 100));
-    const halfPct = Math.min(40, Math.max(15, ((full - half) / baseline) * 100));
+    const halfPct = Math.min(40, Math.max(15, ((Math.max(0.1, full - absent)) / baseline) * 100));
     const fullPct = Math.max(25, 100 - absentPct - halfPct);
 
     return {
@@ -474,7 +550,7 @@ export default function RulesTab() {
       half: `${halfPct.toFixed(1)}%`,
       full: `${fullPct.toFixed(1)}%`
     };
-  }, [form.fullDayMinHours, form.halfDayMinHours, form.absentCeilingHours]);
+  }, [form.fullDayMinHours, form.absentCeilingHours, effectiveAbsentHours]);
 
   // Handlers for Save & Reset (persists to PostgreSQL via PUT /api/rules)
   const handleSaveRules = async () => {
@@ -1025,7 +1101,8 @@ export default function RulesTab() {
                   >
                     <i className="fa-solid fa-circle-check text-[9px]"></i>
                     <span id="rule-acc-sum-2-txt">
-                      Full: {form.fullDayMinHours}h • Half: {form.halfDayMinHours}h • Absent: &lt; {form.absentCeilingHours}h
+                      Full: {form.fullDayMinHours}h • Half: {effectiveAbsentHours}h • Absent: &lt; {effectiveAbsentHours}h
+                      {customShiftRuleCount > 0 ? ` • +${customShiftRuleCount} shift rule${customShiftRuleCount > 1 ? 's' : ''}` : ''}
                     </span>
                   </span>
                   <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-400">
@@ -1056,7 +1133,7 @@ export default function RulesTab() {
                         }}
                         className="flex items-center justify-center transition-all duration-300"
                       >
-                        <span>Absent (&lt; <span id="spectrum-range-absent">{form.absentCeilingHours}h</span>)</span>
+                        <span>Absent (&lt; <span id="spectrum-range-absent">{effectiveAbsentHours}h</span>)</span>
                       </div>
                       <div
                         id="bar-halfday"
@@ -1067,7 +1144,7 @@ export default function RulesTab() {
                         }}
                         className="flex items-center justify-center transition-all duration-300 border-x border-white/20"
                       >
-                        <span>Half Day (<span id="spectrum-range-halfday">{form.halfDayMinHours}h – {form.fullDayMinHours}h</span>)</span>
+                        <span>Half Day (<span id="spectrum-range-halfday">{effectiveAbsentHours}h – {form.fullDayMinHours}h</span>)</span>
                       </div>
                       <div
                         id="bar-fullday"
@@ -1166,6 +1243,126 @@ export default function RulesTab() {
                       <span className="text-[10px] text-slate-400 block">Net hours required for full day attendance credit.</span>
                     </div>
                   </div>
+
+                  {Number(form.halfDayMinHours) > Number(form.absentCeilingHours) && (
+                    <div className="px-3 py-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                      <i className="fa-solid fa-circle-info shrink-0"></i>
+                      <span>
+                        Because Half Day Minimum ({form.halfDayMinHours}h) is higher than Absent Ceiling ({form.absentCeilingHours}h), any duration under <strong>{effectiveAbsentHours}h</strong> is consistently marked Absent across Backend, Muster, ESS, and Simulator.
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Per-Shift Duration Overrides (Option A) */}
+                  {detectedShiftDurations.length > 0 && (
+                    <div className="pt-2 border-t border-slate-100 dark:border-white/[0.06] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div>
+                          <h4 className="text-xs font-extrabold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                            <i className="fa-solid fa-sliders text-red-500 text-[11px]"></i>
+                            <span>Custom Thresholds by Shift Length</span>
+                          </h4>
+                          <p className="text-[10.5px] text-slate-400">
+                            Auto-detected from Shift Division. Set custom rules for different hour shifts (e.g., 8h vs 9h); blank fields inherit defaults above.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        {detectedShiftDurations.map((item) => {
+                          const entry = (form.shiftHourThresholds && form.shiftHourThresholds[item.key]) || {};
+                          const hasCustom = Boolean(entry.absentCeilingHours || entry.halfDayMinHours || entry.fullDayMinHours);
+                          return (
+                            <div
+                              key={item.key}
+                              className={`p-3 rounded-xl border transition ${hasCustom
+                                ? 'bg-red-50/40 dark:bg-red-950/15 border-red-200/80 dark:border-red-800/40'
+                                : 'bg-slate-50/70 dark:bg-white/[0.02] border-slate-200/80 dark:border-white/10'
+                                }`}
+                            >
+                              <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                                <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                                  <span className="px-2 py-0.5 rounded-md bg-slate-900 dark:bg-white/10 text-white text-[11px] font-mono font-bold">
+                                    {item.hours}h Shift
+                                  </span>
+                                  {item.shiftNames.length > 0 && (
+                                    <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                      {item.shiftNames.join(', ')}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className={`text-[9.5px] font-bold uppercase px-2 py-0.5 rounded-full border ${hasCustom
+                                    ? 'bg-red-100/80 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800/40'
+                                    : 'bg-white text-slate-500 border-slate-200 dark:bg-black/20 dark:text-slate-400 dark:border-white/10'
+                                    }`}>
+                                    {hasCustom ? 'Custom Rule' : 'Inheriting Default'}
+                                  </span>
+                                  {hasCustom && (
+                                    <button
+                                      type="button"
+                                      onClick={() => clearShiftHourThreshold(item.key)}
+                                      className="text-[10.5px] font-bold text-red-600 hover:text-red-700 underline cursor-pointer"
+                                    >
+                                      Reset
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <div>
+                                  <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                                    Absent Ceiling (Hrs)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    step="0.5"
+                                    min="0.5"
+                                    max={item.hours}
+                                    placeholder={`Default: ${form.absentCeilingHours}h`}
+                                    value={entry.absentCeilingHours ?? ''}
+                                    onChange={(e) => updateShiftHourThreshold(item.key, 'absentCeilingHours', e.target.value)}
+                                    className="w-full bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1 text-xs font-mono font-bold text-slate-800 dark:text-slate-200 placeholder:text-slate-400 placeholder:font-normal"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                                    Half Day Min (Hrs)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    step="0.5"
+                                    min="0.5"
+                                    max={item.hours}
+                                    placeholder={`Default: ${form.halfDayMinHours}h`}
+                                    value={entry.halfDayMinHours ?? ''}
+                                    onChange={(e) => updateShiftHourThreshold(item.key, 'halfDayMinHours', e.target.value)}
+                                    className="w-full bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1 text-xs font-mono font-bold text-slate-800 dark:text-slate-200 placeholder:text-slate-400 placeholder:font-normal"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
+                                    Full Day Min (Hrs)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    step="0.5"
+                                    min="1"
+                                    max={item.hours}
+                                    placeholder={`Default: ${Math.min(Number(form.fullDayMinHours || 7.5), item.hours)}h`}
+                                    value={entry.fullDayMinHours ?? ''}
+                                    onChange={(e) => updateShiftHourThreshold(item.key, 'fullDayMinHours', e.target.value)}
+                                    className="w-full bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1 text-xs font-mono font-bold text-slate-800 dark:text-slate-200 placeholder:text-slate-400 placeholder:font-normal"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {canEditRules && (
                     <div className="flex items-center justify-end pt-2 border-t border-slate-100">
