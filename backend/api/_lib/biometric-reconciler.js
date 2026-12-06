@@ -131,17 +131,26 @@ function reconcileDayPunches({
   const breakMinutes = parseInt((empShift && (empShift.break_minutes ?? empShift.breakMinutes)) ?? rules.lunchBreakMinutes ?? 60, 10);
   const breakPolicy = String((empShift && (empShift.break_policy || empShift.breakPolicy)) || 'inclusive').toLowerCase().trim();
 
-  const lateGrace = (empShift && (empShift.grace_minutes !== undefined || empShift.graceMinutes !== undefined))
-    ? parseInt(empShift.grace_minutes ?? empShift.graceMinutes, 10)
-    : ((typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5);
-  const earlyGrace = (empShift && (empShift.early_grace_minutes !== undefined || empShift.earlyGraceMinutes !== undefined || empShift.grace_minutes !== undefined))
-    ? parseInt(empShift.early_grace_minutes ?? empShift.earlyGraceMinutes ?? empShift.grace_minutes, 10)
-    : ((typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5);
+  const lateGrace = (typeof rules.lateGraceMinutes === 'number')
+    ? rules.lateGraceMinutes
+    : ((empShift && (empShift.grace_minutes !== undefined || empShift.graceMinutes !== undefined))
+        ? parseInt(empShift.grace_minutes ?? empShift.graceMinutes, 10)
+        : 5);
+  const earlyGrace = (typeof rules.earlyGraceMinutes === 'number')
+    ? rules.earlyGraceMinutes
+    : ((empShift && (empShift.early_grace_minutes !== undefined || empShift.earlyGraceMinutes !== undefined || empShift.grace_minutes !== undefined))
+        ? parseInt(empShift.early_grace_minutes ?? empShift.earlyGraceMinutes ?? empShift.grace_minutes, 10)
+        : 5);
   const waiveUnder = rules.waiveGraceUnderThreshold !== false;
 
-  // Strict Phase 2 thresholds: Absent < 4h (240m), Half Day 4h..7.5h (240m..450m), LT/EG 7.5h..<requiredHours, Present >= requiredHours
-  const absentCeilingMin = requiredMinutes > 0 ? Math.min(240, requiredMinutes) : 240;
-  const fullDayMin = requiredMinutes > 0 ? Math.min(450, requiredMinutes) : 450;
+  // Dynamic thresholds from Rules (default: Absent < 4.0h, Half Day 4.0h..7.5h, LT/EG 7.5h..<requiredHours, Present >= requiredHours)
+  const rawAbsentCeilingMin = Math.round(((typeof rules.absentCeilingHours === 'number' && rules.absentCeilingHours > 0) ? rules.absentCeilingHours : 4.0) * 60);
+  const cfgFullDayHrs = (typeof rules.fullDayMinHours === 'number' && rules.fullDayMinHours > 0)
+    ? rules.fullDayMinHours
+    : ((typeof rules.fullDayHours === 'number' && rules.fullDayHours > 0) ? rules.fullDayHours : 7.5);
+  const rawFullDayMin = Math.round(cfgFullDayHrs * 60);
+  const absentCeilingMin = requiredMinutes > 0 ? Math.min(rawAbsentCeilingMin, requiredMinutes) : rawAbsentCeilingMin;
+  const fullDayMin = requiredMinutes > 0 ? Math.min(rawFullDayMin, requiredMinutes) : rawFullDayMin;
   const otBuffer = (typeof rules.overtimeBufferMinutes === 'number') ? rules.overtimeBufferMinutes : 60;
   const otRounding = (typeof rules.otRoundingMinutes === 'number') ? rules.otRoundingMinutes : 30;
 
@@ -181,8 +190,14 @@ function reconcileDayPunches({
   const isSinglePunch = punches.length === 1 || (firstPunch.timeStr === lastPunch.timeStr) || (punchSpanMin < 15);
 
   if (isSinglePunch) {
-    // Single Punch (only Punch IN, no Punch OUT yet) always marks MP (Miss Punch)
-    let dayCode = 'MP';
+    // Priority for Single Punch Policy: Shift override > Branch override > Global rules.singlePunchPolicy > 'MP'
+    const shiftId = empShift?.shift_id || empShift?.shiftId || '';
+    const byShift = rules?.singlePunchPolicyByShift && shiftId ? rules.singlePunchPolicyByShift[shiftId] : null;
+    const byBranch = rules?.singlePunchPolicyByBranch && inLocation ? rules.singlePunchPolicyByBranch[inLocation] : null;
+    const configuredPolicy = String(byShift || byBranch || rules?.singlePunchPolicy || 'MP').trim().toUpperCase();
+    const resolvedSingleCode = ['P', 'HD', 'A', 'MP'].includes(configuredPolicy) ? configuredPolicy : 'MP';
+
+    let dayCode = resolvedSingleCode;
     if (isProtectedCode) {
       dayCode = cleanExistingCode;
     } else if (isHoliday) {

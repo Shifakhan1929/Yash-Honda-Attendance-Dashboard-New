@@ -7,9 +7,10 @@
  */
 
 const { sendJson, parseRequestBody } = require('./_lib/http');
-const { getDatabaseMode } = require('./_lib/db');
+const { query: pgQuery, getDatabaseMode } = require('./_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, hasPermission, POWER_ROLES, SOVEREIGN_ROLES } = require('./_lib/auth');
 const { getOrgAttendanceRules, saveOrgAttendanceRules } = require('./_lib/rules');
+const { reconcileEmployeeAttendanceHistory } = require('./_lib/reconciliation-service');
 const { broadcastToOrg } = require('./_lib/ws-server');
 
 module.exports = async function handler(req, res) {
@@ -33,8 +34,8 @@ module.exports = async function handler(req, res) {
 
   // 2. Handle GET /api/rules
   if (req.method === 'GET') {
-    if (!checkPermission(req, res, 'rules_view') && !checkPermission(req, res, 'rulesConfig')) {
-      return;
+    if (!POWER_ROLES.has(userRoleLower) && !hasPermission(authUser.role, 'rules_view') && !hasPermission(authUser.role, 'rulesConfig')) {
+      return sendJson(res, 403, { ok: false, error: 'Forbidden: Insufficient permissions to view attendance rules.' });
     }
 
     const rules = await getOrgAttendanceRules(orgKey);
@@ -82,13 +83,34 @@ module.exports = async function handler(req, res) {
     const actor = String(authUser.name || authUser.phone || 'Admin').slice(0, 100);
     const savedRules = await saveOrgAttendanceRules(orgKey, updatedRulesPayload, actor);
 
+    // Recalculate attendance records for all org employees so updated rules reflect immediately
+    let recalcSummary = null;
+    if (getDatabaseMode() === 'postgres') {
+      try {
+        const empRes = await pgQuery('SELECT emp_key FROM org_employees WHERE org_key = $1', [orgKey]);
+        const empKeys = (empRes.rows || []).map(r => r.emp_key).filter(Boolean);
+        if (empKeys.length > 0) {
+          recalcSummary = await reconcileEmployeeAttendanceHistory({
+            orgKey,
+            empKeys,
+            effectiveFromToday: false,
+            actor
+          });
+        }
+      } catch (recalcErr) {
+        console.warn('[rules] Non-fatal attendance recalculation warning:', recalcErr.message);
+      }
+    }
+
     broadcastToOrg(orgKey, { type: 'RULES_UPDATED', resource: 'rules', actor });
+    broadcastToOrg(orgKey, { type: 'ROSTER_UPDATED', reason: 'rules_updated', actor });
 
     return sendJson(res, 200, {
       ok: true,
-      message: 'Attendance rules updated successfully.',
+      message: 'Attendance rules updated and applied to attendance records.',
       orgKey,
-      rules: savedRules
+      rules: savedRules,
+      recalculated: recalcSummary ? { employeesUpdated: recalcSummary.employeesUpdated || 0, reconciledPunches: recalcSummary.reconciledPunches || 0 } : null
     });
   }
 

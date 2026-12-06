@@ -333,13 +333,21 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
     let earlyM = 0;
 
     const cleanRaw = String(rawCode || '').trim().toUpperCase();
-    const isProtectedCode = /^(WO|SWO|H|HMS|PL|CL|SL|EL|L|HDL|NJ|FILD|FLEX|MP)$/.test(cleanRaw);
+    const isProtectedCode = Boolean(detail?.is_manual || detail?.approved_cr) || /^(WO|SWO|H|HMS|PL|CL|SL|EL|L|HDL|NJ|FILD|FLEX)$/.test(cleanRaw);
     const waiveUnder = rules.waiveGraceUnderThreshold !== false;
 
     const inMin = detail?.inTime ? parseClockMinutes(detail.inTime) : null;
     const outMin = detail?.outTime ? parseClockMinutes(detail.outTime) : null;
 
-    if (detail && inMin !== null && outMin !== null && !isProtectedCode) {
+    if (detail && (detail.singlePunch || (inMin !== null && outMin === null)) && !isProtectedCode) {
+      const shiftId = detail.shiftInfo?.shiftId || emp.assignedShiftId || '';
+      const loc = detail.inLocation || emp.loc || '';
+      const byShift = rules?.singlePunchPolicyByShift && shiftId ? rules.singlePunchPolicyByShift[shiftId] : null;
+      const byBranch = rules?.singlePunchPolicyByBranch && loc ? rules.singlePunchPolicyByBranch[loc] : null;
+      const cfgPolicy = String(byShift || byBranch || rules?.singlePunchPolicy || 'MP').trim().toUpperCase();
+      curCode = ['P', 'HD', 'A', 'MP'].includes(cfgPolicy) ? cfgPolicy : 'MP';
+      detail.status = curCode;
+    } else if (detail && inMin !== null && outMin !== null && !isProtectedCode) {
       // Dynamic Historical Recalculation (No Snapshots): always resolve current assigned shift(s)
       const resolvedShift = resolveEmployeeShiftForDay({
         emp,
@@ -369,8 +377,8 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
       } else {
         const shiftStartMin = parseClockMinutes(resolvedShift.startTime);
         const shiftEndMin = parseClockMinutes(resolvedShift.endTime);
-        const effectiveLateGrace = resolvedShift.graceMinutes ?? rules.lateGraceMinutes ?? 5;
-        const effectiveEarlyGrace = resolvedShift.earlyGraceMinutes ?? resolvedShift.graceMinutes ?? rules.earlyGraceMinutes ?? 5;
+        const effectiveLateGrace = (typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : (resolvedShift.graceMinutes ?? 5);
+        const effectiveEarlyGrace = (typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : (resolvedShift.earlyGraceMinutes ?? resolvedShift.graceMinutes ?? 5);
 
         let elapsedMinutes = outMin - inMin;
         if (elapsedMinutes < 0 || (shiftEndMin < shiftStartMin && outMin < shiftStartMin)) {
@@ -383,10 +391,15 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
           : elapsedMinutes;
 
         // Dynamic Total Required Hours = (Shift End Time - Shift Start Time)
-        // Strict Phase 2 thresholds: Absent < 4h (240m), Half Day 4h..7.5h (240m..450m), LT/EG 7.5h..<requiredMin
+        // Thresholds from Rules (default: Absent < 4.0h, Half Day 4.0h..7.5h, LT/EG 7.5h..<requiredMin)
         const requiredMin = computeSpanMinutes(resolvedShift.startTime, resolvedShift.endTime);
-        const absentCeilingMin = requiredMin > 0 ? Math.min(240, requiredMin) : 240;
-        const fullDayMin = requiredMin > 0 ? Math.min(450, requiredMin) : 450;
+        const rawAbsentCeilingMin = Math.round(((typeof rules.absentCeilingHours === 'number' && rules.absentCeilingHours > 0) ? rules.absentCeilingHours : 4.0) * 60);
+        const cfgFullDayHrs = (typeof rules.fullDayMinHours === 'number' && rules.fullDayMinHours > 0)
+          ? rules.fullDayMinHours
+          : ((typeof rules.fullDayHours === 'number' && rules.fullDayHours > 0) ? rules.fullDayHours : 7.5);
+        const rawFullDayMin = Math.round(cfgFullDayHrs * 60);
+        const absentCeilingMin = requiredMin > 0 ? Math.min(rawAbsentCeilingMin, requiredMin) : rawAbsentCeilingMin;
+        const fullDayMin = requiredMin > 0 ? Math.min(rawFullDayMin, requiredMin) : rawFullDayMin;
 
         const multiWin = resolvedShift._multiShiftWindow || null;
         const lateAnchorMin = (multiWin && typeof multiWin.latestStartMin === 'number')

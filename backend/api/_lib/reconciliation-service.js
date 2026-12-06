@@ -271,20 +271,22 @@ async function executeReconciliation(options = {}) {
     }
 
     // Ensure employees with 0 punches in the target current month still get blank past days evaluated
-    if (includeProcessed && Array.isArray(targetEmpKeys) && targetEmpKeys.length > 0 && endDate) {
-      const [eY, eM] = String(endDate).split('-').map(Number);
-      if (eY && eM) {
-        const targetMIdx = eM - 1;
-        for (const ek of targetEmpKeys) {
-          const gKey = `${ek}::${eY}::${targetMIdx}`;
-          if (!empMonthMap.has(gKey)) {
-            empMonthMap.set(gKey, {
-              empKey: ek,
-              year: eY,
-              monthIdx: targetMIdx,
-              days: new Map()
-            });
-          }
+    const allZeroPunchTargetKeys = (Array.isArray(targetEmpKeys) && targetEmpKeys.length > 0)
+      ? targetEmpKeys
+      : Array.from(empMetaMap.keys());
+    const refDateStr = endDate || formatDateIso(getIstToday());
+    const [eY, eM] = String(refDateStr).split('-').map(Number);
+    if (eY && eM && allZeroPunchTargetKeys.length > 0) {
+      const targetMIdx = eM - 1;
+      for (const ek of allZeroPunchTargetKeys) {
+        const gKey = `${ek}::${eY}::${targetMIdx}`;
+        if (!empMonthMap.has(gKey)) {
+          empMonthMap.set(gKey, {
+            empKey: ek,
+            year: eY,
+            monthIdx: targetMIdx,
+            days: new Map()
+          });
         }
       }
     }
