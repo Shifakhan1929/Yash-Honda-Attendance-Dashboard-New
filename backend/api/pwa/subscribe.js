@@ -18,6 +18,86 @@ async function isAuthorizedAdmin(authUser, orgKey) {
   return false;
 }
 
+/**
+ * Resolves the authoritative org_employees record for an authenticated user.
+ * Prioritizes biometric punch ID -> 10-digit phone -> emp_key so stale provisioned_users.emp_key
+ * values never bind a push subscription to the wrong employee.
+ */
+async function resolveAuthoritativeEmployee(orgKey, authUser) {
+  let empKey = authUser.empKey ? String(authUser.empKey).trim() : '';
+  let punch = authUser.punch ? String(authUser.punch).trim() : '';
+  let phone = authUser.phone ? String(authUser.phone).trim() : '';
+  let name = authUser.name ? String(authUser.name).trim() : '';
+  let dept = '';
+  let loc = '';
+
+  if (getDatabaseMode() !== 'postgres') {
+    return { empKey: empKey || null, dept, loc, phone, name };
+  }
+
+  if (authUser.userKey) {
+    const uRow = await queryOne(
+      'SELECT emp_key, punch, phone, name FROM provisioned_users WHERE org_key = $1 AND user_key = $2 LIMIT 1',
+      [orgKey, authUser.userKey]
+    ).catch(() => null);
+    if (uRow) {
+      if (uRow.punch) punch = String(uRow.punch).trim();
+      if (uRow.phone) phone = String(uRow.phone).trim();
+      if (uRow.name) name = String(uRow.name).trim();
+      if (!empKey && uRow.emp_key) empKey = String(uRow.emp_key).trim();
+    }
+  }
+
+  let empRow = null;
+  if (punch) {
+    empRow = await queryOne(
+      `SELECT emp_key, dept_name, loc, phone, name
+       FROM org_employees
+       WHERE org_key = $1 AND TRIM(COALESCE(punc, '')) = TRIM($2)
+       LIMIT 1`,
+      [orgKey, punch]
+    ).catch(() => null);
+  }
+
+  const digits = phone.replace(/\D/g, '');
+  const phone10 = digits.length >= 10 ? digits.slice(-10) : '';
+  if (!empRow && phone10.length === 10) {
+    empRow = await queryOne(
+      `SELECT emp_key, dept_name, loc, phone, name
+       FROM org_employees
+       WHERE org_key = $1 AND RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $2
+       LIMIT 1`,
+      [orgKey, phone10]
+    ).catch(() => null);
+  }
+
+  if (!empRow && empKey) {
+    empRow = await queryOne(
+      `SELECT emp_key, dept_name, loc, phone, name
+       FROM org_employees
+       WHERE org_key = $1 AND emp_key = $2
+       LIMIT 1`,
+      [orgKey, empKey]
+    ).catch(() => null);
+  }
+
+  if (empRow) {
+    empKey = empRow.emp_key || empKey;
+    dept = empRow.dept_name || dept;
+    loc = empRow.loc || loc;
+    phone = empRow.phone || phone;
+    name = empRow.name || name;
+  }
+
+  return {
+    empKey: empKey || null,
+    dept,
+    loc,
+    phone,
+    name
+  };
+}
+
 module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') {
     return sendJson(res, 200, { ok: true });
@@ -55,10 +135,16 @@ module.exports = async function handler(req, res) {
       }
 
       const ownOnly = !(scope === 'org' && canViewOrg);
+      let resolvedOwnEmpKey = authUser.empKey || null;
+      if (ownOnly && getDatabaseMode() === 'postgres') {
+        const resolved = await resolveAuthoritativeEmployee(requestedOrgKey, authUser);
+        resolvedOwnEmpKey = resolved.empKey;
+      }
+
       const subscriptions = await listOrgSubscriptions({
         orgKey: requestedOrgKey,
         userKey: authUser.userKey,
-        empKey: authUser.empKey || null,
+        empKey: resolvedOwnEmpKey,
         ownOnly
       });
 
@@ -85,36 +171,19 @@ module.exports = async function handler(req, res) {
       const subscription = (body && body.subscription) || body;
       const skipSundays = Boolean(body && body.skipSundays);
 
-      let empKey = authUser.empKey || null;
-      let dept = (body && body.dept) || '';
-      let loc = (body && body.loc) || '';
-
-      if (getDatabaseMode() === 'postgres' && (empKey || authUser.userKey)) {
-        if (!empKey && authUser.userKey) {
-          const uRow = await queryOne(
-            'SELECT emp_key FROM provisioned_users WHERE org_key = $1 AND user_key = $2',
-            [requestedOrgKey, authUser.userKey]
-          ).catch(() => null);
-          if (uRow && uRow.emp_key) empKey = uRow.emp_key;
-        }
-        if (empKey) {
-          const empRow = await queryOne(
-            'SELECT dept_name, loc FROM org_employees WHERE org_key = $1 AND emp_key = $2',
-            [requestedOrgKey, empKey]
-          ).catch(() => null);
-          if (empRow) {
-            dept = empRow.dept_name || dept;
-            loc = empRow.loc || loc;
-          }
-        }
-      }
+      const resolved = await resolveAuthoritativeEmployee(requestedOrgKey, authUser);
+      const empKey = resolved.empKey;
+      const dept = (body && body.dept) || resolved.dept || '';
+      const loc = (body && body.loc) || resolved.loc || '';
+      const userName = resolved.name || authUser.name || 'User';
+      const phone = resolved.phone || authUser.phone || null;
 
       const saved = await upsertPushSubscription({
         orgKey: requestedOrgKey,
         userKey: authUser.userKey,
         empKey,
-        userName: authUser.name || 'User',
-        phone: authUser.phone || null,
+        userName,
+        phone,
         role: authUser.role || 'Employee',
         dept,
         loc,

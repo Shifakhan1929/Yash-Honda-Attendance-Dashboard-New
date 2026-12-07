@@ -106,11 +106,26 @@ export async function enableBrowserPushNotifications({ orgKey = 'yashhonda', ski
   }
 
   const reg = await getActiveSwRegistration();
+  if (reg && typeof reg.update === 'function') {
+    await reg.update().catch(() => {});
+  }
+
+  const expectedKeyBytes = urlBase64ToUint8Array(vapidRes.publicKey);
   let sub = await reg.pushManager.getSubscription();
+  if (sub && sub.options && sub.options.applicationServerKey) {
+    const existingBytes = new Uint8Array(sub.options.applicationServerKey);
+    const sameKey = existingBytes.length === expectedKeyBytes.length &&
+      existingBytes.every((b, idx) => b === expectedKeyBytes[idx]);
+    if (!sameKey) {
+      await sub.unsubscribe().catch(() => false);
+      sub = null;
+    }
+  }
+
   if (!sub) {
     sub = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(vapidRes.publicKey)
+      applicationServerKey: expectedKeyBytes
     });
   }
 

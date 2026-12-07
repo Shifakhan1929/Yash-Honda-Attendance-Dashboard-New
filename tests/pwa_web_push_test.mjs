@@ -843,6 +843,41 @@ if (!isSafeLocalPg) {
       const delJson = await rDel.json();
       assert.strictEqual(delJson.deletedCount, 1);
     });
+
+    await testAsync('Subscribe resolves authoritative org_employees.emp_key by punch when provisioned_users.emp_key is stale', async () => {
+      const staleUserKey = `u_stale_${ts}`;
+      const staleToken = jwt.signToken({ sub: staleUserKey, org: testOrg, role: 'Employee', name: 'Test Push Employee', tokenVersion: 1 }).token;
+      await db.query(
+        `INSERT INTO provisioned_users (user_key, org_key, emp_key, name, phone, punch, role, role_key, location, dept, must_change_password)
+         VALUES ($1, $2, 'punc_STALE_WRONG', 'Test Push Employee', '9000000099', $3, 'Employee', 'Employee', 'Workshop', 'Service', FALSE)`,
+        [staleUserKey, testOrg, testEnroll]
+      );
+
+      const staleEp = `https://fcm.googleapis.com/fcm/send/pg-stale-${ts}`;
+      const rSub = await fetch(`${baseUrl}/api/pwa/subscribe`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${staleToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orgKey: testOrg,
+          subscription: { endpoint: staleEp, keys: { p256dh: 'p256_stale', auth: 'auth_stale' } }
+        })
+      });
+      assert.strictEqual(rSub.status, 200);
+      const subData = await rSub.json();
+      assert.strictEqual(subData.subscription.empKey, testEmpKey, 'Must resolve authoritative empKey via punch instead of stale provisioned_users.emp_key');
+
+      sentTransportLog.length = 0;
+      const rSend = await fetch(`${baseUrl}/api/pwa/send`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orgKey: testOrg, targetType: 'employee', targetEmpKey: testEmpKey, title: 'Fixed EmpKey', body: 'Direct staff announcement' })
+      });
+      assert.strictEqual(rSend.status, 200);
+      const sData = await rSend.json();
+      assert.strictEqual(sData.sent, 1);
+      assert.strictEqual(sentTransportLog.length, 1);
+      assert.strictEqual(sentTransportLog[0].endpoint, staleEp);
+    });
   } finally {
     // Clean up all synthetic test artifacts from local PG completely
     await db.query(`DELETE FROM push_notification_deliveries WHERE org_key = $1`, [testOrg]).catch(() => {});

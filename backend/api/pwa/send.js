@@ -60,6 +60,9 @@ module.exports = async function handler(req, res) {
       ? authUser.userKey
       : (body && body.targetUserKey ? String(body.targetUserKey).trim() : null);
 
+    if (targetType === 'user' && !targetUserKey) {
+      return sendJson(res, 400, { ok: false, error: 'targetUserKey is required when targeting a specific user.' });
+    }
     if (targetType === 'employee' && !targetEmpKey) {
       return sendJson(res, 400, { ok: false, error: 'targetEmpKey is required when targeting an employee.' });
     }
@@ -92,7 +95,7 @@ module.exports = async function handler(req, res) {
       }
     });
 
-    if (getDatabaseMode() === 'postgres' && result.attempted > 0) {
+    if (getDatabaseMode() === 'postgres') {
       await query(
         `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
          VALUES ($1, $2, $3, 'pwa_push', $4::jsonb, NOW())`,
@@ -102,6 +105,8 @@ module.exports = async function handler(req, res) {
           String(authUser.name || authUser.userKey || 'Admin').slice(0, 100),
           JSON.stringify({
             targetType,
+            targetEmpKey: targetEmpKey || undefined,
+            targetUserKey: targetUserKey || undefined,
             attempted: result.attempted,
             sent: result.sent,
             failed: result.failed,
@@ -117,7 +122,10 @@ module.exports = async function handler(req, res) {
       attempted: result.attempted,
       sent: result.sent,
       failed: result.failed,
-      cleanedUp: result.cleanedUp
+      cleanedUp: result.cleanedUp,
+      message: result.attempted === 0
+        ? 'No active PWA push subscriptions matched the selected recipient.'
+        : undefined
     });
   } catch (err) {
     console.error('[api/pwa/send POST] Error:', err);

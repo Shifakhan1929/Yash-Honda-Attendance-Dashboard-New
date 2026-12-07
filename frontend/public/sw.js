@@ -124,10 +124,11 @@ self.addEventListener('push', (event) => {
     body: payload.body || 'You have a new attendance notification.',
     icon: payload.icon || '/icons/icon-192.png',
     badge: payload.badge || '/icons/icon-96.png',
-    tag: payload.tag || 'yash-honda-notification',
-    renotify: Boolean(payload.renotify),
+    tag: payload.tag || `yash-honda-notification-${Date.now()}`,
+    renotify: payload.renotify !== undefined ? Boolean(payload.renotify) : true,
     requireInteraction: Boolean(payload.requireInteraction),
     silent: Boolean(payload.silent),
+    vibrate: [150, 50, 150],
     data: Object.assign({}, payload.data && typeof payload.data === 'object' ? payload.data : {}, {
       url: safeUrl
     })

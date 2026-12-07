@@ -188,18 +188,57 @@ export default function PushNotificationsControlCard({
         url: '/'
       });
       if (res && res.ok) {
-        setFeedback({
-          type: 'success',
-          text: `Announcement sent to ${res.sent} of ${res.attempted} subscribed device(s)${res.cleanedUp ? ` (${res.cleanedUp} expired cleaned up)` : ''}.`
-        });
-        setAnnounceTitle('');
-        setAnnounceBody('');
+        if (res.attempted === 0) {
+          setFeedback({
+            type: 'info',
+            text: res.message || 'No active notification device found for the selected recipient. They must open Employee Portal and tap "Enable Punch Alerts" first.'
+          });
+        } else {
+          setFeedback({
+            type: 'success',
+            text: `Announcement sent to ${res.sent} of ${res.attempted} subscribed device(s)${res.cleanedUp ? ` (${res.cleanedUp} expired cleaned up)` : ''}. Ensure browser/OS notification banners (not Do Not Disturb) are enabled on that device.`
+          });
+          setAnnounceTitle('');
+          setAnnounceBody('');
+        }
       } else {
         setFeedback({ type: 'error', text: (res && res.error) || 'Failed to send announcement.' });
       }
       await refreshStatus();
     } catch (err) {
       setFeedback({ type: 'error', text: err.message || 'Failed to send announcement.' });
+    } finally {
+      setSendingPush(false);
+    }
+  };
+
+  const handleDirectPingUser = async (sub) => {
+    if (!sub || !sub.userKey) return;
+    setSendingPush(true);
+    setFeedback(null);
+    try {
+      const res = await sendPwaNotification({
+        orgKey: effectiveOrgKey,
+        isTest: true,
+        targetType: 'user',
+        targetUserKey: sub.userKey,
+        title: 'Direct Test — Yash Honda Attendance',
+        body: `Test notification for ${sub.userName || sub.userKey} (${sub.deviceLabel}).`
+      });
+      if (res && res.ok && res.sent > 0) {
+        setFeedback({
+          type: 'success',
+          text: `Ping sent to ${sub.userName || sub.userKey} (${res.sent}/${res.attempted} delivered).`
+        });
+      } else {
+        setFeedback({
+          type: 'info',
+          text: (res && res.error) || `Could not deliver ping (${res?.sent || 0}/${res?.attempted || 0} sent; ${res?.cleanedUp || 0} expired cleaned up).`
+        });
+      }
+      await refreshStatus();
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.message || 'Failed to send direct test ping.' });
     } finally {
       setSendingPush(false);
     }
@@ -220,6 +259,34 @@ export default function PushNotificationsControlCard({
       setSendingPush(false);
     }
   };
+
+  const subscribedEmpKeysSet = useMemo(() => {
+    const s = new Set();
+    orgSubscribers.forEach((sub) => {
+      if (sub.empKey) s.add(String(sub.empKey));
+    });
+    return s;
+  }, [orgSubscribers]);
+
+  const sortedEmployeeOptions = useMemo(() => {
+    const mapped = (employees || [])
+      .map((e) => {
+        const key = String(e.empKey || e.id || '').trim();
+        if (!key) return null;
+        return {
+          key,
+          labelName: e.name || key,
+          punc: e.punc || key,
+          isSubscribed: subscribedEmpKeysSet.has(key)
+        };
+      })
+      .filter(Boolean);
+    mapped.sort((a, b) => {
+      if (a.isSubscribed !== b.isSubscribed) return a.isSubscribed ? -1 : 1;
+      return a.labelName.localeCompare(b.labelName);
+    });
+    return mapped;
+  }, [employees, subscribedEmpKeysSet]);
 
   const deptOptions = useMemo(() => {
     const set = new Set();
@@ -519,15 +586,11 @@ export default function PushNotificationsControlCard({
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-white"
                   >
                     <option value="">Select employee...</option>
-                    {employees.map((e) => {
-                      const key = e.empKey || e.id || '';
-                      if (!key) return null;
-                      return (
-                        <option key={key} value={key}>
-                          {e.name} ({e.punc || key})
-                        </option>
-                      );
-                    })}
+                    {sortedEmployeeOptions.map((item) => (
+                      <option key={item.key} value={item.key}>
+                        {item.isSubscribed ? '✓ ' : ''}{item.labelName} ({item.punc}) {item.isSubscribed ? '— Subscribed' : '— Not Subscribed'}
+                      </option>
+                    ))}
                   </select>
                 </div>
               )}
@@ -600,12 +663,39 @@ export default function PushNotificationsControlCard({
                         {sub.deviceLabel} {sub.dept ? `• ${sub.dept}` : ''} {sub.loc ? `• ${sub.loc}` : ''}
                       </div>
                     </div>
-                    <div className="text-[10px] text-slate-400 font-mono shrink-0">
-                      {sub.updatedAt ? new Date(sub.updatedAt).toLocaleDateString() : 'Active'}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleDirectPingUser(sub)}
+                        disabled={sendingPush || !vapidConfigured}
+                        style={{ opacity: (sendingPush || !vapidConfigured) ? 0.5 : 1 }}
+                        className="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50 text-[10px] font-bold text-rose-700 dark:text-rose-300 cursor-pointer whitespace-nowrap"
+                        title="Send a direct test notification to this device"
+                      >
+                        Ping
+                      </button>
+                      <span className="text-[10px] text-slate-400 font-mono">
+                        {sub.updatedAt ? new Date(sub.updatedAt).toLocaleDateString() : 'Active'}
+                      </span>
                     </div>
                   </div>
                 ))
               )}
+            </div>
+          )}
+
+          {feedback && (
+            <div
+              role="status"
+              className={`text-xs font-medium rounded-xl px-4 py-2.5 border ${
+                feedback.type === 'error'
+                  ? 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-800/50 text-red-700 dark:text-red-300'
+                  : feedback.type === 'success'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800/50 text-blue-700 dark:text-blue-300'
+              }`}
+            >
+              {feedback.text}
             </div>
           )}
         </div>
