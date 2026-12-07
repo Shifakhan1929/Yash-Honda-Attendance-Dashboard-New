@@ -1516,7 +1516,7 @@ export default function EmployeePortalPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {[
                     { id: 'Casual Leave', label: 'Casual Leave', code: 'CL' },
-                    { id: 'Paid Leave', label: 'Paid Leave', code: 'PL' },
+                    { id: 'Paid Leave', label: 'Privilege Leave', code: 'PL' },
                     { id: 'Sick Leave', label: 'Sick Leave', code: 'SL' },
                     { id: 'Emergency Leave', label: 'Emergency Leave', code: 'EL' },
                     { id: 'Other', label: 'Other', code: 'L' }

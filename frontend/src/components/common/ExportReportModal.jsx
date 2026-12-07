@@ -325,7 +325,7 @@ export default function ExportReportModal() {
                       <span>Department Muster</span>
                     </div>
                     <p style={{ color: '#64748B' }} className="text-[10.5px] leading-snug">
-                      31-day attendance grid with Total Paid Days, Late Deductions &amp; Overtime.
+                      31-day attendance grid with Total Net Days, Late Deductions &amp; Overtime.
                     </p>
                   </div>
 

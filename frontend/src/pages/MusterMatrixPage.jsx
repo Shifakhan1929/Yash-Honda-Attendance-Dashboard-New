@@ -1081,7 +1081,7 @@ export default function MusterMatrixPage() {
                 OT HRS
               </th>
               <th style={{ width: '84px', backgroundColor: '#FEE2E2', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-2 py-2 text-center font-black text-[10.5px] box-border">
-                PAID DAYS
+                NET DAYS
               </th>
             </tr>
           </thead>

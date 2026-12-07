@@ -44,7 +44,7 @@ const MUSTER_TOUR_STEPS = [
     selector: '#btnExportDeptMatrix',
     badge: 'STEP 4 OF 4 • EXCEL EXPORT',
     title: 'One-Click Department Muster Export',
-    desc: 'Download the full 31-day Department Muster Matrix as a formatted multi-sheet Excel (.xlsx) workbook ready for payroll and audit.',
+    desc: 'Download the full 31-day Department Muster Matrix as a formatted multi-sheet Excel (.xlsx) workbook ready for attendance review and audit.',
     nextLabel: 'Finish Tour'
   }
 ];

@@ -997,16 +997,16 @@ export default function ExecutiveMusterPage() {
               <span>MP = Missing Punch</span>
               <span>NJ = New Joiner</span>
               <span>DA = Day Absent</span>
-              <span>HMS = Half / Medical (paid)</span>
+              <span>HMS = Half / Medical Leave</span>
               <span>LEFT = Left / Resigned</span>
               <span>FILD = Field Visit</span>
               <span>FLEX = Flexi Duty</span>
-              <span>LOP = Loss of Pay</span>
+              <span>LOP = Absent Deduction</span>
               <span>TPD = Total Present Days</span>
               <span>SE = Short Leave</span>
               <span>LAT CUT = Late-cut Days</span>
               <span>OT = Overtime (staff with OT)</span>
-              <span>TOT = Total Paid Days</span>
+              <span>TOT = Total Net Days</span>
               <span>MTD = Month-to-Date</span>
             </div>
           )}

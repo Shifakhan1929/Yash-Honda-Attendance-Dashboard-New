@@ -426,7 +426,7 @@ export default function CeoDrilldownDrawer({
                   <div className="text-lg font-mono font-black text-rose-600 mt-0.5">{absentVal}</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-white dark:bg-slate-800/40 border border-slate-200 dark:border-white/10 text-center">
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">PAYABLE</div>
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">COUNTABLE DAYS</div>
                   <div className="text-lg font-mono font-black text-slate-900 dark:text-white mt-0.5">{payableVal}</div>
                 </div>
               </div>

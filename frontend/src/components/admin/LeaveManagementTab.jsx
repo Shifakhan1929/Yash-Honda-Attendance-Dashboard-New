@@ -197,7 +197,7 @@ export default function LeaveManagementTab() {
             >
               <option value="ALL">All Types</option>
               <option value="Casual Leave">Casual (CL)</option>
-              <option value="Paid Leave">Paid (PL)</option>
+              <option value="Paid Leave">Privilege (PL)</option>
               <option value="Sick Leave">Sick (SL)</option>
               <option value="Emergency Leave">Emergency (EL)</option>
               <option value="Other">Other (L)</option>
@@ -243,12 +243,12 @@ export default function LeaveManagementTab() {
                     };
 
                     const typeLabels = {
-                      'Paid Leave': { label: 'Paid Leave', code: 'PL', color: 'bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-300' },
+                      'Paid Leave': { label: 'Privilege Leave', code: 'PL', color: 'bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-300' },
                       'Casual Leave': { label: 'Casual Leave', code: 'CL', color: 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-300' },
                       'Sick Leave': { label: 'Sick Leave', code: 'SL', color: 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-300' },
                       'Emergency Leave': { label: 'Emergency Leave', code: 'EL', color: 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 border-orange-300' },
                       'Other': { label: 'Other', code: 'L', color: 'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border-slate-300' },
-                      PAID: { label: 'Paid Leave', code: 'PL', color: 'bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-300' },
+                      PAID: { label: 'Privilege Leave', code: 'PL', color: 'bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-300' },
                       CASUAL: { label: 'Casual Leave', code: 'CL', color: 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-300' },
                       SICK: { label: 'Sick Leave', code: 'SL', color: 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-300' },
                       EMERGENCY: { label: 'Emergency Leave', code: 'EL', color: 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300 border-orange-300' },

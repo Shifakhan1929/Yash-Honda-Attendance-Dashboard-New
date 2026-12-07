@@ -18,7 +18,7 @@ export function calculateEmployeePayslip(emp, targetMonthIdx = 9, rules = {}) {
   const { sundays, totalDays: calDays } = getCalendarDaysInfo(targetMonthIdx, targetYear);
   const totalDays = calDays || curMonth.days || 31;
   const monthYear = `${(curMonth.name || 'October').toUpperCase()} ${targetYear}`;
-  const docRef = `YH/PAY/${targetYear}${String(targetMonthIdx + 1).padStart(2, '0')}/${String(emp.punc || '101').padStart(4, '0')}`;
+  const docRef = `YH/ATT/${targetYear}${String(targetMonthIdx + 1).padStart(2, '0')}/${String(emp.punc || '101').padStart(4, '0')}`;
 
   // Designation-based Benchmark Salary
   let baseGross = Number(emp.salary) || 24000;

@@ -1594,10 +1594,10 @@ export default function RulesTab() {
                   {/* Paid Days Formula Info */}
                   <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-1">
                     <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                      PAID DAYS FORMULA
+                      NET DAYS FORMULA
                     </div>
                     <div className="text-xs font-mono font-bold text-slate-800 dark:text-slate-100">
-                      Total Paid Days = Present + (0.5 &times; SE) - LateCut
+                      Total Net Days = Present + (0.5 &times; SE) - LateCut
                     </div>
                     <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
                       Where LateCut is deducted automatically based on active late count.

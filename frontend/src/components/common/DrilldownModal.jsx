@@ -27,10 +27,10 @@ const DOW_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function statusTip(code) {
   const c = String(code || '').toUpperCase().trim();
   if (!c || c === '-') return 'Nothing recorded for this day yet — no attendance code and no punch.';
-  if (/^(PL|CL|SL|EL|L|LEAVE|HDL)/.test(c)) return 'Leave recorded in the roster. Paid or unpaid depends on the leave type configured in Rules.';
+  if (/^(PL|CL|SL|EL|L|LEAVE|HDL)/.test(c)) return 'Leave recorded in the roster. Leave category depends on the policy configured in Rules.';
   if (/MP|MISS/.test(c)) return 'Missing punch — the device captured only one side of the day, so worked hours cannot be closed.';
   if (/^WO|SWO|SUN|OFF/.test(c)) return 'Weekly off / rest day. Counts as neither present nor absent.';
-  if (/LOP|ABSENT|^A$|^\d{1,2}A$|^DA/.test(c)) return 'Absent — an unpaid (LOP) day. Late-cut tiers ignore it.';
+  if (/LOP|ABSENT|^A$|^\d{1,2}A$|^DA/.test(c)) return 'Absent — an uncounted absence day. Late-cut tiers ignore it.';
   if (/^LT/.test(c)) return 'Late arrival — punched in after the shift start plus the grace minutes.';
   if (/^EG/.test(c)) return 'Early out — punched out before the shift end plus the grace minutes.';
   if (/^HD\b|^H$|^SE\b/.test(c)) return 'Half day / short day — counts as 0.5 of a present day in the totals.';
@@ -643,10 +643,10 @@ export default function DrilldownModal() {
                       )}
                       <th className="dd-group-mtd is-good" data-tip-label="TPD — total present days" data-tip="Present days counted this month so far. Half days (HD) count as 0.5, weekly offs are excluded.">TPD</th>
                       <th className="dd-group-mtd is-late" data-tip-label="Lates (month-to-date)" data-tip="Number of days this month the employee punched in after shift start + grace. The small line is the total late minutes.">Lates (MTD)</th>
-                      <th className="dd-group-mtd is-absent" data-tip-label="Absent" data-tip="Unpaid absent / LOP days this month. When the A-to-WO rule is on, excess absents are converted to weekly offs first.">Absent</th>
+                      <th className="dd-group-mtd is-absent" data-tip-label="Absent" data-tip="Absent days this month. When the A-to-WO rule is on, excess absents are converted to weekly offs first.">Absent</th>
                       <th className="dd-group-mtd is-early" data-tip-label="Early out" data-tip="Days the employee left before shift end + grace. The small line is the total minutes left early.">Early Out</th>
-                      <th className="dd-group-mtd is-cut" data-tip-label="Late cut" data-tip="Salary days deducted because the late count crossed the company threshold (for example 3 lates = 0.5 day, 6 lates = 1 day).">Late Cut</th>
-                      <th className="dd-group-mtd is-good" data-tip-label="Net total" data-tip="Paid days = present + half days − late cut.">Net Total</th>
+                      <th className="dd-group-mtd is-cut" data-tip-label="Late cut" data-tip="Attendance days deducted because the late count crossed the company threshold (for example 3 lates = 0.5 day, 6 lates = 1 day).">Late Cut</th>
+                      <th className="dd-group-mtd is-good" data-tip-label="Net total" data-tip="Net days = present + half days − late cut.">Net Total</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1014,7 +1014,7 @@ export default function DrilldownModal() {
               >
                 <div className="yh-dd-kpi-lbl">Total Absents</div>
                 <div className="yh-dd-kpi-num">{employee.ab != null ? num(employee.ab) : ledger.totals.absent}</div>
-                <div className="yh-dd-kpi-sub">unpaid / LOP</div>
+                <div className="yh-dd-kpi-sub">absent count</div>
               </div>
               <div className="yh-dd-kpi tone-absent">
                 <div className="yh-dd-kpi-lbl">Late Cut Days</div>

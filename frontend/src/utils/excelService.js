@@ -234,7 +234,7 @@ export async function exportDepartmentMatrixToExcel({
     const XLSX = await ensureXlsx();
     const headerRow = ['Department', 'Sr No', 'Punch No', 'Employee Name', 'Designation', 'Branch', 'DOJ'];
     for (let d = 1; d <= daysInMonth; d++) headerRow.push(String(d));
-    headerRow.push('LATE', 'LAT CUT', 'SE', 'AB', 'OT (hrs)', 'TOTAL PAID DAYS');
+    headerRow.push('LATE', 'LAT CUT', 'SE', 'AB', 'OT (hrs)', 'TOTAL NET DAYS');
     const rows = [headerRow];
 
     (activeDepartments || []).forEach(dept => {
@@ -351,7 +351,7 @@ export async function exportDepartmentMatrixToExcel({
     { name: 'SE', width: 7, bg: 'FFD97706', fg: 'FFFFFFFF' },
     { name: 'AB', width: 7, bg: 'FF991B1B', fg: 'FFFFFFFF' },
     { name: 'OT (h)', width: 8, bg: 'FF2563EB', fg: 'FFFFFFFF' },
-    { name: 'Tot Paid', width: 10, bg: 'FF059669', fg: 'FFFFFFFF' }
+    { name: 'Net Days', width: 10, bg: 'FF059669', fg: 'FFFFFFFF' }
   ];
 
   statHeaders.forEach((sh, idx) => {
@@ -589,7 +589,7 @@ export async function exportDateRangeReportToExcel({
     const dow = DOW_NAMES[dt.getDay()];
     headerRow.push(`${dt.getMonth() + 1}/${dNum} (${dow})`);
   });
-  headerRow.push('PRESENT', 'WO', 'ABSENT', 'HALF DAY', 'LATE DAYS', 'LATE MINS', 'OT (hrs)', 'TOTAL PAID DAYS');
+  headerRow.push('PRESENT', 'WO', 'ABSENT', 'HALF DAY', 'LATE DAYS', 'LATE MINS', 'OT (hrs)', 'TOTAL NET DAYS');
   aoa.push(headerRow);
 
   let totalStaffCount = 0;

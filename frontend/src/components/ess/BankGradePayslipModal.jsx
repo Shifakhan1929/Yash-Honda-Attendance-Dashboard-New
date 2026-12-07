@@ -64,7 +64,7 @@ export default function BankGradePayslipModal() {
             </div>
             <div className="text-right font-mono">
               <div className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40 text-[11px] font-bold inline-block">
-                OFFICIAL SALARY SLIP
+                MONTHLY ATTENDANCE SUMMARY
               </div>
               <div className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-1">{payslip.monthYear}</div>
             </div>
@@ -105,7 +105,7 @@ export default function BankGradePayslipModal() {
               <strong className="text-rose-700 dark:text-rose-400 font-black">-{payslip.latCut}d</strong>
             </div>
             <div className="bg-emerald-50 dark:bg-emerald-950/60 rounded-lg py-1 border border-emerald-200/60 dark:border-emerald-800/40">
-              <span className="text-[10px] text-emerald-800 dark:text-emerald-300 uppercase block font-bold">Net Paid Days</span>
+              <span className="text-[10px] text-emerald-800 dark:text-emerald-300 uppercase block font-bold">Total Net Days</span>
               <strong className="text-emerald-800 dark:text-emerald-300 font-black">{payslip.netPaidDays} / {payslip.totalDays}</strong>
             </div>
           </div>
@@ -149,7 +149,7 @@ export default function BankGradePayslipModal() {
                 <tr>
                   <td className="px-4 py-2">Overtime Incentive ({payslip.otHours}h)</td>
                   <td className="px-4 py-2 text-right border-r border-slate-200 dark:border-white/10">₹{payslip.earnings.otPay.toLocaleString('en-IN')}</td>
-                  <td className="px-4 py-2">Loss of Pay (LOP {payslip.aCount}d)</td>
+                  <td className="px-4 py-2">Absent Deduction ({payslip.aCount}d)</td>
                   <td className="px-4 py-2 text-right text-rose-600 dark:text-rose-400">₹{payslip.deductions.lopCut.toLocaleString('en-IN')}</td>
                 </tr>
               </tbody>
