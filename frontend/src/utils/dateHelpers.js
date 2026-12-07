@@ -169,7 +169,7 @@ export function getIstCurrentTime() {
     let hours = date.getHours();
     let minutes = date.getMinutes();
     for (const p of parts) {
-      if (p.type === 'hour') hours = parseInt(p.value, 10);
+      if (p.type === 'hour') hours = parseInt(p.value, 10) % 24;
       if (p.type === 'minute') minutes = parseInt(p.value, 10);
     }
     result = Object.freeze({

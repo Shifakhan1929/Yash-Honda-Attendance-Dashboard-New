@@ -17,6 +17,7 @@ import {
 } from '../../api/apiClient';
 import DeviceNotesSection from './DeviceNotesSection';
 import HalfScreenNotepadDrawer from './HalfScreenNotepadDrawer';
+import { getIstCurrentDate } from '../../utils/dateHelpers';
 
 export default function DeviceStatusTab() {
   const { currentOrgKey, orgBranches, reloadFromCloud } = useOrgStore();
@@ -193,8 +194,8 @@ export default function DeviceStatusTab() {
     }
     setIsConfirmingSync(true);
     try {
-      const now = new Date();
-      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const istToday = getIstCurrentDate();
+      const todayStr = `${istToday.year}-${String(istToday.monthIdx + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
       const res = await confirmAdmsSelectedSync({
         orgKey: currentOrgKey || 'yashhonda',
         selectedPins,
@@ -579,6 +580,7 @@ export default function DeviceStatusTab() {
       const d = new Date(ts);
       if (isNaN(d.getTime())) return 'Never';
       return d.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
         day: '2-digit',
         month: 'short',
         year: 'numeric',

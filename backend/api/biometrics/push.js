@@ -131,13 +131,16 @@ function readRawPayload(req) {
  * @param {string|Date} rawTime
  * @returns {string|null}
  */
-function normalizeToIstIso(rawTime) {
+function normalizeToIstIso(rawTime, defaultOffset = IST_OFFSET) {
   if (!rawTime) return null;
   let str = String(rawTime).trim();
 
   // Match YYYY-MM-DD HH:mm:ss without timezone
   if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}[ T]\d{1,2}:\d{1,2}(?::\d{1,2})?$/.test(str)) {
-    str = str.replace(' ', 'T') + IST_OFFSET;
+    const safeOffset = (typeof defaultOffset === 'string' && /^(?:Z|[+-]\d{2}:\d{2})$/.test(defaultOffset.trim()))
+      ? defaultOffset.trim()
+      : IST_OFFSET;
+    str = str.replace(' ', 'T') + safeOffset;
   }
 
   const dateObj = new Date(str);
@@ -283,7 +286,12 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      // Standard eSSL / BioMax ADMS options response
+      const devCfg = (device.config && typeof device.config === 'object') ? device.config : {};
+      const admsTz = (devCfg.admsTimeZone !== undefined && devCfg.admsTimeZone !== null && String(devCfg.admsTimeZone).trim() !== '')
+        ? String(devCfg.admsTimeZone).trim()
+        : '330';
+
+      // Standard eSSL / BioMax ADMS options response (TimeZone=330 minutes = exact UTC+05:30 IST)
       res.statusCode = 200;
       res.setHeader('Content-Type', 'text/plain');
       return res.end(
@@ -295,7 +303,7 @@ module.exports = async function handler(req, res) {
         `TransTimes=00:00;14:05\n` +
         `TransInterval=1\n` +
         `TransFlag=1111111111\n` +
-        `TimeZone=5.5\n` +
+        `TimeZone=${admsTz}\n` +
         `Realtime=1\n` +
         `Encrypt=0\n`
       );
@@ -385,9 +393,14 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    const devCfg = (device.config && typeof device.config === 'object') ? device.config : {};
+    const punchOffset = (typeof devCfg.punchOffset === 'string' && /^(?:Z|[+-]\d{2}:\d{2})$/.test(devCfg.punchOffset.trim()))
+      ? devCfg.punchOffset.trim()
+      : IST_OFFSET;
+
     // 4.B Parse Text / ADMS format (ATTLOG)
     if (rawPunchesToIngest.length === 0 && rawPayload) {
-      const parsedDat = parseBiometricDat(rawPayload);
+      const parsedDat = parseBiometricDat(rawPayload, { defaultOffset: punchOffset });
       for (const rec of parsedDat.records) {
         rawPunchesToIngest.push({
           enrollNumber: rec.enrollNumber,
@@ -423,7 +436,7 @@ module.exports = async function handler(req, res) {
       const enroll = String(p.enrollNumber || p.punc || p.pin || p.userId || '').trim();
       if (!enroll) continue;
 
-      const normTime = normalizeToIstIso(p.punchTime || p.timestamp || p.time);
+      const normTime = normalizeToIstIso(p.punchTime || p.timestamp || p.time, punchOffset);
       if (!normTime) continue;
 
       const punchType = String(p.punchType || 'check_in').trim().toLowerCase();

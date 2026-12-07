@@ -200,7 +200,7 @@ async function runPhase54Tests() {
   const handshakeText = await admsHandshakeRes.text();
   test('ADMS Handshake GET /iclock/cdata returns HTTP 200', admsHandshakeRes.status === 200);
   test('ADMS response contains standard eSSL configuration directives',
-    handshakeText.includes('GET OPTION FROM: TEST-ESSL-01') && handshakeText.includes('TimeZone=5.5'));
+    handshakeText.includes('GET OPTION FROM: TEST-ESSL-01') && handshakeText.includes('TimeZone=330'));
 
   // 3.2 ADMS Log Push (POST /iclock/cdata?SN=TEST-ESSL-01&table=ATTLOG) with tab-delimited records
   const admsLogPayload = [

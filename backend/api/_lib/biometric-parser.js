@@ -40,7 +40,7 @@ function normalizeEnrollNumber(raw) {
  * @param {string} [timePart]
  * @returns {{ valid: boolean, isoString?: string, error?: string }}
  */
-function normalizeTimestamp(datePart, timePart) {
+function normalizeTimestamp(datePart, timePart, defaultOffset = IST_OFFSET) {
   let combined = String(datePart || '').trim();
   if (timePart) {
     combined = `${combined} ${String(timePart).trim()}`;
@@ -89,7 +89,10 @@ function normalizeTimestamp(datePart, timePart) {
   const ss = String(sec).padStart(2, '0');
 
   // Format canonical ISO 8601 string
-  const tz = explicitTz ? (explicitTz === 'Z' ? '+00:00' : explicitTz) : IST_OFFSET;
+  const fallbackTz = (typeof defaultOffset === 'string' && /^(?:Z|[+-]\d{2}:\d{2})$/.test(defaultOffset.trim()))
+    ? defaultOffset.trim()
+    : IST_OFFSET;
+  const tz = explicitTz ? (explicitTz === 'Z' ? '+00:00' : explicitTz) : fallbackTz;
   const isoString = `${year}-${mm}-${dd}T${hh}:${mi}:${ss}${tz}`;
 
   return { valid: true, isoString };
@@ -198,10 +201,11 @@ function normalizeVerifyMode(rawMode) {
  *   errorCount: number
  * }}
  */
-function parseBiometricDat(content) {
+function parseBiometricDat(content, options = {}) {
   if (typeof content !== 'string') {
     return { records: [], errors: [], totalLines: 0, validCount: 0, errorCount: 0 };
   }
+  const defaultOffset = (options && options.defaultOffset) ? String(options.defaultOffset) : IST_OFFSET;
 
   const rawLines = content.split(/\r?\n/);
   const records = [];
@@ -259,7 +263,7 @@ function parseBiometricDat(content) {
       nextIndex = 3;
     }
 
-    const timeValidation = normalizeTimestamp(dateStr, timeStr);
+    const timeValidation = normalizeTimestamp(dateStr, timeStr, defaultOffset);
     if (!timeValidation.valid) {
       errors.push({
         line: lineNumber,

@@ -1124,7 +1124,7 @@ export default function EmployeePortalPage() {
                         )}
 
                         <div style={{ color: '#64748B' }} className="flex items-center justify-between text-[10.5px] font-mono pt-1">
-                          <span>Applied on: {lv.created_at ? new Date(lv.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</span>
+                          <span>Applied on: {lv.created_at ? new Date(lv.created_at).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</span>
                           {lv.action_by && (
                             <span>Reviewed by: {lv.action_by}</span>
                           )}
