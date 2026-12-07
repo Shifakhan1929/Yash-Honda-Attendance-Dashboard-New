@@ -52,7 +52,7 @@ function sanitizeShiftHourThresholds(raw) {
     for (const field of ['absentCeilingHours', 'halfDayMinHours', 'fullDayMinHours']) {
       const n = Number(val[field]);
       if (val[field] !== '' && val[field] !== null && val[field] !== undefined && Number.isFinite(n) && n > 0 && n <= 24) {
-        entry[field] = Math.round(n * 100) / 100;
+        entry[field] = Math.round(n * 10000) / 10000;
       }
     }
     if (Object.keys(entry).length > 0) {

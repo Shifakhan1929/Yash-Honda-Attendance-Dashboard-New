@@ -15,6 +15,7 @@ import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { DEFAULT_ATTENDANCE_RULES } from '../../utils/constants';
 import { resolveDurationThresholdsMin, applyThresholdGrace } from '../../utils/attendanceCalculations';
+import DurationHmInput, { formatDurationHm } from '../common/DurationHmInput';
 
 export default function RulesTab() {
   const { rules, saveRules, rulesSaving } = useRules();
@@ -1103,7 +1104,7 @@ export default function RulesTab() {
                   >
                     <i className="fa-solid fa-circle-check text-[9px]"></i>
                     <span id="rule-acc-sum-2-txt">
-                      Full: {form.fullDayMinHours}h • Half: {effectiveAbsentHours}h • Absent: &lt; {effectiveAbsentHours}h
+                      Full: {formatDurationHm(form.fullDayMinHours)} • Half: {formatDurationHm(effectiveAbsentHours)} • Absent: &lt; {formatDurationHm(effectiveAbsentHours)}
                       {customShiftRuleCount > 0 ? ` • +${customShiftRuleCount} shift rule${customShiftRuleCount > 1 ? 's' : ''}` : ''}
                     </span>
                   </span>
@@ -1135,7 +1136,7 @@ export default function RulesTab() {
                         }}
                         className="flex items-center justify-center transition-all duration-300"
                       >
-                        <span>Absent (&lt; <span id="spectrum-range-absent">{effectiveAbsentHours}h</span>)</span>
+                        <span>Absent (&lt; <span id="spectrum-range-absent">{formatDurationHm(effectiveAbsentHours)}</span>)</span>
                       </div>
                       <div
                         id="bar-halfday"
@@ -1146,7 +1147,7 @@ export default function RulesTab() {
                         }}
                         className="flex items-center justify-center transition-all duration-300 border-x border-white/20"
                       >
-                        <span>Half Day (<span id="spectrum-range-halfday">{effectiveAbsentHours}h – {form.fullDayMinHours}h</span>)</span>
+                        <span>Half Day (<span id="spectrum-range-halfday">{formatDurationHm(effectiveAbsentHours)} – {formatDurationHm(form.fullDayMinHours)}</span>)</span>
                       </div>
                       <div
                         id="bar-fullday"
@@ -1157,7 +1158,7 @@ export default function RulesTab() {
                         }}
                         className="flex items-center justify-center transition-all duration-300"
                       >
-                        <span>Full Day (≥ <span id="spectrum-range-fullday">{form.fullDayMinHours}h</span>)</span>
+                        <span>Full Day (≥ <span id="spectrum-range-fullday">{formatDurationHm(form.fullDayMinHours)}</span>)</span>
                       </div>
                     </div>
                   </div>
@@ -1172,22 +1173,20 @@ export default function RulesTab() {
                           Absent Ceiling
                         </label>
                         <span id="lbl-absent-hm" className="text-[11px] font-mono font-bold text-rose-600">
-                          {Math.floor(Number(form.absentCeilingHours))}h {Math.round((Number(form.absentCeilingHours) % 1) * 60)}m
+                          {formatDurationHm(form.absentCeilingHours, { alwaysShowMinutes: true })}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          id="rule-absent-max"
-                          step="0.5"
-                          min="1"
-                          max="8"
-                          value={form.absentCeilingHours}
-                          onChange={(e) => setForm(prev => ({ ...prev, absentCeilingHours: parseFloat(e.target.value) || 0 }))}
-                          className="w-full bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs font-mono font-bold text-slate-800 dark:text-slate-200"
-                        />
-                        <span className="text-xs font-bold text-slate-400">Hours</span>
-                      </div>
+                      <DurationHmInput
+                        id="rule-absent-max"
+                        value={form.absentCeilingHours}
+                        onChange={(val) => setForm(prev => ({ ...prev, absentCeilingHours: Number(val) || 0 }))}
+                        minMinutes={60}
+                        maxMinutes={480}
+                        disabled={!canEditRules}
+                        accent="rose"
+                        hoursAriaLabel="Absent Ceiling Hours"
+                        minutesAriaLabel="Absent Ceiling Minutes"
+                      />
                       <span className="text-[10px] text-slate-400 block">Less than this logged net duration is marked Absent.</span>
                     </div>
 
@@ -1199,23 +1198,21 @@ export default function RulesTab() {
                           Half Day Minimum
                         </label>
                         <span id="lbl-halfday-hm" className="text-[11px] font-mono font-bold text-amber-600">
-                          {Math.floor(Number(form.halfDayMinHours))}h {Math.round((Number(form.halfDayMinHours) % 1) * 60)}m
+                          {formatDurationHm(form.halfDayMinHours, { alwaysShowMinutes: true })}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          id="rule-halfday-min"
-                          step="0.5"
-                          min="2"
-                          max="8"
-                          value={form.halfDayMinHours}
-                          onChange={(e) => setForm(prev => ({ ...prev, halfDayMinHours: parseFloat(e.target.value) || 0 }))}
-                          className="w-full bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs font-mono font-bold text-slate-800 dark:text-slate-200"
-                        />
-                        <span className="text-xs font-bold text-slate-400">Hours</span>
-                      </div>
-                      <span className="text-[10px] text-slate-400 block">Logged hours required to receive Half Day status.</span>
+                      <DurationHmInput
+                        id="rule-halfday-min"
+                        value={form.halfDayMinHours}
+                        onChange={(val) => setForm(prev => ({ ...prev, halfDayMinHours: Number(val) || 0 }))}
+                        minMinutes={120}
+                        maxMinutes={480}
+                        disabled={!canEditRules}
+                        accent="amber"
+                        hoursAriaLabel="Half Day Minimum Hours"
+                        minutesAriaLabel="Half Day Minimum Minutes"
+                      />
+                      <span className="text-[10px] text-slate-400 block">Logged duration required to receive Half Day status.</span>
                     </div>
 
                     {/* Full Day Min */}
@@ -1226,23 +1223,21 @@ export default function RulesTab() {
                           Full Day Minimum
                         </label>
                         <span id="lbl-fullday-hm" className="text-[11px] font-mono font-bold text-emerald-600">
-                          {Math.floor(Number(form.fullDayMinHours))}h {Math.round((Number(form.fullDayMinHours) % 1) * 60)}m
+                          {formatDurationHm(form.fullDayMinHours, { alwaysShowMinutes: true })}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          id="rule-fullday-min"
-                          step="0.5"
-                          min="5"
-                          max="12"
-                          value={form.fullDayMinHours}
-                          onChange={(e) => setForm(prev => ({ ...prev, fullDayMinHours: parseFloat(e.target.value) || 0 }))}
-                          className="w-full bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs font-mono font-bold text-slate-800 dark:text-slate-200"
-                        />
-                        <span className="text-xs font-bold text-slate-400">Hours</span>
-                      </div>
-                      <span className="text-[10px] text-slate-400 block">Net hours required for full day attendance credit.</span>
+                      <DurationHmInput
+                        id="rule-fullday-min"
+                        value={form.fullDayMinHours}
+                        onChange={(val) => setForm(prev => ({ ...prev, fullDayMinHours: Number(val) || 0 }))}
+                        minMinutes={300}
+                        maxMinutes={720}
+                        disabled={!canEditRules}
+                        accent="emerald"
+                        hoursAriaLabel="Full Day Minimum Hours"
+                        minutesAriaLabel="Full Day Minimum Minutes"
+                      />
+                      <span className="text-[10px] text-slate-400 block">Net duration required for full day attendance credit.</span>
                     </div>
                   </div>
 
@@ -1250,7 +1245,7 @@ export default function RulesTab() {
                     <div className="px-3 py-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 text-[11px] text-amber-800 dark:text-amber-300 flex items-center gap-2">
                       <i className="fa-solid fa-circle-info shrink-0"></i>
                       <span>
-                        Because Half Day Minimum ({form.halfDayMinHours}h) is higher than Absent Ceiling ({form.absentCeilingHours}h), any duration under <strong>{effectiveAbsentHours}h</strong> is consistently marked Absent across Backend, Muster, ESS, and Simulator.
+                        Because Half Day Minimum ({formatDurationHm(form.halfDayMinHours)}) is higher than Absent Ceiling ({formatDurationHm(form.absentCeilingHours)}), any duration under <strong>{formatDurationHm(effectiveAbsentHours)}</strong> is consistently marked Absent across Backend, Muster, ESS, and Simulator.
                       </span>
                     </div>
                   )}
@@ -1285,7 +1280,7 @@ export default function RulesTab() {
                               <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
                                 <div className="flex items-center gap-2 min-w-0 flex-wrap">
                                   <span className="px-2 py-0.5 rounded-md bg-slate-900 dark:bg-white/10 text-white text-[11px] font-mono font-bold">
-                                    {item.hours}h Shift
+                                    {formatDurationHm(item.hours)} Shift
                                   </span>
                                   {item.shiftNames.length > 0 && (
                                     <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -1314,48 +1309,72 @@ export default function RulesTab() {
 
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                 <div>
-                                  <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
-                                    Absent Ceiling (Hrs)
+                                  <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 flex items-center justify-between mb-1">
+                                    <span>Absent Ceiling (Hr : Min)</span>
+                                    {!entry.absentCeilingHours && (
+                                      <span className="text-[9.5px] font-mono font-normal text-slate-400">
+                                        Def: {formatDurationHm(form.absentCeilingHours)}
+                                      </span>
+                                    )}
                                   </label>
-                                  <input
-                                    type="number"
-                                    step="0.5"
-                                    min="0.5"
-                                    max={item.hours}
-                                    placeholder={`Default: ${form.absentCeilingHours}h`}
+                                  <DurationHmInput
+                                    compact
+                                    allowEmpty
                                     value={entry.absentCeilingHours ?? ''}
-                                    onChange={(e) => updateShiftHourThreshold(item.key, 'absentCeilingHours', e.target.value)}
-                                    className="w-full bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1 text-xs font-mono font-bold text-slate-800 dark:text-slate-200 placeholder:text-slate-400 placeholder:font-normal"
+                                    defaultValue={form.absentCeilingHours}
+                                    onChange={(val) => updateShiftHourThreshold(item.key, 'absentCeilingHours', val)}
+                                    minMinutes={30}
+                                    maxMinutes={Math.round(item.hours * 60)}
+                                    disabled={!canEditRules}
+                                    accent="rose"
+                                    hoursAriaLabel={`${item.key}h Shift Absent Ceiling Hours`}
+                                    minutesAriaLabel={`${item.key}h Shift Absent Ceiling Minutes`}
                                   />
                                 </div>
                                 <div>
-                                  <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
-                                    Half Day Min (Hrs)
+                                  <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 flex items-center justify-between mb-1">
+                                    <span>Half Day Min (Hr : Min)</span>
+                                    {!entry.halfDayMinHours && (
+                                      <span className="text-[9.5px] font-mono font-normal text-slate-400">
+                                        Def: {formatDurationHm(form.halfDayMinHours)}
+                                      </span>
+                                    )}
                                   </label>
-                                  <input
-                                    type="number"
-                                    step="0.5"
-                                    min="0.5"
-                                    max={item.hours}
-                                    placeholder={`Default: ${form.halfDayMinHours}h`}
+                                  <DurationHmInput
+                                    compact
+                                    allowEmpty
                                     value={entry.halfDayMinHours ?? ''}
-                                    onChange={(e) => updateShiftHourThreshold(item.key, 'halfDayMinHours', e.target.value)}
-                                    className="w-full bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1 text-xs font-mono font-bold text-slate-800 dark:text-slate-200 placeholder:text-slate-400 placeholder:font-normal"
+                                    defaultValue={form.halfDayMinHours}
+                                    onChange={(val) => updateShiftHourThreshold(item.key, 'halfDayMinHours', val)}
+                                    minMinutes={30}
+                                    maxMinutes={Math.round(item.hours * 60)}
+                                    disabled={!canEditRules}
+                                    accent="amber"
+                                    hoursAriaLabel={`${item.key}h Shift Half Day Minimum Hours`}
+                                    minutesAriaLabel={`${item.key}h Shift Half Day Minimum Minutes`}
                                   />
                                 </div>
                                 <div>
-                                  <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 block mb-1">
-                                    Full Day Min (Hrs)
+                                  <label className="text-[10px] font-bold text-slate-600 dark:text-slate-300 flex items-center justify-between mb-1">
+                                    <span>Full Day Min (Hr : Min)</span>
+                                    {!entry.fullDayMinHours && (
+                                      <span className="text-[9.5px] font-mono font-normal text-slate-400">
+                                        Def: {formatDurationHm(Math.min(Number(form.fullDayMinHours || 7.5), item.hours))}
+                                      </span>
+                                    )}
                                   </label>
-                                  <input
-                                    type="number"
-                                    step="0.5"
-                                    min="1"
-                                    max={item.hours}
-                                    placeholder={`Default: ${Math.min(Number(form.fullDayMinHours || 7.5), item.hours)}h`}
+                                  <DurationHmInput
+                                    compact
+                                    allowEmpty
                                     value={entry.fullDayMinHours ?? ''}
-                                    onChange={(e) => updateShiftHourThreshold(item.key, 'fullDayMinHours', e.target.value)}
-                                    className="w-full bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2.5 py-1 text-xs font-mono font-bold text-slate-800 dark:text-slate-200 placeholder:text-slate-400 placeholder:font-normal"
+                                    defaultValue={Math.min(Number(form.fullDayMinHours || 7.5), item.hours)}
+                                    onChange={(val) => updateShiftHourThreshold(item.key, 'fullDayMinHours', val)}
+                                    minMinutes={60}
+                                    maxMinutes={Math.round(item.hours * 60)}
+                                    disabled={!canEditRules}
+                                    accent="emerald"
+                                    hoursAriaLabel={`${item.key}h Shift Full Day Minimum Hours`}
+                                    minutesAriaLabel={`${item.key}h Shift Full Day Minimum Minutes`}
                                   />
                                 </div>
                               </div>
