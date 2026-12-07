@@ -14,7 +14,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { DEFAULT_ATTENDANCE_RULES } from '../../utils/constants';
-import { resolveDurationThresholdsMin } from '../../utils/attendanceCalculations';
+import { resolveDurationThresholdsMin, applyThresholdGrace } from '../../utils/attendanceCalculations';
 
 export default function RulesTab() {
   const { rules, saveRules, rulesSaving } = useRules();
@@ -341,8 +341,9 @@ export default function RulesTab() {
 
     const lateAnchorM = shiftStartM;
     const rawLate = Math.max(0, inM - lateAnchorM);
-    const effectiveLateM = (rawLate > 0 && waiveGrace) ? Math.max(0, rawLate - lateGrace) : rawLate;
-    const isLateWaived = rawLate > 0 && waiveGrace && effectiveLateM === 0;
+    const lateEval = applyThresholdGrace(rawLate, lateGrace, waiveGrace);
+    const effectiveLateM = lateEval.effectiveMinutes;
+    const isLateWaived = lateEval.waived;
 
     let inVerdict = {
       text: isMultiShift
@@ -359,7 +360,7 @@ export default function RulesTab() {
       } else {
         inVerdict = {
           text: waiveGrace && lateGrace > 0
-            ? `Late (${formatTime12(simInTime)} - LT-${effectiveLateM} [${rawLate}m - ${lateGrace}m grace])`
+            ? `Late (${formatTime12(simInTime)} - LT-${effectiveLateM} [exceeded ${lateGrace}m grace])`
             : `Late (${formatTime12(simInTime)} - LT-${effectiveLateM})`,
           className: 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-200'
         };
@@ -369,8 +370,9 @@ export default function RulesTab() {
     const effectiveShiftEndM = shiftEndM < shiftStartM ? shiftEndM + 1440 : shiftEndM;
     const effectiveOutM = (outM < inM || (shiftEndM < shiftStartM && outM < shiftStartM)) ? outM + 1440 : outM;
     const rawEarly = Math.max(0, effectiveShiftEndM - effectiveOutM);
-    const effectiveEarlyM = (rawEarly > 0 && waiveGrace) ? Math.max(0, rawEarly - earlyGrace) : rawEarly;
-    const isEarlyWaived = rawEarly > 0 && waiveGrace && effectiveEarlyM === 0;
+    const earlyEval = applyThresholdGrace(rawEarly, earlyGrace, waiveGrace);
+    const effectiveEarlyM = earlyEval.effectiveMinutes;
+    const isEarlyWaived = earlyEval.waived;
 
     let outVerdict = {
       text: `On Time (${formatTime12(simOutTime)})`,
@@ -385,7 +387,7 @@ export default function RulesTab() {
       } else {
         outVerdict = {
           text: waiveGrace && earlyGrace > 0
-            ? `Early Out (${formatTime12(simOutTime)} - EG-${effectiveEarlyM} [${rawEarly}m - ${earlyGrace}m grace])`
+            ? `Early Out (${formatTime12(simOutTime)} - EG-${effectiveEarlyM} [exceeded ${earlyGrace}m grace])`
             : `Early Out (${formatTime12(simOutTime)} - ${effectiveEarlyM}m Early)`,
           className: 'bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-200'
         };

@@ -475,12 +475,14 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}) {
 
     if (!alreadyReconciled && waiveUnder) {
       if (lateM > 0) {
-        lateM = Math.max(0, lateM - cfgLateGrace);
-        isLateWaived = lateM === 0;
+        const res = applyThresholdGrace(lateM, cfgLateGrace, true);
+        lateM = res.effectiveMinutes;
+        isLateWaived = res.waived;
       }
       if (earlyM > 0) {
-        earlyM = Math.max(0, earlyM - cfgEarlyGrace);
-        isEarlyWaived = earlyM === 0;
+        const res = applyThresholdGrace(earlyM, cfgEarlyGrace, true);
+        earlyM = res.effectiveMinutes;
+        isEarlyWaived = res.waived;
       }
       if (isLateWaived && /LT/i.test(st)) st = 'Present';
       else if (lateM > 0 && /LT/i.test(st)) st = `LT-${lateM}`;
@@ -526,11 +528,13 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}) {
   const cfgLateGrace = (typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5;
   const cfgEarlyGrace = (typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5;
 
-  let lateM = (rawLateM > 0 && waiveUnder) ? Math.max(0, rawLateM - cfgLateGrace) : rawLateM;
-  let isLateWaived = rawLateM > 0 && waiveUnder && lateM === 0;
+  const lateEval = applyThresholdGrace(rawLateM, cfgLateGrace, waiveUnder);
+  let lateM = lateEval.effectiveMinutes;
+  let isLateWaived = lateEval.waived;
 
-  let earlyM = (rawEarlyM > 0 && waiveUnder) ? Math.max(0, rawEarlyM - cfgEarlyGrace) : rawEarlyM;
-  let isEarlyWaived = rawEarlyM > 0 && waiveUnder && earlyM === 0;
+  const earlyEval = applyThresholdGrace(rawEarlyM, cfgEarlyGrace, waiveUnder);
+  let earlyM = earlyEval.effectiveMinutes;
+  let isEarlyWaived = earlyEval.waived;
 
   let finalStatus = code;
   if (isLateWaived && isLate && !isEarly) finalStatus = 'Present';
@@ -577,6 +581,16 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}) {
     isLateWaived,
     isEarlyWaived
   };
+}
+
+export function applyThresholdGrace(rawMinutes, graceMinutes, waiveUnder = true) {
+  const raw = Math.max(0, Number(rawMinutes) || 0);
+  if (raw === 0) return { effectiveMinutes: 0, waived: false };
+  const grace = Math.max(0, Number(graceMinutes) || 0);
+  if (waiveUnder && raw <= grace) {
+    return { effectiveMinutes: 0, waived: true };
+  }
+  return { effectiveMinutes: raw, waived: false };
 }
 
 export function getEmployeeKey(emp) {

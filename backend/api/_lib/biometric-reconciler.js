@@ -133,6 +133,21 @@ function resolveDurationThresholdsMin(rules = {}, requiredMinutes = 0) {
 }
 
 /**
+ * Apply threshold-based punctuality grace without deducting grace from totals.
+ * Within grace (1..graceMinutes): waived to 0 (Present).
+ * Past grace (> graceMinutes): full rawMinutes retained.
+ */
+function applyThresholdGrace(rawMinutes, graceMinutes, waiveUnder = true) {
+  const raw = Math.max(0, Number(rawMinutes) || 0);
+  if (raw === 0) return { effectiveMinutes: 0, waived: false };
+  const grace = Math.max(0, Number(graceMinutes) || 0);
+  if (waiveUnder && raw <= grace) {
+    return { effectiveMinutes: 0, waived: true };
+  }
+  return { effectiveMinutes: raw, waived: false };
+}
+
+/**
  * Reconcile a day's raw punches for an employee against organizational rules.
  *
  * @param {Object} params
@@ -345,38 +360,24 @@ function reconcileDayPunches({
     };
   }
 
-  // Deduct configured Late Grace Minutes from raw late arrival (grace allowance deduction)
+  // Evaluate Late Arrival using threshold-based grace (waive <= grace; retain full total > grace)
   const effectiveLateAnchorMin = shiftStartMin;
 
-  let lateMin = 0;
-  let isLateWaived = false;
   const rawLateMin = Math.max(0, inMinutes - effectiveLateAnchorMin);
-  if (rawLateMin > 0) {
-    if (waiveUnder) {
-      lateMin = Math.max(0, rawLateMin - lateGrace);
-      isLateWaived = lateMin === 0;
-    } else {
-      lateMin = rawLateMin;
-    }
-  }
+  const lateEval = applyThresholdGrace(rawLateMin, lateGrace, waiveUnder);
+  let lateMin = lateEval.effectiveMinutes;
+  let isLateWaived = lateEval.waived;
 
-  // Deduct configured Early Grace Minutes from raw early departure (overnight-safe)
+  // Evaluate Early Departure using threshold-based grace (overnight-safe)
   const effectiveShiftEndMin = (shiftEndMin < shiftStartMin) ? (shiftEndMin + 1440) : shiftEndMin;
   const effectiveOutMin = (outMinutes < inMinutes || (shiftEndMin < shiftStartMin && outMinutes < shiftStartMin))
     ? (outMinutes + 1440)
     : outMinutes;
 
-  let earlyMin = 0;
-  let isEarlyWaived = false;
   const rawEarlyMin = Math.max(0, effectiveShiftEndMin - effectiveOutMin);
-  if (rawEarlyMin > 0) {
-    if (waiveUnder) {
-      earlyMin = Math.max(0, rawEarlyMin - earlyGrace);
-      isEarlyWaived = earlyMin === 0;
-    } else {
-      earlyMin = rawEarlyMin;
-    }
-  }
+  const earlyEval = applyThresholdGrace(rawEarlyMin, earlyGrace, waiveUnder);
+  let earlyMin = earlyEval.effectiveMinutes;
+  let isEarlyWaived = earlyEval.waived;
 
   // Evaluate Overtime:
   // Requires meeting or exceeding shift end and/or required working hours
@@ -569,6 +570,7 @@ module.exports = {
   toIstComponents,
   parseTimeToMinutes,
   formatMinutesToDuration,
+  applyThresholdGrace,
   reconcileDayPunches,
   recomputeMonthlyStats,
   resolveDurationThresholdsMin,

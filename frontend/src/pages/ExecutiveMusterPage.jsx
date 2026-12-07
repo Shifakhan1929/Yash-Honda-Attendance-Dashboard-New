@@ -7,7 +7,7 @@ import { usePreferences } from '../context/PreferencesContext';
 import { useRules } from '../context/RulesContext';
 import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR } from '../utils/constants';
-import { getCalendarDaysInfo, isEmployeeNewJoiner, getIstCurrentDate, isFutureDate, isPreJoiningDate } from '../utils/dateHelpers';
+import { getCalendarDaysInfo, isEmployeeNewJoiner, getIstCurrentDate, isFutureDate, isPreJoiningDate, applyThresholdGrace } from '../utils/dateHelpers';
 
 const METRIC_TEMPLATES = [
   {
@@ -356,8 +356,12 @@ export default function ExecutiveMusterPage() {
         typeof rawDetail.rawEarlyMin === 'number'
       )
     );
-    const effectiveLateM = (!alreadyReconciled && lateM > 0 && waiveUnder) ? Math.max(0, lateM - lateGrace) : lateM;
-    const effectiveEarlyM = (!alreadyReconciled && earlyM > 0 && waiveUnder) ? Math.max(0, earlyM - earlyGrace) : earlyM;
+    const effectiveLateM = (!alreadyReconciled && waiveUnder)
+      ? applyThresholdGrace(lateM, lateGrace, true).effectiveMinutes
+      : lateM;
+    const effectiveEarlyM = (!alreadyReconciled && waiveUnder)
+      ? applyThresholdGrace(earlyM, earlyGrace, true).effectiveMinutes
+      : earlyM;
 
     if (isHalfDay) {
       res.add('HALF_DAY');

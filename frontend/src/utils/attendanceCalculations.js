@@ -1,6 +1,7 @@
 // Attendance Calculation & Rules Engine matching dashboard-v1.html verbatim
 
-import { isEmployeeNewJoiner, isPreJoiningDate } from './dateHelpers.js';
+import { isEmployeeNewJoiner, isPreJoiningDate, applyThresholdGrace } from './dateHelpers.js';
+export { applyThresholdGrace };
 import { CURRENT_YEAR } from './constants.js';
 
 /**
@@ -105,12 +106,14 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
 
     if (!alreadyReconciled && rules.waiveGraceUnderThreshold !== false) {
       if (lateM > 0) {
-        lateM = Math.max(0, lateM - effectiveLateGrace);
-        isLateWaived = lateM === 0;
+        const res = applyThresholdGrace(lateM, effectiveLateGrace, true);
+        lateM = res.effectiveMinutes;
+        isLateWaived = res.waived;
       }
       if (earlyM > 0) {
-        earlyM = Math.max(0, earlyM - effectiveEarlyGrace);
-        isEarlyWaived = earlyM === 0;
+        const res = applyThresholdGrace(earlyM, effectiveEarlyGrace, true);
+        earlyM = res.effectiveMinutes;
+        isEarlyWaived = res.waived;
       }
       if (isLateWaived && isEarlyWaived && (/LT|EG/i.test(status))) status = 'P';
       else if (isLateWaived && (/LT/i.test(status))) status = earlyM > 0 ? `EG-${earlyM}` : 'P';
@@ -184,16 +187,13 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
   const cfgLateGrace = (typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5;
   const cfgEarlyGrace = (typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5;
 
-  let isLateWaived = false;
-  if (lateM > 0 && waiveUnder) {
-    lateM = Math.max(0, lateM - cfgLateGrace);
-    isLateWaived = lateM === 0;
-  }
-  let isEarlyWaived = false;
-  if (earlyM > 0 && waiveUnder) {
-    earlyM = Math.max(0, earlyM - cfgEarlyGrace);
-    isEarlyWaived = earlyM === 0;
-  }
+  const lateEval = applyThresholdGrace(lateM, cfgLateGrace, waiveUnder);
+  lateM = lateEval.effectiveMinutes;
+  const isLateWaived = lateEval.waived;
+
+  const earlyEval = applyThresholdGrace(earlyM, cfgEarlyGrace, waiveUnder);
+  earlyM = earlyEval.effectiveMinutes;
+  const isEarlyWaived = earlyEval.waived;
 
   let status = code || defaultStatus;
   if (isLateWaived && isEarlyWaived && (/LT|EG/i.test(status))) status = 'P';
@@ -462,16 +462,18 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
         const lateAnchorMin = shiftStartMin;
 
         const rawLate = Math.max(0, inMin - lateAnchorMin);
-        const isLateWaived = rawLate > 0 && waiveUnder && rawLate <= effectiveLateGrace;
-        lateM = (rawLate > 0 && waiveUnder) ? Math.max(0, rawLate - effectiveLateGrace) : rawLate;
+        const lateEval = applyThresholdGrace(rawLate, effectiveLateGrace, waiveUnder);
+        const isLateWaived = lateEval.waived;
+        lateM = lateEval.effectiveMinutes;
 
         const effectiveShiftEndMin = (shiftEndMin < shiftStartMin) ? (shiftEndMin + 1440) : shiftEndMin;
         const effectiveOutMin = (outMin < inMin || (shiftEndMin < shiftStartMin && outMin < shiftStartMin))
           ? (outMin + 1440)
           : outMin;
         const rawEarly = Math.max(0, effectiveShiftEndMin - effectiveOutMin);
-        const isEarlyWaived = rawEarly > 0 && waiveUnder && rawEarly <= effectiveEarlyGrace;
-        earlyM = (rawEarly > 0 && waiveUnder) ? Math.max(0, rawEarly - effectiveEarlyGrace) : rawEarly;
+        const earlyEval = applyThresholdGrace(rawEarly, effectiveEarlyGrace, waiveUnder);
+        const isEarlyWaived = earlyEval.waived;
+        earlyM = earlyEval.effectiveMinutes;
 
         if (netWorkingMinutes < absentCeilingMin) {
           curCode = 'A';
@@ -533,8 +535,8 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
       if (hasRawBreakdown) {
         const rawLate = detail.rawLateMin ?? 0;
         const rawEarly = detail.rawEarlyMin ?? 0;
-        lateM = (rawLate > 0 && waiveUnder) ? Math.max(0, rawLate - effectiveLateGrace) : rawLate;
-        earlyM = (rawEarly > 0 && waiveUnder) ? Math.max(0, rawEarly - effectiveEarlyGrace) : rawEarly;
+        lateM = applyThresholdGrace(rawLate, effectiveLateGrace, waiveUnder).effectiveMinutes;
+        earlyM = applyThresholdGrace(rawEarly, effectiveEarlyGrace, waiveUnder).effectiveMinutes;
         if (!isProtectedCode) {
           if (lateM > 0) curCode = `LT-${lateM}`;
           else if (earlyM > 0) curCode = `EG-${earlyM}`;
@@ -556,8 +558,8 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
         }
 
         if (!alreadyReconciled && waiveUnder && !isProtectedCode) {
-          if (lateM > 0) lateM = Math.max(0, lateM - effectiveLateGrace);
-          if (earlyM > 0) earlyM = Math.max(0, earlyM - effectiveEarlyGrace);
+          if (lateM > 0) lateM = applyThresholdGrace(lateM, effectiveLateGrace, true).effectiveMinutes;
+          if (earlyM > 0) earlyM = applyThresholdGrace(earlyM, effectiveEarlyGrace, true).effectiveMinutes;
           if (lateM === 0 && earlyM === 0 && /LT|EG/i.test(rawCode)) curCode = 'P';
           else if (lateM > 0 && /LT/i.test(rawCode)) curCode = `LT-${lateM}`;
           else if (earlyM > 0 && /EG/i.test(rawCode)) curCode = `EG-${earlyM}`;
