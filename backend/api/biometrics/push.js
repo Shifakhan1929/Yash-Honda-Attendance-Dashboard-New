@@ -417,6 +417,7 @@ module.exports = async function handler(req, res) {
     let duplicateCount = 0;
     let matchedCount = 0;
     let unmatchedCount = 0;
+    const newlyInsertedPunchIds = [];
 
     for (const p of rawPunchesToIngest) {
       const enroll = String(p.enrollNumber || p.punc || p.pin || p.userId || '').trim();
@@ -483,6 +484,9 @@ module.exports = async function handler(req, res) {
 
       if (insertRes.rows && insertRes.rows.length > 0) {
         insertedCount++;
+        if (matchedEmpKey && insertRes.rows[0].id) {
+          newlyInsertedPunchIds.push(insertRes.rows[0].id);
+        }
       } else {
         duplicateCount++;
       }
@@ -495,7 +499,8 @@ module.exports = async function handler(req, res) {
       try {
         autoReconciliation = await executeReconciliation({
           orgKey: device.org_key,
-          actor: `BiometricTerminal:${device.serial_number}`
+          actor: `BiometricTerminal:${device.serial_number}`,
+          notifyPunchIds: newlyInsertedPunchIds
         });
       } catch (recErr) {
         console.error('[biometric-push] Automatic reconciliation error (punches remain safely in raw ledger):', recErr);

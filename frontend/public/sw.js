@@ -96,3 +96,83 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+
+// --- PWA Web Push Notification Handlers ---
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  if (event.data) {
+    try {
+      payload = event.data.json();
+    } catch {
+      try {
+        payload = { body: event.data.text() };
+      } catch {
+        payload = {};
+      }
+    }
+  }
+
+  const title = payload.title || 'Yash Honda Attendance';
+  const rawUrl = (payload.url || (payload.data && payload.data.url) || '/');
+  const safeUrl = (typeof rawUrl === 'string' && rawUrl.startsWith('/') && !rawUrl.startsWith('//'))
+    ? rawUrl
+    : '/';
+
+  const options = {
+    body: payload.body || 'You have a new attendance notification.',
+    icon: payload.icon || '/icons/icon-192.png',
+    badge: payload.badge || '/icons/icon-96.png',
+    tag: payload.tag || 'yash-honda-notification',
+    renotify: Boolean(payload.renotify),
+    requireInteraction: Boolean(payload.requireInteraction),
+    silent: Boolean(payload.silent),
+    data: Object.assign({}, payload.data && typeof payload.data === 'object' ? payload.data : {}, {
+      url: safeUrl
+    })
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const rawUrl = (event.notification.data && event.notification.data.url) || '/';
+  const safeUrl = (typeof rawUrl === 'string' && rawUrl.startsWith('/') && !rawUrl.startsWith('//'))
+    ? rawUrl
+    : '/';
+  const targetUrl = new URL(safeUrl, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (let i = 0; i < windowClients.length; i++) {
+        const client = windowClients[i];
+        if (client.url && client.url.startsWith(self.location.origin) && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
+});
+
+self.addEventListener('message', (event) => {
+  const msg = event.data;
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.type === 'SKIP_WAITING' || msg.type === 'APP_FORCE_UPDATE') {
+    self.skipWaiting();
+    if (msg.type === 'APP_FORCE_UPDATE') {
+      event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+          clients.forEach((client) => {
+            client.postMessage({ type: 'FORCE_APP_RELOAD' });
+          });
+        })
+      );
+    }
+  }
+});

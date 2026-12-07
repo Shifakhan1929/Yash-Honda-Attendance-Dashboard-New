@@ -7,6 +7,7 @@ import { useRules } from '../context/RulesContext';
 import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR } from '../utils/constants';
 import { getEmployeeDayBiometric, resolveDurationThresholdsMin } from '../utils/attendanceCalculations';
+import PushNotificationsControlCard from '../components/PushNotificationsControlCard';
 
 export default function EmployeePortalPage() {
   const {
@@ -699,6 +700,14 @@ export default function EmployeePortalPage() {
                 <i className="fa-solid fa-address-book text-sm"></i>
                 <span>Employee Directory</span>
               </button>
+
+              {/* 4. PWA Web Push Punch Notifications */}
+              <PushNotificationsControlCard
+                mode="employee"
+                variant="glass"
+                orgKey={currentOrgKey || currentUser?.orgKey || 'yashhonda'}
+                currentUser={currentUser}
+              />
             </div>
           </div>
         </div>

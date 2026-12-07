@@ -966,3 +966,51 @@ export async function confirmEmployeeBulkUpload({ orgKey = 'yashhonda', fileBase
     body: JSON.stringify({ orgKey, fileBase64, rows })
   });
 }
+
+// --- PWA Web Push Notification Helpers ---
+
+export async function fetchVapidPublicKey(orgKey = 'yashhonda') {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  return await apiFetch(`/api/pwa/vapid?${params.toString()}`);
+}
+
+export async function fetchPwaSubscribers({ orgKey = 'yashhonda', scope = 'own' } = {}) {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  if (scope) params.set('scope', scope);
+  return await apiFetch(`/api/pwa/subscribe?${params.toString()}`);
+}
+
+export async function subscribePwaDevice({ orgKey = 'yashhonda', subscription, skipSundays = false }) {
+  return await apiFetch('/api/pwa/subscribe', {
+    method: 'POST',
+    body: JSON.stringify({ orgKey, subscription, skipSundays: Boolean(skipSundays) })
+  });
+}
+
+export async function unsubscribePwaDevice({ orgKey = 'yashhonda', endpoint = '', subKey = '' }) {
+  return await apiFetch('/api/pwa/subscribe', {
+    method: 'DELETE',
+    body: JSON.stringify({ orgKey, endpoint, subKey })
+  });
+}
+
+export async function sendPwaNotification(payload = {}) {
+  return await apiFetch('/api/pwa/send', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function fetchPwaVersion() {
+  return await apiFetch('/api/pwa/version');
+}
+
+export async function pushPwaAppUpdate({ orgKey = 'yashhonda', version, notifyPush = false } = {}) {
+  return await apiFetch('/api/pwa/version', {
+    method: 'POST',
+    body: JSON.stringify({ orgKey, version, notifyPush: Boolean(notifyPush) })
+  });
+}
+

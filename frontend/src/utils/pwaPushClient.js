@@ -1,0 +1,148 @@
+import {
+  fetchVapidPublicKey,
+  subscribePwaDevice,
+  unsubscribePwaDevice
+} from '../api/apiClient';
+
+export function urlBase64ToUint8Array(base64String) {
+  const clean = String(base64String || '').trim();
+  const padding = '='.repeat((4 - (clean.length % 4)) % 4);
+  const base64 = (clean + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+export function detectPwaEnvironment() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return { supported: false, isIos: false, isStandalone: false, needsIosInstall: false };
+  }
+  const ua = navigator.userAgent || '';
+  const isIos = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+    || window.navigator.standalone === true;
+  const hasApis = ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
+  const needsIosInstall = isIos && !isStandalone;
+  return {
+    supported: hasApis && !needsIosInstall,
+    hasApis,
+    isIos,
+    isStandalone,
+    needsIosInstall
+  };
+}
+
+async function getActiveSwRegistration() {
+  if (!('serviceWorker' in navigator)) {
+    throw new Error('Service Worker is not supported in this browser.');
+  }
+  const existing = await navigator.serviceWorker.getRegistration('/sw.js') || await navigator.serviceWorker.getRegistration();
+  if (existing && (existing.active || existing.installing || existing.waiting)) {
+    return await navigator.serviceWorker.ready;
+  }
+  const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+  await navigator.serviceWorker.ready;
+  return reg;
+}
+
+export async function getBrowserPushStatus() {
+  const env = detectPwaEnvironment();
+  if (!env.hasApis) {
+    return {
+      ...env,
+      permission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
+      subscribed: false,
+      endpoint: ''
+    };
+  }
+
+  const permission = Notification.permission || 'default';
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/sw.js') || await navigator.serviceWorker.getRegistration();
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    return {
+      ...env,
+      permission,
+      subscribed: Boolean(sub && sub.endpoint),
+      endpoint: (sub && sub.endpoint) || ''
+    };
+  } catch {
+    return {
+      ...env,
+      permission,
+      subscribed: false,
+      endpoint: ''
+    };
+  }
+}
+
+export async function enableBrowserPushNotifications({ orgKey = 'yashhonda', skipSundays = false } = {}) {
+  const env = detectPwaEnvironment();
+  if (env.needsIosInstall) {
+    throw new Error('On iPhone/iPad, tap Share -> Add to Home Screen and open the installed app to enable notifications.');
+  }
+  if (!env.hasApis) {
+    throw new Error('This browser does not support Web Push notifications.');
+  }
+
+  let permission = Notification.permission;
+  if (permission === 'default') {
+    permission = await Notification.requestPermission();
+  }
+  if (permission !== 'granted') {
+    throw new Error(
+      permission === 'denied'
+        ? 'Notification permission is blocked in browser settings. Please allow notifications for this site.'
+        : 'Notification permission was dismissed.'
+    );
+  }
+
+  const vapidRes = await fetchVapidPublicKey(orgKey);
+  if (!vapidRes || !vapidRes.configured || !vapidRes.publicKey) {
+    throw new Error('Push notifications are not configured yet on the server (missing VAPID keys).');
+  }
+
+  const reg = await getActiveSwRegistration();
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(vapidRes.publicKey)
+    });
+  }
+
+  const subJson = typeof sub.toJSON === 'function' ? sub.toJSON() : JSON.parse(JSON.stringify(sub));
+  const saved = await subscribePwaDevice({
+    orgKey,
+    subscription: subJson,
+    skipSundays
+  });
+
+  return {
+    permission,
+    subscribed: true,
+    endpoint: sub.endpoint,
+    saved: saved && saved.subscription ? saved.subscription : null
+  };
+}
+
+export async function disableBrowserPushNotifications({ orgKey = 'yashhonda' } = {}) {
+  const env = detectPwaEnvironment();
+  if (!env.hasApis) {
+    return { subscribed: false, permission: 'unsupported' };
+  }
+
+  const reg = await navigator.serviceWorker.getRegistration('/sw.js') || await navigator.serviceWorker.getRegistration();
+  const sub = reg ? await reg.pushManager.getSubscription() : null;
+  const endpoint = (sub && sub.endpoint) || '';
+
+  if (endpoint) {
+    await unsubscribePwaDevice({ orgKey, endpoint }).catch(() => null);
+    await sub.unsubscribe().catch(() => false);
+  }
+
+  return await getBrowserPushStatus();
+}

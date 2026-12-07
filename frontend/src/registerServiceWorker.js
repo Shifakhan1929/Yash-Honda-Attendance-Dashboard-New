@@ -33,3 +33,28 @@ export function registerServiceWorker() {
       });
   });
 }
+
+
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'FORCE_APP_RELOAD') {
+      window.location.reload();
+    }
+  });
+}
+
+export async function triggerServiceWorkerUpdateCheck() {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/sw.js') || await navigator.serviceWorker.ready;
+    if (!reg) return false;
+    await reg.update();
+    if (reg.waiting) {
+      reg.waiting.postMessage({ type: 'APP_FORCE_UPDATE' });
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}

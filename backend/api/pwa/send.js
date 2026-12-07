@@ -1,0 +1,126 @@
+const { sendJson, parseRequestBody } = require('../_lib/http');
+const { getDatabaseMode, query } = require('../_lib/db');
+const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES, hasPermission, loadOrgRbacConfig } = require('../_lib/auth');
+const { sendPushToOrgAudience } = require('../_lib/push-notifications');
+
+async function canSendAdminPush(authUser, orgKey) {
+  const roleLower = String(authUser.role || '').trim().toLowerCase();
+  if (SOVEREIGN_ROLES.has(roleLower)) return true;
+  if (getDatabaseMode() === 'postgres') {
+    const orgRbac = await loadOrgRbacConfig(orgKey).catch(() => null);
+    if (hasPermission(authUser.role, 'setupHub', orgRbac)) return true;
+  }
+  return false;
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method === 'OPTIONS') {
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST, OPTIONS');
+    return sendJson(res, 405, { ok: false, error: 'Method not allowed. POST is required.' });
+  }
+
+  const authUser = await authenticateToken(req, res);
+  if (!authUser) return;
+
+  try {
+    const body = await parseRequestBody(req).catch(() => ({}));
+    const orgKey = (body && body.orgKey) || authUser.orgKey || 'yashhonda';
+    if (!enforceOrgAccess(req, res, orgKey)) return;
+
+    const authorized = await canSendAdminPush(authUser, orgKey);
+    if (!authorized) {
+      return sendJson(res, 403, {
+        ok: false,
+        error: 'Forbidden: Only authorized Admins or Owners can send Web Push announcements or test notifications.'
+      });
+    }
+
+    const isTest = Boolean(body && body.isTest);
+    const targetType = String((body && body.targetType) || (isTest ? 'self' : 'all')).trim().toLowerCase();
+    const allowedTargets = new Set(['self', 'all', 'employee', 'role', 'dept', 'user']);
+    if (!allowedTargets.has(targetType)) {
+      return sendJson(res, 400, { ok: false, error: 'Invalid targetType specified.' });
+    }
+
+    const title = String((body && body.title) || (isTest ? 'Test Notification — Yash Honda Attendance' : '')).trim();
+    const messageBody = String((body && body.body) || (isTest ? 'Web Push notifications are configured and working on this device.' : '')).trim();
+
+    if (!title || !messageBody) {
+      return sendJson(res, 400, { ok: false, error: 'Notification title and body message are required.' });
+    }
+
+    const targetEmpKey = body && body.targetEmpKey ? String(body.targetEmpKey).trim() : null;
+    const targetRole = body && body.targetRole ? String(body.targetRole).trim() : null;
+    const targetDept = body && body.targetDept ? String(body.targetDept).trim() : null;
+    const targetUserKey = targetType === 'self'
+      ? authUser.userKey
+      : (body && body.targetUserKey ? String(body.targetUserKey).trim() : null);
+
+    if (targetType === 'employee' && !targetEmpKey) {
+      return sendJson(res, 400, { ok: false, error: 'targetEmpKey is required when targeting an employee.' });
+    }
+    if (targetType === 'role' && !targetRole) {
+      return sendJson(res, 400, { ok: false, error: 'targetRole is required when targeting a role.' });
+    }
+    if (targetType === 'dept' && !targetDept) {
+      return sendJson(res, 400, { ok: false, error: 'targetDept is required when targeting a department.' });
+    }
+
+    const result = await sendPushToOrgAudience({
+      orgKey,
+      targetType,
+      targetEmpKey,
+      targetRole,
+      targetDept,
+      targetUserKey,
+      respectSkipSundays: !isTest && body.respectSkipSundays !== false,
+      payload: {
+        title,
+        body: messageBody,
+        url: (body && body.url) || '/',
+        tag: isTest ? 'yash-honda-admin-test' : `yash-honda-announcement-${Date.now()}`,
+        renotify: true,
+        requireInteraction: Boolean(body && body.requireInteraction),
+        data: {
+          type: isTest ? 'admin_test' : 'admin_announcement',
+          sentBy: authUser.name || authUser.userKey
+        }
+      }
+    });
+
+    if (getDatabaseMode() === 'postgres' && result.attempted > 0) {
+      await query(
+        `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+         VALUES ($1, $2, $3, 'pwa_push', $4::jsonb, NOW())`,
+        [
+          orgKey,
+          isTest ? 'PWA_PUSH_TEST_SENT' : 'PWA_PUSH_ANNOUNCEMENT_SENT',
+          String(authUser.name || authUser.userKey || 'Admin').slice(0, 100),
+          JSON.stringify({
+            targetType,
+            attempted: result.attempted,
+            sent: result.sent,
+            failed: result.failed,
+            cleanedUp: result.cleanedUp
+          })
+        ]
+      ).catch(() => {});
+    }
+
+    return sendJson(res, 200, {
+      ok: result.ok !== false,
+      error: result.error || undefined,
+      attempted: result.attempted,
+      sent: result.sent,
+      failed: result.failed,
+      cleanedUp: result.cleanedUp
+    });
+  } catch (err) {
+    console.error('[api/pwa/send POST] Error:', err);
+    return sendJson(res, 500, { ok: false, error: 'Failed to dispatch Web Push notification.' });
+  }
+};

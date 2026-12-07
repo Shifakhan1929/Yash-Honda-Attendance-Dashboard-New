@@ -10,16 +10,19 @@ import React, { useState, useMemo } from 'react';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
+import PushNotificationsControlCard from '../PushNotificationsControlCard';
 
 export default function PortalTab() {
   const {
     allRosterEmployees,
+    currentOrgKey,
     switchView,
     portalSearchQuery,
     setPortalSearchQuery,
     portalNavOrigin,
     openEmployeeFromPortal
   } = useOrgStore();
+  const { currentUser } = useAuth();
   const { openModal, toast } = useModal();
 
   const searchQuery = portalSearchQuery || '';
@@ -164,6 +167,14 @@ export default function PortalTab() {
             )}
           </div>
         </div>
+
+        <PushNotificationsControlCard
+          mode="admin"
+          variant="card"
+          orgKey={currentOrgKey || currentUser?.orgKey || 'yashhonda'}
+          currentUser={currentUser}
+          employees={employees}
+        />
 
       </div>
     </div>

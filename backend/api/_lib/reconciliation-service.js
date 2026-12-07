@@ -23,6 +23,7 @@ const { mergeMonthlyAttendanceWithLocks, isDateOlderThanLockWindow, getIstToday,
 const { toIstComponents, parseTimeToMinutes, reconcileDayPunches, recomputeMonthlyStats } = require('./biometric-reconciler');
 const { resolveEmployeeShiftForDate } = require('./shift-resolver');
 const { resolveHolidayAndExceptionForDate } = require('./holiday-resolver');
+const { notifyEmployeePunchEvents } = require('./push-notifications');
 const { broadcastToOrg } = require('./ws-server');
 
 /**
@@ -82,8 +83,13 @@ async function executeReconciliation(options = {}) {
     monthIdx: contextMonthIdx = null,
     includeProcessed = false,
     actor = 'System',
-    tx: externalTx = null
+    tx: externalTx = null,
+    notifyPunchIds = null
   } = options;
+
+  const notifyPunchIdSet = new Set(
+    Array.isArray(notifyPunchIds) ? notifyPunchIds.map((id) => String(id)) : []
+  );
 
   if (!orgKey || typeof orgKey !== 'string') {
     throw new Error('reconciliation-service: "orgKey" is required.');
@@ -337,6 +343,7 @@ async function executeReconciliation(options = {}) {
     let totalLockedDaysSkipped = 0;
     let employeesUpdatedCount = 0;
     const affectedMonths = [];
+    const punchNotificationEvents = [];
 
     // 5. Process each employee month bucket
     for (const monthBucket of empMonthMap.values()) {
@@ -414,6 +421,49 @@ async function executeReconciliation(options = {}) {
 
         incomingDays[dStr] = result.code;
         incomingDetails[dStr] = result.detail;
+
+        if (
+          notifyPunchIdSet.size > 0 &&
+          !(existingRow && existingRow.is_locked) &&
+          !isDateOlderThanLockWindow(bYear, bMonthIdx, dayNum) &&
+          Array.isArray(dayPunches) &&
+          dayPunches.length > 0
+        ) {
+          const sortedPunches = [...dayPunches].sort((a, b) => new Date(a.punchTime) - new Date(b.punchTime));
+          const firstPunch = sortedPunches[0];
+          const lastPunch = sortedPunches[sortedPunches.length - 1];
+
+          if (notifyPunchIdSet.has(String(firstPunch.id))) {
+            punchNotificationEvents.push({
+              rawPunchId: firstPunch.id,
+              empKey,
+              attendanceDate: dateStr,
+              direction: 'in',
+              punchTimeIso: firstPunch.punchTime,
+              timeStr: firstPunch.timeStr || '',
+              location: firstPunch.location || ''
+            });
+          }
+
+          // Only emit OUT when reconciliation confirms a valid non-single-punch OUT (>= 15m span)
+          // and only for the latest punch of the attendance day (ignoring intermediate 2nd/3rd punches in batches).
+          const hasValidOut = Boolean(result && result.detail && !result.detail.singlePunch && result.detail.outTime);
+          if (
+            hasValidOut &&
+            String(lastPunch.id) !== String(firstPunch.id) &&
+            notifyPunchIdSet.has(String(lastPunch.id))
+          ) {
+            punchNotificationEvents.push({
+              rawPunchId: lastPunch.id,
+              empKey,
+              attendanceDate: dateStr,
+              direction: 'out',
+              punchTimeIso: lastPunch.punchTime,
+              timeStr: lastPunch.timeStr || '',
+              location: lastPunch.location || ''
+            });
+          }
+        }
       }
 
       // Fill blank past working days (0 punches, no existing status, on/after DOJ, 365-day calendar) as Absent (A)
@@ -527,7 +577,8 @@ async function executeReconciliation(options = {}) {
       employeesUpdated: employeesUpdatedCount,
       lockedDaysSkipped: totalLockedDaysSkipped,
       processedPunchIds,
-      affectedMonths
+      affectedMonths,
+      punchNotificationEvents
     };
   };
 
@@ -551,6 +602,18 @@ async function executeReconciliation(options = {}) {
     } catch (wsErr) {
       console.error('[reconciliation-service] Real-time broadcast notification error:', wsErr);
     }
+  }
+
+  // Asynchronous, isolated PWA Web Push punch notification (only when caller provided newly inserted push IDs)
+  if (!externalTx && result && result.ok && Array.isArray(result.punchNotificationEvents) && result.punchNotificationEvents.length > 0) {
+    setImmediate(() => {
+      notifyEmployeePunchEvents({
+        orgKey: result.orgKey,
+        events: result.punchNotificationEvents
+      }).catch((pushErr) => {
+        console.error('[reconciliation-service] Async punch Web Push error:', pushErr);
+      });
+    });
   }
 
   return result;
