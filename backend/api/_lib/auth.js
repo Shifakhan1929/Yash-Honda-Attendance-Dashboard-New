@@ -18,6 +18,7 @@ const crypto = require('crypto');
 const { verifyToken } = require('./jwt');
 const { sendJson } = require('./http');
 const { getDatabaseMode, getSanitizedDbInfo, queryOne: pgQueryOne } = require('./db');
+const { isEmployeeInactive, fetchLinkedEmployeeStatus } = require('./employee-status');
 
 /**
  * Authoritative 40-Permission Enterprise Matrix
@@ -348,6 +349,22 @@ async function authenticateToken(req, res, options = {}) {
           salary: Number(dbRow.salary || 0) || 0,
           mustChangePassword: Boolean(dbRow.must_change_password)
         };
+
+        if (dbRole !== 'SUPER_ADMIN') {
+          const linkedEmp = await fetchLinkedEmployeeStatus(
+            authoritativeUser.orgKey,
+            authoritativeUser.empKey,
+            authoritativeUser.phone,
+            pgQueryOne
+          );
+          if (linkedEmp && isEmployeeInactive(linkedEmp)) {
+            sendJson(res, 401, {
+              ok: false,
+              error: 'Unauthorized: Your account has been deactivated. Please contact HR or Admin.'
+            });
+            return null;
+          }
+        }
       } catch (err) {
         console.error('[auth] Database user validation error:', err.message);
         // Fall back to verified claims if temporary database connectivity issue

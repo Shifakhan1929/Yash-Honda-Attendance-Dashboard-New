@@ -83,6 +83,68 @@ export function isPreJoiningDate(dojRaw, year, monthIdx, dayNum) {
   return cellIso < dojIso;
 }
 
+export function isEmployeeInactive(emp) {
+  if (!emp || typeof emp !== 'object') return false;
+  const meta = emp.extraMeta || emp.extra_meta || {};
+  if (Boolean(emp.terminated || emp.isTerminated || meta.terminated)) return true;
+  if (emp.active === false || emp.isActive === false || meta.isActive === false) return true;
+  const topStatus = String(emp.status || '').trim().toLowerCase();
+  const metaStatus = String(meta.status || '').trim().toLowerCase();
+  return topStatus === 'inactive' || metaStatus === 'inactive';
+}
+
+export function normalizeLeftDateIso(emp) {
+  if (!emp || typeof emp !== 'object') return null;
+  const meta = emp.extraMeta || emp.extra_meta || {};
+  const raw = emp.terminationDate || emp.leftDate || meta.terminationDate || meta.leftDate || '';
+  return normalizeDojIso(raw);
+}
+
+export function getEmployeeTerminationType(emp) {
+  if (!isEmployeeInactive(emp)) return 'active';
+  const meta = emp.extraMeta || emp.extra_meta || {};
+  const rawType = String(emp.terminationType || meta.terminationType || '').trim().toLowerCase();
+  if (rawType === 'specific_date' || rawType === 'full_month') return rawType;
+  return normalizeLeftDateIso(emp) ? 'specific_date' : 'full_month';
+}
+
+export function isPostExitDate(emp, year, monthIdx, dayNum) {
+  if (!isEmployeeInactive(emp) || !year || monthIdx === undefined || !dayNum) return false;
+  const leftIso = normalizeLeftDateIso(emp);
+  if (leftIso) {
+    const cellIso = `${year}-${String(Number(monthIdx) + 1).padStart(2, '0')}-${String(Number(dayNum)).padStart(2, '0')}`;
+    return cellIso > leftIso;
+  }
+  return getEmployeeTerminationType(emp) === 'full_month';
+}
+
+/**
+ * Hide inactive employees from future monthly views strictly after their exit month
+ * unless that month already holds non-LEFT recorded attendance.
+ */
+export function isEmployeeHiddenInMonth(emp, year, monthIdx) {
+  if (!isEmployeeInactive(emp)) return false;
+  const yr = Number(year || CURRENT_YEAR);
+  const m = Number(monthIdx);
+  if (isNaN(yr) || isNaN(m)) return false;
+
+  const meta = emp.extraMeta || emp.extra_meta || {};
+  const exitIso =
+    normalizeLeftDateIso(emp) ||
+    normalizeDojIso(emp.deactivatedAt || meta.deactivatedAt || emp.updatedAt || emp.updated_at);
+  if (!exitIso) return false;
+
+  const viewYm = `${yr}-${String(m + 1).padStart(2, '0')}`;
+  const exitYm = exitIso.slice(0, 7);
+  if (viewYm <= exitYm) return false;
+
+  const hasNonExitData = Object.values(emp.days || {}).some((v) => {
+    const c = String(v || '').trim().toUpperCase();
+    return Boolean(c && c !== 'LEFT' && c !== '-');
+  });
+  return !hasNonExitData;
+}
+
 export function isEmployeeNewJoiner(emp, monthIdx = 9, rules = {}) {
   if (!emp) return false;
   const maxDays = (rules && rules.newJoinerDays !== undefined && rules.newJoinerDays !== null)
@@ -303,7 +365,10 @@ export function resolveCellAttendanceStatus({
   const m = Number(monthIdx);
   const d = Number(dayNum);
 
-  // 1. Future Dates: Strictly Blank
+  // 1. Future Dates: Strictly Blank (unless post-exit LEFT marker applies)
+  if (emp && isPostExitDate(emp, y, m, d)) {
+    return { status: 'LEFT', isBlank: false, isFuture: false, isPostExit: true, reason: 'post_exit' };
+  }
   if (y > ist.year || (y === ist.year && m > ist.monthIdx) || (y === ist.year && m === ist.monthIdx && d > ist.day)) {
     return { status: '', isBlank: true, isFuture: true, reason: 'future' };
   }
@@ -311,6 +376,9 @@ export function resolveCellAttendanceStatus({
   const cleanRaw = String(rawPunch || '').trim();
   const detailStatus = String(dayDetail?.status || '').trim();
   const cleanStatus = cleanRaw || detailStatus;
+  if (cleanStatus.toUpperCase() === 'LEFT') {
+    return { status: 'LEFT', isBlank: false, isFuture: false, isPostExit: true, reason: 'post_exit' };
+  }
 
   // 2. Explicit Recorded Punch / Status Evidence Exists
   if (cleanStatus) {
@@ -453,6 +521,9 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}) {
   const detail = (emp && emp.dayDetails && emp.dayDetails[dStr]) ? emp.dayDetails[dStr] : null;
 
   if (detail && (detail.inTime || detail.outTime || detail.lateMin || detail.earlyMin || detail.status)) {
+    if (String(code || detail.status || '').trim().toUpperCase() === 'LEFT') {
+      return { inTime: '', outTime: '', status: 'LEFT', duration: '', lateHour: '', earlyHour: '', otDuration: '', totDuration: '', lateMin: 0, earlyMin: 0, otMin: 0, isLateWaived: false, isEarlyWaived: false };
+    }
     const inT = detail.inTime || '';
     const outT = detail.outTime || '';
     const alreadyReconciled = (
@@ -515,6 +586,9 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}) {
 
   if (!code || code === '-') {
     return { inTime: '', outTime: '', status: '-', duration: '', lateHour: '', earlyHour: '', otDuration: '', totDuration: '', lateMin: 0, earlyMin: 0, otMin: 0 };
+  }
+  if (code.toUpperCase() === 'LEFT') {
+    return { inTime: '', outTime: '', status: 'LEFT', duration: '', lateHour: '', earlyHour: '', otDuration: '', totDuration: '', lateMin: 0, earlyMin: 0, otMin: 0 };
   }
 
   const isLate = /\bLT\b|LATE/i.test(code);

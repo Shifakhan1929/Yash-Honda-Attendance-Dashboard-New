@@ -497,6 +497,18 @@ async function fetchRawSubscriptionsForAudience({
     conditions.push(`LOWER(COALESCE(dept, '')) = LOWER($${params.length})`);
   }
 
+  if (targetType !== 'self') {
+    conditions.push(`NOT EXISTS (
+      SELECT 1 FROM org_employees e
+       WHERE e.org_key = pwa_push_subscriptions.org_key
+         AND e.emp_key = pwa_push_subscriptions.emp_key
+         AND (
+           LOWER(COALESCE(e.extra_meta->>'status', 'active')) = 'inactive'
+           OR COALESCE((e.extra_meta->>'terminated')::boolean, FALSE) = TRUE
+         )
+    )`);
+  }
+
   return select(
     `SELECT sub_key, org_key, user_key, emp_key, user_name, role, dept, loc, endpoint, p256dh, auth, skip_sundays
      FROM pwa_push_subscriptions

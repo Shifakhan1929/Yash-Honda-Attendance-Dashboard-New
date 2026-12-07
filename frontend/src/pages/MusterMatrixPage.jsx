@@ -14,6 +14,10 @@ import {
   isFutureDate,
   isPreJoiningDate,
   isEmployeeNewJoiner,
+  isEmployeeInactive,
+  normalizeLeftDateIso,
+  isPostExitDate,
+  isEmployeeHiddenInMonth,
   resolveCellAttendanceStatus
 } from '../utils/dateHelpers';
 import { exportDepartmentMatrixToExcel, canExportData } from '../utils/excelService';
@@ -36,6 +40,9 @@ function getStatusBg(code) {
   }
   if (c === 'HDL') {
     return 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200/70 dark:border-violet-800/40 font-bold';
+  }
+  if (c === 'LEFT') {
+    return 'bg-slate-100/90 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-white/10 font-bold';
   }
   return 'bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 font-bold';
 }
@@ -134,13 +141,14 @@ const MusterDayCell = React.memo(function MusterDayCell({
   isHighlightedToday,
   isFuture,
   isPreDoj,
+  isPostExit,
   isLocked,
   canInlineEdit,
   cellTitle,
   onSelect
 }) {
   const handleClick = () => {
-    if (!isPreDoj && !isFuture) onSelect(emp, day);
+    if (!isPreDoj && !isPostExit && !isFuture) onSelect(emp, day);
   };
 
   return (
@@ -148,7 +156,7 @@ const MusterDayCell = React.memo(function MusterDayCell({
       onClick={handleClick}
       title={cellTitle}
       style={CELL_STYLE}
-      className={`muster-cell p-0 text-center border-r border-slate-200/80 dark:border-white/5 transition-colors relative box-border align-middle ${isFuture || isPreDoj
+      className={`muster-cell p-0 text-center border-r border-slate-200/80 dark:border-white/5 transition-colors relative box-border align-middle ${isFuture || isPreDoj || isPostExit
         ? 'bg-slate-50/30 dark:bg-white/[0.01] cursor-not-allowed select-none'
         : isLocked || !canInlineEdit
           ? 'opacity-90'
@@ -176,6 +184,7 @@ const MusterDayCell = React.memo(function MusterDayCell({
   prev.isHighlightedToday === next.isHighlightedToday &&
   prev.isFuture === next.isFuture &&
   prev.isPreDoj === next.isPreDoj &&
+  prev.isPostExit === next.isPostExit &&
   prev.isLocked === next.isLocked &&
   prev.canInlineEdit === next.canInlineEdit &&
   prev.cellTitle === next.cellTitle &&
@@ -224,6 +233,14 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
           >
             {emp.name}
           </button>
+          {isEmployeeInactive(emp) && (
+            <span
+              className="px-1 py-0.2 rounded text-[8.5px] font-extrabold uppercase bg-rose-100 text-rose-700 border border-rose-200 shrink-0"
+              title={`Inactive${normalizeLeftDateIso(emp) ? ` • Left: ${normalizeLeftDateIso(emp)}` : ''}`}
+            >
+              LEFT
+            </span>
+          )}
         </div>
       </td>
       <td style={COL_DESIG_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-2 py-0 text-left text-slate-500 dark:text-slate-400 text-xs truncate border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.06)] box-border align-middle">
@@ -232,13 +249,20 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
 
       {dayMetaList.map(({ day, isToday, isFuture }) => {
         const isPreDoj = isPreJoiningDate(emp.doj, yearToUse, selectedMonthIdx, day);
+        const isPostExit = isPostExitDate(emp, yearToUse, selectedMonthIdx, day);
         const rawPunch = (emp.days && emp.days[String(day)]) != null ? String(emp.days[String(day)]).trim() : '';
         const dayDetail = (emp.dayDetails && (emp.dayDetails[String(day)] || emp.dayDetails[day])) || null;
-        const isLocked = false;
+        const isLocked = isPostExit;
 
         let displayStatus = '';
         let isCellBlank = false;
-        if (isFuture || isPreDoj) {
+        if (isPreDoj) {
+          displayStatus = '';
+          isCellBlank = true;
+        } else if (isPostExit) {
+          displayStatus = 'LEFT';
+          isCellBlank = false;
+        } else if (isFuture) {
           displayStatus = '';
           isCellBlank = true;
         } else if (!rawPunch || /^WO\b|^SWO\b/i.test(rawPunch)) {
@@ -255,7 +279,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
           }
         }
 
-        const cellTitle = formatCellHoverTitle({ emp, day, isPreDoj, isFuture, isCellBlank, rawPunch, displayStatus, dayDetail, isLocked });
+        const cellTitle = formatCellHoverTitle({ emp, day, isPreDoj, isPostExit, isFuture, isCellBlank, rawPunch, displayStatus, dayDetail, isLocked });
 
         return (
           <MusterDayCell
@@ -268,6 +292,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
             isHighlightedToday={Boolean(isHighlighted && isToday)}
             isFuture={isFuture}
             isPreDoj={isPreDoj}
+            isPostExit={isPostExit}
             isLocked={isLocked}
             canInlineEdit={canInlineEdit}
             cellTitle={cellTitle}
@@ -481,10 +506,14 @@ export default function MusterMatrixPage() {
 
     activeDepartments.forEach(dept => {
       (dept.employees || []).forEach(emp => {
+        if (isEmployeeHiddenInMonth(emp, yearToUse, selectedMonthIdx)) return;
+        const postExitToday = isPostExitDate(emp, yearToUse, selectedMonthIdx, currentActiveDay);
+        if (isEmployeeInactive(emp)) terminated++;
+        if (postExitToday) return;
+
         total++;
         if (isEmployeeNewJoiner(emp, selectedMonthIdx, rules)) newly++;
         if (emp.ot && emp.ot > 0) ot++;
-        if (emp.terminated) terminated++;
 
         // Day specific status
         const dCode = (emp.days && emp.days[String(currentActiveDay)]) || '';
@@ -501,12 +530,16 @@ export default function MusterMatrixPage() {
     });
 
     return { total, present, late, absent, missing, early, newly, ot, terminated, exceptionStaffCount };
-  }, [activeDepartments, currentActiveDay, selectedMonthIdx, rules]);
+  }, [activeDepartments, currentActiveDay, selectedMonthIdx, yearToUse, rules]);
 
   const openKpiDrilldown = useCallback((statusKey, label) => {
-    const allEmps = activeDepartments.flatMap(dept => (dept.employees || []));
+    const allEmps = activeDepartments
+      .flatMap(dept => (dept.employees || []))
+      .filter(emp => !isEmployeeHiddenInMonth(emp, yearToUse, selectedMonthIdx));
     const dayStr = String(currentActiveDay);
     const matchesCode = (emp, dStr, key) => {
+      if (key === 'TERMINATED') return isEmployeeInactive(emp);
+      if (isPostExitDate(emp, yearToUse, selectedMonthIdx, Number(dStr))) return false;
       const c = String((emp.days && emp.days[dStr]) || '').toUpperCase().trim();
       switch (key) {
         case 'ALL': return true;
@@ -517,7 +550,6 @@ export default function MusterMatrixPage() {
         case 'EARLY': return c.startsWith('EG');
         case 'NEWLY': return isEmployeeNewJoiner(emp, selectedMonthIdx, rules);
         case 'OT': return Boolean(emp.ot && emp.ot > 0);
-        case 'TERMINATED': return Boolean(emp.terminated);
         default: return true;
       }
     };
@@ -561,6 +593,7 @@ export default function MusterMatrixPage() {
         return null;
       }
       const employees = (dept.employees || []).filter(e => {
+        if (isEmployeeHiddenInMonth(e, yearToUse, selectedMonthIdx)) return false;
         if (selectedBranchFilter !== 'ALL') {
           const empBranch = String(e.loc || e.location || 'HQ').trim();
           if (empBranch !== selectedBranchFilter) return false;
@@ -580,12 +613,12 @@ export default function MusterMatrixPage() {
           (e.loc && e.loc.toLowerCase().includes(term))
         );
       });
-      if ((exceptionsOnly || searchTerm || selectedBranchFilter !== 'ALL') && employees.length === 0) {
+      if ((exceptionsOnly || searchTerm || selectedBranchFilter !== 'ALL' || (dept.employees || []).length !== employees.length) && employees.length === 0) {
         return null;
       }
       return { ...dept, employees };
     }).filter(Boolean);
-  }, [activeDepartments, searchTerm, selectedDeptFilter, selectedBranchFilter, exceptionsOnly, currentActiveDay, isEmployeeOnly]);
+  }, [activeDepartments, searchTerm, selectedDeptFilter, selectedBranchFilter, exceptionsOnly, currentActiveDay, isEmployeeOnly, yearToUse, selectedMonthIdx]);
 
   const totalFilteredEmployees = useMemo(
     () => filteredDepartments.reduce((sum, d) => sum + (d.employees || []).length, 0),
@@ -604,6 +637,10 @@ export default function MusterMatrixPage() {
   ), [totalDays, istToday.day, istToday.monthIdx, istToday.year, selectedMonthIdx, yearToUse]);
 
   const handleCellClick = useCallback((emp, dayNum) => {
+    if (isPostExitDate(emp, yearToUse, selectedMonthIdx, dayNum)) {
+      toast(`${emp.name} is inactive (Left ${normalizeLeftDateIso(emp) || 'record'}). Switch Active = Yes in Master card to reinstate.`, 'info');
+      return;
+    }
     if (isFutureDate(yearToUse, selectedMonthIdx, dayNum)) {
       toast('Cannot edit attendance for future dates.', 'info');
       return;
@@ -679,9 +716,12 @@ export default function MusterMatrixPage() {
     toast(expand ? 'Expanded all departments' : 'Collapsed all departments', 'info');
   };
 
-  const formatCellHoverTitle = useCallback(({ emp, day, isPreDoj, isFuture, isCellBlank, rawPunch, displayStatus, dayDetail, isLocked }) => {
+  const formatCellHoverTitle = useCallback(({ emp, day, isPreDoj, isPostExit, isFuture, isCellBlank, rawPunch, displayStatus, dayDetail, isLocked }) => {
     if (isPreDoj) {
       return `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}) (Pre-Joining Date — Joined ${emp.doj})`;
+    }
+    if (isPostExit) {
+      return `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}) (Inactive / Left${normalizeLeftDateIso(emp) ? ` — LWD ${normalizeLeftDateIso(emp)}` : ''})`;
     }
     if (isFuture) {
       return `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}): Future Date`;

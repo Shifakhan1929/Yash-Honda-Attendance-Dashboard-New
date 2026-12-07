@@ -2,40 +2,23 @@
 
 import { MONTHS, CURRENT_YEAR } from './constants.js';
 import { getEmployeeDayBiometric } from './attendanceCalculations.js';
-import { getCalendarDaysInfo } from './dateHelpers.js';
+import {
+  getCalendarDaysInfo,
+  isPreJoiningDate,
+  isEmployeeInactive,
+  isPostExitDate,
+  isEmployeeHiddenInMonth
+} from './dateHelpers.js';
 
 export function calculateEmployeePayslip(emp, targetMonthIdx = 9, rules = {}) {
   if (!emp) return null;
 
   const curMonth = MONTHS[targetMonthIdx] || { name: 'October', year: CURRENT_YEAR, days: 31 };
-  const totalDays = curMonth.days || 31;
-  const monthYear = `${(curMonth.name || 'October').toUpperCase()} ${curMonth.year || CURRENT_YEAR}`;
-  const docRef = `YH/PAY/${curMonth.year || CURRENT_YEAR}${String(targetMonthIdx + 1).padStart(2, '0')}/${String(emp.punc || '101').padStart(4, '0')}`;
-  const { sundays } = getCalendarDaysInfo(targetMonthIdx, curMonth.year || CURRENT_YEAR);
-
-  let pCount = 0;
-  let woCount = 0;
-  let aCount = 0;
-  let lateCount = 0;
-  let otHours = 0;
-
-  for (let d = 1; d <= totalDays; d++) {
-    const isSun = sundays.includes(d);
-    const bio = getEmployeeDayBiometric(emp, d, rules, isSun);
-    const uSt = String(bio.status || (emp.days && emp.days[String(d)]) || (isSun ? 'WO' : 'P')).toUpperCase();
-    if (/\b(P|PRESENT|LT|EG|NJ|FLEX)\b/i.test(uSt)) pCount++;
-    if (/\b(WO|SWO|SUN)\b/i.test(uSt)) woCount++;
-    if (/\b(A|ABSENT|LOP)\b/i.test(uSt)) aCount++;
-    if (bio.lateMin > 0) lateCount++;
-    if (bio.otMin > 0) otHours += (bio.otMin / 60);
-  }
-
-  let latCut = 0;
-  if (rules.enableLateDeduction !== false) {
-    if (lateCount >= (rules.tier2LateCount || 6)) latCut = (rules.tier2DeductionDays || 1.0);
-    else if (lateCount >= (rules.tier1LateCount || 3)) latCut = (rules.tier1DeductionDays || 0.5);
-  }
-  const netPaidDays = Math.max(0, pCount + woCount - latCut);
+  const targetYear = Number(emp._year || curMonth.year || CURRENT_YEAR);
+  const { sundays, totalDays: calDays } = getCalendarDaysInfo(targetMonthIdx, targetYear);
+  const totalDays = calDays || curMonth.days || 31;
+  const monthYear = `${(curMonth.name || 'October').toUpperCase()} ${targetYear}`;
+  const docRef = `YH/PAY/${targetYear}${String(targetMonthIdx + 1).padStart(2, '0')}/${String(emp.punc || '101').padStart(4, '0')}`;
 
   // Designation-based Benchmark Salary
   let baseGross = Number(emp.salary) || 24000;
@@ -51,21 +34,79 @@ export function calculateEmployeePayslip(emp, targetMonthIdx = 9, rules = {}) {
   const perDaySalary = baseGross / totalDays;
   const perHourSalary = perDaySalary / 8;
 
+  if (isEmployeeHiddenInMonth(emp, targetYear, targetMonthIdx)) {
+    return {
+      monthYear,
+      docRef,
+      totalDays,
+      pCount: 0,
+      woCount: 0,
+      aCount: 0,
+      lateCount: 0,
+      otHours: '0.0',
+      latCut: 0,
+      netPaidDays: '0.0',
+      baseGross,
+      perDaySalary,
+      inactiveForMonth: true,
+      earnings: { basic: 0, hra: 0, conveyance: 0, specialAllow: 0, otPay: 0, grossEarn: 0 },
+      deductions: { pf: 0, pt: 0, esic: 0, latePenaltyCut: 0, lopCut: 0, totalDeductions: 0 },
+      netTakeHome: 0
+    };
+  }
+
+  const inactiveEmp = isEmployeeInactive(emp);
+  let activeWindowDays = 0;
+  let pCount = 0;
+  let woCount = 0;
+  let aCount = 0;
+  let lateCount = 0;
+  let otHours = 0;
+
+  for (let d = 1; d <= totalDays; d++) {
+    if (inactiveEmp) {
+      if (isPreJoiningDate(emp.doj, targetYear, targetMonthIdx, d)) continue;
+      if (isPostExitDate(emp, targetYear, targetMonthIdx, d)) continue;
+    }
+    activeWindowDays++;
+    const isSun = sundays.includes(d);
+    const bio = getEmployeeDayBiometric(emp, d, rules, isSun);
+    const uSt = String(bio.status || (emp.days && emp.days[String(d)]) || (isSun ? 'WO' : 'P')).toUpperCase();
+    if (/\bLEFT\b/i.test(uSt)) continue;
+    if (/\b(P|PRESENT|LT|EG|NJ|FLEX)\b/i.test(uSt)) pCount++;
+    if (/\b(WO|SWO|SUN)\b/i.test(uSt)) woCount++;
+    if (/\b(A|ABSENT|LOP)\b/i.test(uSt)) aCount++;
+    if (bio.lateMin > 0) lateCount++;
+    if (bio.otMin > 0) otHours += (bio.otMin / 60);
+  }
+
+  let latCut = 0;
+  if (rules.enableLateDeduction !== false) {
+    if (lateCount >= (rules.tier2LateCount || 6)) latCut = (rules.tier2DeductionDays || 1.0);
+    else if (lateCount >= (rules.tier1LateCount || 3)) latCut = (rules.tier1DeductionDays || 0.5);
+  }
+  const netPaidDays = Math.max(0, pCount + woCount - latCut);
+
+  // For full-month active staff keep exact benchmark gross; for mid-month exits pro-rate cleanly.
+  const effectiveGrossBase = (inactiveEmp && activeWindowDays < totalDays)
+    ? Math.round(baseGross * (activeWindowDays / totalDays))
+    : baseGross;
+
   // Earnings Components
-  const basic = Math.round(baseGross * 0.50);
-  const hra = Math.round(baseGross * 0.25);
-  const conveyance = Math.round(baseGross * 0.15);
-  const specialAllow = Math.round(baseGross * 0.10);
+  const basic = Math.round(effectiveGrossBase * 0.50);
+  const hra = Math.round(effectiveGrossBase * 0.25);
+  const conveyance = Math.round(effectiveGrossBase * 0.15);
+  const specialAllow = Math.round(effectiveGrossBase * 0.10);
   const otPay = Math.round(otHours * perHourSalary * 1.5);
   const grossEarn = basic + hra + conveyance + specialAllow + otPay;
 
   // Deductions Components
   const pf = Math.round(basic * 0.12);
-  const pt = 200; // Maharashtra standard
+  const pt = grossEarn > 0 ? 200 : 0; // Maharashtra standard when wages earned
   const esic = Math.round(grossEarn * 0.0075);
   const latePenaltyCut = Math.round(latCut * perDaySalary);
   const lopCut = Math.round(aCount * perDaySalary);
-  const totalDeductions = pf + pt + esic + latePenaltyCut + lopCut;
+  const totalDeductions = Math.min(grossEarn, pf + pt + esic + latePenaltyCut + lopCut);
 
   const netTakeHome = Math.max(0, grossEarn - totalDeductions);
 

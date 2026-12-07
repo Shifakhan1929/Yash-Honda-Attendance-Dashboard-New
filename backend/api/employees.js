@@ -30,7 +30,8 @@ const {
 } = require('./_lib/auth');
 const { hashPassword, encryptAdminViewPassword, decryptAdminViewPassword } = require('./_lib/security');
 const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-resolver');
-const { reconcileEmployeeAttendanceHistory } = require('./_lib/reconciliation-service');
+const { reconcileEmployeeAttendanceHistory, syncEmployeeExitAttendance } = require('./_lib/reconciliation-service');
+const { isEmployeeInactive, getEmployeeLeftDateIso, normalizeDateIso } = require('./_lib/employee-status');
 const { broadcastToOrg } = require('./_lib/ws-server');
 
 /**
@@ -185,14 +186,29 @@ async function handleCreateEmployee(req, res) {
   const rawExtraMeta = (body.extraMeta && typeof body.extraMeta === 'object' && !Array.isArray(body.extraMeta))
     ? body.extraMeta
     : (body.extra_meta && typeof body.extra_meta === 'object' && !Array.isArray(body.extra_meta) ? body.extra_meta : {});
-  const isInactiveCreate = String(rawExtraMeta.status || 'active').toLowerCase() === 'inactive' || Boolean(rawExtraMeta.terminated);
+  const isInactiveCreate =
+    body.isActive === false ||
+    body.active === false ||
+    Boolean(body.terminated) ||
+    String(body.status || '').toLowerCase() === 'inactive' ||
+    isEmployeeInactive(rawExtraMeta);
+  const leftDateCreate = isInactiveCreate
+    ? (normalizeDateIso(body.leftDate || body.terminationDate || rawExtraMeta.leftDate || rawExtraMeta.terminationDate) || '')
+    : '';
+  const leftReasonCreate = isInactiveCreate
+    ? String(body.auditNotes || rawExtraMeta.leftReason || rawExtraMeta.auditNotes || '').trim()
+    : String(rawExtraMeta.auditNotes || '').trim();
   const createExtraMeta = {
     ...rawExtraMeta,
     status: isInactiveCreate ? 'inactive' : 'active',
     terminated: isInactiveCreate,
-    terminationType: isInactiveCreate ? (rawExtraMeta.leftDate ? 'specific_date' : 'full_month') : 'active',
-    terminationDate: isInactiveCreate ? String(rawExtraMeta.leftDate || rawExtraMeta.terminationDate || '').trim() : '',
-    auditNotes: isInactiveCreate ? String(rawExtraMeta.leftReason || rawExtraMeta.auditNotes || '').trim() : String(rawExtraMeta.auditNotes || '').trim()
+    isActive: !isInactiveCreate,
+    terminationType: isInactiveCreate ? (leftDateCreate ? 'specific_date' : 'full_month') : 'active',
+    terminationDate: leftDateCreate,
+    leftDate: leftDateCreate,
+    leftReason: isInactiveCreate ? leftReasonCreate : '',
+    auditNotes: leftReasonCreate,
+    deactivatedAt: isInactiveCreate ? new Date().toISOString().slice(0, 10) : ''
   };
   const rawRole = String(body.role || 'Employee').trim();
   const ROLE_KEY_MAP = {
@@ -625,32 +641,78 @@ async function handleUpdateEmployee(req, res) {
     const emePerson = body.emePerson !== undefined ? String(body.emePerson).trim() : existing.eme_person;
     const emeContact = body.emeContact !== undefined ? String(body.emeContact).trim() : existing.eme_contact;
 
-    const terminationType = body.terminationType !== undefined
-      ? String(body.terminationType).trim()
-      : (existing.extra_meta?.terminationType || (existing.extra_meta?.terminated ? (existing.extra_meta?.terminationDate ? 'specific_date' : 'full_month') : 'active'));
-    const terminationDate = terminationType === 'specific_date'
-      ? String(body.terminationDate !== undefined ? body.terminationDate : (existing.extra_meta?.terminationDate || '')).trim()
-      : '';
-    if (terminationType === 'specific_date' && !terminationDate) {
+    const wasInactive = isEmployeeInactive(existing);
+    const prevLeftDate = getEmployeeLeftDateIso(existing) || '';
+    const rawMeta = (body.extraMeta && typeof body.extraMeta === 'object') ? body.extraMeta : {};
+
+    let wantsInactive = wasInactive;
+    if (body.terminationType !== undefined) {
+      const tNorm = String(body.terminationType).toLowerCase().trim();
+      wantsInactive = (tNorm === 'full_month' || tNorm === 'specific_date');
+    } else if (body.terminated !== undefined) {
+      wantsInactive = Boolean(body.terminated);
+    } else if (body.isActive !== undefined) {
+      wantsInactive = !Boolean(body.isActive);
+    } else if (body.active !== undefined) {
+      wantsInactive = !Boolean(body.active);
+    } else if (body.status !== undefined) {
+      wantsInactive = String(body.status).toLowerCase().trim() === 'inactive';
+    } else if (
+      rawMeta.terminated !== undefined ||
+      rawMeta.status !== undefined ||
+      rawMeta.isActive !== undefined ||
+      rawMeta.active !== undefined
+    ) {
+      wantsInactive = isEmployeeInactive(rawMeta);
+    }
+
+    const rawLeftDateInput = body.terminationDate !== undefined
+      ? body.terminationDate
+      : (body.leftDate !== undefined
+          ? body.leftDate
+          : (rawMeta.leftDate !== undefined
+              ? rawMeta.leftDate
+              : (rawMeta.terminationDate !== undefined ? rawMeta.terminationDate : prevLeftDate)));
+    const normalizedLeftDate = wantsInactive ? (normalizeDateIso(rawLeftDateInput) || '') : '';
+
+    let terminationType = 'active';
+    if (wantsInactive) {
+      if (body.terminationType !== undefined && String(body.terminationType).trim().toLowerCase() === 'full_month' && !normalizedLeftDate) {
+        terminationType = 'full_month';
+      } else {
+        terminationType = normalizedLeftDate ? 'specific_date' : 'full_month';
+      }
+    }
+    if (terminationType === 'specific_date' && !normalizedLeftDate) {
       return sendJson(res, 400, { ok: false, error: 'Termination effective date is required.' });
     }
+    const terminationDate = normalizedLeftDate;
     const terminated = terminationType === 'full_month' || terminationType === 'specific_date';
-    const status = terminated
-      ? 'inactive'
-      : (body.status !== undefined ? String(body.status).toLowerCase().trim() : (existing.extra_meta?.status || 'active'));
+    const status = terminated ? 'inactive' : 'active';
     const auditNotes = body.auditNotes !== undefined
       ? String(body.auditNotes).trim()
-      : (existing.extra_meta?.auditNotes || '');
+      : (terminated
+          ? String(rawMeta.leftReason || rawMeta.auditNotes || existing.extra_meta?.leftReason || existing.extra_meta?.auditNotes || '').trim()
+          : '');
+    const deactivatedAt = terminated
+      ? (existing.extra_meta?.deactivatedAt || new Date().toISOString().slice(0, 10))
+      : '';
+    const statusOrExitChanged = (wasInactive !== terminated) || (prevLeftDate !== terminationDate);
+    const newlyDeactivated = !wasInactive && terminated;
 
     const masterOverrides = body.masterOverrides !== undefined ? body.masterOverrides : existing.master_overrides;
     const extraMeta = {
       ...(existing.extra_meta || {}),
-      ...(body.extraMeta || {}),
+      ...rawMeta,
       status,
       terminated,
+      isActive: !terminated,
       terminationType,
       terminationDate,
-      auditNotes
+      leftDate: terminationDate,
+      leftReason: terminated ? (rawMeta.leftReason || auditNotes || '') : '',
+      auditNotes,
+      deactivatedAt
     };
     delete extraMeta.dept;
     delete extraMeta.deptName;
@@ -792,7 +854,7 @@ async function handleUpdateEmployee(req, res) {
            password_hash = COALESCE($11, password_hash),
            password_value = COALESCE($12, password_value),
            must_change_password = CASE WHEN $11 IS NOT NULL THEN FALSE ELSE must_change_password END,
-           token_version = CASE WHEN $11 IS NOT NULL OR $9 IS NOT NULL THEN COALESCE(token_version, 1) + 1 ELSE token_version END,
+           token_version = CASE WHEN $11 IS NOT NULL OR $9 IS NOT NULL OR $17 = TRUE THEN COALESCE(token_version, 1) + 1 ELSE token_version END,
            updated_at = NOW()
        WHERE org_key = $13
          AND (
@@ -817,7 +879,8 @@ async function handleUpdateEmployee(req, res) {
         orgKey,
         targetEmpKey,
         existing.phone || '',
-        effectivePhone
+        effectivePhone,
+        Boolean(newlyDeactivated)
       ]
     );
 
@@ -926,15 +989,29 @@ async function handleUpdateEmployee(req, res) {
           deptName,
           shift,
           salary,
-          doj
+          doj,
+          status,
+          terminated,
+          terminationDate: terminationDate || undefined,
+          statusOrExitChanged
         })
       ]
     );
 
     broadcastToOrg(orgKey, { type: 'EMPLOYEE_UPDATED', resource: 'employee', action: 'updated', empKey: updatedEmp?.emp_key || '' });
 
-    // Recalculate all past, present, and future attendance against the newly assigned shift.
-    if (shiftAssignmentChanged) {
+    // Clean post-exit cells (or clear 'LEFT' on reinstatement) and recalculate attendance.
+    if (statusOrExitChanged) {
+      try {
+        await syncEmployeeExitAttendance({
+          orgKey,
+          empKey: targetEmpKey,
+          actor
+        });
+      } catch (exitErr) {
+        console.warn('[employees] Post-update exit status reconciliation warning:', exitErr.message);
+      }
+    } else if (shiftAssignmentChanged) {
       try {
         await reconcileEmployeeAttendanceHistory({
           orgKey,

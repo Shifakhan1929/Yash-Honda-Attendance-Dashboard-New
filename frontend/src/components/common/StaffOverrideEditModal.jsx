@@ -7,7 +7,7 @@ import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { DEALERSHIP_LOCATIONS } from '../../utils/constants';
-import { getEmployeeKey } from '../../utils/dateHelpers';
+import { getEmployeeKey, isEmployeeInactive, normalizeLeftDateIso } from '../../utils/dateHelpers';
 import { resetUserPassword } from '../../api/apiClient';
 import MultiLocationDropdown from './MultiLocationDropdown';
 
@@ -205,7 +205,7 @@ export default function StaffOverrideEditModal() {
     if (reloadShifts) reloadShifts();
 
     const meta = emp.extra_meta || emp.extraMeta || {};
-    const isTerminated = Boolean(emp.terminated || emp.isTerminated || meta.terminated || String(meta.status || '').toLowerCase() === 'inactive');
+    const isTerminated = isEmployeeInactive(emp);
     const docs = meta.documents || {};
     const stat = meta.statutory || {};
     const fac = meta.facilities || {};
@@ -290,7 +290,7 @@ export default function StaffOverrideEditModal() {
       salaryAccountIfsc: salAcc.ifscCode || '',
       salaryAccountDocument: salAcc.document || null,
       isActive: !isTerminated,
-      leftDate: meta.leftDate || meta.terminationDate || emp.terminationDate || '',
+      leftDate: normalizeLeftDateIso(emp) || meta.leftDate || meta.terminationDate || emp.terminationDate || '',
       leftReason: meta.leftReason || meta.auditNotes || emp.auditNotes || ''
     });
     setPasswordActionMode('keep');
@@ -563,7 +563,12 @@ export default function StaffOverrideEditModal() {
         });
       }
 
-      toast(`Saved changes for ${cleanName}`, 'success');
+      toast(
+        terminated
+          ? `Saved ${cleanName} as Inactive (Left ${form.leftDate})`
+          : `Saved changes for ${cleanName}`,
+        'success'
+      );
       closeModal();
     } catch (err) {
       setErrorMsg(err?.message || 'Error occurred while saving employee.');
@@ -1061,11 +1066,12 @@ export default function StaffOverrideEditModal() {
               </InlineCell>
               {!form.isActive && (
                 <>
-                  <InlineCell label="Left Date" required>
+                  <InlineCell label="Left Date (LWD)" required>
                     <input
                       type="date"
                       value={form.leftDate}
                       onChange={(e) => setField('leftDate', e.target.value)}
+                      title="Last Working Day — attendance & login remain valid through this date; marked LEFT from the next day"
                       className={inlineInputCls}
                     />
                   </InlineCell>

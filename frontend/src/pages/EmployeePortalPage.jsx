@@ -7,6 +7,7 @@ import { useRules } from '../context/RulesContext';
 import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR } from '../utils/constants';
 import { getEmployeeDayBiometric, resolveDurationThresholdsMin } from '../utils/attendanceCalculations';
+import { isEmployeeInactive } from '../utils/dateHelpers';
 import PushNotificationsControlCard from '../components/PushNotificationsControlCard';
 
 export default function EmployeePortalPage() {
@@ -359,10 +360,10 @@ export default function EmployeePortalPage() {
     return (parts[0] ? parts[0].slice(0, 2) : 'EP').toUpperCase();
   }, [currentEmp]);
 
-  // Directory Search: Ranked Google-style live suggestions from live org roster
+  // Directory Search: Ranked Google-style live suggestions from active org roster
   const directoryList = useMemo(() => {
     return (allRosterEmployees || [])
-      .filter(e => e && e.name && e.extraMeta?.isActive !== false && e.active !== false)
+      .filter(e => e && e.name && !isEmployeeInactive(e))
       .map(e => ({
         key: String(e.empKey || e.id || e.punc || e.name),
         name: String(e.name || '').trim(),

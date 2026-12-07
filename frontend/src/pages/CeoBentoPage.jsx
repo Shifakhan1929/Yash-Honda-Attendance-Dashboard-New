@@ -17,7 +17,7 @@ import CeoDrilldownDrawer from '../components/common/CeoDrilldownDrawer';
 import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR, friendlyLocName } from '../utils/constants';
 import { getEmployeeDayBiometric } from '../utils/attendanceCalculations';
-import { getEmployeeKey, getCalendarDaysInfo } from '../utils/dateHelpers';
+import { getEmployeeKey, getCalendarDaysInfo, isEmployeeInactive, normalizeLeftDateIso, isPostExitDate, isEmployeeHiddenInMonth } from '../utils/dateHelpers';
 
 const DOW_SHORT = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
@@ -74,11 +74,11 @@ function classify(emp, { mode, dayNum, monthIdx, year, rules }) {
     if (num(emp.se) > 0) marks.add('HALF_DAY');
     if (emp.newJoiner) marks.add('NEWLY');
     if (num(emp.otMin) > 0 || num(emp.otHours) > 0 || num(emp.ot) > 0) marks.add('OT');
-    if (emp.terminated) marks.add('TERMINATED');
+    if (isEmployeeInactive(emp)) marks.add('TERMINATED');
     return marks;
   }
 
-  if (/^LEFT/.test(code) || emp.terminated) {
+  if (/^LEFT/.test(code) || isPostExitDate(emp, year, monthIdx, dayNum) || (isEmployeeInactive(emp) && !normalizeLeftDateIso(emp))) {
     marks.add('TERMINATED');
     marks.add('TOTAL');
     return marks;
@@ -141,7 +141,11 @@ export default function CeoBentoPage() {
   const daysInMonth = monthDayCount(selectedMonthIdx, year);
   const dayNum = Math.min(Math.max(num(currentActiveDay) || 1, 1), daysInMonth);
 
-  const staff = Array.isArray(allRosterEmployees) ? allRosterEmployees : [];
+  const staff = useMemo(
+    () => (Array.isArray(allRosterEmployees) ? allRosterEmployees : [])
+      .filter(emp => !isEmployeeHiddenInMonth(emp, year, selectedMonthIdx)),
+    [allRosterEmployees, year, selectedMonthIdx]
+  );
 
   const applyDay = (nextDay) => {
     const clamped = Math.min(Math.max(nextDay, 1), daysInMonth);
@@ -467,6 +471,8 @@ export default function CeoBentoPage() {
           const empKey = emp.empKey || emp.id || (emp.punc ? `punc_${emp.punc}` : '');
           if (!empKey || !updateEmployeeMaster) return false;
           const res = await updateEmployeeMaster(empKey, {
+            status: nextTerminated ? 'inactive' : 'active',
+            isActive: !nextTerminated,
             terminated: nextTerminated,
             left: nextTerminated,
             terminationType: nextTerminated ? 'full_month' : 'active'

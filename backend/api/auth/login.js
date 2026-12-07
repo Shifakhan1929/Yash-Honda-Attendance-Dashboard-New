@@ -33,6 +33,10 @@ const {
   signToken,
   maskPhone
 } = require('../_lib/jwt');
+const {
+  isEmployeeInactive,
+  fetchLinkedEmployeeStatus
+} = require('../_lib/employee-status');
 
 // Precomputed valid scrypt hash matching standard N=16384, r=8, p=1 parameters.
 // Used for constant-time dummy verification when user is not found or has NULL password_hash.
@@ -225,6 +229,37 @@ module.exports = async function handler(req, res) {
           ok: false,
           error: 'Invalid phone number or password.'
         });
+      }
+
+      // Block login if linked employee has been deactivated / marked Inactive
+      const loginRoleLower = String(user.role_key || user.role || '').trim().toLowerCase();
+      if (loginRoleLower !== 'super_admin') {
+        const linkedEmp = await fetchLinkedEmployeeStatus(
+          user.org_key || 'yashhonda',
+          user.emp_key,
+          cleanPhone,
+          pgQueryOne
+        );
+        if (linkedEmp && isEmployeeInactive(linkedEmp)) {
+          try {
+            await pgQuery(
+              `INSERT INTO audit_logs (org_key, action, actor, target_key, details)
+               VALUES ($1, 'User Login Blocked (Inactive)', $2, $3, $4::jsonb)`,
+              [
+                user.org_key || 'yashhonda',
+                user.name || user.phone,
+                user.user_key,
+                JSON.stringify({ reason: 'Employee account is inactive' })
+              ]
+            );
+          } catch {
+            // Non-blocking audit failure
+          }
+          return sendJson(res, 403, {
+            ok: false,
+            error: 'Your account has been deactivated. Please contact HR or Admin.'
+          });
+        }
       }
 
       // MFA Enforcement when enabled (e.g. SUPER_ADMIN)

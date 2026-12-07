@@ -7,7 +7,7 @@ import { usePreferences } from '../context/PreferencesContext';
 import { useRules } from '../context/RulesContext';
 import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR } from '../utils/constants';
-import { getCalendarDaysInfo, isEmployeeNewJoiner, getIstCurrentDate, isFutureDate, isPreJoiningDate, applyThresholdGrace } from '../utils/dateHelpers';
+import { getCalendarDaysInfo, isEmployeeNewJoiner, getIstCurrentDate, isFutureDate, isPreJoiningDate, isPostExitDate, isEmployeeHiddenInMonth, applyThresholdGrace } from '../utils/dateHelpers';
 
 const METRIC_TEMPLATES = [
   {
@@ -151,24 +151,7 @@ const LOC_BADGES = {
 };
 
 function isEmployeeTerminatedOnDay(emp, d, year, monthIdx) {
-  if (!emp) return false;
-  if (emp.terminated || emp.isTerminated) {
-    if (emp.terminationDate) {
-      const parts = String(emp.terminationDate).split('-');
-      const tYear = parseInt(parts[0], 10);
-      const tMonthIdx = parseInt(parts[1], 10) - 1;
-      const tDay = parseInt(parts[2], 10);
-      if (!isNaN(tYear) && !isNaN(tMonthIdx) && !isNaN(tDay)) {
-        if (year < tYear) return false;
-        if (year > tYear) return true;
-        if (monthIdx < tMonthIdx) return false;
-        if (monthIdx > tMonthIdx) return true;
-        return Number(d) >= tDay;
-      }
-    }
-    return true;
-  }
-  return false;
+  return isPostExitDate(emp, year, monthIdx, d);
 }
 
 export default function ExecutiveMusterPage() {
@@ -220,10 +203,11 @@ export default function ExecutiveMusterPage() {
     [selectedMonthIdx, yearToUse]
   );
 
-  // Group real roster employees by facility location
+  // Group real roster employees visible in the selected month by facility location
   const { facilities, totalStaff } = useMemo(() => {
+    const visibleStaff = allRosterEmployees.filter(e => !isEmployeeHiddenInMonth(e, yearToUse, selectedMonthIdx));
     const byLoc = {};
-    allRosterEmployees.forEach(e => {
+    visibleStaff.forEach(e => {
       let loc = String(e.loc || '').trim();
       if (!loc || /^(all|n\/?a|none|-)$/i.test(loc)) loc = 'Main Facility';
       (byLoc[loc] = byLoc[loc] || []).push(e);
@@ -243,8 +227,8 @@ export default function ExecutiveMusterPage() {
       };
     });
 
-    return { facilities: facList, totalStaff: allRosterEmployees.length };
-  }, [allRosterEmployees]);
+    return { facilities: facList, totalStaff: visibleStaff.length };
+  }, [allRosterEmployees, yearToUse, selectedMonthIdx]);
 
   // Synchronized horizontal scroll across all tables
   const scrollerRefs = useRef([]);

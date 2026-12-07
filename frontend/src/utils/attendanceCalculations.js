@@ -1,6 +1,13 @@
 // Attendance Calculation & Rules Engine matching dashboard-v1.html verbatim
 
-import { isEmployeeNewJoiner, isPreJoiningDate, applyThresholdGrace } from './dateHelpers.js';
+import {
+  isEmployeeNewJoiner,
+  isPreJoiningDate,
+  isEmployeeInactive,
+  normalizeLeftDateIso,
+  isPostExitDate,
+  applyThresholdGrace
+} from './dateHelpers.js';
 export { applyThresholdGrace };
 import { CURRENT_YEAR } from './constants.js';
 
@@ -377,6 +384,14 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
   emp.autoWoDays = {};
 
   const yr = emp._year || CURRENT_YEAR;
+  const inactiveEmp = isEmployeeInactive(emp);
+  const normLeftIso = normalizeLeftDateIso(emp);
+  emp.terminated = inactiveEmp;
+  emp.isActive = !inactiveEmp;
+  if (normLeftIso) {
+    emp.terminationDate = normLeftIso;
+    emp.leftDate = normLeftIso;
+  }
 
   for (let d = 1; d <= daysInMonth; d++) {
     const dStr = String(d);
@@ -391,13 +406,27 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
 
     const rawCode = emp._rawDays[dStr] || '';
     const detail = (emp.dayDetails && emp.dayDetails[dStr]) ? emp.dayDetails[dStr] : null;
+    const cleanRaw = String(rawCode || '').trim().toUpperCase();
+    const isProtectedCode = Boolean(detail?.is_manual || detail?.approved_cr) || /^(WO|SWO|H|HMS|PL|CL|SL|EL|L|HDL|NJ|FILD|FLEX)$/.test(cleanRaw);
+
+    if (isPostExitDate(emp, yr, selectedMonthIdx, d)) {
+      if (!isProtectedCode) {
+        if (emp.days) {
+          emp.days[dStr] = 'LEFT';
+        }
+        continue;
+      }
+    } else if (!inactiveEmp && cleanRaw === 'LEFT') {
+      if (emp.days) {
+        emp.days[dStr] = '';
+      }
+      continue;
+    }
 
     let curCode = rawCode;
     let lateM = 0;
     let earlyM = 0;
 
-    const cleanRaw = String(rawCode || '').trim().toUpperCase();
-    const isProtectedCode = Boolean(detail?.is_manual || detail?.approved_cr) || /^(WO|SWO|H|HMS|PL|CL|SL|EL|L|HDL|NJ|FILD|FLEX)$/.test(cleanRaw);
     const waiveUnder = rules.waiveGraceUnderThreshold !== false;
 
     const inMin = detail?.inTime ? parseClockMinutes(detail.inTime) : null;

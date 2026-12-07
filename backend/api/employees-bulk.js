@@ -808,10 +808,20 @@ function mergeExtraMetaNonDestructive(existingMeta, row, isNew) {
     const isInactive = !row.activeParsed;
     next.status = isInactive ? 'inactive' : 'active';
     next.terminated = isInactive;
+    next.isActive = !isInactive;
     next.terminationType = isInactive ? (prev.terminationType === 'specific_date' ? 'specific_date' : 'full_month') : 'active';
+    if (!isInactive) {
+      next.terminationDate = '';
+      next.leftDate = '';
+      next.leftReason = '';
+      next.deactivatedAt = '';
+    } else if (!next.deactivatedAt) {
+      next.deactivatedAt = new Date().toISOString().slice(0, 10);
+    }
   } else if (isNew) {
     next.status = 'active';
     next.terminated = false;
+    next.isActive = true;
     next.terminationType = 'active';
   }
 

@@ -25,50 +25,65 @@ const { resolveEmployeeShiftForDate } = require('./shift-resolver');
 const { resolveHolidayAndExceptionForDate } = require('./holiday-resolver');
 const { notifyEmployeePunchEvents } = require('./push-notifications');
 const { broadcastToOrg } = require('./ws-server');
+const {
+  normalizeDateIso,
+  isEmployeeInactive,
+  getEmployeeLeftDateIso,
+  isDateAfterExit
+} = require('./employee-status');
+const { PROTECTED_CODES } = require('./biometric-reconciler');
 
-/**
- * Execute biometric punch reconciliation for an organization.
- *
- * @param {Object} options
- * @param {string} options.orgKey - Target organization key (e.g. 'yashhonda') [REQUIRED]
- * @param {string} [options.empKey] - Optional target employee key filter
- * @param {number} [options.batchId] - Optional import batch id filter
- * @param {string} [options.startDate] - Optional start date (YYYY-MM-DD)
- * @param {string} [options.endDate] - Optional end date (YYYY-MM-DD)
- * @param {number} [options.year] - Optional year context
- * @param {number} [options.monthIdx] - Optional month index context (0-11)
- * @param {string} [options.actor='System'] - Actor name for audit logging
- * @param {Object} [options.tx] - Optional existing transaction client
- * @returns {Promise<{
- *   ok: boolean,
- *   orgKey: string,
- *   reconciledPunches: number,
- *   employeesUpdated: number,
- *   lockedDaysSkipped: number,
- *   processedPunchIds: Array<number|string>,
- *   affectedMonths: Array<{ year: number, monthIdx: number, empKey: string }>
- * }>}
- */
-function normalizeDojIso(dojRaw) {
-  if (!dojRaw) return null;
-  const s = String(dojRaw).trim().replace(/[\sT].*$/, '');
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-  if (dmy) {
-    return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
-  }
-  const parsed = new Date(dojRaw);
-  if (!isNaN(parsed.getTime())) {
-    const ist = new Date(parsed.getTime() + 330 * 60 * 1000);
-    return `${ist.getUTCFullYear()}-${String(ist.getUTCMonth() + 1).padStart(2, '0')}-${String(ist.getUTCDate()).padStart(2, '0')}`;
-  }
-  return null;
-}
+const normalizeDojIso = normalizeDateIso;
 
 function isDateBeforeDoj(dateStr, dojRaw) {
   const dojIso = normalizeDojIso(dojRaw);
   if (!dojIso || !dateStr) return false;
   return dateStr < dojIso;
+}
+
+/**
+ * Normalize an employee's unlocked attendance_monthly cells around their Active/Exit state:
+ * - Post-exit unlocked days (> Left Date, not manually protected) become 'LEFT'.
+ * - If reinstated (active again), any unlocked 'LEFT' markers are cleared for re-evaluation.
+ */
+function applyExitBoundaryToMonthRow({ year, monthIdx, daysInMonth, existingRow, empMeta }) {
+  const locked = Boolean(existingRow && existingRow.is_locked);
+  const days = { ...((existingRow && existingRow.days) || {}) };
+  const dayDetails = { ...((existingRow && existingRow.day_details) || {}) };
+  if (locked) {
+    return { changed: false, days, dayDetails };
+  }
+
+  const inactive = isEmployeeInactive(empMeta);
+  const leftIso = getEmployeeLeftDateIso(empMeta);
+  let changed = false;
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    if (isDateOlderThanLockWindow(year, monthIdx, d)) continue;
+    const dStr = String(d);
+    const dIso = `${year}-${String(monthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const rawCode = String(days[dStr] || '').trim().toUpperCase();
+    const detail = dayDetails[dStr] || null;
+    const isManualProtected = Boolean(detail?.is_manual || detail?.approved_cr) || PROTECTED_CODES.has(rawCode);
+
+    if (inactive && leftIso && dIso > leftIso) {
+      if (!isManualProtected && rawCode !== 'LEFT') {
+        days[dStr] = 'LEFT';
+        dayDetails[dStr] = { status: 'LEFT', inTime: '', outTime: '', duration: '', shortfallMin: 0, leftDate: leftIso };
+        changed = true;
+      }
+    } else if (!inactive && rawCode === 'LEFT') {
+      delete days[dStr];
+      if (dayDetails[dStr]) delete dayDetails[dStr];
+      changed = true;
+    } else if (inactive && !leftIso && rawCode === 'A' && !isManualProtected) {
+      delete days[dStr];
+      if (dayDetails[dStr]) delete dayDetails[dStr];
+      changed = true;
+    }
+  }
+
+  return { changed, days, dayDetails };
 }
 
 async function executeReconciliation(options = {}) {
@@ -181,7 +196,7 @@ async function executeReconciliation(options = {}) {
 
     // 2. Pre-load employee metadata, authoritative organization shifts & multi-shift assignments
     // (Executed sequentially on tx to avoid concurrent client.query() deprecation in pg)
-    const empRowsRes = await tx.query('SELECT emp_key, dept_name, loc, shift, is_dynamic_shift, assigned_shift_id, doj FROM org_employees WHERE org_key = $1', [orgKey]);
+    const empRowsRes = await tx.query('SELECT emp_key, dept_name, loc, shift, is_dynamic_shift, assigned_shift_id, doj, extra_meta FROM org_employees WHERE org_key = $1', [orgKey]);
     const shiftsRes = await tx.query('SELECT * FROM org_shifts WHERE org_key = $1', [orgKey]);
     const empShiftsRes = await tx.query('SELECT emp_key, shift_id, slot_order, is_primary, applicable_days FROM employee_shifts WHERE org_key = $1 ORDER BY slot_order ASC', [orgKey]).catch(() => ({ rows: [] }));
     const holidaysRes = await tx.query("SELECT id, name, TO_CHAR(holiday_date, 'YYYY-MM-DD') AS holiday_date, branch, is_active FROM org_holidays WHERE org_key = $1 AND is_active = TRUE", [orgKey]).catch(() => ({ rows: [] }));
@@ -382,6 +397,25 @@ async function executeReconciliation(options = {}) {
           continue;
         }
 
+        // Software Active/Exit control (Option 1): post-exit punches stay in raw ledger,
+        // never mark Present/Late or emit notifications once Left Date has passed.
+        if (isDateAfterExit(dateStr, empMeta)) {
+          const existingDayCode = String(existingDays[dStr] || '').trim().toUpperCase();
+          const existingDetail = existingDetails[dStr] || null;
+          if (!existingDetail?.is_manual && !PROTECTED_CODES.has(existingDayCode)) {
+            incomingDays[dStr] = 'LEFT';
+            incomingDetails[dStr] = {
+              status: 'LEFT',
+              inTime: '',
+              outTime: '',
+              duration: '',
+              shortfallMin: 0,
+              leftDate: getEmployeeLeftDateIso(empMeta) || ''
+            };
+          }
+          continue;
+        }
+
         const firstInMin = (dayPunches && dayPunches.length > 0 && dayPunches[0].timeStr)
           ? parseTimeToMinutes(dayPunches[0].timeStr)
           : null;
@@ -466,13 +500,29 @@ async function executeReconciliation(options = {}) {
         }
       }
 
-      // Fill blank past working days (0 punches, no existing status, on/after DOJ, 365-day calendar) as Absent (A)
+      // Fill blank past working days (0 punches, no existing status, on/after DOJ, on/before Left Date)
       const istTodayIso = formatDateIso(getIstToday());
+      const empInactive = isEmployeeInactive(empMeta);
+      const empLeftIso = getEmployeeLeftDateIso(empMeta);
       for (let d = 1; d <= daysInMonth; d++) {
         const dStr = String(d);
         if (daysMap.has(d)) continue;
-        if (existingDays[dStr] && String(existingDays[dStr]).trim() !== '') continue;
         const dIso = `${bYear}-${String(bMonthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (isDateAfterExit(dIso, empMeta)) {
+          if (!(existingRow && existingRow.is_locked) && !isDateOlderThanLockWindow(bYear, bMonthIdx, d)) {
+            const exC = String(existingDays[dStr] || '').trim().toUpperCase();
+            const exD = existingDetails[dStr] || null;
+            if (!exD?.is_manual && !PROTECTED_CODES.has(exC)) {
+              incomingDays[dStr] = 'LEFT';
+              incomingDetails[dStr] = { status: 'LEFT', inTime: '', outTime: '', duration: '', shortfallMin: 0, leftDate: empLeftIso || '' };
+            }
+          }
+          continue;
+        }
+        if (empInactive && !empLeftIso) {
+          continue;
+        }
+        if (existingDays[dStr] && String(existingDays[dStr]).trim() !== '') continue;
         if (dIso < istTodayIso && !isDateBeforeDoj(dIso, empMeta.doj)) {
           incomingDays[dStr] = 'A';
           incomingDetails[dStr] = { status: 'A', inTime: '', outTime: '', duration: '', shortfallMin: 0 };
@@ -490,12 +540,26 @@ async function executeReconciliation(options = {}) {
 
       totalLockedDaysSkipped += mergeResult.lockedDaysSkipped;
 
-      // Clear any stale unlocked pre-DOJ entries without violating locked-day preservation
-      if (empMeta.doj && !mergeResult.isLocked) {
+      // Clear stale unlocked pre-DOJ entries and enforce post-exit / reinstate cleanup
+      if (!mergeResult.isLocked) {
         for (let d = 1; d <= daysInMonth; d++) {
+          if (isDateOlderThanLockWindow(bYear, bMonthIdx, d)) continue;
           const dStr = String(d);
           const dIso = `${bYear}-${String(bMonthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-          if (isDateBeforeDoj(dIso, empMeta.doj) && !isDateOlderThanLockWindow(bYear, bMonthIdx, d)) {
+          if (empMeta.doj && isDateBeforeDoj(dIso, empMeta.doj)) {
+            delete mergeResult.days[dStr];
+            if (mergeResult.dayDetails) delete mergeResult.dayDetails[dStr];
+            continue;
+          }
+          const rawCode = String(mergeResult.days[dStr] || '').trim().toUpperCase();
+          const dDet = mergeResult.dayDetails ? mergeResult.dayDetails[dStr] : null;
+          const isManualProt = Boolean(dDet?.is_manual || dDet?.approved_cr) || PROTECTED_CODES.has(rawCode);
+          if (isDateAfterExit(dIso, empMeta) && !isManualProt) {
+            mergeResult.days[dStr] = 'LEFT';
+            if (mergeResult.dayDetails) {
+              mergeResult.dayDetails[dStr] = { status: 'LEFT', inTime: '', outTime: '', duration: '', shortfallMin: 0, leftDate: empLeftIso || '' };
+            }
+          } else if (!empInactive && rawCode === 'LEFT') {
             delete mergeResult.days[dStr];
             if (mergeResult.dayDetails) delete mergeResult.dayDetails[dStr];
           }
@@ -683,9 +747,62 @@ async function reconcileEmployeeAttendanceHistory({ orgKey, empKeys = [], actor 
   });
 }
 
+/**
+ * Synchronize unlocked attendance_monthly rows when an employee's Active/Left status
+ * changes, covering both employees with zero punches and those with historical punches.
+ */
+async function syncEmployeeExitAttendance({ orgKey, empKey, actor = 'EmployeeStatusUpdate' } = {}) {
+  if (!orgKey || !empKey) return null;
+  if (getDatabaseMode() !== 'postgres' || !getSanitizedDbInfo().configured) return null;
+
+  await pgTransaction(async (tx) => {
+    const empMeta = await tx.query(
+      'SELECT emp_key, doj, extra_meta FROM org_employees WHERE org_key = $1 AND emp_key = $2 LIMIT 1',
+      [orgKey, empKey]
+    ).then(r => r.rows?.[0] || null);
+    if (!empMeta) return;
+
+    const rules = await getOrgAttendanceRules(orgKey);
+    const monthsRes = await tx.query(
+      `SELECT year, month_idx, days, day_details, is_locked
+         FROM attendance_monthly
+        WHERE org_key = $1 AND emp_key = $2 AND is_locked = FALSE
+        FOR UPDATE`,
+      [orgKey, empKey]
+    );
+
+    for (const row of (monthsRes.rows || [])) {
+      const daysInMonth = new Date(Date.UTC(row.year, row.month_idx + 1, 0)).getUTCDate();
+      const upd = applyExitBoundaryToMonthRow({
+        year: row.year,
+        monthIdx: row.month_idx,
+        daysInMonth,
+        existingRow: row,
+        empMeta
+      });
+      if (!upd.changed) continue;
+      const stats = recomputeMonthlyStats(upd.days, upd.dayDetails, rules, daysInMonth);
+      await tx.query(
+        `UPDATE attendance_monthly
+            SET days = $1::jsonb, day_details = $2::jsonb, stats = $3::jsonb, updated_at = NOW()
+          WHERE org_key = $4 AND emp_key = $5 AND year = $6 AND month_idx = $7`,
+        [JSON.stringify(upd.days), JSON.stringify(upd.dayDetails), JSON.stringify(stats), orgKey, empKey, row.year, row.month_idx]
+      );
+    }
+  });
+
+  return reconcileEmployeeAttendanceHistory({
+    orgKey,
+    empKeys: [empKey],
+    actor,
+    effectiveFromToday: false
+  });
+}
+
 module.exports = {
   executeReconciliation,
   reconcileEmployeeAttendanceHistory,
+  syncEmployeeExitAttendance,
   isDateBeforeDoj,
   normalizeDojIso
 };

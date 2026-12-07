@@ -12,6 +12,11 @@ const {
   isMonthFullyLockedByAge,
   mergeMonthlyAttendanceWithLocks
 } = require('./locks');
+const {
+  isEmployeeInactive,
+  getEmployeeLeftDateIso,
+  getEmployeeTerminationType
+} = require('./employee-status');
 
 // Single-organization product: Yash Honda is the only tenant. Rows left behind under any
 // other org_key (removed demo tenants, throwaway orgs created by test scripts) are ignored
@@ -160,10 +165,19 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
     }
 
     const extra = emp.extra_meta || {};
+    const inactive = isEmployeeInactive(extra);
+    const leftDateIso = getEmployeeLeftDateIso(extra) || '';
+    const terminationType = getEmployeeTerminationType(extra);
     const assignedShifts = empShiftsMap.get(`${orgKey}::${emp.emp_key}`) || [];
     const shiftSchedules = empSchedMap.get(`${orgKey}::${emp.emp_key}`) || {};
     const empObj = {
       ...extra,
+      status: inactive ? 'inactive' : 'active',
+      terminated: inactive,
+      isActive: !inactive,
+      terminationType,
+      terminationDate: leftDateIso,
+      leftDate: leftDateIso,
       empKey: emp.emp_key || '',
       id: emp.emp_key || '',
       sl: emp.sl || 1,

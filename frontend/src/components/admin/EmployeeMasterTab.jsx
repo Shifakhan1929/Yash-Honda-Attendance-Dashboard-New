@@ -12,7 +12,9 @@ import {
   isEmployeeNewJoiner,
   getEmployeeKey,
   getEmployeeDayBiometric,
-  formatMinToHHMM
+  formatMinToHHMM,
+  isEmployeeInactive,
+  normalizeLeftDateIso
 } from '../../utils/dateHelpers';
 import { exportMasterBiometricToExcel, canExportData } from '../../utils/excelService';
 
@@ -42,6 +44,7 @@ export default function EmployeeMasterTab() {
   const [selectedDept, setSelectedDept] = useState('ALL');
   const [selectedBranch, setSelectedBranch] = useState('ALL');
   const [newJoinerOnly, setNewJoinerOnly] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('ACTIVE'); // 'ACTIVE' | 'INACTIVE' | 'ALL'
   const viewMode = '9row'; // Default and fixed 8-Row Detail view
   const [exporting, setExporting] = useState(false);
 
@@ -88,10 +91,23 @@ export default function EmployeeMasterTab() {
     return Array.from(locs).sort();
   }, [allRosterEmployees]);
 
+  const { activeCount, inactiveCount } = useMemo(() => {
+    let act = 0;
+    let inact = 0;
+    allRosterEmployees.forEach(e => {
+      if (isEmployeeInactive(e)) inact++;
+      else act++;
+    });
+    return { activeCount: act, inactiveCount: inact };
+  }, [allRosterEmployees]);
+
   // Filtered employees
   const filteredEmployees = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allRosterEmployees.filter(emp => {
+      const inactive = isEmployeeInactive(emp);
+      if (statusFilter === 'ACTIVE' && inactive) return false;
+      if (statusFilter === 'INACTIVE' && !inactive) return false;
       if (newJoinerOnly && !isEmployeeNewJoiner(emp, selectedMonthIdx, rules)) {
         return false;
       }
@@ -109,7 +125,7 @@ export default function EmployeeMasterTab() {
       }
       return true;
     });
-  }, [allRosterEmployees, searchQuery, selectedDept, selectedBranch, newJoinerOnly, selectedMonthIdx, rules]);
+  }, [allRosterEmployees, searchQuery, selectedDept, selectedBranch, newJoinerOnly, statusFilter, selectedMonthIdx, rules]);
 
   // Real-time telemetry metrics
   const totalNewJoiners = useMemo(() => {
@@ -269,6 +285,28 @@ export default function EmployeeMasterTab() {
                 {totalNewJoiners}
               </span>
             </button>
+
+            {/* Active / Inactive / All Staff Toggle */}
+            <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 p-0.5 shadow-2xs">
+              {[
+                { key: 'ACTIVE', label: `Active (${activeCount})`, activeCls: 'bg-emerald-600 text-white' },
+                { key: 'INACTIVE', label: `Inactive (${inactiveCount})`, activeCls: 'bg-rose-600 text-white' },
+                { key: 'ALL', label: `All (${allRosterEmployees.length})`, activeCls: 'bg-slate-800 text-white dark:bg-white dark:text-slate-900' }
+              ].map(tab => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.key)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                    statusFilter === tab.key
+                      ? tab.activeCls
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Right: Primary Actions */}
@@ -325,7 +363,7 @@ export default function EmployeeMasterTab() {
               <p className="text-xs mt-1 text-slate-400 dark:text-slate-500">
                 Try resetting the search query, department, or New Joiner filter.
               </p>
-              {(searchQuery || selectedDept !== 'ALL' || selectedBranch !== 'ALL' || newJoinerOnly) && (
+              {(searchQuery || selectedDept !== 'ALL' || selectedBranch !== 'ALL' || newJoinerOnly || statusFilter !== 'ACTIVE') && (
                 <button
                   type="button"
                   onClick={() => {
@@ -333,10 +371,11 @@ export default function EmployeeMasterTab() {
                     setSelectedDept('ALL');
                     setSelectedBranch('ALL');
                     setNewJoinerOnly(false);
+                    setStatusFilter('ALL');
                   }}
                   className="mt-4 px-4 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/50 text-xs font-bold hover:bg-indigo-100 transition cursor-pointer"
                 >
-                  Clear Filters
+                  Show All Employees
                 </button>
               )}
             </div>
@@ -631,14 +670,17 @@ export default function EmployeeMasterTab() {
                                     NEW
                                   </span>
                                 )}
-                                {(emp.status === 'inactive' || emp.extra_meta?.status === 'inactive') && (
-                                  <span
-                                    className="inline-flex items-center gap-0.5 text-[8.5px] font-bold uppercase tracking-wider px-1.5 py-[1px] rounded-full bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300 ring-1 ring-slate-400/40 align-middle"
-                                    title="Account deactivated / suspended"
-                                  >
-                                    Inactive
-                                  </span>
-                                )}
+                                {isEmployeeInactive(emp) && (() => {
+                                  const lIso = normalizeLeftDateIso(emp);
+                                  return (
+                                    <span
+                                      className="inline-flex items-center gap-0.5 text-[8.5px] font-bold uppercase tracking-wider px-1.5 py-[1px] rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 ring-1 ring-rose-300/60 align-middle"
+                                      title={`Account deactivated${lIso ? ` • Last Working Day: ${lIso}` : ''}`}
+                                    >
+                                      Inactive{lIso ? ` • ${formatMasterDate(lIso)}` : ''}
+                                    </span>
+                                  );
+                                })()}
                                 <span
                                   className="text-[9.5px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[140px]"
                                   title={`${emp.desig || ''} • ${emp._deptName || emp.dept || ''}`}
@@ -791,6 +833,8 @@ export default function EmployeeMasterTab() {
                                   pillCls = 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-semibold';
                                 } else if (/\bEG/i.test(sUpper)) {
                                   pillCls = 'bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 font-semibold';
+                                } else if (sUpper === 'LEFT') {
+                                  pillCls = 'bg-slate-200/90 dark:bg-white/10 text-slate-600 dark:text-slate-300 font-bold';
                                 } else if (/\b(HD|H\b|SE)\b/i.test(sUpper)) {
                                   pillCls = 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-semibold';
                                 }
