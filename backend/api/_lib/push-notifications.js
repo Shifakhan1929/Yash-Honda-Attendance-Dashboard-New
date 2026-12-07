@@ -451,6 +451,27 @@ async function deliverPushToSubscriptions({ orgKey, subscriptions, payload }) {
   };
 }
 
+const LOCATION_ALIAS_GROUPS = [
+  ['redwing', 'rw', 'red wing', 'service red wing', 'hadapsar sales showroom red wing'],
+  ['bigwing', 'bw', 'big wing', 'main facility', 'main branch', 'hadapsar hq', 'pune main', 'service big wing', 'krome mall sales showroom'],
+  ['wadki', 'ws', 'workshop', 'service workshop'],
+  ['phursungi', 'sm', 'fursungi'],
+  ['saswad', 'sdg', 'sangvi'],
+  ['hairport', 'hairpot', 'hp']
+];
+
+function expandLocationAliases(rawLoc) {
+  const clean = String(rawLoc || '').trim().toLowerCase();
+  if (!clean) return [];
+  const aliases = new Set([clean]);
+  for (const grp of LOCATION_ALIAS_GROUPS) {
+    if (grp.includes(clean)) {
+      for (const a of grp) aliases.add(a);
+    }
+  }
+  return Array.from(aliases);
+}
+
 async function fetchRawSubscriptionsForAudience({
   orgKey,
   targetType = 'all',
@@ -463,6 +484,7 @@ async function fetchRawSubscriptionsForAudience({
 }) {
   const skipSundayCheck = Boolean(respectSkipSundays && isIstSundayNow());
   const adminRoleSet = ['admin', 'owner', 'ceo', 'super_admin'];
+  const locAliases = targetType === 'location' ? expandLocationAliases(targetLocation) : [];
 
   if (getDatabaseMode() !== 'postgres') {
     return Array.from(mockState.subscriptions.values()).filter((row) => {
@@ -472,7 +494,7 @@ async function fetchRawSubscriptionsForAudience({
       if (targetType === 'employee') return row.emp_key === targetEmpKey;
       if (targetType === 'role') return Boolean(targetRole) && String(row.role || '').toLowerCase() === String(targetRole || '').toLowerCase();
       if (targetType === 'dept') return Boolean(targetDept) && String(row.dept || '').toLowerCase() === String(targetDept || '').toLowerCase();
-      if (targetType === 'location') return Boolean(targetLocation) && String(row.loc || '').toLowerCase() === String(targetLocation || '').toLowerCase();
+      if (targetType === 'location') return locAliases.includes(String(row.loc || '').trim().toLowerCase());
       if (targetType === 'admins') return adminRoleSet.includes(String(row.role || '').trim().toLowerCase());
       return true;
     });
@@ -504,10 +526,9 @@ async function fetchRawSubscriptionsForAudience({
     params.push(cleanDept);
     conditions.push(`LOWER(COALESCE(dept, '')) = LOWER($${params.length})`);
   } else if (targetType === 'location') {
-    const cleanLoc = String(targetLocation || '').trim();
-    if (!cleanLoc) return [];
-    params.push(cleanLoc);
-    conditions.push(`LOWER(COALESCE(loc, '')) = LOWER($${params.length})`);
+    if (locAliases.length === 0) return [];
+    params.push(locAliases);
+    conditions.push(`LOWER(COALESCE(loc, '')) = ANY($${params.length}::text[])`);
   } else if (targetType === 'admins') {
     conditions.push(`LOWER(COALESCE(role, '')) IN ('admin', 'owner', 'ceo', 'super_admin')`);
   }

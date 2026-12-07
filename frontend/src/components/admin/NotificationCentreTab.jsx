@@ -46,7 +46,7 @@ const CRITERIA_ROWS = [
     number: '1',
     title: 'Late Arrival (Daily)',
     badge: 'Employee',
-    badgeClass: 'bg-amber-100 text-amber-800 border border-amber-200',
+    badgeStyle: { background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a' },
     desc: 'Notifies the employee immediately when marked Late (L) for the day.'
   },
   {
@@ -54,7 +54,7 @@ const CRITERIA_ROWS = [
     number: '2',
     title: 'Late Arrival Streak',
     badge: 'Employee + Admins',
-    badgeClass: 'bg-rose-100 text-rose-700 border border-rose-200',
+    badgeStyle: { background: '#ffe4e6', color: '#be123c', border: '1px solid #fecdd3' },
     isStreak: true
   },
   {
@@ -62,7 +62,7 @@ const CRITERIA_ROWS = [
     number: '3',
     title: 'Marked Absent Today',
     badge: 'Employee',
-    badgeClass: 'bg-indigo-50 text-indigo-700 border border-indigo-200',
+    badgeStyle: { background: '#eef2ff', color: '#4338ca', border: '1px solid #c7d2fe' },
     desc: 'Alerts employees marked Absent (A) on the active day.'
   },
   {
@@ -70,7 +70,7 @@ const CRITERIA_ROWS = [
     number: '4',
     title: 'Early Logout',
     badge: 'Employee',
-    badgeClass: 'bg-slate-100 text-slate-700 border border-slate-200',
+    badgeStyle: { background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1' },
     desc: 'Notifies employees when clock-out is recorded before shift end.'
   },
   {
@@ -78,17 +78,14 @@ const CRITERIA_ROWS = [
     number: '5',
     title: 'Half Day (HD)',
     badge: 'Employee',
-    badgeClass: 'bg-sky-100 text-sky-700 border border-sky-200',
+    badgeStyle: { background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' },
     desc: 'Alerts employees when their attendance for the day is marked as Half Day.'
   }
 ];
 
 const TAP_PAGE_OPTIONS = [
   { value: '/?view=home', label: 'Dashboard Home' },
-  { value: '/?view=emp', label: 'Employee Portal / Punch Card' },
-  { value: '/?view=attendance', label: 'Attendance Register' },
-  { value: '/?view=ceo', label: 'CEO Executive Overview' },
-  { value: '/?view=rules', label: 'Setup Rules' }
+  { value: '/?view=emp', label: 'Employee Portal' }
 ];
 
 function formatLogTimestamp(iso) {
@@ -110,7 +107,7 @@ function formatLogTimestamp(iso) {
 }
 
 export default function NotificationCentreTab() {
-  const { currentOrgKey, allRosterEmployees, activeDepartments } = useOrgStore();
+  const { currentOrgKey, allRosterEmployees, activeDepartments, orgBranches } = useOrgStore();
   const { currentUser } = useAuth();
   const { toast } = useModal();
 
@@ -131,6 +128,7 @@ export default function NotificationCentreTab() {
   const [refreshingSubs, setRefreshingSubs] = useState(false);
   const [showDevicesDrawer, setShowDevicesDrawer] = useState(false);
   const [enablingDevice, setEnablingDevice] = useState(false);
+  const [testingDevice, setTestingDevice] = useState(false);
 
   const [savingRules, setSavingRules] = useState(false);
   const [savingTrigger, setSavingTrigger] = useState(false);
@@ -148,15 +146,42 @@ export default function NotificationCentreTab() {
   const [openPageUrl, setOpenPageUrl] = useState('/?view=home');
   const [highPriority, setHighPriority] = useState(false);
 
-  const roster = useMemo(
-    () => (typeof allRosterEmployees === 'function' ? allRosterEmployees() : []),
-    [allRosterEmployees]
-  );
+  // Support both Array (current OrgStoreContext) and function fallback
+  const roster = useMemo(() => {
+    if (Array.isArray(allRosterEmployees)) return allRosterEmployees;
+    if (typeof allRosterEmployees === 'function') return allRosterEmployees();
+    return [];
+  }, [allRosterEmployees]);
 
-  const activeRoster = useMemo(
-    () => roster.filter((e) => e && e.isActive !== false && !e.terminated && String(e.status || 'active').toLowerCase() !== 'inactive'),
-    [roster]
-  );
+  // Active employee options for "Specific Employee" dropdown (roster + any extra subscribed staff)
+  const employeeSelectOptions = useMemo(() => {
+    const byKey = new Map();
+    for (const emp of roster) {
+      if (!emp) continue;
+      const isInactive = emp.isActive === false || emp.terminated === true || String(emp.status || 'active').toLowerCase() === 'inactive';
+      if (isInactive) continue;
+      const ek = String(emp.empKey || emp.emp_key || (emp.punc ? `punc_${emp.punc}` : emp.id) || '').trim();
+      if (!ek || byKey.has(ek)) continue;
+      byKey.set(ek, {
+        empKey: ek,
+        name: String(emp.name || ek).trim(),
+        punch: String(emp.punc || emp.punch || '').trim(),
+        dept: String(emp._deptName || emp.dept || emp.deptName || '').trim()
+      });
+    }
+    for (const sub of subscribers) {
+      if (!sub || !sub.empKey) continue;
+      const ek = String(sub.empKey).trim();
+      if (!ek || byKey.has(ek)) continue;
+      byKey.set(ek, {
+        empKey: ek,
+        name: String(sub.userName || ek).trim(),
+        punch: '',
+        dept: String(sub.dept || '').trim()
+      });
+    }
+    return Array.from(byKey.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [roster, subscribers]);
 
   const departmentOptions = useMemo(() => {
     const set = new Set();
@@ -164,25 +189,30 @@ export default function NotificationCentreTab() {
       const name = typeof d === 'string' ? d : (d && (d.name || d.deptName));
       if (name && String(name).trim()) set.add(String(name).trim());
     }
-    for (const e of activeRoster) {
-      if (e.dept && String(e.dept).trim()) set.add(String(e.dept).trim());
+    for (const e of roster) {
+      const dName = e && (e._deptName || e.dept || e.deptName);
+      if (dName && String(dName).trim()) set.add(String(dName).trim());
     }
     for (const s of subscribers) {
       if (s.dept && String(s.dept).trim()) set.add(String(s.dept).trim());
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [activeDepartments, activeRoster, subscribers]);
+  }, [activeDepartments, roster, subscribers]);
 
   const locationOptions = useMemo(() => {
     const set = new Set();
-    for (const e of activeRoster) {
-      if (e.loc && String(e.loc).trim()) set.add(String(e.loc).trim());
+    for (const b of (orgBranches || [])) {
+      const bName = typeof b === 'string' ? b : (b && (b.name || b.branch_name || b.branchName || b.code || b.branch_code));
+      if (bName && String(bName).trim()) set.add(String(bName).trim());
+    }
+    for (const e of roster) {
+      if (e && e.loc && String(e.loc).trim()) set.add(String(e.loc).trim());
     }
     for (const s of subscribers) {
       if (s.loc && String(s.loc).trim()) set.add(String(s.loc).trim());
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [activeRoster, subscribers]);
+  }, [orgBranches, roster, subscribers]);
 
   const loadAll = useCallback(async (isManualRefresh = false) => {
     if (isManualRefresh) setRefreshingSubs(true);
@@ -239,7 +269,7 @@ export default function NotificationCentreTab() {
   };
 
   const toggleAdminAlert = (key) => {
-    if (key === 'whatsappDisconnected') return; // WhatsApp automation currently paused
+    if (key === 'whatsappDisconnected') return;
     setSettings((prev) => ({
       ...prev,
       adminAlerts: {
@@ -352,7 +382,7 @@ export default function NotificationCentreTab() {
       return;
     }
     if (targetType === 'employee' && !targetEmpKey) {
-      toast('Please choose an employee.', 'error');
+      toast('Please choose an employee from the list.', 'error');
       return;
     }
 
@@ -376,7 +406,7 @@ export default function NotificationCentreTab() {
         if (res.attempted === 0) {
           toast(res.message || 'No subscribed devices matched this audience.', 'info');
         } else {
-          toast(`Background Push dispatched to ${res.sent} of ${res.attempted} subscribed device(s).`, 'success');
+          toast(`Background Push sent to ${res.sent} of ${res.attempted} subscribed device(s).`, 'success');
           setBroadcastTitle('');
           setBroadcastBody('');
         }
@@ -395,12 +425,34 @@ export default function NotificationCentreTab() {
     setEnablingDevice(true);
     try {
       await enableBrowserPushNotifications({ orgKey, skipSundays: Boolean(settings.schedule.skipSundaysHolidays) });
-      toast('Background Web Push enabled on this device.', 'success');
+      toast('Background Web Push enabled on this browser.', 'success');
       await loadAll(false);
     } catch (err) {
       toast(err.message || 'Could not enable Web Push on this browser.', 'error');
     } finally {
       setEnablingDevice(false);
+    }
+  };
+
+  const handleTestThisDevice = async () => {
+    setTestingDevice(true);
+    try {
+      const res = await sendPwaNotification({
+        orgKey,
+        targetType: 'self',
+        isTest: true,
+        url: '/?view=home'
+      });
+      if (res && res.ok && res.sent > 0) {
+        toast('Test Web Push sent to your subscribed device(s).', 'success');
+      } else {
+        toast((res && res.message) || 'No active push subscription found for your account on this device.', 'info');
+      }
+      await loadAll(false);
+    } catch (err) {
+      toast(err.message || 'Failed to send test ping.', 'error');
+    } finally {
+      setTestingDevice(false);
     }
   };
 
@@ -417,106 +469,411 @@ export default function NotificationCentreTab() {
   };
 
   return (
-    <div
-      id="admin-pane-notification-centre"
-      className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative p-4 md:p-6 bg-[#f7f7fb]"
-    >
-      <div className="max-w-7xl mx-auto w-full space-y-5 pb-16">
+    <div id="admin-pane-notification-centre" className="nc-root">
+      <style>{`
+        .nc-root {
+          flex: 1 1 auto;
+          display: flex;
+          flex-direction: column;
+          overflow-y: auto;
+          background: #f5f6fb;
+          padding: 18px 20px 64px;
+          position: relative;
+        }
+        .nc-container {
+          max-width: 1280px;
+          width: 100%;
+          margin: 0 auto;
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+        }
+        .nc-card {
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-radius: 16px;
+          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+          padding: 18px 20px;
+          box-sizing: border-box;
+        }
+        .nc-main-grid {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 18px;
+          align-items: start;
+        }
+        @media (min-width: 1024px) {
+          .nc-main-grid {
+            grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+          }
+        }
+        .nc-col-stack {
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+          min-width: 0;
+        }
+        .nc-card-header {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 14px;
+        }
+        .nc-rule-list {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        .nc-rule-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+          width: 100%;
+          box-sizing: border-box;
+          background: #f8f8fc;
+          border: 1px solid #e2e8f0;
+          border-radius: 12px;
+          padding: 11px 14px;
+        }
+        .nc-rule-info {
+          flex: 1 1 auto;
+          min-width: 0;
+        }
+        .nc-rule-actions {
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 10px;
+          flex-shrink: 0;
+        }
+        .nc-admin-box {
+          margin-top: 14px;
+          background: #f3f5fc;
+          border: 1px solid #c7d2fe;
+          border-radius: 12px;
+          padding: 13px 14px;
+        }
+        .nc-admin-grid {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 10px;
+          margin-top: 10px;
+        }
+        @media (min-width: 700px) {
+          .nc-admin-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+        }
+        .nc-trigger-grid-3 {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 12px;
+        }
+        @media (min-width: 640px) {
+          .nc-trigger-grid-3 {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+        }
+        .nc-trigger-grid-2 {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 12px;
+          margin-top: 14px;
+        }
+        @media (min-width: 640px) {
+          .nc-trigger-grid-2 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+        .nc-tap-row {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 12px;
+          align-items: end;
+        }
+        @media (min-width: 520px) {
+          .nc-tap-row {
+            grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+          }
+        }
+        .nc-input {
+          width: 100%;
+          box-sizing: border-box;
+          background: #f3f4f8;
+          border: 1px solid #e2e8f0;
+          border-radius: 9px;
+          padding: 8px 11px;
+          font-size: 12px;
+          color: #0f172a;
+          outline: none;
+        }
+        .nc-input:focus {
+          border-color: #6366f1;
+          background: #ffffff;
+          box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+        }
+        .nc-btn-emerald {
+          background: #059669;
+          color: #ffffff;
+          border: 1px solid #047857;
+          border-radius: 8px;
+          padding: 6px 14px;
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
+        .nc-btn-emerald:hover { background: #047857; }
+        .nc-btn-indigo {
+          background: #4f46e5;
+          color: #ffffff;
+          border: 1px solid #4338ca;
+          border-radius: 8px;
+          padding: 6px 14px;
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
+        .nc-btn-indigo:hover { background: #4338ca; }
+        .nc-btn-sendnow {
+          background: #f1f5f9;
+          color: #1e293b;
+          border: 1px solid #cbd5e1;
+          border-radius: 8px;
+          padding: 5px 11px;
+          font-size: 11px;
+          font-weight: 600;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+        .nc-btn-sendnow:hover { background: #e2e8f0; }
+        .nc-btn-broadcast {
+          width: 100%;
+          background: #4f46e5;
+          color: #ffffff;
+          border: 1px solid #4338ca;
+          border-radius: 10px;
+          padding: 10px 16px;
+          font-size: 12.5px;
+          font-weight: 700;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
+        }
+        .nc-btn-broadcast:hover { background: #4338ca; }
+        .nc-btn-emerald:disabled, .nc-btn-indigo:disabled, .nc-btn-sendnow:disabled, .nc-btn-broadcast:disabled {
+          opacity: 0.6;
+          cursor: default;
+        }
+        .nc-checkbox {
+          width: 16px;
+          height: 16px;
+          accent-color: #4f46e5;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+      `}</style>
+
+      <div className="nc-container">
 
         {/* TOP HEADER BANNER */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 md:p-5">
-          <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
-            <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200/80 shadow-xs flex items-center justify-center text-indigo-600 shrink-0">
-                <i className="fa-solid fa-bell text-lg"></i>
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="text-base md:text-lg font-bold text-slate-900 tracking-tight">
-                    PWA Background Push & Notification Center
-                  </h2>
-                  {vapidConfigured ? (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-emerald-100 text-emerald-700">
-                      BACKGROUND PUSH READY
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-amber-100 text-amber-800">
-                      VAPID KEYS MISSING
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  Send background Web Push alerts (even when the app is closed) to all users, departments, locations, Admins, or specific employees.
-                </p>
+        <div className="nc-card" style={{ paddingRight: '52px' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
+            <div style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '12px',
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#4f46e5',
+              flexShrink: 0
+            }}>
+              <i className="fa-solid fa-bell" style={{ fontSize: '18px' }}></i>
+            </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 mt-3">
+            <div style={{ flex: '1 1 auto', minWidth: 0 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+                <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
+                  PWA Background Push &amp; Notification Center
+                </h2>
+                {vapidConfigured ? (
+                  <span style={{
+                    padding: '3px 10px',
+                    borderRadius: '9999px',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    letterSpacing: '0.05em',
+                    background: '#dcfce7',
+                    color: '#15803d',
+                    textTransform: 'uppercase'
+                  }}>
+                    BACKGROUND PUSH READY
+                  </span>
+                ) : (
+                  <span style={{
+                    padding: '3px 10px',
+                    borderRadius: '9999px',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    letterSpacing: '0.05em',
+                    background: '#fef3c7',
+                    color: '#92400e',
+                    textTransform: 'uppercase'
+                  }}>
+                    VAPID KEYS MISSING
+                  </span>
+                )}
+              </div>
+
+              <p style={{ fontSize: '12px', color: '#64748b', margin: '4px 0 0' }}>
+                Send background Web Push alerts (even when the app is closed) to all users, departments, locations, Admins, or specific employees.
+              </p>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', marginTop: '12px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowDevicesDrawer((prev) => !prev)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '6px 12px',
+                    borderRadius: '10px',
+                    background: '#f5f4fb',
+                    border: '1px solid #e0e7ff',
+                    cursor: 'pointer',
+                    textAlign: 'left'
+                  }}
+                >
+                  <i className="fa-solid fa-mobile-screen-button" style={{ color: '#64748b', fontSize: '12px' }}></i>
+                  <div style={{ lineHeight: 1.2 }}>
+                    <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.05em', color: '#64748b', textTransform: 'uppercase' }}>
+                      SUBSCRIBED DEVICES
+                    </div>
+                    <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>
+                      {loading ? '...' : subscribers.length}
+                    </div>
+                  </div>
+                </button>
+
+                <div style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 12px',
+                  borderRadius: '10px',
+                  background: '#ecfdf5',
+                  border: '1px solid #a7f3d0',
+                  color: '#065f46',
+                  fontSize: '12px',
+                  fontWeight: 600
+                }}>
+                  <i className="fa-solid fa-circle-check" style={{ color: '#059669' }}></i>
+                  <span>PWA Push: Mandatory Default ON</span>
+                </div>
+
+                {browserStatus.supported && !browserStatus.subscribed && !browserStatus.needsIosInstall && (
                   <button
                     type="button"
-                    onClick={() => setShowDevicesDrawer((prev) => !prev)}
-                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#f5f4fb] hover:bg-[#eceaf8] border border-indigo-100 text-left transition-colors"
+                    disabled={enablingDevice}
+                    onClick={handleEnableThisDevice}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '8px 12px',
+                      borderRadius: '10px',
+                      background: '#eef2ff',
+                      border: '1px solid #c7d2fe',
+                      color: '#4338ca',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer'
+                    }}
                   >
-                    <i className="fa-solid fa-mobile-screen-button text-slate-500 text-xs"></i>
-                    <div className="leading-tight">
-                      <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
-                        SUBSCRIBED DEVICES
-                      </div>
-                      <div className="text-xs font-extrabold text-slate-900">
-                        {loading ? '...' : subscribers.length}
-                      </div>
-                    </div>
+                    <i className="fa-solid fa-plus-circle"></i>
+                    <span>{enablingDevice ? 'Subscribing...' : 'Enable On This Browser'}</span>
                   </button>
+                )}
 
-                  <div className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-semibold">
-                    <i className="fa-solid fa-circle-check text-emerald-600"></i>
-                    <span>PWA Push: Mandatory Default ON</span>
-                  </div>
-
-                  {browserStatus.supported && !browserStatus.subscribed && !browserStatus.needsIosInstall && (
-                    <button
-                      type="button"
-                      disabled={enablingDevice}
-                      onClick={handleEnableThisDevice}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold transition-colors disabled:opacity-60"
-                    >
-                      <i className="fa-solid fa-plus-circle"></i>
-                      <span>{enablingDevice ? 'Subscribing...' : 'Enable On This Browser'}</span>
-                    </button>
-                  )}
-                </div>
+                {browserStatus.supported && browserStatus.subscribed && (
+                  <button
+                    type="button"
+                    disabled={testingDevice}
+                    onClick={handleTestThisDevice}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '8px 12px',
+                      borderRadius: '10px',
+                      background: '#f8fafc',
+                      border: '1px solid #cbd5e1',
+                      color: '#334155',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <i className="fa-solid fa-paper-plane" style={{ fontSize: '11px' }}></i>
+                    <span>{testingDevice ? 'Testing...' : 'Send Test to This Device'}</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
 
           {showDevicesDrawer && (
-            <div className="mt-4 pt-4 border-t border-slate-100">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b' }}>
                   Active Registered PWA Subscriptions ({subscribers.length})
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowDevicesDrawer(false)}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-700"
+                  style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', background: 'transparent', border: 'none', cursor: 'pointer' }}
                 >
                   Close
                 </button>
               </div>
               {subscribers.length === 0 ? (
-                <div className="text-xs text-slate-500 py-2">
+                <div style={{ fontSize: '12px', color: '#64748b', padding: '6px 0' }}>
                   No browsers or mobile devices have subscribed yet. Staff can click Enable Notifications in Employee Portal or Admin Panel.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-48 overflow-y-auto custom-scrollbar pr-1">
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '8px', maxHeight: '190px', overflowY: 'auto' }}>
                   {subscribers.map((sub) => (
                     <div
                       key={sub.subKey}
-                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '8px 10px',
+                        borderRadius: '10px',
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
+                        fontSize: '12px'
+                      }}
                     >
-                      <div className="min-w-0">
-                        <div className="font-semibold text-slate-800 truncate">
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {sub.userName || sub.userKey}
                         </div>
-                        <div className="text-[11px] text-slate-500 truncate">
+                        <div style={{ fontSize: '11px', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {[sub.role, sub.dept, sub.loc ? friendlyLocName(sub.loc) : null].filter(Boolean).join(' • ') || 'Subscriber'}
                         </div>
                       </div>
@@ -524,9 +881,9 @@ export default function NotificationCentreTab() {
                         type="button"
                         onClick={() => handleRemoveSubscriber(sub.subKey)}
                         title="Remove subscription"
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0"
+                        style={{ padding: '4px 6px', borderRadius: '6px', background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', flexShrink: 0 }}
                       >
-                        <i className="fa-solid fa-trash-can text-xs"></i>
+                        <i className="fa-solid fa-trash-can" style={{ fontSize: '12px' }}></i>
                       </button>
                     </div>
                   ))}
@@ -537,19 +894,19 @@ export default function NotificationCentreTab() {
         </div>
 
         {/* MAIN 2-COLUMN WORKSPACE */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="nc-main-grid">
 
-          {/* LEFT COLUMN (7/12): Predefined Criteria + Trigger Timing */}
-          <div className="lg:col-span-7 space-y-5">
+          {/* LEFT COLUMN: Predefined Criteria + Trigger Timing */}
+          <div className="nc-col-stack">
 
             {/* CARD 1: PREDEFINED NOTIFICATION CRITERIA */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 md:p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-                <div>
-                  <h3 className="text-sm md:text-base font-bold text-slate-900">
+            <div className="nc-card">
+              <div className="nc-card-header">
+                <div style={{ minWidth: 0 }}>
+                  <h3 style={{ fontSize: '14.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
                     Predefined Notification Criteria
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0' }}>
                     Separate controls for Late Arrival, Late Streak, Absent, Early Logout, Half Day &amp; Admin-only System Alerts
                   </p>
                 </div>
@@ -557,33 +914,36 @@ export default function NotificationCentreTab() {
                   type="button"
                   disabled={savingRules}
                   onClick={handleSaveRules}
-                  className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors disabled:opacity-60 shrink-0"
+                  className="nc-btn-emerald"
                 >
                   {savingRules ? 'Saving...' : 'Save Rules'}
                 </button>
               </div>
 
-              {/* 5 AUTOMATIC ATTENDANCE CRITERIA */}
-              <div className="space-y-2.5">
+              <div className="nc-rule-list">
                 {CRITERIA_ROWS.map((row) => {
                   const cfg = settings.criteria[row.key] || { enabled: false };
                   const isBusy = sendingCritKey === row.key;
                   return (
-                    <div
-                      key={row.key}
-                      className="rounded-xl bg-[#f7f7fb] border border-slate-200/80 px-3.5 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs md:text-[13px] font-bold text-slate-900">
+                    <div key={row.key} className="nc-rule-row">
+                      <div className="nc-rule-info">
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+                          <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f172a' }}>
                             {row.number}. {row.title}
                           </span>
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${row.badgeClass}`}>
+                          <span style={{
+                            ...row.badgeStyle,
+                            padding: '2px 8px',
+                            borderRadius: '6px',
+                            fontSize: '10px',
+                            fontWeight: 700
+                          }}>
                             {row.badge}
                           </span>
                         </div>
+
                         {row.isStreak ? (
-                          <div className="text-[11px] text-slate-500 mt-1 flex flex-wrap items-center gap-1.5">
+                          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px' }}>
                             <span>Fires when an employee hits</span>
                             <input
                               type="number"
@@ -591,21 +951,31 @@ export default function NotificationCentreTab() {
                               max={31}
                               value={settings.criteria.lateStreak?.threshold ?? 3}
                               onChange={(e) => updateStreakThreshold(e.target.value)}
-                              className="w-12 px-1.5 py-0.5 text-center rounded-md border border-slate-300 bg-white text-slate-900 font-bold text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                              style={{
+                                width: '44px',
+                                padding: '1px 4px',
+                                textAlign: 'center',
+                                borderRadius: '6px',
+                                border: '1px solid #cbd5e1',
+                                background: '#ffffff',
+                                color: '#0f172a',
+                                fontWeight: 700,
+                                fontSize: '11.5px'
+                              }}
                             />
                             <span>or more Late marks this month.</span>
                           </div>
                         ) : (
-                          <p className="text-[11px] text-slate-500 mt-1">{row.desc}</p>
+                          <p style={{ fontSize: '11px', color: '#64748b', margin: '4px 0 0' }}>{row.desc}</p>
                         )}
                       </div>
 
-                      <div className="flex items-center justify-end gap-2.5 shrink-0">
+                      <div className="nc-rule-actions">
                         <button
                           type="button"
                           disabled={Boolean(sendingCritKey)}
                           onClick={() => handleSendCriterionNow(row.key)}
-                          className="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300/80 text-slate-800 text-[11px] font-semibold transition-colors disabled:opacity-50"
+                          className="nc-btn-sendnow"
                         >
                           {isBusy ? 'Sending...' : 'Send Now'}
                         </button>
@@ -614,7 +984,7 @@ export default function NotificationCentreTab() {
                           aria-label={`Allow automatic rule: ${row.title}`}
                           checked={Boolean(cfg.enabled)}
                           onChange={() => toggleCriterion(row.key)}
-                          className="w-4 h-4 rounded border-slate-300 accent-indigo-600 cursor-pointer"
+                          className="nc-checkbox"
                         />
                       </div>
                     </div>
@@ -622,70 +992,112 @@ export default function NotificationCentreTab() {
                 })}
               </div>
 
-              {/* ADMIN SYSTEM ALERTS BOX */}
-              <div className="mt-4 rounded-xl bg-[#f3f5fc] border border-indigo-200/80 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-                    <i className="fa-solid fa-shield-halved text-indigo-600"></i>
+              {/* ADMIN SYSTEM ALERTS */}
+              <div className="nc-admin-box">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 700, color: '#0f172a' }}>
+                    <i className="fa-solid fa-shield-halved" style={{ color: '#4f46e5' }}></i>
                     <span>Admin System Alerts (Sent to Admins Only — Not HR)</span>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold tracking-wider uppercase">
+                  <span style={{
+                    background: '#4f46e5',
+                    color: '#ffffff',
+                    padding: '2px 8px',
+                    borderRadius: '6px',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    letterSpacing: '0.04em'
+                  }}>
                     ROLE : ADMIN
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 mt-3">
-                  {/* WhatsApp Disconnected: UI-only placeholder while WhatsApp automation is paused */}
+                <div className="nc-admin-grid">
                   <label
                     title="WhatsApp feature is currently paused and will be enabled later"
-                    className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/80 border border-slate-200 text-xs font-semibold text-slate-500 cursor-not-allowed select-none"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '6px',
+                      padding: '9px 10px',
+                      borderRadius: '10px',
+                      background: 'rgba(255,255,255,0.75)',
+                      border: '1px solid #e2e8f0',
+                      fontSize: '11.5px',
+                      fontWeight: 600,
+                      color: '#64748b',
+                      cursor: 'not-allowed'
+                    }}
                   >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <input
-                        type="checkbox"
-                        checked={false}
-                        disabled
-                        readOnly
-                        className="w-3.5 h-3.5 rounded border-slate-300 accent-slate-400"
-                      />
-                      <span className="truncate">WhatsApp Disconnected</span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
+                      <input type="checkbox" checked={false} disabled readOnly style={{ width: '14px', height: '14px' }} />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>WhatsApp Disconnected</span>
                     </span>
-                    <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[9px] font-bold uppercase text-slate-500 shrink-0">
+                    <span style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', background: '#f1f5f9', padding: '1px 5px', borderRadius: '4px', flexShrink: 0 }}>
                       Paused
                     </span>
                   </label>
 
-                  <label className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-xs font-semibold text-slate-800 cursor-pointer select-none">
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '7px',
+                      padding: '9px 10px',
+                      borderRadius: '10px',
+                      background: '#ffffff',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '11.5px',
+                      fontWeight: 600,
+                      color: '#1e293b',
+                      cursor: 'pointer'
+                    }}
+                  >
                     <input
                       type="checkbox"
                       checked={Boolean(settings.adminAlerts.attendanceUploaded)}
                       onChange={() => toggleAdminAlert('attendanceUploaded')}
-                      className="w-3.5 h-3.5 rounded border-slate-300 accent-indigo-600 cursor-pointer"
+                      className="nc-checkbox"
                     />
-                    <span className="truncate">Attendance Uploaded</span>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Attendance Uploaded</span>
                   </label>
 
-                  <label className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-xs font-semibold text-slate-800 cursor-pointer select-none">
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '7px',
+                      padding: '9px 10px',
+                      borderRadius: '10px',
+                      background: '#ffffff',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '11.5px',
+                      fontWeight: 600,
+                      color: '#1e293b',
+                      cursor: 'pointer'
+                    }}
+                  >
                     <input
                       type="checkbox"
                       checked={Boolean(settings.adminAlerts.lockWarning)}
                       onChange={() => toggleAdminAlert('lockWarning')}
-                      className="w-3.5 h-3.5 rounded border-slate-300 accent-indigo-600 cursor-pointer"
+                      className="nc-checkbox"
                     />
-                    <span className="truncate">14-Day Lock Warning</span>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>14-Day Lock Warning</span>
                   </label>
                 </div>
               </div>
             </div>
 
             {/* CARD 2: TRIGGER TIMING & DELIVERY SCHEDULE */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 md:p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-                <div>
-                  <h3 className="text-sm md:text-base font-bold text-slate-900">
+            <div className="nc-card">
+              <div className="nc-card-header">
+                <div style={{ minWidth: 0 }}>
+                  <h3 style={{ fontSize: '14.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
                     Trigger Timing &amp; Delivery Schedule
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0' }}>
                     Configure when PWA alerts trigger after attendance updates (e.g. 10-minute delay)
                   </p>
                 </div>
@@ -693,21 +1105,21 @@ export default function NotificationCentreTab() {
                   type="button"
                   disabled={savingTrigger}
                   onClick={handleSaveTrigger}
-                  className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition-colors disabled:opacity-60 shrink-0"
+                  className="nc-btn-indigo"
                 >
                   {savingTrigger ? 'Saving...' : 'Save Trigger'}
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="nc-trigger-grid-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
                     Trigger Mode
                   </label>
                   <select
                     value={settings.schedule.triggerMode}
                     onChange={(e) => updateScheduleField('triggerMode', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-[#f3f3f8] border border-slate-200 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    className="nc-input"
                   >
                     <option value="after_update_delay">After Attendance Update (Delay)</option>
                     <option value="immediate">Immediate (Real-Time)</option>
@@ -716,7 +1128,7 @@ export default function NotificationCentreTab() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
                     Delay After Update (mins)
                   </label>
                   <input
@@ -725,66 +1137,85 @@ export default function NotificationCentreTab() {
                     max={720}
                     value={settings.schedule.delayMinutes}
                     onChange={(e) => updateScheduleField('delayMinutes', e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-lg bg-[#f3f3f8] border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    className="nc-input"
+                    style={{ fontWeight: 600 }}
                   />
-                  <div className="text-[10px] text-slate-400 mt-1">
+                  <div style={{ fontSize: '10px', color: '#94a3b8', marginTop: '4px' }}>
                     Default: 10 mins after Late/HD update
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
                     Scheduled Time (IST)
                   </label>
                   <input
                     type="time"
                     value={settings.schedule.scheduledTimeIst}
                     onChange={(e) => updateScheduleField('scheduledTimeIst', e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-[#f3f3f8] border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    className="nc-input"
+                    style={{ fontWeight: 600 }}
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
-                <label className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#f7f7fb] border border-slate-200/80 cursor-pointer select-none">
+              <div className="nc-trigger-grid-2">
+                <label style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '10px',
+                  padding: '12px',
+                  borderRadius: '12px',
+                  background: '#f8f8fc',
+                  border: '1px solid #e2e8f0',
+                  cursor: 'pointer'
+                }}>
                   <input
                     type="checkbox"
                     checked={Boolean(settings.schedule.skipSundaysHolidays)}
                     onChange={(e) => updateScheduleField('skipSundaysHolidays', e.target.checked)}
-                    className="w-4 h-4 mt-0.5 rounded border-slate-300 accent-indigo-600 cursor-pointer shrink-0"
+                    className="nc-checkbox"
+                    style={{ marginTop: '2px' }}
                   />
-                  <div className="text-xs leading-relaxed">
-                    <div className="font-bold text-slate-900">Skip Sundays / Holidays</div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Unchecked by default so notifications send <strong className="text-slate-700">365 days/year</strong>. Employees &amp; admins can activate this to pause Sunday alerts.
+                  <div style={{ fontSize: '11.5px', lineHeight: 1.45 }}>
+                    <div style={{ fontWeight: 700, color: '#0f172a' }}>Skip Sundays / Holidays</div>
+                    <p style={{ fontSize: '11px', color: '#64748b', margin: '3px 0 0' }}>
+                      Unchecked by default so notifications send <strong style={{ color: '#334155' }}>365 days/year</strong>. Employees &amp; admins can activate this to pause Sunday alerts.
                     </p>
                   </div>
                 </label>
 
-                <div className="p-3.5 rounded-xl bg-[#f7f7fb] border border-slate-200/80">
-                  <div className="flex items-center justify-between gap-2 mb-2.5">
-                    <span className="text-xs font-bold text-slate-900">Quiet Hours (Do Not Disturb)</span>
+                <div style={{
+                  padding: '12px',
+                  borderRadius: '12px',
+                  background: '#f8f8fc',
+                  border: '1px solid #e2e8f0'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#0f172a' }}>Quiet Hours (Do Not Disturb)</span>
                     <input
                       type="checkbox"
                       aria-label="Enable Quiet Hours (Do Not Disturb)"
                       checked={Boolean(settings.schedule.quietHoursEnabled)}
                       onChange={(e) => updateScheduleField('quietHoursEnabled', e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-300 accent-indigo-600 cursor-pointer"
+                      className="nc-checkbox"
                     />
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <input
                       type="time"
                       value={settings.schedule.quietStartIst}
                       onChange={(e) => updateScheduleField('quietStartIst', e.target.value)}
-                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                      className="nc-input"
+                      style={{ background: '#ffffff', padding: '6px 8px', fontWeight: 600 }}
                     />
-                    <span className="text-xs text-slate-500 font-medium">to</span>
+                    <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>to</span>
                     <input
                       type="time"
                       value={settings.schedule.quietEndIst}
                       onChange={(e) => updateScheduleField('quietEndIst', e.target.value)}
-                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                      className="nc-input"
+                      style={{ background: '#ffffff', padding: '6px 8px', fontWeight: 600 }}
                     />
                   </div>
                 </div>
@@ -792,31 +1223,29 @@ export default function NotificationCentreTab() {
             </div>
           </div>
 
-          {/* RIGHT COLUMN (5/12): Announcements / Broadcasts + Recent Log */}
-          <div className="lg:col-span-5 space-y-5">
+          {/* RIGHT COLUMN: Announcements / Broadcasts + Recent Log */}
+          <div className="nc-col-stack">
 
             {/* CARD 3: ANNOUNCEMENTS / BROADCASTS */}
-            <form
-              onSubmit={handleSendBroadcast}
-              className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 md:p-5 space-y-3.5"
-            >
+            <form onSubmit={handleSendBroadcast} className="nc-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
-                <h3 className="text-sm md:text-base font-bold text-slate-900">
+                <h3 style={{ fontSize: '14.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
                   Announcements / Broadcasts
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0' }}>
                   Deliver immediately to all or a filtered group of subscribed users
                 </p>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
                   Target Audience
                 </label>
                 <select
                   value={targetType}
                   onChange={(e) => setTargetType(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-[#f3f3f8] border border-slate-200 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  className="nc-input"
+                  style={{ fontWeight: 500 }}
                 >
                   <option value="all">All Subscribed Users</option>
                   <option value="admins">Admins Only</option>
@@ -829,13 +1258,13 @@ export default function NotificationCentreTab() {
 
               {targetType === 'role' && (
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
                     Select Role
                   </label>
                   <select
                     value={targetRole}
                     onChange={(e) => setTargetRole(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-[#f3f3f8] border border-slate-200 text-xs font-medium text-slate-900"
+                    className="nc-input"
                   >
                     <option value="Employee">Employee</option>
                     <option value="HR">HR</option>
@@ -848,15 +1277,15 @@ export default function NotificationCentreTab() {
 
               {targetType === 'dept' && (
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
                     Select Department
                   </label>
                   <select
                     value={targetDept}
                     onChange={(e) => setTargetDept(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-[#f3f3f8] border border-slate-200 text-xs font-medium text-slate-900"
+                    className="nc-input"
                   >
-                    <option value="">-- Choose Department --</option>
+                    <option value="">-- Choose Department ({departmentOptions.length}) --</option>
                     {departmentOptions.map((dept) => (
                       <option key={dept} value={dept}>{dept}</option>
                     ))}
@@ -866,15 +1295,15 @@ export default function NotificationCentreTab() {
 
               {targetType === 'location' && (
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
                     Select Location / Branch
                   </label>
                   <select
                     value={targetLocation}
                     onChange={(e) => setTargetLocation(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-[#f3f3f8] border border-slate-200 text-xs font-medium text-slate-900"
+                    className="nc-input"
                   >
-                    <option value="">-- Choose Location --</option>
+                    <option value="">-- Choose Location ({locationOptions.length}) --</option>
                     {locationOptions.map((loc) => {
                       const friendly = friendlyLocName(loc);
                       return (
@@ -889,29 +1318,26 @@ export default function NotificationCentreTab() {
 
               {targetType === 'employee' && (
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
                     Select Employee
                   </label>
                   <select
                     value={targetEmpKey}
                     onChange={(e) => setTargetEmpKey(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-[#f3f3f8] border border-slate-200 text-xs font-medium text-slate-900"
+                    className="nc-input"
                   >
-                    <option value="">-- Choose Employee --</option>
-                    {activeRoster.map((emp) => {
-                      const ek = emp.empKey || (emp.punc ? `punc_${emp.punc}` : emp.id);
-                      return (
-                        <option key={ek} value={ek}>
-                          {emp.name} ({emp.punc || emp.empKey || ek}){emp.dept ? ` - ${emp.dept}` : ''}
-                        </option>
-                      );
-                    })}
+                    <option value="">-- Choose Employee ({employeeSelectOptions.length}) --</option>
+                    {employeeSelectOptions.map((emp) => (
+                      <option key={emp.empKey} value={emp.empKey}>
+                        {emp.name}{emp.punch ? ` (${emp.punch})` : ''}{emp.dept ? ` - ${emp.dept}` : ''}
+                      </option>
+                    ))}
                   </select>
                 </div>
               )}
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
                   Notification Title
                 </label>
                 <input
@@ -920,12 +1346,12 @@ export default function NotificationCentreTab() {
                   value={broadcastTitle}
                   onChange={(e) => setBroadcastTitle(e.target.value)}
                   placeholder="e.g. Shift Reminder - Yash Honda"
-                  className="w-full px-3 py-2 rounded-lg bg-[#f3f3f8] border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  className="nc-input"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
                   Message
                 </label>
                 <textarea
@@ -934,19 +1360,21 @@ export default function NotificationCentreTab() {
                   value={broadcastBody}
                   onChange={(e) => setBroadcastBody(e.target.value)}
                   placeholder="Enter notification message..."
-                  className="w-full px-3 py-2 rounded-lg bg-[#f3f3f8] border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 resize-y"
+                  className="nc-input"
+                  style={{ resize: 'vertical' }}
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                <div className="sm:col-span-7">
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              <div className="nc-tap-row">
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
                     Open Page on Tap
                   </label>
                   <select
                     value={openPageUrl}
                     onChange={(e) => setOpenPageUrl(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-[#f3f3f8] border border-slate-200 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    className="nc-input"
+                    style={{ fontWeight: 500 }}
                   >
                     {TAP_PAGE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -954,12 +1382,21 @@ export default function NotificationCentreTab() {
                   </select>
                 </div>
 
-                <label className="sm:col-span-5 flex items-center gap-2 pb-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                <label style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  paddingBottom: '7px',
+                  fontSize: '11.5px',
+                  fontWeight: 600,
+                  color: '#334155',
+                  cursor: 'pointer'
+                }}>
                   <input
                     type="checkbox"
                     checked={highPriority}
                     onChange={(e) => setHighPriority(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 accent-indigo-600 cursor-pointer shrink-0"
+                    className="nc-checkbox"
                   />
                   <span>High Priority (Stay on Screen)</span>
                 </label>
@@ -968,7 +1405,7 @@ export default function NotificationCentreTab() {
               <button
                 type="submit"
                 disabled={sendingBroadcast}
-                className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+                className="nc-btn-broadcast"
               >
                 <i className="fa-solid fa-paper-plane"></i>
                 <span>{sendingBroadcast ? 'Sending Background Push...' : 'Send Background Push Now'}</span>
@@ -976,44 +1413,67 @@ export default function NotificationCentreTab() {
             </form>
 
             {/* CARD 4: RECENT PWA PUSH LOG */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 md:p-5">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <div className="nc-card">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b' }}>
                   RECENT PWA PUSH LOG
                 </span>
                 <button
                   type="button"
                   disabled={refreshingSubs}
                   onClick={() => loadAll(true)}
-                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
+                  style={{
+                    fontSize: '11.5px',
+                    fontWeight: 600,
+                    color: '#4f46e5',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer'
+                  }}
                 >
                   {refreshingSubs ? 'Refreshing...' : 'Refresh Subscribers'}
                 </button>
               </div>
 
               {logs.length === 0 ? (
-                <div className="text-xs text-slate-400 py-3">
+                <div style={{ fontSize: '12px', color: '#94a3b8', padding: '10px 0' }}>
                   No PWA notifications sent in this session yet.
                 </div>
               ) : (
-                <div className="space-y-2 max-h-72 overflow-y-auto custom-scrollbar pr-1">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '280px', overflowY: 'auto' }}>
                   {logs.map((entry) => (
                     <div
                       key={entry.id}
-                      className="p-2.5 rounded-xl bg-[#f7f7fb] border border-slate-200/80 flex items-start justify-between gap-2 text-xs"
+                      style={{
+                        padding: '9px 11px',
+                        borderRadius: '10px',
+                        background: '#f8f8fc',
+                        border: '1px solid #e2e8f0',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        fontSize: '12px'
+                      }}
                     >
-                      <div className="min-w-0">
-                        <div className="font-bold text-slate-800 truncate">{entry.title}</div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {entry.title}
+                        </div>
+                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
                           {entry.targetSummary} • by {entry.actor} • {formatLogTimestamp(entry.createdAt)}
                         </div>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                          entry.sent > 0
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-slate-200 text-slate-600'
-                        }`}
+                        style={{
+                          padding: '2px 8px',
+                          borderRadius: '9999px',
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          flexShrink: 0,
+                          background: entry.sent > 0 ? '#dcfce7' : '#e2e8f0',
+                          color: entry.sent > 0 ? '#15803d' : '#475569'
+                        }}
                       >
                         {entry.sent}/{entry.attempted}
                       </span>

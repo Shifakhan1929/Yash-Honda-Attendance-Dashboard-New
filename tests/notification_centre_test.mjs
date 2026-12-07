@@ -81,6 +81,14 @@ test('Navigation & AdminPanel expose notification-centre tab with Admin-only gat
   assert(navSrc.includes('adminOnly: true'));
   assert(adminSrc.includes("effectiveAdminTab === 'notification-centre' && isSovereign"));
   assert(swSrc.includes('PUSH_NAVIGATE'));
+  const tabSrc = fs.readFileSync(path.resolve(process.cwd(), 'frontend', 'src', 'components', 'admin', 'NotificationCentreTab.jsx'), 'utf8');
+  assert(tabSrc.includes('Array.isArray(allRosterEmployees)'));
+  assert(tabSrc.includes("{ value: '/?view=home', label: 'Dashboard Home' }"));
+  assert(tabSrc.includes("{ value: '/?view=emp', label: 'Employee Portal' }"));
+  assert(!tabSrc.includes('CEO Executive Overview'));
+  assert(!tabSrc.includes('Attendance Register'));
+  assert(!tabSrc.includes('Setup Rules'));
+  assert(tabSrc.includes('.nc-rule-row') && tabSrc.includes('justify-content: space-between;'));
 });
 
 test('normalizeNotificationSettings preserves WhatsApp paused state and clamps inputs', () => {
@@ -370,6 +378,22 @@ try {
     assert.deepStrictEqual(sentEps, [epEmpLate, epOwner].sort());
     assert.strictEqual(sentLog[0].payload.data.url, '/?view=attendance');
     assert.strictEqual(sentLog[0].payload.requireInteraction, true);
+
+    sentLog.length = 0;
+    const rAliasTest = await fetch(`${baseUrl}/api/pwa/send`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orgKey: testOrg,
+        targetType: 'location',
+        targetLocation: 'RW',
+        title: 'RW Alias Brief',
+        body: 'Matches Redwing subscribers'
+      })
+    });
+    assert.strictEqual(rAliasTest.status, 200);
+    const aliasData = await rAliasTest.json();
+    assert.strictEqual(aliasData.sent, 2);
 
     sentLog.length = 0;
     const rAdm = await fetch(`${baseUrl}/api/pwa/send`, {
