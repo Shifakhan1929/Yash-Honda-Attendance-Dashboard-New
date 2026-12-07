@@ -701,10 +701,10 @@ export default function EmployeePortalPage() {
                 <span>Employee Directory</span>
               </button>
 
-              {/* 4. PWA Web Push Punch Notifications */}
+              {/* 4. Compact PWA Web Push Punch Notification Toggle */}
               <PushNotificationsControlCard
                 mode="employee"
-                variant="glass"
+                variant="compact"
                 orgKey={currentOrgKey || currentUser?.orgKey || 'yashhonda'}
                 currentUser={currentUser}
               />

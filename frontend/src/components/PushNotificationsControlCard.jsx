@@ -236,100 +236,73 @@ export default function PushNotificationsControlCard({
     return 'Not Requested Yet';
   }, [browserStatus]);
 
-  // Translucent dark/red glass variant used inside the Employee Portal Today Hero card
-  if (variant === 'glass') {
-    const isSubscribedHere = browserStatus.subscribed && browserStatus.permission === 'granted';
-    return (
-      <div
-        id="ess-push-notification-card"
-        className="w-full p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/25 text-white space-y-3"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-              <i className={`fa-solid ${isSubscribedHere ? 'fa-bell text-emerald-300' : 'fa-bell-slash text-white/80'} text-sm`}></i>
-            </span>
-            <div className="min-w-0">
-              <div className="text-xs font-extrabold tracking-wide uppercase">
-                Punch Alerts (Web Push)
-              </div>
-              <div className="text-[11px] text-white/75 truncate">
-                {isSubscribedHere
-                  ? `Active on this device • ${ownDevicesCount || 1} device(s) linked`
-                  : permissionLabel}
-              </div>
-            </div>
-          </div>
+  const isSubscribedHere = browserStatus.subscribed && browserStatus.permission === 'granted';
 
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
-            isSubscribedHere
-              ? 'bg-emerald-400/25 text-emerald-200 border border-emerald-300/40'
-              : browserStatus.permission === 'denied'
-                ? 'bg-red-500/30 text-red-100 border border-red-300/40'
-                : 'bg-white/15 text-white/90 border border-white/25'
-          }`}>
-            {isSubscribedHere ? 'Enabled' : (browserStatus.permission === 'denied' ? 'Blocked' : 'Off')}
+  // Compact single-row pill button for the Employee Portal screen (replaces full card box)
+  if (variant === 'compact' || variant === 'glass') {
+    const toggleDisabled = busy || (!isSubscribedHere && (!browserStatus.hasApis || browserStatus.needsIosInstall || !vapidConfigured));
+    return (
+      <div id="ess-push-notification-card" className="w-full space-y-2">
+        <button
+          type="button"
+          id={isSubscribedHere ? 'ess-btn-disable-push' : 'ess-btn-enable-push'}
+          onClick={isSubscribedHere ? handleDisable : handleEnable}
+          disabled={toggleDisabled}
+          style={{
+            backgroundColor: isSubscribedHere ? 'rgba(16, 185, 129, 0.16)' : 'rgba(255, 255, 255, 0.14)',
+            border: isSubscribedHere ? '1px solid rgba(110, 231, 183, 0.45)' : '1px solid rgba(255, 255, 255, 0.3)',
+            opacity: toggleDisabled ? 0.55 : 1
+          }}
+          className="w-full py-3 px-5 rounded-2xl text-white text-sm font-bold tracking-wide backdrop-blur-md shadow-md transition-all flex items-center justify-between gap-3 cursor-pointer"
+        >
+          <span className="flex items-center gap-2.5 min-w-0">
+            <i className={`fa-solid ${isSubscribedHere ? 'fa-bell text-emerald-300' : 'fa-bell-slash text-white'} text-sm shrink-0`}></i>
+            <span className="truncate">
+              {busy
+                ? 'Updating Alerts...'
+                : (isSubscribedHere ? 'Punch Alerts Active' : 'Enable Punch Alerts')}
+            </span>
           </span>
-        </div>
+
+          <span
+            style={{
+              backgroundColor: isSubscribedHere ? 'rgba(255, 255, 255, 0.18)' : '#FFFFFF',
+              color: isSubscribedHere ? '#FFFFFF' : '#0F172A'
+            }}
+            className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold uppercase tracking-wider shrink-0"
+          >
+            {isSubscribedHere
+              ? 'Turn Off'
+              : (browserStatus.permission === 'denied' ? 'Blocked' : 'Turn On')}
+          </span>
+        </button>
 
         {browserStatus.needsIosInstall && (
-          <div className="text-[11px] leading-relaxed bg-amber-400/20 border border-amber-300/40 text-amber-100 rounded-xl px-3 py-2">
+          <div
+            style={{
+              backgroundColor: 'rgba(245, 158, 11, 0.22)',
+              border: '1px solid rgba(252, 211, 77, 0.45)',
+              color: '#FEF3C7'
+            }}
+            className="text-[11px] leading-relaxed rounded-xl px-3 py-2 text-left"
+          >
             On iPhone/iPad: tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong> and open the installed app to receive punch alerts.
           </div>
         )}
 
-        {!vapidConfigured && (
-          <div className="text-[11px] bg-white/10 border border-white/20 text-white/80 rounded-xl px-3 py-2">
-            Server push keys are pending configuration.
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="inline-flex items-center gap-1.5 text-[11px] text-white/85 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={skipSundays}
-              onChange={(e) => setSkipSundays(e.target.checked)}
-              className="rounded border-white/40 accent-emerald-400"
-            />
-            <span>Skip Sunday reminders</span>
-          </label>
-
-          {isSubscribedHere ? (
-            <button
-              type="button"
-              id="ess-btn-disable-push"
-              onClick={handleDisable}
-              disabled={busy}
-              className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
-            >
-              <i className="fa-solid fa-bell-slash text-[11px]"></i>
-              <span>{busy ? 'Updating...' : 'Disable Notifications'}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              id="ess-btn-enable-push"
-              onClick={handleEnable}
-              disabled={busy || !browserStatus.hasApis || browserStatus.needsIosInstall || !vapidConfigured}
-              className="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-extrabold shadow-md transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
-            >
-              <i className="fa-solid fa-bell text-rose-600 text-[11px]"></i>
-              <span>{busy ? 'Enabling...' : 'Enable Notifications'}</span>
-            </button>
-          )}
-        </div>
-
         {feedback && (
           <div
             role="status"
-            className={`text-[11px] font-medium rounded-xl px-3 py-2 border ${
-              feedback.type === 'error'
-                ? 'bg-red-950/60 border-red-300/40 text-red-100'
+            style={{
+              backgroundColor: feedback.type === 'error'
+                ? 'rgba(127, 29, 29, 0.72)'
                 : feedback.type === 'success'
-                  ? 'bg-emerald-950/50 border-emerald-300/40 text-emerald-100'
-                  : 'bg-white/15 border-white/25 text-white'
-            }`}
+                  ? 'rgba(6, 78, 59, 0.65)'
+                  : 'rgba(15, 23, 42, 0.55)',
+              border: '1px solid rgba(255, 255, 255, 0.28)',
+              color: '#FFFFFF'
+            }}
+            className="text-[11px] font-medium rounded-xl px-3 py-2 text-left"
           >
             {feedback.text}
           </div>
@@ -338,12 +311,12 @@ export default function PushNotificationsControlCard({
     );
   }
 
-  // Standard Setup Hub / Admin Card Variant
-  const isSubscribedHere = browserStatus.subscribed && browserStatus.permission === 'granted';
+  // Standard Admin Portal Card (uses precompiled-safe layout classes + inline styles)
   return (
     <div
       id="pwa-push-admin-card"
-      className="bg-white dark:bg-[#111111] border border-slate-200/80 dark:border-white/10 rounded-2xl p-6 shadow-sm space-y-5"
+      style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}
+      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-2xl p-6 shadow-sm"
     >
       {/* Header Row */}
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -357,7 +330,7 @@ export default function PushNotificationsControlCard({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
             isSubscribedHere
               ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
@@ -375,7 +348,7 @@ export default function PushNotificationsControlCard({
       </div>
 
       {/* Current Device Controls */}
-      <div className="p-4 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
+      <div className="p-4 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
             This Browser / Device
@@ -388,7 +361,7 @@ export default function PushNotificationsControlCard({
               type="checkbox"
               checked={skipSundays}
               onChange={(e) => setSkipSundays(e.target.checked)}
-              className="rounded border-slate-300 accent-rose-600"
+              className="rounded border-slate-300"
             />
             <span>Skip announcement reminders on Sundays</span>
           </label>
@@ -401,7 +374,8 @@ export default function PushNotificationsControlCard({
               id="admin-btn-disable-push"
               onClick={handleDisable}
               disabled={busy}
-              className="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-800 dark:text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+              style={{ opacity: busy ? 0.5 : 1 }}
+              className="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-white/10 hover:bg-slate-300 text-slate-800 dark:text-white text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
               <i className="fa-solid fa-bell-slash text-[11px]"></i>
               <span>{busy ? 'Disabling...' : 'Disable Notifications'}</span>
@@ -412,7 +386,8 @@ export default function PushNotificationsControlCard({
               id="admin-btn-enable-push"
               onClick={handleEnable}
               disabled={busy || !browserStatus.hasApis || browserStatus.needsIosInstall || !vapidConfigured}
-              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+              style={{ opacity: (busy || !browserStatus.hasApis || browserStatus.needsIosInstall || !vapidConfigured) ? 0.5 : 1 }}
+              className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold shadow-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
               <i className="fa-solid fa-bell text-[11px]"></i>
               <span>{busy ? 'Enabling...' : 'Enable Notifications'}</span>
@@ -425,7 +400,8 @@ export default function PushNotificationsControlCard({
               id="admin-btn-test-push"
               onClick={handleSendTest}
               disabled={sendingPush || !vapidConfigured}
-              className="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs font-bold transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+              style={{ opacity: (sendingPush || !vapidConfigured) ? 0.5 : 1 }}
+              className="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
               <i className="fa-solid fa-paper-plane text-[11px]"></i>
               <span>Send Test Notification</span>
@@ -451,16 +427,16 @@ export default function PushNotificationsControlCard({
 
       {/* Admin Broadcast & Subscriber Status */}
       {showAdminTools && (
-        <div className="space-y-4 pt-2 border-t border-slate-200/70 dark:border-white/10">
-          <div className="flex items-center justify-between">
+        <div className="space-y-4 pt-3 border-t border-slate-200 dark:border-white/10">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h5 className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
               Send Push Announcement
             </h5>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowSubscribersList((v) => !v)}
-                className="text-xs font-bold text-rose-600 hover:text-rose-700 cursor-pointer"
+                className="text-xs font-bold text-rose-600 cursor-pointer"
               >
                 {showSubscribersList ? 'Hide Registered Devices' : `View Registered Devices (${orgSubscribers.length})`}
               </button>
@@ -477,125 +453,135 @@ export default function PushNotificationsControlCard({
             </div>
           </div>
 
-          <form onSubmit={handleSendAnnouncement} className="grid grid-cols-1 md:grid-cols-12 gap-3">
-            <div className="md:col-span-4">
-              <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
-                Audience
-              </label>
-              <select
-                value={targetType}
-                onChange={(e) => setTargetType(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-white"
-              >
-                <option value="all">All Subscribed Devices ({orgSubscribers.length})</option>
-                <option value="role">Specific Role</option>
-                <option value="dept">Specific Department</option>
-                <option value="employee">Specific Employee</option>
-              </select>
-            </div>
-
-            {targetType === 'role' && (
-              <div className="md:col-span-4">
+          <form onSubmit={handleSendAnnouncement} className="space-y-3">
+            {/* Row 1: Audience + Conditional Filter + Title */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+              <div className="md:col-span-4 min-w-0">
                 <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
-                  Role
+                  Audience
                 </label>
                 <select
-                  value={targetRole}
-                  onChange={(e) => setTargetRole(e.target.value)}
+                  value={targetType}
+                  onChange={(e) => setTargetType(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-white"
                 >
-                  <option value="Employee">Employee</option>
-                  <option value="Manager">Manager</option>
-                  <option value="Admin">Admin</option>
-                  <option value="Owner">Owner</option>
+                  <option value="all">All Subscribed Devices ({orgSubscribers.length})</option>
+                  <option value="role">Specific Role</option>
+                  <option value="dept">Specific Department</option>
+                  <option value="employee">Specific Employee</option>
                 </select>
               </div>
-            )}
 
-            {targetType === 'dept' && (
-              <div className="md:col-span-4">
+              {targetType === 'role' && (
+                <div className="md:col-span-4 min-w-0">
+                  <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                    Role
+                  </label>
+                  <select
+                    value={targetRole}
+                    onChange={(e) => setTargetRole(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-white"
+                  >
+                    <option value="Employee">Employee</option>
+                    <option value="Manager">Manager</option>
+                    <option value="Admin">Admin</option>
+                    <option value="Owner">Owner</option>
+                  </select>
+                </div>
+              )}
+
+              {targetType === 'dept' && (
+                <div className="md:col-span-4 min-w-0">
+                  <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                    Department
+                  </label>
+                  <select
+                    value={targetDept}
+                    onChange={(e) => setTargetDept(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-white"
+                  >
+                    <option value="">Select department...</option>
+                    {deptOptions.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {targetType === 'employee' && (
+                <div className="md:col-span-4 min-w-0">
+                  <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                    Employee Key / Staff Member
+                  </label>
+                  <select
+                    value={targetEmpKey}
+                    onChange={(e) => setTargetEmpKey(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-white"
+                  >
+                    <option value="">Select employee...</option>
+                    {employees.map((e) => {
+                      const key = e.empKey || e.id || '';
+                      if (!key) return null;
+                      return (
+                        <option key={key} value={key}>
+                          {e.name} ({e.punc || key})
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
+
+              <div className={`${targetType === 'all' ? 'md:col-span-8' : 'md:col-span-4'} min-w-0`}>
                 <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
-                  Department
+                  Notification Title
                 </label>
-                <select
-                  value={targetDept}
-                  onChange={(e) => setTargetDept(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-white"
-                >
-                  <option value="">Select department...</option>
-                  {deptOptions.map((d) => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
-                </select>
+                <input
+                  type="text"
+                  value={announceTitle}
+                  onChange={(e) => setAnnounceTitle(e.target.value)}
+                  placeholder="e.g., Shift Update or Important Notice"
+                  maxLength={120}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
+                />
               </div>
-            )}
-
-            {targetType === 'employee' && (
-              <div className="md:col-span-4">
-                <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
-                  Employee Key / Staff Member
-                </label>
-                <select
-                  value={targetEmpKey}
-                  onChange={(e) => setTargetEmpKey(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-800 dark:text-white"
-                >
-                  <option value="">Select employee...</option>
-                  {employees.map((e) => {
-                    const key = e.empKey || e.id || '';
-                    if (!key) return null;
-                    return (
-                      <option key={key} value={key}>
-                        {e.name} ({e.punc || key})
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-            )}
-
-            <div className={targetType === 'all' ? 'md:col-span-8' : 'md:col-span-4'}>
-              <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
-                Notification Title
-              </label>
-              <input
-                type="text"
-                value={announceTitle}
-                onChange={(e) => setAnnounceTitle(e.target.value)}
-                placeholder="e.g., Shift Update or Important Notice"
-                maxLength={120}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
-              />
             </div>
 
-            <div className="md:col-span-9">
-              <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
-                Message
-              </label>
-              <input
-                type="text"
-                value={announceBody}
-                onChange={(e) => setAnnounceBody(e.target.value)}
-                placeholder="Short message shown in notification toast..."
-                maxLength={400}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
-              />
-            </div>
+            {/* Row 2: Message input + Send Announcement button using verified md:col-span-8 / md:col-span-4 */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+              <div className="md:col-span-8 min-w-0">
+                <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                  Message
+                </label>
+                <input
+                  type="text"
+                  value={announceBody}
+                  onChange={(e) => setAnnounceBody(e.target.value)}
+                  placeholder="Short message shown in notification toast..."
+                  maxLength={400}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
+                />
+              </div>
 
-            <div className="md:col-span-3 flex items-end">
-              <button
-                type="submit"
-                disabled={sendingPush || !vapidConfigured}
-                className="w-full py-2 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
-              >
-                <i className="fa-solid fa-bullhorn text-[11px]"></i>
-                <span>{sendingPush ? 'Sending...' : 'Send Announcement'}</span>
-              </button>
+              <div className="md:col-span-4 flex items-end">
+                <button
+                  type="submit"
+                  disabled={sendingPush || !vapidConfigured}
+                  style={{ opacity: (sendingPush || !vapidConfigured) ? 0.5 : 1 }}
+                  className="w-full py-2 px-5 rounded-xl bg-rose-600 text-white text-xs font-bold shadow-xs transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                >
+                  <i className="fa-solid fa-bullhorn text-[11px]"></i>
+                  <span>{sendingPush ? 'Sending...' : 'Send Announcement'}</span>
+                </button>
+              </div>
             </div>
           </form>
 
           {showSubscribersList && (
-            <div className="max-h-56 overflow-y-auto custom-scrollbar rounded-xl border border-slate-200/80 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/5">
+            <div
+              style={{ maxHeight: '14rem' }}
+              className="overflow-y-auto custom-scrollbar rounded-xl border border-slate-200 dark:border-white/10 divide-y divide-slate-100 dark:divide-white/5"
+            >
               {orgSubscribers.length === 0 ? (
                 <div className="p-4 text-xs text-slate-400 italic text-center">
                   No browsers/devices have enabled push notifications yet.
@@ -604,9 +590,9 @@ export default function PushNotificationsControlCard({
                 orgSubscribers.map((sub) => (
                   <div key={sub.subKey} className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
                     <div className="min-w-0">
-                      <div className="font-bold text-slate-800 dark:text-slate-200 truncate">
-                        {sub.userName || sub.userKey}
-                        <span className="ml-2 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                      <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 flex-wrap">
+                        <span className="truncate">{sub.userName || sub.userKey}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 text-[10px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
                           {sub.role}
                         </span>
                       </div>
