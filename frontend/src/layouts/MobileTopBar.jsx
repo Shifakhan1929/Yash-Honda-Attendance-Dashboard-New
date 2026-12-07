@@ -1,6 +1,7 @@
 // Mobile sticky top action bar & collapsible navigation drawer
 
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useOrgStore } from '../context/OrgStoreContext';
 import { useAuth } from '../context/AuthContext';
 import { useModal } from '../context/ModalContext';
@@ -164,17 +165,25 @@ export default function MobileTopBar() {
         </div>
       </div>
 
-      {/* Collapsible Mobile Navigation Drawer */}
-      {drawerOpen && (
+      {/* Collapsible Mobile Navigation Drawer (portaled to body so it always opens over the full screen on mobile) */}
+      {drawerOpen && typeof document !== 'undefined' && createPortal(
         <div
           id="mobile-nav-drawer-backdrop"
-          className="fixed inset-0 z-[150] md:hidden bg-slate-950/45 backdrop-blur-xs flex justify-end"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9000,
+            backdropFilter: 'blur(4px)',
+            WebkitBackdropFilter: 'blur(4px)'
+          }}
+          className="fixed inset-0 md:hidden bg-slate-950/45 flex justify-end"
           onClick={() => setDrawerOpen(false)}
         >
           <div
             id="mobile-nav-drawer"
+            style={{ width: '82vw', maxWidth: '300px', height: '100%' }}
             onClick={(e) => e.stopPropagation()}
-            className="w-[82vw] max-w-[300px] h-full bg-white dark:bg-slate-900 border-l border-red-200 dark:border-white/10 shadow-2xl flex flex-col justify-between p-4 overflow-y-auto"
+            className="h-full bg-white dark:bg-slate-900 border-l border-red-200 dark:border-white/10 shadow-2xl flex flex-col justify-between p-4 overflow-y-auto"
           >
             <div className="space-y-4">
               {/* Drawer Header & User Identity */}
@@ -321,7 +330,8 @@ export default function MobileTopBar() {
               <span>Sign Out</span>
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );
