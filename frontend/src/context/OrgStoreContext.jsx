@@ -697,6 +697,18 @@ export function OrgStoreProvider({ children }) {
 
   const returnToEmployeePortal = useCallback(() => {
     if (isEmployee) return;
+    if (portalNavOrigin?.source === 'muster-matrix') {
+      setPortalPreviewEmp(null);
+      setPortalNavOrigin(null);
+      setCurrentSuiteView('muster-matrix');
+      persistPortalNav({
+        suiteView: 'muster-matrix',
+        previewEmp: null,
+        origin: null,
+        searchQuery: portalSearchQuery
+      });
+      return;
+    }
     const returnTab = portalNavOrigin?.source === 'leave-management' ? 'leaves' : 'portal';
     setPortalPreviewEmp(null);
     setPortalNavOrigin(null);

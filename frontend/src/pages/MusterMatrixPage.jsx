@@ -322,7 +322,8 @@ export default function MusterMatrixPage() {
     regularizations,
     updateCellPunch,
     toggleDepartment,
-    switchMonth
+    switchMonth,
+    openEmployeeFromPortal
   } = useOrgStore();
 
   const { openModal, toast } = useModal();
@@ -631,7 +632,7 @@ export default function MusterMatrixPage() {
       (Array.isArray(shifts) && shifts.length > 0) ? shifts : (currentOrgConfig?.shifts || [])
     );
 
-    setEditingCell({ empKey, day: dayNum, empName: emp.name, dayDetail, currentVal, rawVal, shiftTimings });
+    setEditingCell({ empKey, emp, day: dayNum, empName: emp.name, dayDetail, currentVal, rawVal, shiftTimings });
     setCustomLateMins(existingLate || '');
   }, [yearToUse, selectedMonthIdx, canInlineEdit, isCellLockedForEdit, curMonth.year, toast, shifts, currentOrgConfig]);
 
@@ -1156,9 +1157,26 @@ export default function MusterMatrixPage() {
                   <i className="fa-regular fa-calendar-check text-xs"></i>
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-xs font-extrabold text-slate-900 dark:text-white leading-tight truncate">
-                    {editingCell.empName}
-                  </h3>
+                  {openEmployeeFromPortal && editingCell.emp ? (
+                    <button
+                      type="button"
+                      id="muster-card-emp-name-btn"
+                      onClick={() => {
+                        const targetEmp = editingCell.emp;
+                        setEditingCell(null);
+                        openEmployeeFromPortal(targetEmp, '', 'today', 'muster-matrix');
+                      }}
+                      className="text-left text-xs font-extrabold text-slate-900 dark:text-white hover:text-red-600 dark:hover:text-red-400 hover:underline leading-tight truncate inline-flex items-center gap-1.5 cursor-pointer transition max-w-full"
+                      title={`Open ${editingCell.empName} dashboard`}
+                    >
+                      <span className="truncate">{editingCell.empName}</span>
+                      <i className="fa-solid fa-arrow-up-right-from-square text-[9px] text-red-500 shrink-0"></i>
+                    </button>
+                  ) : (
+                    <h3 className="text-xs font-extrabold text-slate-900 dark:text-white leading-tight truncate">
+                      {editingCell.empName}
+                    </h3>
+                  )}
                   <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium leading-tight truncate">
                     Day {editingCell.day} ({curMonth.short || curMonth.name} {curMonth.year || yearToUse}) &bull; Yash Honda Muster
                   </p>

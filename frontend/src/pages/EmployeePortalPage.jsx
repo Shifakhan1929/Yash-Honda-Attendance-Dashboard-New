@@ -31,7 +31,8 @@ export default function EmployeePortalPage() {
 
   const canReturnToPortal = !isEmployee && (
     portalNavOrigin?.source === 'employee-portal' ||
-    portalNavOrigin?.source === 'leave-management'
+    portalNavOrigin?.source === 'leave-management' ||
+    portalNavOrigin?.source === 'muster-matrix'
   );
 
   const [activeEssScreen, setActiveEssScreen] = useState(
