@@ -150,6 +150,9 @@ self.addEventListener('notificationclick', (event) => {
       for (let i = 0; i < windowClients.length; i++) {
         const client = windowClients[i];
         if (client.url && client.url.startsWith(self.location.origin) && 'focus' in client) {
+          if (typeof client.postMessage === 'function') {
+            client.postMessage({ type: 'PUSH_NAVIGATE', url: safeUrl });
+          }
           return client.focus();
         }
       }

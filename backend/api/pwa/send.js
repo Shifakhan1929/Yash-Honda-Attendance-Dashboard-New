@@ -41,7 +41,7 @@ module.exports = async function handler(req, res) {
 
     const isTest = Boolean(body && body.isTest);
     const targetType = String((body && body.targetType) || (isTest ? 'self' : 'all')).trim().toLowerCase();
-    const allowedTargets = new Set(['self', 'all', 'employee', 'role', 'dept', 'user']);
+    const allowedTargets = new Set(['self', 'all', 'admins', 'employee', 'role', 'dept', 'location', 'user']);
     if (!allowedTargets.has(targetType)) {
       return sendJson(res, 400, { ok: false, error: 'Invalid targetType specified.' });
     }
@@ -56,6 +56,7 @@ module.exports = async function handler(req, res) {
     const targetEmpKey = body && body.targetEmpKey ? String(body.targetEmpKey).trim() : null;
     const targetRole = body && body.targetRole ? String(body.targetRole).trim() : null;
     const targetDept = body && body.targetDept ? String(body.targetDept).trim() : null;
+    const targetLocation = body && body.targetLocation ? String(body.targetLocation).trim() : null;
     const targetUserKey = targetType === 'self'
       ? authUser.userKey
       : (body && body.targetUserKey ? String(body.targetUserKey).trim() : null);
@@ -72,6 +73,12 @@ module.exports = async function handler(req, res) {
     if (targetType === 'dept' && !targetDept) {
       return sendJson(res, 400, { ok: false, error: 'targetDept is required when targeting a department.' });
     }
+    if (targetType === 'location' && !targetLocation) {
+      return sendJson(res, 400, { ok: false, error: 'targetLocation is required when targeting a location.' });
+    }
+
+    const targetUrl = (body && body.url) || '/';
+    const requireInteraction = Boolean(body && body.requireInteraction);
 
     const result = await sendPushToOrgAudience({
       orgKey,
@@ -79,15 +86,16 @@ module.exports = async function handler(req, res) {
       targetEmpKey,
       targetRole,
       targetDept,
+      targetLocation,
       targetUserKey,
       respectSkipSundays: !isTest && body.respectSkipSundays !== false,
       payload: {
         title,
         body: messageBody,
-        url: (body && body.url) || '/',
+        url: targetUrl,
         tag: isTest ? 'yash-honda-admin-test' : `yash-honda-announcement-${Date.now()}`,
         renotify: true,
-        requireInteraction: Boolean(body && body.requireInteraction),
+        requireInteraction,
         data: {
           type: isTest ? 'admin_test' : 'admin_announcement',
           sentBy: authUser.name || authUser.userKey
@@ -104,9 +112,15 @@ module.exports = async function handler(req, res) {
           isTest ? 'PWA_PUSH_TEST_SENT' : 'PWA_PUSH_ANNOUNCEMENT_SENT',
           String(authUser.name || authUser.userKey || 'Admin').slice(0, 100),
           JSON.stringify({
+            title: title.slice(0, 120),
             targetType,
             targetEmpKey: targetEmpKey || undefined,
+            targetRole: targetRole || undefined,
+            targetDept: targetDept || undefined,
+            targetLocation: targetLocation || undefined,
             targetUserKey: targetUserKey || undefined,
+            url: targetUrl,
+            requireInteraction,
             attempted: result.attempted,
             sent: result.sent,
             failed: result.failed,

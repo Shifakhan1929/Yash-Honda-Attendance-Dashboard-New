@@ -24,6 +24,7 @@ const { toIstComponents, parseTimeToMinutes, reconcileDayPunches, recomputeMonth
 const { resolveEmployeeShiftForDate } = require('./shift-resolver');
 const { resolveHolidayAndExceptionForDate } = require('./holiday-resolver');
 const { notifyEmployeePunchEvents } = require('./push-notifications');
+const { triggerAutoCriteriaAfterReconcile } = require('./notification-centre');
 const { broadcastToOrg } = require('./ws-server');
 const {
   normalizeDateIso,
@@ -676,6 +677,15 @@ async function executeReconciliation(options = {}) {
         events: result.punchNotificationEvents
       }).catch((pushErr) => {
         console.error('[reconciliation-service] Async punch Web Push error:', pushErr);
+      });
+    });
+  }
+
+  // Asynchronous automatic criteria notifications (Delayed / Immediate / Scheduled)
+  if (!externalTx && result && result.ok && result.reconciledPunches > 0) {
+    setImmediate(() => {
+      triggerAutoCriteriaAfterReconcile({ orgKey: result.orgKey }).catch((critErr) => {
+        console.error('[reconciliation-service] Auto criteria trigger error:', critErr);
       });
     });
   }

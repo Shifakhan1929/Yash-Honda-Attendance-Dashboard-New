@@ -15,6 +15,10 @@ const {
   sanitizeError
 } = require('./_lib/db');
 const {
+  recordAttendanceActivity,
+  dispatchAdminSystemAlert
+} = require('./_lib/notification-centre');
+const {
   hashPassword,
   isPasswordHash,
   isTrustworthyPassword
@@ -265,6 +269,16 @@ module.exports = async function handler(req, res) {
       });
 
       broadcastToOrg(orgKey, { type: 'ATTENDANCE_UPDATED', resource: 'attendance', reason: 'ingest_commit', year, monthIdx });
+
+      await recordAttendanceActivity(orgKey).catch(() => {});
+      await dispatchAdminSystemAlert({
+        orgKey,
+        alertKey: 'attendanceUploaded',
+        title: 'Attendance Uploaded',
+        body: `${actor || 'Admin'} uploaded attendance (${fileName || `${year}-${monthIdx + 1}`}).`,
+        url: '/?view=attendance',
+        actor: actor || 'Admin'
+      }).catch(() => {});
 
       return sendJson(res, 200, {
         ok: true,

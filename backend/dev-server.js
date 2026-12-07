@@ -78,6 +78,7 @@ const routes = {
   '/api/pwa/vapid': require('./api/pwa/subscribe'),
   '/api/pwa/subscribe': require('./api/pwa/subscribe'),
   '/api/pwa/send': require('./api/pwa/send'),
+  '/api/pwa/notifications': require('./api/pwa/notifications'),
   '/api/pwa/version': require('./api/pwa/version'),
   '/api/biometrics/reconcile': require('./api/biometrics/reconcile'),
   '/api/biometrics/notes': require('./api/biometrics/notes'),
@@ -158,6 +159,25 @@ server.listen(PORT, () => {
 
 const { initWebSocketServer, broadcastAll } = require('./api/_lib/ws-server');
 initWebSocketServer(server);
+
+const { processScheduledAutoAlerts } = require('./api/_lib/notification-centre');
+let autoNotificationTickRunning = false;
+if (DB_MODE === 'postgres' && process.env.DISABLE_NOTIFICATION_SCHEDULER !== '1') {
+  const autoNotifyTimer = setInterval(async () => {
+    if (autoNotificationTickRunning) return;
+    autoNotificationTickRunning = true;
+    try {
+      await processScheduledAutoAlerts(new Date());
+    } catch (err) {
+      console.error('[notification-scheduler] Tick error:', err.message);
+    } finally {
+      autoNotificationTickRunning = false;
+    }
+  }, 60 * 1000);
+  if (typeof autoNotifyTimer.unref === 'function') {
+    autoNotifyTimer.unref();
+  }
+}
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 // Routes whose handlers already broadcast a precise resource event themselves.

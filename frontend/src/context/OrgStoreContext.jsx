@@ -672,6 +672,52 @@ export function OrgStoreProvider({ children }) {
     }
   }, [isEmployee, portalSearchQuery, persistPortalNav]);
 
+  const navigateFromPushUrl = useCallback((rawUrl) => {
+    if (!rawUrl || typeof rawUrl !== 'string') return;
+    try {
+      const parsed = new URL(rawUrl, window.location.origin);
+      const viewParam = String(parsed.searchParams.get('view') || '').trim().toLowerCase();
+      const tabParam = String(parsed.searchParams.get('tab') || '').trim().toLowerCase();
+      if (!viewParam) return;
+
+      if (viewParam === 'home' || viewParam === 'executive-muster') {
+        switchView('executive-muster');
+      } else if (viewParam === 'emp' || viewParam === 'employee-portal') {
+        switchView('employee-portal');
+      } else if (viewParam === 'attendance' || viewParam === 'muster-matrix') {
+        switchView('muster-matrix');
+      } else if (viewParam === 'ceo' || viewParam === 'ceo-bento') {
+        switchView('ceo-bento');
+      } else if (viewParam === 'rules') {
+        switchView('admin-panel', 'rules');
+      } else if (viewParam === 'admin' || viewParam === 'admin-panel') {
+        switchView('admin-panel', tabParam || undefined);
+      }
+    } catch {}
+  }, [switchView]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isAuth || mustChangePassword) return;
+    if (window.location.search && window.location.search.includes('view=')) {
+      navigateFromPushUrl(window.location.pathname + window.location.search);
+      try {
+        window.history.replaceState({}, '', window.location.pathname);
+      } catch {}
+    }
+  }, [isAuth, mustChangePassword, navigateFromPushUrl]);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return undefined;
+    const onSwMessage = (event) => {
+      const msg = event && event.data;
+      if (msg && msg.type === 'PUSH_NAVIGATE' && msg.url) {
+        navigateFromPushUrl(msg.url);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
+  }, [navigateFromPushUrl]);
+
   const openEmployeeFromPortal = useCallback((emp, searchQ = '', initialScreen = 'today', source = 'employee-portal') => {
     if (isEmployee || !emp) return;
     const preview = {

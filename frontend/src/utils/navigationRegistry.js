@@ -182,6 +182,15 @@ export const ADMIN_SETUP_TABS = [
     keywords: ['whatsapp', 'alerts', 'notifications', 'triggers', 'meta']
   },
   {
+    id: 'notification-centre',
+    label: 'Notification Centre',
+    desc: 'PWA background push rules, schedule & broadcasts',
+    icon: 'fa-solid fa-bell',
+    adminOnly: true,
+    perm: 'whatsappMeta',
+    keywords: ['notification', 'pwa', 'push', 'alerts', 'broadcast', 'late', 'half day', 'quiet hours']
+  },
+  {
     id: 'holidays',
     label: 'Holidays',
     desc: 'Manage public holidays & special exception days',

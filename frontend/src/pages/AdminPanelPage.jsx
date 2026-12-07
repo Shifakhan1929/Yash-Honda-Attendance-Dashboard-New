@@ -17,6 +17,7 @@ import SuperAdminTab from '../components/admin/SuperAdminTab';
 import ProfileTab from '../components/admin/ProfileTab';
 import PortalTab from '../components/admin/PortalTab';
 import WhatsAppTab from '../components/admin/WhatsAppTab';
+import NotificationCentreTab from '../components/admin/NotificationCentreTab';
 import DeviceStatusTab from '../components/admin/DeviceStatusTab';
 import ShiftManagementTab from '../components/admin/ShiftManagementTab';
 import HolidayManagementTab from '../components/admin/HolidayManagementTab';
@@ -334,6 +335,9 @@ export default function AdminPanelPage() {
 
         {/* SUBTAB 7: WHATSAPP META API AUTOMATED TRIGGERS */}
         {effectiveAdminTab === 'whatsapp' && <WhatsAppTab />}
+
+        {/* SUBTAB: PWA NOTIFICATION CENTRE */}
+        {effectiveAdminTab === 'notification-centre' && isSovereign && <NotificationCentreTab />}
 
         {/* SUBTAB 8: BIOMETRIC HARDWARE & DEVICE STATUS */}
         {effectiveAdminTab === 'devices' && (

@@ -1014,3 +1014,23 @@ export async function pushPwaAppUpdate({ orgKey = 'yashhonda', version, notifyPu
   });
 }
 
+export async function fetchNotificationCentre(orgKey = 'yashhonda') {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  return await apiFetch(`/api/pwa/notifications?${params.toString()}`);
+}
+
+export async function saveNotificationCentre({ orgKey = 'yashhonda', criteria, adminAlerts, schedule }) {
+  return await apiFetch('/api/pwa/notifications', {
+    method: 'PUT',
+    body: JSON.stringify({ orgKey, criteria, adminAlerts, schedule })
+  });
+}
+
+export async function triggerNotificationCriterion({ orgKey = 'yashhonda', criterion, dateIso = null }) {
+  return await apiFetch('/api/pwa/notifications', {
+    method: 'POST',
+    body: JSON.stringify({ orgKey, action: 'send_criterion', criterion, dateIso })
+  });
+}
+

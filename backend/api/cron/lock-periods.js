@@ -15,6 +15,9 @@ const {
 const {
   authenticateCron
 } = require('../_lib/auth');
+const {
+  dispatchAdminSystemAlert
+} = require('../_lib/notification-centre');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -133,6 +136,25 @@ module.exports = async function handler(req, res) {
             );
           }
         });
+      }
+
+      if (actuallyLockedPeriods.length > 0) {
+        const orgPeriodMap = new Map();
+        for (const p of actuallyLockedPeriods) {
+          if (!orgPeriodMap.has(p.orgKey)) orgPeriodMap.set(p.orgKey, []);
+          orgPeriodMap.get(p.orgKey).push(`${p.year}-${String(p.monthIdx + 1).padStart(2, '0')}`);
+        }
+        for (const [lockOrgKey, periodLabels] of orgPeriodMap.entries()) {
+          await dispatchAdminSystemAlert({
+            orgKey: lockOrgKey,
+            alertKey: 'lockWarning',
+            title: '14-Day Lock Warning',
+            body: `14-day attendance retention lock applied to period(s): ${periodLabels.join(', ')} (cutoff ${cutoffIso}).`,
+            url: '/?view=attendance',
+            dedupKey: `lock_warning:${lockOrgKey}:${cutoffIso}`,
+            actor: 'Vercel-Cron'
+          }).catch(() => {});
+        }
       }
 
       return sendJson(res, 200, {

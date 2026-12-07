@@ -457,10 +457,12 @@ async function fetchRawSubscriptionsForAudience({
   targetEmpKey = null,
   targetRole = null,
   targetDept = null,
+  targetLocation = null,
   targetUserKey = null,
   respectSkipSundays = false
 }) {
   const skipSundayCheck = Boolean(respectSkipSundays && isIstSundayNow());
+  const adminRoleSet = ['admin', 'owner', 'ceo', 'super_admin'];
 
   if (getDatabaseMode() !== 'postgres') {
     return Array.from(mockState.subscriptions.values()).filter((row) => {
@@ -468,8 +470,10 @@ async function fetchRawSubscriptionsForAudience({
       if (skipSundayCheck && row.skip_sundays) return false;
       if (targetType === 'self' || targetType === 'user') return row.user_key === targetUserKey;
       if (targetType === 'employee') return row.emp_key === targetEmpKey;
-      if (targetType === 'role') return String(row.role || '').toLowerCase() === String(targetRole || '').toLowerCase();
-      if (targetType === 'dept') return String(row.dept || '').toLowerCase() === String(targetDept || '').toLowerCase();
+      if (targetType === 'role') return Boolean(targetRole) && String(row.role || '').toLowerCase() === String(targetRole || '').toLowerCase();
+      if (targetType === 'dept') return Boolean(targetDept) && String(row.dept || '').toLowerCase() === String(targetDept || '').toLowerCase();
+      if (targetType === 'location') return Boolean(targetLocation) && String(row.loc || '').toLowerCase() === String(targetLocation || '').toLowerCase();
+      if (targetType === 'admins') return adminRoleSet.includes(String(row.role || '').trim().toLowerCase());
       return true;
     });
   }
@@ -490,11 +494,22 @@ async function fetchRawSubscriptionsForAudience({
     params.push(cleanEmp);
     conditions.push(`emp_key = $${params.length}`);
   } else if (targetType === 'role') {
-    params.push(String(targetRole || ''));
+    const cleanRole = String(targetRole || '').trim();
+    if (!cleanRole) return [];
+    params.push(cleanRole);
     conditions.push(`LOWER(role) = LOWER($${params.length})`);
   } else if (targetType === 'dept') {
-    params.push(String(targetDept || ''));
+    const cleanDept = String(targetDept || '').trim();
+    if (!cleanDept) return [];
+    params.push(cleanDept);
     conditions.push(`LOWER(COALESCE(dept, '')) = LOWER($${params.length})`);
+  } else if (targetType === 'location') {
+    const cleanLoc = String(targetLocation || '').trim();
+    if (!cleanLoc) return [];
+    params.push(cleanLoc);
+    conditions.push(`LOWER(COALESCE(loc, '')) = LOWER($${params.length})`);
+  } else if (targetType === 'admins') {
+    conditions.push(`LOWER(COALESCE(role, '')) IN ('admin', 'owner', 'ceo', 'super_admin')`);
   }
 
   if (targetType !== 'self') {
@@ -523,6 +538,7 @@ async function sendPushToOrgAudience({
   targetEmpKey = null,
   targetRole = null,
   targetDept = null,
+  targetLocation = null,
   targetUserKey = null,
   payload,
   respectSkipSundays = true
@@ -533,6 +549,7 @@ async function sendPushToOrgAudience({
     targetEmpKey,
     targetRole,
     targetDept,
+    targetLocation,
     targetUserKey,
     respectSkipSundays
   });
@@ -853,6 +870,9 @@ module.exports = {
   upsertPushSubscription,
   deletePushSubscription,
   listOrgSubscriptions,
+  fetchRawSubscriptionsForAudience,
+  reserveDeliveryIdempotency,
+  finalizeDeliveryCounts,
   deliverPushToSubscriptions,
   sendPushToOrgAudience,
   notifyEmployeePunchEvents

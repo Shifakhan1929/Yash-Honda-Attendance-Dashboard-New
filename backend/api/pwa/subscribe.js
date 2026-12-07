@@ -37,13 +37,15 @@ async function resolveAuthoritativeEmployee(orgKey, authUser) {
 
   if (authUser.userKey) {
     const uRow = await queryOne(
-      'SELECT emp_key, punch, phone, name FROM provisioned_users WHERE org_key = $1 AND user_key = $2 LIMIT 1',
+      'SELECT emp_key, punch, phone, name, dept, location FROM provisioned_users WHERE org_key = $1 AND user_key = $2 LIMIT 1',
       [orgKey, authUser.userKey]
     ).catch(() => null);
     if (uRow) {
       if (uRow.punch) punch = String(uRow.punch).trim();
       if (uRow.phone) phone = String(uRow.phone).trim();
       if (uRow.name) name = String(uRow.name).trim();
+      if (!dept && uRow.dept) dept = String(uRow.dept).trim();
+      if (!loc && uRow.location) loc = String(uRow.location).trim();
       if (!empKey && uRow.emp_key) empKey = String(uRow.emp_key).trim();
     }
   }
