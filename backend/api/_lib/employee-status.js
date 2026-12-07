@@ -52,14 +52,14 @@ function getEmployeeTerminationType(empOrMeta) {
 }
 
 /**
- * Determine whether `dateStr` (YYYY-MM-DD) is strictly after the employee's Left Date
- * (Left Date itself is treated as the Last Working Day).
+ * Determine whether `dateStr` (YYYY-MM-DD) falls on or after the employee's Left Date
+ * (the Left Date itself is counted as Left).
  */
 function isDateAfterExit(dateStr, empOrMeta) {
   if (!dateStr || !isEmployeeInactive(empOrMeta)) return false;
   const leftIso = getEmployeeLeftDateIso(empOrMeta);
   if (!leftIso) return false;
-  return String(dateStr) > leftIso;
+  return String(dateStr) >= leftIso;
 }
 
 /**

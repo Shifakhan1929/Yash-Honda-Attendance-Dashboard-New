@@ -1066,12 +1066,12 @@ export default function StaffOverrideEditModal() {
               </InlineCell>
               {!form.isActive && (
                 <>
-                  <InlineCell label="Left Date (LWD)" required>
+                  <InlineCell label="Left Date" required>
                     <input
                       type="date"
                       value={form.leftDate}
                       onChange={(e) => setField('leftDate', e.target.value)}
-                      title="Last Working Day — attendance & login remain valid through this date; marked LEFT from the next day"
+                      title="Effective exit date — counted and marked LEFT from this date onwards"
                       className={inlineInputCls}
                     />
                   </InlineCell>

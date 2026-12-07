@@ -44,8 +44,8 @@ function isDateBeforeDoj(dateStr, dojRaw) {
 
 /**
  * Normalize an employee's unlocked attendance_monthly cells around their Active/Exit state:
- * - Post-exit unlocked days (> Left Date, not manually protected) become 'LEFT'.
- * - If reinstated (active again), any unlocked 'LEFT' markers are cleared for re-evaluation.
+ * - Post-exit unlocked days (>= Left Date, not manually protected) become 'LEFT'.
+ * - If reinstated (active again) or Left Date moves later, unlocked 'LEFT' markers before exit are cleared for re-evaluation.
  */
 function applyExitBoundaryToMonthRow({ year, monthIdx, daysInMonth, existingRow, empMeta }) {
   const locked = Boolean(existingRow && existingRow.is_locked);
@@ -67,13 +67,13 @@ function applyExitBoundaryToMonthRow({ year, monthIdx, daysInMonth, existingRow,
     const detail = dayDetails[dStr] || null;
     const isManualProtected = Boolean(detail?.is_manual || detail?.approved_cr) || PROTECTED_CODES.has(rawCode);
 
-    if (inactive && leftIso && dIso > leftIso) {
+    if (isDateAfterExit(dIso, empMeta)) {
       if (!isManualProtected && rawCode !== 'LEFT') {
         days[dStr] = 'LEFT';
-        dayDetails[dStr] = { status: 'LEFT', inTime: '', outTime: '', duration: '', shortfallMin: 0, leftDate: leftIso };
+        dayDetails[dStr] = { status: 'LEFT', inTime: '', outTime: '', duration: '', shortfallMin: 0, leftDate: leftIso || '' };
         changed = true;
       }
-    } else if (!inactive && rawCode === 'LEFT') {
+    } else if ((!inactive || (leftIso && dIso < leftIso)) && rawCode === 'LEFT') {
       delete days[dStr];
       if (dayDetails[dStr]) delete dayDetails[dStr];
       changed = true;
@@ -560,7 +560,7 @@ async function executeReconciliation(options = {}) {
             if (mergeResult.dayDetails) {
               mergeResult.dayDetails[dStr] = { status: 'LEFT', inTime: '', outTime: '', duration: '', shortfallMin: 0, leftDate: empLeftIso || '' };
             }
-          } else if (!empInactive && rawCode === 'LEFT') {
+          } else if ((!empInactive || (empLeftIso && dIso < empLeftIso)) && rawCode === 'LEFT') {
             delete mergeResult.days[dStr];
             if (mergeResult.dayDetails) delete mergeResult.dayDetails[dStr];
           }

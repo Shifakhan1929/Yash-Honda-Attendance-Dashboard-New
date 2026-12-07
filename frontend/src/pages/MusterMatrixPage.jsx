@@ -721,7 +721,7 @@ export default function MusterMatrixPage() {
       return `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}) (Pre-Joining Date — Joined ${emp.doj})`;
     }
     if (isPostExit) {
-      return `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}) (Inactive / Left${normalizeLeftDateIso(emp) ? ` — LWD ${normalizeLeftDateIso(emp)}` : ''})`;
+      return `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}) (Inactive / Left${normalizeLeftDateIso(emp) ? ` — Left ${normalizeLeftDateIso(emp)}` : ''})`;
     }
     if (isFuture) {
       return `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}): Future Date`;

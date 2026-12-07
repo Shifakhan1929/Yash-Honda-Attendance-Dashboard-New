@@ -113,7 +113,7 @@ export function isPostExitDate(emp, year, monthIdx, dayNum) {
   const leftIso = normalizeLeftDateIso(emp);
   if (leftIso) {
     const cellIso = `${year}-${String(Number(monthIdx) + 1).padStart(2, '0')}-${String(Number(dayNum)).padStart(2, '0')}`;
-    return cellIso > leftIso;
+    return cellIso >= leftIso;
   }
   return getEmployeeTerminationType(emp) === 'full_month';
 }

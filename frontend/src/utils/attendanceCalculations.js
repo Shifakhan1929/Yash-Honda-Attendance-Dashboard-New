@@ -416,7 +416,7 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
         }
         continue;
       }
-    } else if (!inactiveEmp && cleanRaw === 'LEFT') {
+    } else if (cleanRaw === 'LEFT') {
       if (emp.days) {
         emp.days[dStr] = '';
       }
