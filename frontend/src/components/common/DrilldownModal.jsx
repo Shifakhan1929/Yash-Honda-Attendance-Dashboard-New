@@ -645,7 +645,7 @@ export default function DrilldownModal() {
                       <th className="dd-group-mtd is-late" data-tip-label="Lates (month-to-date)" data-tip="Number of days this month the employee punched in after shift start + grace. The small line is the total late minutes.">Lates (MTD)</th>
                       <th className="dd-group-mtd is-absent" data-tip-label="Absent" data-tip="Absent days this month. When the A-to-WO rule is on, excess absents are converted to weekly offs first.">Absent</th>
                       <th className="dd-group-mtd is-early" data-tip-label="Early out" data-tip="Days the employee left before shift end + grace. The small line is the total minutes left early.">Early Out</th>
-                      <th className="dd-group-mtd is-cut" data-tip-label="Late cut" data-tip="Attendance days deducted because the late count crossed the company threshold (for example 3 lates = 0.5 day, 6 lates = 1 day).">Late Cut</th>
+                      <th className="dd-group-mtd is-cut" data-tip-label="Late cut" data-tip="Attendance days deducted because combined Late (LT), Early Goer (EG) & Single Punch (MP) count crossed the company threshold (for example 3 = 0.5 day, 6 = 1 day).">Late Cut</th>
                       <th className="dd-group-mtd is-good" data-tip-label="Net total" data-tip="Net days = present + half days − late cut.">Net Total</th>
                     </tr>
                   </thead>
@@ -806,7 +806,7 @@ export default function DrilldownModal() {
                             <span className={`yh-val${num(emp.early) > 0 ? ' is-early' : ''}`}>{num(emp.early)}</span>
                             <span className="yh-sub">{num(emp.earlyMin)}m</span>
                           </td>
-                          <td className="yh-dd-mtdcell" data-tip-label={`Late cut ${num(emp.latCut)} day(s)`} data-tip="Attendance days deducted because lateness crossed the tier threshold set in Rules.">
+                          <td className="yh-dd-mtdcell" data-tip-label={`Late cut ${num(emp.latCut)} day(s)`} data-tip="Attendance days deducted because combined Late (LT), Early Goer (EG) & Single Punch (MP) crossed the tier threshold set in Rules.">
                             <span className={`yh-val${num(emp.latCut) > 0 ? ' is-cut' : ''}`}>{num(emp.latCut)}</span>
                             <span className="yh-sub">cut</span>
                           </td>

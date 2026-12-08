@@ -732,6 +732,7 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
   let abCount = 0;
   let woCount = 0;
   let missingCount = 0;
+  let combinedPenaltyDays = 0;
   let convertedAbsentCount = 0;
   emp.autoWoDays = {};
 
@@ -976,13 +977,21 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
     if (/(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP)/i.test(curCode) && !isLeave && !isHalfDayLeave) abCount++;
     if (/(?:^|[\/\s])(WO\b|SWO\b|SUN\b|OFF\b)/i.test(curCode)) woCount++;
     if (/MP|MISS/i.test(curCode)) missingCount++;
+
+    const isSinglePunchViolation = Boolean(
+      /MP|MISS/i.test(curCode) ||
+      (detail && (detail.singlePunch || (inMin !== null && outMin === null)) && !isProtectedCode && !detail.is_manual && !detail.approved_cr && !isRawAbsent)
+    );
+    if (lateM > 0 || earlyM > 0 || isSinglePunchViolation) {
+      combinedPenaltyDays++;
+    }
   }
 
   let latCut = 0;
   if (rules.enableLateDeduction) {
-    if (effectiveLateCount >= (rules.tier2LateCount || 6)) {
+    if (combinedPenaltyDays >= (rules.tier2LateCount || 6)) {
       latCut = rules.tier2DeductionDays || 1.0;
-    } else if (effectiveLateCount >= (rules.tier1LateCount || 3)) {
+    } else if (combinedPenaltyDays >= (rules.tier1LateCount || 3)) {
       latCut = rules.tier1DeductionDays || 0.5;
     }
   }
@@ -991,6 +1000,7 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
   emp.lateMin = effectiveLateMin;
   emp.early = effectiveEarlyCount;
   emp.earlyMin = effectiveEarlyMin;
+  emp.penaltyCount = combinedPenaltyDays;
   emp.latCut = latCut;
   emp.tpd = presentCount;
   emp.se = seCount;

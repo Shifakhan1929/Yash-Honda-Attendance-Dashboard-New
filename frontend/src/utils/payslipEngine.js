@@ -61,6 +61,7 @@ export function calculateEmployeePayslip(emp, targetMonthIdx = 9, rules = {}) {
   let woCount = 0;
   let aCount = 0;
   let lateCount = 0;
+  let combinedPenaltyDays = 0;
   let otHours = 0;
 
   for (let d = 1; d <= totalDays; d++) {
@@ -71,19 +72,31 @@ export function calculateEmployeePayslip(emp, targetMonthIdx = 9, rules = {}) {
     activeWindowDays++;
     const isSun = sundays.includes(d);
     const bio = getEmployeeDayBiometric(emp, d, rules, isSun);
+    const rawDetail = (emp.dayDetails && emp.dayDetails[String(d)]) || null;
     const uSt = String(bio.status || (emp.days && emp.days[String(d)]) || (isSun ? 'WO' : 'P')).toUpperCase();
     if (/\bLEFT\b/i.test(uSt)) continue;
     if (/\b(P|PRESENT|LT|EG|NJ|FLEX)\b/i.test(uSt)) pCount++;
     if (/\b(WO|SWO|SUN)\b/i.test(uSt)) woCount++;
-    if (/\b(A|ABSENT|LOP)\b/i.test(uSt)) aCount++;
+    const isAbsentDay = /\b(A|ABSENT|LOP)\b/i.test(uSt);
+    if (isAbsentDay) aCount++;
     if (bio.lateMin > 0) lateCount++;
     if (bio.otMin > 0) otHours += (bio.otMin / 60);
+
+    const isProtectedDay = Boolean(rawDetail && (rawDetail.is_manual || rawDetail.approved_cr)) ||
+      /^(WO|SWO|H|HMS|PL|CL|SL|EL|L|LEAVE|HDL|FILD|FLEX)$/.test(uSt);
+    const isSinglePunchDay = Boolean(
+      /MP|MISS/i.test(uSt) ||
+      (rawDetail && !isProtectedDay && !isAbsentDay && (rawDetail.singlePunch || (rawDetail.inTime && !rawDetail.outTime)))
+    );
+    if (bio.lateMin > 0 || bio.earlyMin > 0 || isSinglePunchDay) {
+      combinedPenaltyDays++;
+    }
   }
 
   let latCut = 0;
   if (rules.enableLateDeduction !== false) {
-    if (lateCount >= (rules.tier2LateCount || 6)) latCut = (rules.tier2DeductionDays || 1.0);
-    else if (lateCount >= (rules.tier1LateCount || 3)) latCut = (rules.tier1DeductionDays || 0.5);
+    if (combinedPenaltyDays >= (rules.tier2LateCount || 6)) latCut = (rules.tier2DeductionDays || 1.0);
+    else if (combinedPenaltyDays >= (rules.tier1LateCount || 3)) latCut = (rules.tier1DeductionDays || 0.5);
   }
   const netPaidDays = Math.max(0, pCount + woCount - latCut);
 

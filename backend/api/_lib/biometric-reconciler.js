@@ -494,6 +494,7 @@ function recomputeMonthlyStats(days = {}, dayDetails = {}, rules = {}, daysInMon
   let effectiveLateMin = 0;
   let effectiveEarlyCount = 0;
   let effectiveEarlyMin = 0;
+  let combinedPenaltyDays = 0;
   let otMinTotal = 0;
 
   for (let d = 1; d <= daysInMonth; d++) {
@@ -526,20 +527,30 @@ function recomputeMonthlyStats(days = {}, dayDetails = {}, rules = {}, daysInMon
 
     const isLeave = /(?:^|[\/\s])(PL\b|CL\b|SL\b|EL\b|L\b|LEAVE\b)/i.test(code);
     const isHalfDayLeave = /(?:^|[\/\s])(HDL\b)/i.test(code);
+    const isAbsentDay = /(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP|ABSENT)/i.test(code) && !isLeave && !isHalfDayLeave;
 
     if (/(?:^|[\/\s])(P\b|LT\b|EG\b|NJ\b|FILD|FLEX)/i.test(code) || isLeave) presentCount++;
     if (/(?:^|[\/\s])(HD\b|SE\b|SHORT)/i.test(code) || isHalfDayLeave) seCount++;
-    if (/(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP|ABSENT)/i.test(code) && !isLeave && !isHalfDayLeave) abCount++;
+    if (isAbsentDay) abCount++;
     if (/(?:^|[\/\s])(WO\b|SWO\b|SUN\b|OFF\b)/i.test(code)) woCount++;
     if (/MP|MISS/i.test(code)) missingCount++;
+
+    const isProtectedDay = Boolean(detail && (detail.is_manual || detail.approved_cr)) || PROTECTED_CODES.has(code);
+    const isSinglePunchDay = Boolean(
+      /MP|MISS/i.test(code) ||
+      (detail && !isProtectedDay && !isAbsentDay && (detail.singlePunch || (detail.inTime && !detail.outTime)))
+    );
+    if (lateM > 0 || earlyM > 0 || isSinglePunchDay) {
+      combinedPenaltyDays++;
+    }
   }
 
-  // Monthly late penalty salary cut calculation
+  // Monthly discipline penalty salary cut calculation (Late + Early Goer + Single Punch)
   let latCut = 0;
   if (rules.enableLateDeduction !== false) {
-    if (effectiveLateCount >= (rules.tier2LateCount || 6)) {
+    if (combinedPenaltyDays >= (rules.tier2LateCount || 6)) {
       latCut = rules.tier2DeductionDays || 1.0;
-    } else if (effectiveLateCount >= (rules.tier1LateCount || 3)) {
+    } else if (combinedPenaltyDays >= (rules.tier1LateCount || 3)) {
       latCut = rules.tier1DeductionDays || 0.5;
     }
   }
@@ -559,6 +570,7 @@ function recomputeMonthlyStats(days = {}, dayDetails = {}, rules = {}, daysInMon
     early: effectiveEarlyCount,
     earlyMin: effectiveEarlyMin,
     missing: missingCount,
+    penaltyCount: combinedPenaltyDays,
     ot: Math.round(otMinTotal / 60 * 10) / 10,
     otMin: otMinTotal,
     latCut,

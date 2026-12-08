@@ -77,4 +77,122 @@ runCase('Custom Tier (4 lates -> -2.5d)', 4, {
   tier2DeductionDays: 2.5
 }, 2.5, 7.5);
 
-console.log('\nALL LATENESS PENALTY E2E TESTS PASSED (0 DB TOUCHES)');
+function runComboCase(label, daySpecs, rules, expectedLatCut, expectedTot, expectedPenaltyCount = null) {
+  const days = {};
+  const dayDetails = {};
+  daySpecs.forEach((spec, idx) => {
+    const dStr = String(idx + 1);
+    days[dStr] = spec.code;
+    dayDetails[dStr] = { ...spec.detail };
+  });
+  const emp = {
+    id: 'test-emp-combo',
+    name: 'Combo Staff',
+    doj: '2025-01-01',
+    _year: 2026,
+    salary: 30000,
+    days,
+    dayDetails
+  };
+
+  const backendStats = recomputeMonthlyStats(emp.days, emp.dayDetails, rules, 30);
+  assert.strictEqual(backendStats.latCut, expectedLatCut, `${label}: backend latCut`);
+  assert.strictEqual(backendStats.tot, expectedTot, `${label}: backend tot`);
+  if (expectedPenaltyCount !== null) {
+    assert.strictEqual(backendStats.penaltyCount, expectedPenaltyCount, `${label}: backend penaltyCount`);
+  }
+
+  const feEmp = structuredClone(emp);
+  recalculateEmployeeWithRules(feEmp, rules, 10, 30, [], []);
+  assert.strictEqual(feEmp.latCut, expectedLatCut, `${label}: frontend latCut`);
+  assert.strictEqual(feEmp.tot, expectedTot, `${label}: frontend tot`);
+  if (expectedPenaltyCount !== null) {
+    assert.strictEqual(feEmp.penaltyCount, expectedPenaltyCount, `${label}: frontend penaltyCount`);
+  }
+
+  const payslip = calculateEmployeePayslip(structuredClone(emp), 10, rules);
+  assert.strictEqual(payslip.latCut, expectedLatCut, `${label}: payslip latCut`);
+
+  console.log(`  [PASS] ${label} -> latCut=${expectedLatCut}, net=${expectedTot}`);
+}
+
+const mkLt = () => ({ code: 'LT-15', detail: { status: 'LT-15', is_manual: true, lateMin: 15, earlyMin: 0, rawLateMin: 15, rawEarlyMin: 0 } });
+const mkEg = () => ({ code: 'EG-20', detail: { status: 'EG-20', is_manual: true, lateMin: 0, earlyMin: 20, rawLateMin: 0, rawEarlyMin: 20 } });
+const mkMp = () => ({ code: 'MP', detail: { status: 'MP', inTime: '10:00', singlePunch: true, lateMin: 0, earlyMin: 0 } });
+const mkP = () => ({ code: 'P', detail: { status: 'P', is_manual: true, lateMin: 0, earlyMin: 0 } });
+
+runComboCase(
+  'Combo 1 LT + 1 EG + 1 Single Punch (3 -> -0.5d Tier 1)',
+  [mkLt(), mkEg(), mkMp(), mkP(), mkP(), mkP(), mkP(), mkP(), mkP(), mkP()],
+  baseRules,
+  0.5,
+  8.5,
+  3
+);
+
+runComboCase(
+  '3 Early Goers only (EG-20 x3 -> -0.5d Tier 1)',
+  [mkEg(), mkEg(), mkEg(), mkP(), mkP(), mkP(), mkP()],
+  baseRules,
+  0.5,
+  6.5,
+  3
+);
+
+runComboCase(
+  '3 Single Punches only (MP x3 -> -0.5d Tier 1)',
+  [mkMp(), mkMp(), mkMp(), mkP(), mkP(), mkP(), mkP()],
+  baseRules,
+  0.5,
+  3.5,
+  3
+);
+
+runComboCase(
+  'Combo 2 LT + 2 EG + 2 Single Punch (6 -> -1.0d Tier 2)',
+  [mkLt(), mkLt(), mkEg(), mkEg(), mkMp(), mkMp(), mkP(), mkP(), mkP(), mkP()],
+  baseRules,
+  1.0,
+  7.0,
+  6
+);
+
+runComboCase(
+  'Below threshold (1 LT + 1 EG = 2 -> 0 cut)',
+  [mkLt(), mkEg(), mkP(), mkP(), mkP()],
+  baseRules,
+  0,
+  5,
+  2
+);
+
+runComboCase(
+  'Same-day overlap guard (1 day w/ LT+EG + 1 MP = 2 -> 0 cut)',
+  [
+    { code: 'LT-15', detail: { status: 'LT-15', is_manual: true, lateMin: 15, earlyMin: 15, rawLateMin: 15, rawEarlyMin: 15 } },
+    mkMp(),
+    mkP(),
+    mkP()
+  ],
+  baseRules,
+  0,
+  3,
+  2
+);
+
+runComboCase(
+  'Forgiven manual Single Punch (singlePunch->P + 1 LT + 1 EG = 2 -> 0 cut)',
+  [
+    { code: 'P', detail: { status: 'P', is_manual: true, singlePunch: true, inTime: '10:00', lateMin: 0, earlyMin: 0 } },
+    mkLt(),
+    mkEg(),
+    mkP(),
+    mkP()
+  ],
+  baseRules,
+  0,
+  5,
+  2
+);
+
+console.log('\nALL LATENESS, EARLY-GO & SINGLE-PUNCH PENALTY E2E TESTS PASSED (0 DB TOUCHES)');

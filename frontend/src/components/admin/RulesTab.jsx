@@ -1431,7 +1431,7 @@ export default function RulesTab() {
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-400 truncate">
-                      Late coming occurrences per month before automated day deductions
+                      Combined Late (LT), Early Goer (EG) &amp; Single Punch (MP) occurrences per month before automated day deductions
                     </p>
                   </div>
                 </div>
@@ -1442,7 +1442,7 @@ export default function RulesTab() {
                   >
                     <i className="fa-solid fa-circle-check text-[9px]"></i>
                     <span id="rule-acc-sum-4-txt">
-                      {form.enableLateDeduction ? `Active • ${form.tier1LateCount}rd Late = ${form.tier1DeductionDays} Day` : 'Disabled'}
+                      {form.enableLateDeduction ? `Active • ${form.tier1LateCount} LT/EG/MP = ${form.tier1DeductionDays} Day` : 'Disabled'}
                     </span>
                   </span>
                   <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-400">
@@ -1466,10 +1466,10 @@ export default function RulesTab() {
                   >
                     <div>
                       <div style={{ color: '#991B1B' }} className="text-xs font-extrabold">
-                        Enable Automated Late Day Deduction
+                        Enable Automated Day Deduction (LT + EG + Single Punch)
                       </div>
                       <div style={{ color: '#B91C1C' }} className="text-[11px] mt-0.5">
-                        Deducts attendance days when late tally crosses monthly thresholds
+                        Counts any combination of Late (LT), Early Goer (EG) &amp; Single Punch (MP) in the month — e.g. 1 LT + 1 EG + 1 Single Punch = 3
                       </div>
                     </div>
                     <input
@@ -1491,7 +1491,7 @@ export default function RulesTab() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-extrabold text-slate-900">
-                        Tier 1: Moderate Lates
+                        Tier 1: Moderate Violations (LT + EG + Single Punch)
                       </span>
                       <span
                         style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }}
@@ -1504,7 +1504,7 @@ export default function RulesTab() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                          Threshold (Lates)
+                          Threshold (Total LT + EG + Single Punch)
                         </label>
                         <input
                           type="number"
@@ -1536,11 +1536,11 @@ export default function RulesTab() {
                     </div>
 
                     <p className="text-[11px] text-slate-500">
-                      Default Yash Honda Rule: {form.tier1LateCount || 3} to {Math.max((form.tier2LateCount || 6) - 1, form.tier1LateCount || 3)} late arrivals = {form.tier1DeductionDays || 0.5} day cut
+                      Rule: Any {form.tier1LateCount || 3} to {Math.max((form.tier2LateCount || 6) - 1, form.tier1LateCount || 3)} combined occurrences (LT, EG, or Single Punch) = {form.tier1DeductionDays || 0.5} day cut
                     </p>
                   </div>
 
-                  {/* Tier 2: Chronic Lates */}
+                  {/* Tier 2: Chronic Violations */}
                   <div
                     style={{
                       backgroundColor: '#FFFFFF',
@@ -1550,7 +1550,7 @@ export default function RulesTab() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-extrabold text-slate-900">
-                        Tier 2: Chronic Lates
+                        Tier 2: Chronic Violations (LT + EG + Single Punch)
                       </span>
                       <span
                         style={{ backgroundColor: '#FEE2E2', color: '#B91C1C' }}
@@ -1563,7 +1563,7 @@ export default function RulesTab() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                          Threshold (Lates)
+                          Threshold (Total LT + EG + Single Punch)
                         </label>
                         <input
                           type="number"
@@ -1595,7 +1595,7 @@ export default function RulesTab() {
                     </div>
 
                     <p className="text-[11px] text-slate-500">
-                      Default Yash Honda Rule: {form.tier2LateCount || 6} or more late arrivals = {Number(form.tier2DeductionDays || 1).toFixed(1)} day cut
+                      Rule: Any {form.tier2LateCount || 6} or more combined occurrences (LT, EG, or Single Punch) = {Number(form.tier2DeductionDays || 1).toFixed(1)} day cut
                     </p>
                   </div>
 
@@ -1608,7 +1608,7 @@ export default function RulesTab() {
                       Total Net Days = Present + (0.5 &times; SE) - LateCut
                     </div>
                     <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
-                      Where LateCut is deducted automatically based on active late count.
+                      Where LateCut is deducted automatically from combined Late (LT), Early Goer (EG) &amp; Single Punch (MP) occurrences.
                     </div>
                   </div>
                 </div>
