@@ -7,7 +7,15 @@ import { usePreferences } from '../context/PreferencesContext';
 import { useRules } from '../context/RulesContext';
 import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR } from '../utils/constants';
-import { getCalendarDaysInfo, isEmployeeNewJoiner, getIstCurrentDate, isFutureDate, isPreJoiningDate, isPostExitDate, isEmployeeHiddenInMonth, applyThresholdGrace } from '../utils/dateHelpers';
+import { getCalendarDaysInfo, isEmployeeNewJoiner, getIstCurrentDate, isFutureDate } from '../utils/dateHelpers';
+import {
+  isEmployeeVisibleInMonth,
+  isEmployeeTerminatedOnDay,
+  isEmployeeActiveOnDay,
+  computeEffectiveMaxDay,
+  buildDaywiseIndex,
+  computeScopeDayCounts
+} from '../utils/daywiseCounts';
 
 const METRIC_TEMPLATES = [
   {
@@ -94,7 +102,6 @@ const METRIC_TEMPLATES = [
 
 // Shared empty result so day lookups never allocate.
 const EMPTY_METRIC_SET = new Set();
-const METRIC_KEYS = METRIC_TEMPLATES.map(m => m.key);
 
 const LOC_LABELS = {
   'RW': 'Redwing',
@@ -150,10 +157,6 @@ const LOC_BADGES = {
   'HP': 'Hairport'
 };
 
-function isEmployeeTerminatedOnDay(emp, d, year, monthIdx) {
-  return isPostExitDate(emp, year, monthIdx, d);
-}
-
 export default function ExecutiveMusterPage() {
   const {
     allRosterEmployees,
@@ -189,23 +192,22 @@ export default function ExecutiveMusterPage() {
   };
   const isLeap = (yearToUse % 4 === 0 && (yearToUse % 100 !== 0 || yearToUse % 400 === 0));
   const totalDays = (selectedMonthIdx === 1) ? (isLeap ? 29 : 28) : (curMonth.days || 31);
-  const effectiveMaxDay = useMemo(() => {
-    if (yearToUse < istToday.year || (yearToUse === istToday.year && selectedMonthIdx < istToday.monthIdx)) {
-      return totalDays;
-    }
-    if (yearToUse > istToday.year || (yearToUse === istToday.year && selectedMonthIdx > istToday.monthIdx)) {
-      return 0;
-    }
-    return Math.min(currentActiveDay || istToday.day, totalDays);
-  }, [yearToUse, selectedMonthIdx, istToday.year, istToday.monthIdx, istToday.day, currentActiveDay, totalDays]);
+  const effectiveMaxDay = useMemo(
+    () => computeEffectiveMaxDay(yearToUse, selectedMonthIdx, totalDays, istToday),
+    [yearToUse, selectedMonthIdx, totalDays, istToday]
+  );
   const { daysOfWeek, sundays } = useMemo(
     () => getCalendarDaysInfo(selectedMonthIdx, yearToUse),
     [selectedMonthIdx, yearToUse]
   );
 
-  // Group real roster employees visible in the selected month by facility location
+  // Filter roster employees visible in the selected month and group by facility location
+  const visibleStaff = useMemo(
+    () => allRosterEmployees.filter(e => isEmployeeVisibleInMonth(e, yearToUse, selectedMonthIdx)),
+    [allRosterEmployees, yearToUse, selectedMonthIdx]
+  );
+
   const { facilities, totalStaff } = useMemo(() => {
-    const visibleStaff = allRosterEmployees.filter(e => !isEmployeeHiddenInMonth(e, yearToUse, selectedMonthIdx));
     const byLoc = {};
     visibleStaff.forEach(e => {
       let loc = String(e.loc || '').trim();
@@ -213,22 +215,29 @@ export default function ExecutiveMusterPage() {
       (byLoc[loc] = byLoc[loc] || []).push(e);
     });
 
+    const refDay = effectiveMaxDay > 0 ? effectiveMaxDay : 1;
+    const countActiveOnRefDay = (emps) => emps.filter(e =>
+      isEmployeeActiveOnDay(e, refDay, yearToUse, selectedMonthIdx, { totalDays, istToday })
+    ).length;
+
     const names = Object.keys(byLoc).sort((a, b) => byLoc[b].length - byLoc[a].length);
     const facList = names.map((nm, idx) => {
       const slot = idx + 1;
+      const emps = byLoc[nm];
       return {
         slot,
         code: `LOC ${slot}`,
         rawLoc: nm,
         name: LOC_LABELS[nm] || nm,
         badge: LOC_BADGES[nm] || `LOC ${slot}`,
-        staff: byLoc[nm].length,
-        employees: byLoc[nm]
+        staff: effectiveMaxDay > 0 ? countActiveOnRefDay(emps) : emps.length,
+        employees: emps
       };
     });
 
-    return { facilities: facList, totalStaff: visibleStaff.length };
-  }, [allRosterEmployees, yearToUse, selectedMonthIdx]);
+    const activeTotalStaff = effectiveMaxDay > 0 ? countActiveOnRefDay(visibleStaff) : visibleStaff.length;
+    return { facilities: facList, totalStaff: activeTotalStaff };
+  }, [visibleStaff, effectiveMaxDay, yearToUse, selectedMonthIdx, totalDays, istToday]);
 
   // Synchronized horizontal scroll across all tables
   const scrollerRefs = useRef([]);
@@ -248,122 +257,6 @@ export default function ExecutiveMusterPage() {
     });
   };
 
-  // Day metrics classifier matching dashboard-v1.html line 13726
-  const getDayMetrics = (e, d) => {
-    const res = new Set();
-    if (isFutureDate(yearToUse, selectedMonthIdx, d)) return res;
-    if (isPreJoiningDate(e.doj, yearToUse, selectedMonthIdx, d)) return res;
-
-    if (isEmployeeTerminatedOnDay(e, d, yearToUse, selectedMonthIdx)) {
-      res.add('TERMINATED');
-      return res;
-    }
-
-    const isSun = sundays.includes(d);
-    const rawDayVal = (e.days || {})[String(d)] !== undefined ? (e.days || {})[String(d)] : (e.days || {})[d];
-    const code = String(rawDayVal || '').trim().toUpperCase();
-    const rawDetail = (e.dayDetails && (e.dayDetails[String(d)] || e.dayDetails[d])) || null;
-
-    if ((!code || code === '-') && (!rawDetail || (!rawDetail.inTime && !rawDetail.outTime))) {
-      return res;
-    }
-
-    if (/^WO\b/.test(code) || code === 'SWO') return res;
-    if (/^LEFT/.test(code)) { res.add('TERMINATED'); return res; }
-    // Approved full-day & half-day leaves are distinct from physical attendance and unapproved absence
-    if (/^HDL\b/.test(code)) {
-      res.add('HALF_DAY');
-      return res;
-    }
-    if (/^(PL|CL|SL|EL|L|LEAVE)\b/.test(code)) {
-      res.add('LEAVE');
-      return res;
-    }
-    if (/^A\b|^\d{1,2}A\b|^DA\b|LOP/.test(code)) { res.add('ABSENT'); return res; }
-    if (/MP|MISS/.test(code)) {
-      res.add('MISSING');
-      res.add('PRESENT');
-      return res;
-    }
-    if (/^H\b|^HMS/.test(code)) return res;
-    const isHalfDay = /^(HD|SE)\b/.test(code);
-
-    const lateGrace = rawDetail?.shiftInfo?.graceMinutes ?? ((rules && typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5);
-    const earlyGrace = rawDetail?.shiftInfo?.earlyGraceMinutes ?? rawDetail?.shiftInfo?.graceMinutes ?? ((rules && typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5);
-    const waiveUnder = (rules && rules.waiveGraceUnderThreshold !== false);
-
-    let lateM = 0;
-    let earlyM = 0;
-    let otM = 0;
-
-    const deptName = (e.department || e.dept || e._deptName || '').trim();
-    const deptOverride = (rules && rules.departmentShifts && deptName && rules.departmentShifts[deptName])
-      ? rules.departmentShifts[deptName]
-      : null;
-
-    if (deptOverride && rawDetail && rawDetail.inTime) {
-      const [ih, im] = rawDetail.inTime.split(':').map(Number);
-      const [sh, sm] = (deptOverride.shiftStartTime || rules.shiftStartTime || '09:30').split(':').map(Number);
-      if (!isNaN(ih) && !isNaN(im) && !isNaN(sh) && !isNaN(sm)) {
-        lateM = Math.max(0, (ih * 60 + im) - (sh * 60 + sm));
-      }
-    } else if (rawDetail && typeof rawDetail.lateMin === 'number') {
-      lateM = rawDetail.lateMin;
-    } else {
-      const m = code.match(/LT[^\d]*(\d+)/i) || (/\bLT\b|LATE/i.test(code) ? code.match(/(\d+)/) : null);
-      if (m) lateM = parseInt(m[1], 10);
-      else if (/\bLT\b|LATE/i.test(code)) lateM = 15;
-    }
-
-    if (deptOverride && rawDetail && rawDetail.outTime) {
-      const [oh, om] = rawDetail.outTime.split(':').map(Number);
-      const [eh, em] = (deptOverride.shiftEndTime || rules.shiftEndTime || '18:30').split(':').map(Number);
-      if (!isNaN(oh) && !isNaN(om) && !isNaN(eh) && !isNaN(em)) {
-        earlyM = Math.max(0, (eh * 60 + em) - (oh * 60 + om));
-      }
-    } else if (rawDetail && typeof rawDetail.earlyMin === 'number') {
-      earlyM = rawDetail.earlyMin;
-    } else {
-      const m = code.match(/EG[^\d]*(\d+)/i) || (/\bEG\b|EARLY/i.test(code) ? code.match(/(\d+)/) : null);
-      if (m) earlyM = parseInt(m[1], 10);
-    }
-
-    if (rawDetail && typeof rawDetail.otMin === 'number') {
-      otM = rawDetail.otMin;
-    }
-
-    const alreadyReconciled = Boolean(
-      rawDetail && (
-        typeof rawDetail.isLateWaived === 'boolean' ||
-        typeof rawDetail.isEarlyWaived === 'boolean' ||
-        typeof rawDetail.rawLateMin === 'number' ||
-        typeof rawDetail.rawEarlyMin === 'number'
-      )
-    );
-    const effectiveLateM = (!alreadyReconciled && waiveUnder)
-      ? applyThresholdGrace(lateM, lateGrace, true).effectiveMinutes
-      : lateM;
-    const effectiveEarlyM = (!alreadyReconciled && waiveUnder)
-      ? applyThresholdGrace(earlyM, earlyGrace, true).effectiveMinutes
-      : earlyM;
-
-    if (isHalfDay) {
-      res.add('HALF_DAY');
-    } else if (effectiveLateM > 0) {
-      res.add('LATE');
-      res.add('PRESENT');
-    } else if (effectiveEarlyM > 0) {
-      res.add('EARLY');
-      res.add('PRESENT');
-    } else {
-      res.add('PRESENT');
-    }
-    if (otM > 0 || /OT/.test(code)) res.add('OT');
-    if (isEmployeeNewJoiner(e, selectedMonthIdx, rules)) res.add('NEWLY');
-
-    return res;
-  };
-
   // ---------------------------------------------------------------------------
   // Precomputed metric index.
   // The muster grid asks "which metrics does employee X have on day D" thousands
@@ -371,62 +264,39 @@ export default function ExecutiveMusterPage() {
   // demand meant ~100k+ Set builds per render, which froze the screen on each
   // click. Classify once per month/rules change, then only do lookups.
   // ---------------------------------------------------------------------------
-  const metricsIndex = useMemo(() => {
-    const daySets = new Map();
-    const mtdSets = new Map();
-    const mtdCounts = new Map();
-    const unionMaxDay = Math.min(currentActiveDay || 0, totalDays);
-    const countMaxDay = Math.min(currentActiveDay || 1, totalDays);
+  const metricsIndex = useMemo(
+    () => buildDaywiseIndex(visibleStaff, {
+      year: yearToUse,
+      monthIdx: selectedMonthIdx,
+      totalDays,
+      effectiveMaxDay,
+      rules,
+      istToday
+    }),
+    [visibleStaff, rules, selectedMonthIdx, yearToUse, totalDays, effectiveMaxDay, istToday]
+  );
 
-    for (const e of allRosterEmployees) {
-      const perDay = new Array(totalDays + 1).fill(EMPTY_METRIC_SET);
-      const union = new Set();
-      const counts = new Map();
-
-      for (let d = 1; d <= totalDays; d++) {
-        const set = getDayMetrics(e, d);
-        perDay[d] = set;
-        if (d <= countMaxDay) {
-          for (const k of set) counts.set(k, (counts.get(k) || 0) + 1);
-        }
-        if (d <= unionMaxDay) {
-          for (const k of set) union.add(k);
-        }
-      }
-
-      daySets.set(e, perDay);
-      mtdSets.set(e, union);
-      mtdCounts.set(e, counts);
-    }
-
-    return { daySets, mtdSets, mtdCounts };
-  }, [allRosterEmployees, rules, selectedMonthIdx, yearToUse, sundays, totalDays, currentActiveDay]);
-
-  // Day -> metric -> headcount, per table slot (0 = master, 1..n = facilities).
-  const tableDayCounts = useMemo(() => {
-    const build = (emps) => {
-      const counts = {};
-      for (const k of METRIC_KEYS) counts[k] = new Int32Array(totalDays + 1);
-      for (const e of emps) {
-        const perDay = metricsIndex.daySets.get(e);
-        if (!perDay) continue;
-        for (let d = 1; d <= totalDays; d++) {
-          const set = perDay[d];
-          if (!set.size) continue;
-          for (const k of set) {
-            const bucket = counts[k];
-            if (bucket) bucket[d]++;
-          }
-        }
-      }
-      return counts;
-    };
-    return [build(allRosterEmployees), ...facilities.map(f => build(f.employees))];
-  }, [metricsIndex, allRosterEmployees, facilities, totalDays]);
+  // Day -> metric (plus TOTAL active headcount) -> headcount, per table slot (0 = master, 1..n = facilities).
+  const tableDayCounts = useMemo(
+    () => [
+      computeScopeDayCounts(visibleStaff, metricsIndex, totalDays),
+      ...facilities.map(f => computeScopeDayCounts(f.employees, metricsIndex, totalDays))
+    ],
+    [metricsIndex, visibleStaff, facilities, totalDays]
+  );
 
   const metricsFor = (e, d) => {
     const perDay = metricsIndex.daySets.get(e);
     return (perDay && perDay[d]) || EMPTY_METRIC_SET;
+  };
+
+  const isActiveOnDay = (e, d) => {
+    const activeFlags = metricsIndex.dayActive.get(e);
+    return Boolean(activeFlags && activeFlags[d]);
+  };
+
+  const getActiveDayEmployees = (emps, d) => {
+    return emps.filter(e => isActiveOnDay(e, d));
   };
 
   const getDayEmployees = (emps, key, d) => {
@@ -434,7 +304,10 @@ export default function ExecutiveMusterPage() {
   };
 
   const getMtdEmployees = (emps, key) => {
-    if (key === 'TOTAL') return emps;
+    if (key === 'TOTAL') {
+      if (effectiveMaxDay <= 0) return [];
+      return emps.filter(e => metricsIndex.activeMtdSet.has(e));
+    }
     if (key === 'NEWLY') {
       return emps.filter(e => isEmployeeNewJoiner(e, selectedMonthIdx, rules));
     }
@@ -532,7 +405,7 @@ export default function ExecutiveMusterPage() {
   const topMoversRows = useMemo(() => {
     if (!isTopMoversExpanded) return [];
     return TOP_METRICS.map((m) => {
-      const totalRanked = topListFor(allRosterEmployees, m.key);
+      const totalRanked = topListFor(visibleStaff, m.key);
       const totalHitsAll = totalRanked.reduce((s, x) => s + x.n, 0);
       const byFacility = facilities.map((f) => {
         const ranked = topListFor(f.employees, m.key);
@@ -553,7 +426,7 @@ export default function ExecutiveMusterPage() {
         byFacility
       };
     });
-  }, [isTopMoversExpanded, metricsIndex, facilities, allRosterEmployees]);
+  }, [isTopMoversExpanded, metricsIndex, facilities, visibleStaff]);
 
   // Open ranked drilldown modal on clicking any metric number
   const openTopMoversDrill = (scopeEmps, locName, metric, precomputedRanked = null) => {
@@ -564,7 +437,7 @@ export default function ExecutiveMusterPage() {
     }));
     const totalHits = ranked.reduce((s, x) => s + x.n, 0);
     const orgLabel = currentOrgKey === 'yashhonda' ? 'Yash Honda' : (currentOrgKey || 'Organization');
-    const activeDayNum = Math.min(Math.max(1, Number(currentActiveDay || 1)), totalDays || 31);
+    const activeDayNum = Math.min(Math.max(1, Number(effectiveMaxDay || currentActiveDay || 1)), totalDays || 31);
     openModal('drilldownModal', {
       title: `${metric.label} · ${locName}`,
       subtitle: `${ranked.length} Unique Staff · ${totalHits} Total ${metric.reason} MTD (Ranked by occurrences)`,
@@ -628,10 +501,13 @@ export default function ExecutiveMusterPage() {
 
   // Render a full 31-day matrix table for a facility / master
   const renderMusterTable = (scopeEmps, scopeTitle, scopeBadge, slotIndex, isMaster = false) => {
-    const totHead = scopeEmps.length;
+    const mtdTotalEmps = getMtdEmployees(scopeEmps, 'TOTAL');
+    const totHead = mtdTotalEmps.length;
     const dayCounts = tableDayCounts[slotIndex] || {};
     const scopeHasData = scopeEmps.some(e =>
-      Object.keys(e.days || {}).length > 0 || Object.keys(e.dayDetails || {}).length > 0
+      Object.keys(e.days || {}).length > 0 ||
+      Object.keys(e.dayDetails || {}).length > 0 ||
+      (effectiveMaxDay > 0 && isEmployeeTerminatedOnDay(e, effectiveMaxDay, yearToUse, selectedMonthIdx, totalDays))
     );
 
     return (
@@ -765,27 +641,17 @@ export default function ExecutiveMusterPage() {
                   );
                 }
 
-                const dayTotalEmps = scopeEmps.filter(e => {
-                  const s = metricsFor(e, d);
-                  return (
-                    s.has('PRESENT') ||
-                    s.has('ABSENT') ||
-                    s.has('LATE') ||
-                    s.has('MISSING') ||
-                    s.has('EARLY') ||
-                    s.has('HALF_DAY') ||
-                    s.has('LEAVE') ||
-                    s.has('TERMINATED')
-                  );
-                });
-                const dayTotal = dayTotalEmps.length;
+                const dayTotalEmps = getActiveDayEmployees(scopeEmps, d);
+                const dayTotal = (dayCounts.TOTAL && dayCounts.TOTAL[d] !== undefined)
+                  ? dayCounts.TOTAL[d]
+                  : dayTotalEmps.length;
 
                 return (
                   <td
                     key={d}
                     className="w-10 px-0.5 py-0.5 text-center cursor-pointer hover:bg-red-50/70 transition-colors"
                     style={{ backgroundColor: isToday ? '#FEF2F2' : '#FFFFFF' }}
-                    onClick={() => handleCellDrilldown(dayTotalEmps, `${scopeTitle} - Total Employees`, `Day ${d}`, { dayNum: d, branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees', mtdEmployees: scopeEmps })}
+                    onClick={() => handleCellDrilldown(dayTotalEmps, `${scopeTitle} - Total Employees`, `Day ${d}`, { dayNum: d, branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees', mtdEmployees: mtdTotalEmps })}
                     title={`${scopeTitle} · Total Employees on Day ${d} (Click to drill down)`}
                   >
                     <span className="inline-flex items-center justify-center min-w-[28px] h-[20px] px-1.5 rounded bg-slate-50 dark:bg-black/40 ring-1 ring-slate-200 dark:ring-white/15 text-slate-900 dark:text-slate-100 font-mono font-black text-[11.5px] hover:scale-110 hover:ring-2 hover:ring-red-500 hover:shadow-xs transition-all duration-150">
@@ -798,13 +664,13 @@ export default function ExecutiveMusterPage() {
               <td
                 className="w-16 sticky right-14 z-10 text-right px-2 font-black text-slate-900 dark:text-white text-[11px] font-mono cursor-pointer hover:bg-red-50 hover:text-red-700 transition-colors"
                 style={{ backgroundColor: '#FFF8F8', borderLeft: '2px solid #DC2626' }}
-                onClick={() => handleCellDrilldown(scopeEmps, `${scopeTitle} - Total Employees`, 'MTD', { branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees' })}
+                onClick={() => handleCellDrilldown(mtdTotalEmps, `${scopeTitle} - Total Employees`, 'MTD', { branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees' })}
                 title={`${scopeTitle} · Total Employees MTD (Click to drill down)`}
               >
                 {totHead.toLocaleString()}
               </td>
               <td className="w-14 sticky right-0 z-10 bg-white dark:bg-[#111725] text-right pr-2.5 font-bold text-slate-600 text-[11px] font-mono">
-                100%
+                {totHead > 0 ? '100%' : '0%'}
               </td>
             </tr>
 
@@ -812,7 +678,8 @@ export default function ExecutiveMusterPage() {
             {METRIC_TEMPLATES.map(m => {
               const mtdEmps = getMtdEmployees(scopeEmps, m.key);
               const mtdDistinct = mtdEmps.length;
-              const mtdPct = ((mtdDistinct / (totHead || 1)) * 100).toFixed(1) + '%';
+              const pctDenom = m.key === 'TERMINATED' ? (scopeEmps.length || 1) : (totHead || 1);
+              const mtdPct = ((mtdDistinct / pctDenom) * 100).toFixed(1) + '%';
 
               return (
                 <tr key={m.key} className="h-6 bg-white hover:bg-red-50/40 dark:hover:bg-white/[0.02] transition-colors">
@@ -841,7 +708,6 @@ export default function ExecutiveMusterPage() {
                   </td>
 
                   {Array.from({ length: totalDays }, (_, i) => i + 1).map(d => {
-                    const isSun = sundays.includes(d);
                     const isToday = d === istToday.day && selectedMonthIdx === istToday.monthIdx && yearToUse === istToday.year;
                     const isFuture = isFutureDate(yearToUse, selectedMonthIdx, d);
 
@@ -1124,7 +990,7 @@ export default function ExecutiveMusterPage() {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => openTopMoversDrill(allRosterEmployees, 'All Facilities', m, totalRanked)}
+                            onClick={() => openTopMoversDrill(visibleStaff, 'All Facilities', m, totalRanked)}
                             className={`min-w-[34px] px-2 py-0.5 rounded font-mono font-bold text-[10px] leading-tight cursor-pointer transition active:scale-95 inline-flex items-center justify-center ${m.badgeStyle}`}
                             title={`All Facilities: ${totalRanked.length} unique staff with ${m.reason} (${totalHitsAll} total ${m.reason}) · Click to view ranked staff breakdown`}
                           >
@@ -1169,7 +1035,7 @@ export default function ExecutiveMusterPage() {
             </div>
           </div>
 
-          {renderMusterTable(allRosterEmployees, 'Master Enterprise Consolidated', 'ALL', 0, true)}
+          {renderMusterTable(visibleStaff, 'Master Enterprise Consolidated', 'ALL', 0, true)}
         </section>
 
         {/* 2. CONSECUTIVE FACILITY SECTIONS */}
