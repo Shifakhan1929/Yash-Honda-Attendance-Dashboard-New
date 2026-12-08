@@ -399,8 +399,19 @@ export default function ShiftManagementTab() {
                 </tr>
               ) : (
                 filteredShifts.map((shift) => {
-                  const assignedCount = Number(shift.assigned_count || 0);
-                  const hoursNum = Number(shift.required_hours || 9);
+                  const reqHoursNum = Number(shift.required_hours);
+                  let spanHoursNum = null;
+                  const [sh, sm] = String(shift.start_time || '').trim().split(':').map(Number);
+                  const [eh, em] = String(shift.end_time || '').trim().split(':').map(Number);
+                  if (!isNaN(sh) && !isNaN(sm) && !isNaN(eh) && !isNaN(em)) {
+                    let spanMins = (eh * 60 + em) - (sh * 60 + sm);
+                    if (spanMins <= 0) spanMins += 1440;
+                    spanHoursNum = Number((spanMins / 60).toFixed(2));
+                  }
+                  const hoursNum = (Number.isFinite(reqHoursNum) && reqHoursNum > 0)
+                    ? reqHoursNum
+                    : (spanHoursNum ?? 9);
+                  const isSpecialShift = Math.abs(hoursNum - 9) > 0.01;
                   const durationLabel = `${Number.isInteger(hoursNum) ? hoursNum : hoursNum.toFixed(1)} Hours`;
 
                   return (
@@ -424,7 +435,18 @@ export default function ShiftManagementTab() {
                         {formatTime12h(shift.start_time)} &ndash; {formatTime12h(shift.end_time)}
                       </td>
                       <td className="py-2.5 px-4 font-mono font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                        {durationLabel}
+                        <div className="inline-flex items-center gap-2">
+                          <span>{durationLabel}</span>
+                          {isSpecialShift && (
+                            <span
+                              title="Shifts other than 9 hours are marked as Special Shift"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700/50 font-sans text-[10px] font-extrabold uppercase tracking-wide"
+                            >
+                              <i className="fa-solid fa-star text-[8.5px] text-amber-500"></i>
+                              Special Shift
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-2.5 px-4 whitespace-nowrap">
                         <button
@@ -604,10 +626,23 @@ export default function ShiftManagementTab() {
                 const hrs = Math.floor(totalMins / 60);
                 const remMins = totalMins % 60;
                 const label = remMins > 0 ? `${hrs} hr${hrs !== 1 ? 's' : ''} ${remMins} min${remMins !== 1 ? 's' : ''}` : `${hrs} hr${hrs !== 1 ? 's' : ''}`;
+                const isSpecialShiftForm = totalMins !== 540;
                 return (
-                  <p className="text-[11px] font-semibold text-red-700 bg-red-50/70 border border-red-100 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
-                    <i className="fa-regular fa-clock text-[10px]"></i>
-                    <span>Total Shift Duration: <strong>{label}</strong> (break included)</span>
+                  <p className={`text-[11px] font-semibold rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2 border ${
+                    isSpecialShiftForm
+                      ? 'text-amber-800 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-700/50'
+                      : 'text-red-700 bg-red-50/70 border-red-100'
+                  }`}>
+                    <span className="flex items-center gap-1.5">
+                      <i className="fa-regular fa-clock text-[10px]"></i>
+                      <span>Total Shift Duration: <strong>{label}</strong> (break included)</span>
+                    </span>
+                    {isSpecialShiftForm && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 border border-amber-300/80 dark:border-amber-700/60 text-[9.5px] font-extrabold uppercase tracking-wide shrink-0">
+                        <i className="fa-solid fa-star text-[8px] text-amber-600 dark:text-amber-400"></i>
+                        Special Shift
+                      </span>
+                    )}
                   </p>
                 );
               })()}
@@ -682,8 +717,14 @@ export default function ShiftManagementTab() {
                   <i className="fa-solid fa-user-plus text-red-600 shrink-0"></i>
                   <span className="truncate">Assign Primary Shift: {assigningShift.name}</span>
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5 truncate">
-                  Timings: {assigningShift.start_time} - {assigningShift.end_time} &bull; {assigningShift.required_hours}h required
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5 flex items-center gap-2 flex-wrap">
+                  <span>Timings: {assigningShift.start_time} - {assigningShift.end_time} &bull; {assigningShift.required_hours}h required</span>
+                  {Math.abs(Number(assigningShift.required_hours || 9) - 9) > 0.01 && (
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700/50 font-sans text-[9.5px] font-extrabold uppercase tracking-wide">
+                      <i className="fa-solid fa-star text-[8px] text-amber-500"></i>
+                      Special Shift
+                    </span>
+                  )}
                 </p>
               </div>
               <button
