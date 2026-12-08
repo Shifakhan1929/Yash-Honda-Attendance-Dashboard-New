@@ -41,6 +41,12 @@ function mergeMonthlyAttendanceWithLocks({
     const dayNum = parseInt(dk, 10);
     if (isNaN(dayNum) || dayNum < 1 || dayNum > 31) continue;
 
+    if (incomingDetails && incomingDetails[dk] && incomingDetails[dk].cleared === true) {
+      delete mergedDays[dk];
+      delete mergedDetails[dk];
+      continue;
+    }
+
     const hasIncoming = incomingDays[dk] !== undefined && incomingDays[dk] !== null && String(incomingDays[dk]).trim() !== '' && String(incomingDays[dk]).trim() !== '-';
     if (hasIncoming) {
       mergedDays[dk] = incomingDays[dk];
@@ -52,7 +58,12 @@ function mergeMonthlyAttendanceWithLocks({
 
   if (incomingDetails) {
     for (const dk of Object.keys(incomingDetails)) {
-      if (incomingDetails[dk]) mergedDetails[dk] = incomingDetails[dk];
+      if (incomingDetails[dk] && incomingDetails[dk].cleared === true) {
+        delete mergedDays[dk];
+        delete mergedDetails[dk];
+      } else if (incomingDetails[dk]) {
+        mergedDetails[dk] = incomingDetails[dk];
+      }
     }
   }
 

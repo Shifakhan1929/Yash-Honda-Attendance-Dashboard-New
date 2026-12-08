@@ -903,24 +903,39 @@ export function OrgStoreProvider({ children }) {
             }
 
             const upperCode = String(newCode || '').trim().toUpperCase();
+            const isCleared = !upperCode;
             const ltMatch = upperCode.match(/^LT[-:\s]?(\d+)$/);
             const egMatch = upperCode.match(/^EG[-:\s]?(\d+)$/);
             const nextLateMin = ltMatch ? parseInt(ltMatch[1], 10) : (upperCode === 'LT' ? 15 : 0);
             const nextEarlyMin = egMatch ? parseInt(egMatch[1], 10) : (upperCode === 'EG' ? 15 : 0);
 
             if (!emp.dayDetails) emp.dayDetails = {};
-            const existingDetail = (emp.dayDetails[dStr] && typeof emp.dayDetails[dStr] === 'object') ? emp.dayDetails[dStr] : {};
-            const updatedDetail = {
-              ...existingDetail,
-              status: newCode,
-              is_manual: Boolean(upperCode),
-              lateMin: nextLateMin,
-              earlyMin: nextEarlyMin,
-              rawLateMin: nextLateMin,
-              rawEarlyMin: nextEarlyMin,
-              isLateWaived: false,
-              isEarlyWaived: false
-            };
+            const { cleared: _prevCleared, ...restExistingDetail } =
+              (emp.dayDetails[dStr] && typeof emp.dayDetails[dStr] === 'object') ? emp.dayDetails[dStr] : {};
+            const updatedDetail = isCleared
+              ? {
+                  ...restExistingDetail,
+                  status: '',
+                  is_manual: false,
+                  cleared: true,
+                  lateMin: 0,
+                  earlyMin: 0,
+                  rawLateMin: 0,
+                  rawEarlyMin: 0,
+                  isLateWaived: false,
+                  isEarlyWaived: false
+                }
+              : {
+                  ...restExistingDetail,
+                  status: newCode,
+                  is_manual: true,
+                  lateMin: nextLateMin,
+                  earlyMin: nextEarlyMin,
+                  rawLateMin: nextLateMin,
+                  rawEarlyMin: nextEarlyMin,
+                  isLateWaived: false,
+                  isEarlyWaived: false
+                };
             emp.dayDetails[dStr] = updatedDetail;
             if (!emp.monthlyDayDetails) emp.monthlyDayDetails = {};
             if (!emp.monthlyDayDetails[mStr]) emp.monthlyDayDetails[mStr] = {};

@@ -109,7 +109,7 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
     const otM = detail.otMin || 0;
     let isLateWaived = Boolean(detail.isLateWaived);
     let isEarlyWaived = Boolean(detail.isEarlyWaived);
-    let status = detail.status || code || (inT && outT ? 'P' : (inT || outT ? 'MP' : defaultStatus));
+    let status = code || detail.status || (inT && outT ? 'P' : (inT || outT ? 'MP' : defaultStatus));
 
     if (!alreadyReconciled && rules.waiveGraceUnderThreshold !== false) {
       if (lateM > 0) {

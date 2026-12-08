@@ -554,7 +554,7 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}) {
 
     let isLateWaived = Boolean(detail.isLateWaived);
     let isEarlyWaived = Boolean(detail.isEarlyWaived);
-    let st = detail.status || (code ? code : (inT || outT ? 'Present' : '-'));
+    let st = code || detail.status || (inT || outT ? 'Present' : '-');
 
     if (!alreadyReconciled && waiveUnder) {
       if (lateM > 0) {
