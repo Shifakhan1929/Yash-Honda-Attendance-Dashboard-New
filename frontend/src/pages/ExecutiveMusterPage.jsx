@@ -67,14 +67,6 @@ const METRIC_TEMPLATES = [
     dotHex: '#3B82F6'
   },
   {
-    key: 'LEAVE',
-    label: 'Leave',
-    color: 'text-purple-700 dark:text-purple-300',
-    badgeBg: 'bg-purple-50 dark:bg-purple-950/40 border border-purple-200/60 dark:border-purple-800/40',
-    dotColor: 'bg-purple-500',
-    dotHex: '#9333EA'
-  },
-  {
     key: 'NEWLY',
     label: 'Newly Joined',
     color: 'text-cyan-700 dark:text-cyan-300',

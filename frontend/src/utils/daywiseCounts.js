@@ -273,12 +273,10 @@ export function classifyDayMetrics(emp, d, { year, monthIdx, totalDays = 31, rul
 
   if (/^WO\b/.test(code) || code === 'SWO' || code === 'SUN' || code === 'OFF') return res;
 
-  // Approved half-day / medical half-leaves count as HALF_DAY (and PRESENT only if punches exist)
+  // Half-day / medical half-leaves count as both HALF_DAY and PRESENT
   if (/^(HDL|HMS|HL)\b/.test(code)) {
     res.add('HALF_DAY');
-    if (rawDetail && (rawDetail.inTime || rawDetail.outTime)) {
-      res.add('PRESENT');
-    }
+    res.add('PRESENT');
     return res;
   }
 

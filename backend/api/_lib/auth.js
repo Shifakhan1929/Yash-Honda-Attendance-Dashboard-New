@@ -251,7 +251,7 @@ async function authenticateToken(req, res, options = {}) {
   const token = extractBearerToken(req);
   const dbMode = getDatabaseMode();
 
-  if (!token) {
+  if (!token || (dbMode === 'mock' && (token === 'mock-dev-jwt-token' || token === 'unconfigured-dev-jwt-token'))) {
     // In mock mode (offline development), permit mock admin without requiring live JWT
     if (dbMode === 'mock') {
       const mockUser = {

@@ -4,12 +4,14 @@ const fs = require('fs');
 const path = require('path');
 
 // Load environment variables with priority:
-// 1. backend/.env.local (isolated backend-specific configuration)
-// 2. root .env.local (root-level overrides)
-// 3. root .env
+// 1. backend/.env.local (isolated backend-specific overrides)
+// 2. backend/.env (backend-specific configuration)
+// 3. root .env.local (root-level overrides)
+// 4. root .env
 try {
   const envFiles = [
     path.resolve(__dirname, '.env.local'),
+    path.resolve(__dirname, '.env'),
     path.resolve(__dirname, '../.env.local'),
     path.resolve(__dirname, '../.env')
   ];
