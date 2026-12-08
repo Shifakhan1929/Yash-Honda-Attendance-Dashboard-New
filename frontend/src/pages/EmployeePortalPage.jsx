@@ -8,7 +8,6 @@ import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR } from '../utils/constants';
 import { getEmployeeDayBiometric, resolveDurationThresholdsMin } from '../utils/attendanceCalculations';
 import { isEmployeeInactive } from '../utils/dateHelpers';
-import PushNotificationsControlCard from '../components/PushNotificationsControlCard';
 
 export default function EmployeePortalPage() {
   const {
@@ -702,14 +701,6 @@ export default function EmployeePortalPage() {
                 <i className="fa-solid fa-address-book text-sm"></i>
                 <span>Employee Directory</span>
               </button>
-
-              {/* 4. Compact PWA Web Push Punch Notification Toggle */}
-              <PushNotificationsControlCard
-                mode="employee"
-                variant="compact"
-                orgKey={currentOrgKey || currentUser?.orgKey || 'yashhonda'}
-                currentUser={currentUser}
-              />
             </div>
           </div>
         </div>
