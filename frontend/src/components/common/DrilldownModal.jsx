@@ -800,7 +800,7 @@ export default function DrilldownModal() {
                           </td>
                           <td className="yh-dd-mtdcell" data-tip-label={`Absent ${ab} day(s)`} data-tip="Absent (LOP) days this month — the days deducted.">
                             <span className={`yh-val${ab > 0 ? ' is-absent' : ''}`}>{ab}</span>
-                            <span className="yh-sub">d LOP</span>
+                            <span className="yh-sub">LOP</span>
                           </td>
                           <td className="yh-dd-mtdcell" data-tip-label={`Early out ${num(emp.early)} day(s)`} data-tip={`${num(emp.earlyMin)} minutes left early in total this month.`}>
                             <span className={`yh-val${num(emp.early) > 0 ? ' is-early' : ''}`}>{num(emp.early)}</span>
@@ -808,11 +808,11 @@ export default function DrilldownModal() {
                           </td>
                           <td className="yh-dd-mtdcell" data-tip-label={`Late cut ${num(emp.latCut)} day(s)`} data-tip="Attendance days deducted because lateness crossed the tier threshold set in Rules.">
                             <span className={`yh-val${num(emp.latCut) > 0 ? ' is-cut' : ''}`}>{num(emp.latCut)}</span>
-                            <span className="yh-sub">d cut</span>
+                            <span className="yh-sub">cut</span>
                           </td>
                           <td className="yh-dd-mtdcell" data-tip-label={`Net total ${emp.tot != null ? emp.tot : tpd}`} data-tip="Net attendance days = present + half days − late cut.">
                             <span className="yh-val is-good">{emp.tot != null ? Number(emp.tot).toFixed(1).replace(/\.0$/, '') : tpd}</span>
-                            <span className="yh-sub">d net</span>
+                            <span className="yh-sub">net</span>
                           </td>
                         </tr>
                       );
