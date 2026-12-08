@@ -388,3 +388,38 @@ export function computeScopeDayCounts(emps, index, totalDays) {
 
   return counts;
 }
+
+/**
+ * Read precomputed Day-Wise marks for one employee in either 'day' or 'mtd' mode
+ * (used by Owner View / CeoBentoPage so it matches ExecutiveMusterPage identically).
+ */
+export function getMarksFromDaywiseIndex(emp, { mode = 'day', dayNum = 1, monthIdx, rules = {}, effectiveMaxDay = 0, daywiseIndex } = {}) {
+  const marks = new Set();
+  if (!emp || !daywiseIndex) return marks;
+
+  if (mode === 'mtd') {
+    if (effectiveMaxDay <= 0) return marks;
+    if (daywiseIndex.activeMtdSet.has(emp)) marks.add('TOTAL');
+    const union = daywiseIndex.mtdSets.get(emp);
+    if (union) {
+      union.forEach((k) => marks.add(k));
+    }
+    if (daywiseIndex.activeMtdSet.has(emp) && isEmployeeNewJoiner(emp, monthIdx, rules)) {
+      marks.add('NEWLY');
+    }
+    if (Number(emp.otMin) > 0 || Number(emp.otHours) > 0 || Number(emp.ot) > 0) {
+      marks.add('OT');
+    }
+    return marks;
+  }
+
+  const daySet = daywiseIndex.daySets.get(emp)?.[dayNum];
+  if (daySet) {
+    daySet.forEach((k) => marks.add(k));
+  }
+  const isActive = Boolean(daywiseIndex.dayActive.get(emp)?.[dayNum]);
+  if (isActive) {
+    marks.add('TOTAL');
+  }
+  return marks;
+}

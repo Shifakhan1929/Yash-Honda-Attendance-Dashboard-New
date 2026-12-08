@@ -16,8 +16,13 @@ import { useRules } from '../context/RulesContext';
 import CeoDrilldownDrawer from '../components/common/CeoDrilldownDrawer';
 import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR, friendlyLocName } from '../utils/constants';
-import { getEmployeeDayBiometric } from '../utils/attendanceCalculations';
-import { getEmployeeKey, getCalendarDaysInfo, isEmployeeInactive, normalizeLeftDateIso, isPostExitDate, isEmployeeHiddenInMonth } from '../utils/dateHelpers';
+import { getEmployeeKey, getCalendarDaysInfo, getIstCurrentDate } from '../utils/dateHelpers';
+import {
+  isEmployeeVisibleInMonth,
+  computeEffectiveMaxDay,
+  buildDaywiseIndex,
+  getMarksFromDaywiseIndex
+} from '../utils/daywiseCounts';
 
 const DOW_SHORT = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
@@ -55,75 +60,6 @@ const MTD_ROWS = [
   { key: 'TERMINATED', label: 'LEFT / TERMINATED', color: '#DC2626' }
 ];
 
-/**
- * Which metrics does this employee carry — on one day, or across the month?
- * Kept in one place so the matrix, the KPI tiles and the drill-down lists can never
- * disagree with each other.
- */
-function classify(emp, { mode, dayNum, monthIdx, year, rules }) {
-  const marks = new Set();
-  const code = String((emp.days || {})[String(dayNum)] ?? '').trim().toUpperCase();
-
-  if (mode === 'mtd') {
-    marks.add('TOTAL');
-    if (num(emp.tpd) > 0) marks.add('PRESENT');
-    if (num(emp.ab) > 0) marks.add('ABSENT');
-    if (num(emp.late) > 0) marks.add('LATE');
-    if (num(emp.missing) > 0) marks.add('MISSING');
-    if (num(emp.early) > 0) marks.add('EARLY');
-    if (num(emp.se) > 0) marks.add('HALF_DAY');
-    if (emp.newJoiner) marks.add('NEWLY');
-    if (num(emp.otMin) > 0 || num(emp.otHours) > 0 || num(emp.ot) > 0) marks.add('OT');
-    if (isEmployeeInactive(emp)) marks.add('TERMINATED');
-    return marks;
-  }
-
-  if (/^LEFT/.test(code) || isPostExitDate(emp, year, monthIdx, dayNum) || (isEmployeeInactive(emp) && !normalizeLeftDateIso(emp))) {
-    marks.add('TERMINATED');
-    marks.add('TOTAL');
-    return marks;
-  }
-  if (/^WO\b|SWO|SUN|OFF|^H\b|^HMS/.test(code)) return marks;
-  if (/LOP|ABSENT|^A\b|^\d{1,2}A\b|^DA\b/.test(code)) {
-    marks.add('ABSENT');
-    marks.add('TOTAL');
-    return marks;
-  }
-  if (/MP|MISS/.test(code)) {
-    marks.add('MISSING');
-    marks.add('TOTAL');
-    return marks;
-  }
-  if (/^(HDL|HD|SE)\b/.test(code)) {
-    marks.add('HALF_DAY');
-    marks.add('TOTAL');
-    if (emp.newJoiner) marks.add('NEWLY');
-    return marks;
-  }
-  if (/^(PL|CL|SL|EL|L|LEAVE)\b/.test(code)) {
-    marks.add('LEAVE');
-    marks.add('TOTAL');
-    if (emp.newJoiner) marks.add('NEWLY');
-    return marks;
-  }
-
-  const bio = getEmployeeDayBiometric(emp, dayNum, rules, { monthIdx, year });
-  const hasActivity = Boolean(code) || Boolean(bio.inTime) || Boolean(bio.outTime);
-  if (hasActivity) {
-    marks.add('TOTAL');
-    if (num(bio.lateMin) > 0) {
-      marks.add('LATE');
-    } else if (num(bio.earlyMin) > 0) {
-      marks.add('EARLY');
-    } else {
-      marks.add('PRESENT');
-    }
-    if (num(bio.otMin) > 0 || /OT/.test(code)) marks.add('OT');
-    if (emp.newJoiner) marks.add('NEWLY');
-  }
-  return marks;
-}
-
 export default function CeoBentoPage() {
   const { allRosterEmployees, selectedMonthIdx, selectedYear, currentActiveDay, setCurrentActiveDay, switchView, updateEmployeeMaster } = useOrgStore();
   const { rules } = useRules();
@@ -136,14 +72,19 @@ export default function CeoBentoPage() {
   );
   const [drawerDrill, setDrawerDrill] = useState(null);
 
-  const year = Number(selectedYear || CURRENT_YEAR);
+  const istToday = useMemo(() => getIstCurrentDate(), []);
+  const year = Number(selectedYear || istToday.year || CURRENT_YEAR);
   const monthMeta = MONTHS[selectedMonthIdx] || { name: 'November', short: 'Nov', days: 30 };
   const daysInMonth = monthDayCount(selectedMonthIdx, year);
   const dayNum = Math.min(Math.max(num(currentActiveDay) || 1, 1), daysInMonth);
+  const effectiveMaxDay = useMemo(
+    () => computeEffectiveMaxDay(year, selectedMonthIdx, daysInMonth, istToday),
+    [year, selectedMonthIdx, daysInMonth, istToday]
+  );
 
   const staff = useMemo(
     () => (Array.isArray(allRosterEmployees) ? allRosterEmployees : [])
-      .filter(emp => !isEmployeeHiddenInMonth(emp, year, selectedMonthIdx)),
+      .filter(emp => isEmployeeVisibleInMonth(emp, year, selectedMonthIdx)),
     [allRosterEmployees, year, selectedMonthIdx]
   );
 
@@ -164,6 +105,19 @@ export default function CeoBentoPage() {
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   }, [staff]);
 
+  // Precompute the month-wide Day-Wise index once per (month, staff, rules).
+  const daywiseIndex = useMemo(
+    () => buildDaywiseIndex(staff, {
+      year,
+      monthIdx: selectedMonthIdx,
+      totalDays: daysInMonth,
+      effectiveMaxDay,
+      rules,
+      istToday
+    }),
+    [staff, year, selectedMonthIdx, daysInMonth, effectiveMaxDay, rules, istToday]
+  );
+
   // One pass per (month, day, mode): employee marks, per-facility counts, totals.
   const index = useMemo(() => {
     const marksByEmp = new Map();
@@ -176,7 +130,14 @@ export default function CeoBentoPage() {
     });
 
     staff.forEach((emp) => {
-      const marks = classify(emp, { mode, dayNum, monthIdx: selectedMonthIdx, year, rules });
+      const marks = getMarksFromDaywiseIndex(emp, {
+        mode,
+        dayNum,
+        monthIdx: selectedMonthIdx,
+        rules,
+        effectiveMaxDay,
+        daywiseIndex
+      });
       const key = getEmployeeKey(emp);
       marksByEmp.set(key, marks);
       const facName = friendlyLocName(emp.loc);
@@ -194,7 +155,7 @@ export default function CeoBentoPage() {
     });
 
     return { marksByEmp, countByFacility, totals, leaveTotals };
-  }, [staff, facilities, mode, dayNum, selectedMonthIdx, year, rules]);
+  }, [staff, facilities, mode, dayNum, selectedMonthIdx, rules, effectiveMaxDay, daywiseIndex]);
 
   const listFor = (facilityName, metricKey) => staff.filter((emp) => {
     if (facilityName !== 'all' && friendlyLocName(emp.loc) !== facilityName) return false;
@@ -204,8 +165,14 @@ export default function CeoBentoPage() {
 
   const mtdListFor = (facilityName, metricKey) => staff.filter((emp) => {
     if (facilityName !== 'all' && friendlyLocName(emp.loc) !== facilityName) return false;
-    if (metricKey === 'TOTAL') return true;
-    const marks = classify(emp, { mode: 'mtd', dayNum, monthIdx: selectedMonthIdx, year, rules });
+    const marks = getMarksFromDaywiseIndex(emp, {
+      mode: 'mtd',
+      dayNum,
+      monthIdx: selectedMonthIdx,
+      rules,
+      effectiveMaxDay,
+      daywiseIndex
+    });
     return marks.has(metricKey);
   });
 
@@ -220,11 +187,11 @@ export default function CeoBentoPage() {
     });
   };
 
-  const openIncidentDrill = (title, metricKey, field) => {
+  const openIncidentDrill = (title, metricKey) => {
     const ranked = staff
-      .map((emp) => ({ emp, n: num(emp[field]) }))
+      .map((emp) => ({ emp, n: daywiseIndex.mtdCounts.get(emp)?.get(metricKey) || 0 }))
       .filter((row) => row.n > 0)
-      .sort((a, b) => b.n - a.n)
+      .sort((a, b) => b.n - a.n || String(a.emp.name || '').localeCompare(String(b.emp.name || '')))
       .map((row) => ({ ...row.emp, _incidentCount: row.n }));
     setDrawerDrill({
       title,
@@ -245,23 +212,23 @@ export default function CeoBentoPage() {
 
   // MTD exception tiles
   const hotspots = useMemo(() => {
-    const build = (field) => {
+    const build = (metricKey) => {
       const rows = staff
-        .map((emp) => ({ emp, n: num(emp[field]) }))
+        .map((emp) => ({ emp, n: daywiseIndex.mtdCounts.get(emp)?.get(metricKey) || 0 }))
         .filter((row) => row.n > 0)
-        .sort((a, b) => b.n - a.n);
+        .sort((a, b) => b.n - a.n || String(a.emp.name || '').localeCompare(String(b.emp.name || '')));
       return {
         sum: rows.reduce((acc, row) => acc + row.n, 0),
         top: rows.slice(0, 2).map((row) => `${String(row.emp.name || '').split(' ')[0]} (${row.n})`)
       };
     };
     return {
-      late: build('late'),
-      missing: build('missing'),
-      absent: build('ab'),
-      early: build('early')
+      late: build('LATE'),
+      missing: build('MISSING'),
+      absent: build('ABSENT'),
+      early: build('EARLY')
     };
-  }, [staff]);
+  }, [staff, daywiseIndex]);
 
   const dow = DOW_SHORT[new Date(year, selectedMonthIdx, dayNum).getDay()];
   const rows = mode === 'day' ? DAY_ROWS : MTD_ROWS;
@@ -276,8 +243,8 @@ export default function CeoBentoPage() {
   };
 
   const pctValue = (facilityName, metricKey) => {
-    if (metricKey === 'TOTAL') return '100%';
     const whole = cellValue(facilityName, 'TOTAL');
+    if (metricKey === 'TOTAL') return whole > 0 ? '100%' : '0%';
     if (!whole) return '0.0%';
     return `${((cellValue(facilityName, metricKey) / whole) * 100).toFixed(1)}%`;
   };
@@ -442,22 +409,22 @@ export default function CeoBentoPage() {
         <button type="button" onClick={() => setMode('mtd')}>All MTD →</button>
       </div>
       <div className="yh-mtd-grid">
-        <div className="yh-mtd-tile" onClick={() => openIncidentDrill('Top Late Comers MTD', 'LATE', 'late')} title="Top latecomers">
+        <div className="yh-mtd-tile" onClick={() => openIncidentDrill('Top Late Comers MTD', 'LATE')} title="Top latecomers">
           <span className="yh-mtd-title" style={{ color: '#D97706' }}>Top Lates MTD</span>
           <span className="yh-mtd-count">{hotspots.late.sum}</span>
           <span className="yh-mtd-sub">{hotspotsSub(hotspots.late)}</span>
         </div>
-        <div className="yh-mtd-tile" onClick={() => openIncidentDrill('Top Missing Punches', 'MISSING', 'missing')} title="Top missing punches">
+        <div className="yh-mtd-tile" onClick={() => openIncidentDrill('Top Missing Punches', 'MISSING')} title="Top missing punches">
           <span className="yh-mtd-title" style={{ color: '#0284C7' }}>Missing Punches</span>
           <span className="yh-mtd-count">{hotspots.missing.sum}</span>
           <span className="yh-mtd-sub">{hotspotsSub(hotspots.missing)}</span>
         </div>
-        <div className="yh-mtd-tile" onClick={() => openIncidentDrill('Top Absents MTD', 'ABSENT', 'ab')} title="Top absents">
+        <div className="yh-mtd-tile" onClick={() => openIncidentDrill('Top Absents MTD', 'ABSENT')} title="Top absents">
           <span className="yh-mtd-title" style={{ color: '#DC2626' }}>Top Absents MTD</span>
           <span className="yh-mtd-count">{hotspots.absent.sum}</span>
           <span className="yh-mtd-sub">{hotspotsSub(hotspots.absent)}</span>
         </div>
-        <div className="yh-mtd-tile" onClick={() => openIncidentDrill('Top Early Goers MTD', 'EARLY', 'early')} title="Top early departures">
+        <div className="yh-mtd-tile" onClick={() => openIncidentDrill('Top Early Goers MTD', 'EARLY')} title="Top early departures">
           <span className="yh-mtd-title" style={{ color: '#7C3AED' }}>Early Goers MTD</span>
           <span className="yh-mtd-count">{hotspots.early.sum}</span>
           <span className="yh-mtd-sub">{hotspotsSub(hotspots.early)}</span>

@@ -25,7 +25,8 @@ async function run() {
     isEmployeeActiveOnDay,
     computeEffectiveMaxDay,
     buildDaywiseIndex,
-    computeScopeDayCounts
+    computeScopeDayCounts,
+    getMarksFromDaywiseIndex
   } = await import(daywiseUrl);
 
   // Reference "today": Dec 8, 2026 (monthIdx = 11)
@@ -354,6 +355,63 @@ async function run() {
   );
   check('4b. ExecutiveMusterPage computes tableDayCounts[0] with visibleStaff',
     execPageSrc.includes('computeScopeDayCounts(visibleStaff,')
+  );
+
+  console.log('\n=== 5. OWNER VIEW (CeoBentoPage) DAY & MTD PARITY WITH DAY-WISE ===');
+  const sumMarksForDay = (emps, d) => {
+    const totals = {};
+    for (const emp of emps) {
+      const m = getMarksFromDaywiseIndex(emp, {
+        mode: 'day',
+        dayNum: d,
+        monthIdx: 11,
+        rules: {},
+        effectiveMaxDay: effDecMax,
+        daywiseIndex: decIndex
+      });
+      for (const k of m) totals[k] = (totals[k] || 0) + 1;
+    }
+    return totals;
+  };
+  const ownerDay1 = sumMarksForDay(bigwingVisible, 1);
+  const ownerDay2 = sumMarksForDay(bigwingVisible, 2);
+  const ownerDay3 = sumMarksForDay(bigwingVisible, 3);
+  const ownerDay5 = sumMarksForDay(bigwingVisible, 5);
+  const ownerDay6Sun = sumMarksForDay(visibleDec, 6);
+  check('5a. Owner View Day 1/2/3/5 counts match Day-Wise exactly (10 -> 9/1 -> 9/1 -> 8/2)',
+    ownerDay1.TOTAL === 10 && !ownerDay1.TERMINATED &&
+    ownerDay2.TOTAL === 9 && ownerDay2.TERMINATED === 1 &&
+    ownerDay3.TOTAL === 9 && ownerDay3.TERMINATED === 1 &&
+    ownerDay5.TOTAL === 8 && ownerDay5.TERMINATED === 2
+  );
+  check('5b. Owner View Sunday Day 6 matches Day-Wise Master counts (TOTAL=12, TERMINATED=3)',
+    ownerDay6Sun.TOTAL === masterCounts.TOTAL[6] &&
+    ownerDay6Sun.TERMINATED === masterCounts.TERMINATED[6] &&
+    ownerDay6Sun.TOTAL === 12 &&
+    ownerDay6Sun.TERMINATED === 3
+  );
+  const ownerMtdTotals = {};
+  for (const emp of visibleDec) {
+    const m = getMarksFromDaywiseIndex(emp, {
+      mode: 'mtd',
+      dayNum: 8,
+      monthIdx: 11,
+      rules: {},
+      effectiveMaxDay: effDecMax,
+      daywiseIndex: decIndex
+    });
+    for (const k of m) ownerMtdTotals[k] = (ownerMtdTotals[k] || 0) + 1;
+  }
+  check('5c. Owner View MTD totals match Day-Wise active MTD (15) & terminated MTD (3)',
+    ownerMtdTotals.TOTAL === 15 && ownerMtdTotals.TERMINATED === 3
+  );
+
+  const ceoPagePath = path.resolve(__dirname, '../../frontend/src/pages/CeoBentoPage.jsx');
+  const ceoPageSrc = fs.readFileSync(ceoPagePath, 'utf8');
+  check('5d. CeoBentoPage uses isEmployeeVisibleInMonth and getMarksFromDaywiseIndex',
+    ceoPageSrc.includes('isEmployeeVisibleInMonth(') &&
+    ceoPageSrc.includes('getMarksFromDaywiseIndex(') &&
+    ceoPageSrc.includes('buildDaywiseIndex(')
   );
 
   console.log(`\n====================================================`);
