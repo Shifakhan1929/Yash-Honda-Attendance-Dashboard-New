@@ -142,8 +142,9 @@ export default function RegularizationModal() {
                 type="number"
                 min="1"
                 max="31"
-                value={dateNum}
-                onChange={(e) => setDateNum(Number(e.target.value))}
+                placeholder="1"
+                value={dateNum === 0 || dateNum === '' || dateNum == null ? '' : dateNum}
+                onChange={(e) => setDateNum(e.target.value === '' ? '' : Number(e.target.value))}
                 style={{
                   backgroundColor: '#F8FAFC',
                   border: '1.5px solid #E2E8F0',

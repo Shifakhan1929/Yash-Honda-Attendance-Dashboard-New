@@ -654,8 +654,9 @@ export default function HolidayManagementTab() {
                           step="0.5"
                           min="1"
                           max="24"
-                          value={form.customRequiredHours}
-                          onChange={(e) => setForm({ ...form, customRequiredHours: parseFloat(e.target.value) || 6 })}
+                          placeholder="6"
+                          value={form.customRequiredHours === 0 || form.customRequiredHours === '' || form.customRequiredHours == null ? '' : form.customRequiredHours}
+                          onChange={(e) => setForm({ ...form, customRequiredHours: e.target.value === '' ? '' : (parseFloat(e.target.value) || 0) })}
                           className="w-full px-2.5 py-1.5 text-xs font-mono bg-white dark:bg-slate-900 border border-red-200/80 rounded-lg text-slate-900 dark:text-white"
                         />
                       </div>

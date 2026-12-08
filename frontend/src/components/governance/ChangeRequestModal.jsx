@@ -99,8 +99,9 @@ export default function ChangeRequestModal() {
                 type="number"
                 min="1"
                 max="31"
-                value={dayNum}
-                onChange={(e) => setDayNum(Number(e.target.value))}
+                placeholder="1"
+                value={dayNum === 0 || dayNum === '' || dayNum == null ? '' : dayNum}
+                onChange={(e) => setDayNum(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 font-mono font-bold"
               />
             </div>

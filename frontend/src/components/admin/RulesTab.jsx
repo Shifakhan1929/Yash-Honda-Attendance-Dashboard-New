@@ -946,7 +946,7 @@ export default function RulesTab() {
                         </label>
                       </div>
                       <span id="label-late-grace-val" className="text-xs font-mono font-extrabold text-amber-600">
-                        {form.lateGraceMinutes} Mins
+                        {Number(form.lateGraceMinutes || 0)} Mins
                       </span>
                     </div>
                     <div className="flex items-center gap-3">
@@ -956,7 +956,7 @@ export default function RulesTab() {
                         min="0"
                         max="60"
                         step="1"
-                        value={form.lateGraceMinutes}
+                        value={Number(form.lateGraceMinutes || 0)}
                         onChange={(e) => setForm(prev => ({ ...prev, lateGraceMinutes: Number(e.target.value) }))}
                         className="flex-1 accent-amber-600 cursor-pointer"
                       />
@@ -965,14 +965,16 @@ export default function RulesTab() {
                         id="rule-late-grace-num"
                         min="0"
                         max="60"
-                        value={form.lateGraceMinutes}
-                        onChange={(e) => setForm(prev => ({ ...prev, lateGraceMinutes: Math.max(0, parseInt(e.target.value, 10) || 0) }))}
+                        placeholder="0"
+                        value={form.lateGraceMinutes === 0 || form.lateGraceMinutes === '' || form.lateGraceMinutes == null ? '' : form.lateGraceMinutes}
+                        onChange={(e) => setForm(prev => ({ ...prev, lateGraceMinutes: e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value, 10) || 0) }))}
+                        onBlur={(e) => { if (e.target.value === '') setForm(prev => ({ ...prev, lateGraceMinutes: 0 })); }}
                         className="w-16 bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono font-bold text-center text-slate-800 dark:text-slate-200"
                       />
                     </div>
                     <div className="flex items-center justify-between text-[10.5px] text-slate-400 pt-0.5">
                       <span>
-                        Punches up to <strong className="text-slate-700 dark:text-slate-300" id="text-late-grace-min">{form.lateGraceMinutes}</strong> mins after shift start (<span id="text-shift-start-grace">{calculateGraceTime(form.shiftStartTime, Number(form.lateGraceMinutes))}</span>) are exempt from late penalty.
+                        Punches up to <strong className="text-slate-700 dark:text-slate-300" id="text-late-grace-min">{Number(form.lateGraceMinutes || 0)}</strong> mins after shift start (<span id="text-shift-start-grace">{calculateGraceTime(form.shiftStartTime, Number(form.lateGraceMinutes || 0))}</span>) are exempt from late penalty.
                       </span>
                       <div className="flex items-center gap-1 shrink-0 ml-2">
                         {[0, 5, 10, 15].map(m => (
@@ -1004,7 +1006,7 @@ export default function RulesTab() {
                         </label>
                       </div>
                       <span id="label-early-grace-val" className="text-xs font-mono font-extrabold text-amber-600">
-                        {form.earlyGraceMinutes} Mins
+                        {Number(form.earlyGraceMinutes || 0)} Mins
                       </span>
                     </div>
                     <div className="flex items-center gap-3">
@@ -1014,7 +1016,7 @@ export default function RulesTab() {
                         min="0"
                         max="60"
                         step="1"
-                        value={form.earlyGraceMinutes}
+                        value={Number(form.earlyGraceMinutes || 0)}
                         onChange={(e) => setForm(prev => ({ ...prev, earlyGraceMinutes: Number(e.target.value) }))}
                         className="flex-1 accent-amber-600 cursor-pointer"
                       />
@@ -1023,14 +1025,16 @@ export default function RulesTab() {
                         id="rule-early-grace-num"
                         min="0"
                         max="60"
-                        value={form.earlyGraceMinutes}
-                        onChange={(e) => setForm(prev => ({ ...prev, earlyGraceMinutes: Math.max(0, parseInt(e.target.value, 10) || 0) }))}
+                        placeholder="0"
+                        value={form.earlyGraceMinutes === 0 || form.earlyGraceMinutes === '' || form.earlyGraceMinutes == null ? '' : form.earlyGraceMinutes}
+                        onChange={(e) => setForm(prev => ({ ...prev, earlyGraceMinutes: e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value, 10) || 0) }))}
+                        onBlur={(e) => { if (e.target.value === '') setForm(prev => ({ ...prev, earlyGraceMinutes: 0 })); }}
                         className="w-16 bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono font-bold text-center text-slate-800 dark:text-slate-200"
                       />
                     </div>
                     <div className="flex items-center justify-between text-[10.5px] text-slate-400 pt-0.5">
                       <span>
-                        Punches up to <strong className="text-slate-700 dark:text-slate-300" id="text-early-grace-min">{form.earlyGraceMinutes}</strong> mins before shift end (<span id="text-shift-end-grace">{calculateGraceTime(form.shiftEndTime, -Number(form.earlyGraceMinutes))}</span>) are not marked as early out.
+                        Punches up to <strong className="text-slate-700 dark:text-slate-300" id="text-early-grace-min">{Number(form.earlyGraceMinutes || 0)}</strong> mins before shift end (<span id="text-shift-end-grace">{calculateGraceTime(form.shiftEndTime, -Number(form.earlyGraceMinutes || 0))}</span>) are not marked as early out.
                       </span>
                       <div className="flex items-center gap-1 shrink-0 ml-2">
                         {[0, 5, 10].map(m => (
@@ -1507,8 +1511,9 @@ export default function RulesTab() {
                           id="rule-tier1-count"
                           min="1"
                           max="15"
-                          value={form.tier1LateCount}
-                          onChange={(e) => setForm(prev => ({ ...prev, tier1LateCount: parseInt(e.target.value, 10) || 0 }))}
+                          placeholder="0"
+                          value={form.tier1LateCount === 0 || form.tier1LateCount === '' || form.tier1LateCount == null ? '' : form.tier1LateCount}
+                          onChange={(e) => setForm(prev => ({ ...prev, tier1LateCount: e.target.value === '' ? '' : (parseInt(e.target.value, 10) || 0) }))}
                           className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20"
                         />
                       </div>
@@ -1522,8 +1527,9 @@ export default function RulesTab() {
                           id="rule-tier1-deduct"
                           min="0"
                           max="5"
-                          value={form.tier1DeductionDays}
-                          onChange={(e) => setForm(prev => ({ ...prev, tier1DeductionDays: parseFloat(e.target.value) || 0 }))}
+                          placeholder="0"
+                          value={form.tier1DeductionDays === 0 || form.tier1DeductionDays === '' || form.tier1DeductionDays == null ? '' : form.tier1DeductionDays}
+                          onChange={(e) => setForm(prev => ({ ...prev, tier1DeductionDays: e.target.value === '' ? '' : (parseFloat(e.target.value) || 0) }))}
                           className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20"
                         />
                       </div>
@@ -1564,8 +1570,9 @@ export default function RulesTab() {
                           id="rule-tier2-count"
                           min="2"
                           max="30"
-                          value={form.tier2LateCount}
-                          onChange={(e) => setForm(prev => ({ ...prev, tier2LateCount: parseInt(e.target.value, 10) || 0 }))}
+                          placeholder="0"
+                          value={form.tier2LateCount === 0 || form.tier2LateCount === '' || form.tier2LateCount == null ? '' : form.tier2LateCount}
+                          onChange={(e) => setForm(prev => ({ ...prev, tier2LateCount: e.target.value === '' ? '' : (parseInt(e.target.value, 10) || 0) }))}
                           className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20"
                         />
                       </div>
@@ -1579,8 +1586,9 @@ export default function RulesTab() {
                           id="rule-tier2-deduct"
                           min="0"
                           max="10"
-                          value={form.tier2DeductionDays}
-                          onChange={(e) => setForm(prev => ({ ...prev, tier2DeductionDays: parseFloat(e.target.value) || 0 }))}
+                          placeholder="0"
+                          value={form.tier2DeductionDays === 0 || form.tier2DeductionDays === '' || form.tier2DeductionDays == null ? '' : form.tier2DeductionDays}
+                          onChange={(e) => setForm(prev => ({ ...prev, tier2DeductionDays: e.target.value === '' ? '' : (parseFloat(e.target.value) || 0) }))}
                           className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20"
                         />
                       </div>
@@ -1737,8 +1745,9 @@ export default function RulesTab() {
                           id="rule-absent-to-wo-count"
                           min="1"
                           max="12"
-                          value={form.absentToWoCount}
-                          onChange={(e) => setForm(prev => ({ ...prev, absentToWoCount: parseInt(e.target.value, 10) || 0 }))}
+                          placeholder="0"
+                          value={form.absentToWoCount === 0 || form.absentToWoCount === '' || form.absentToWoCount == null ? '' : form.absentToWoCount}
+                          onChange={(e) => setForm(prev => ({ ...prev, absentToWoCount: e.target.value === '' ? '' : (parseInt(e.target.value, 10) || 0) }))}
                           className="w-16 bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono font-bold text-center text-slate-800 dark:text-slate-200"
                         />
                         <span className="text-xs text-slate-400">Days</span>
@@ -1854,8 +1863,9 @@ export default function RulesTab() {
                           id="rule-newjoiner-days"
                           min="1"
                           max="180"
-                          value={form.newJoinerDays}
-                          onChange={(e) => setForm(prev => ({ ...prev, newJoinerDays: parseInt(e.target.value, 10) || 0 }))}
+                          placeholder="0"
+                          value={form.newJoinerDays === 0 || form.newJoinerDays === '' || form.newJoinerDays == null ? '' : form.newJoinerDays}
+                          onChange={(e) => setForm(prev => ({ ...prev, newJoinerDays: e.target.value === '' ? '' : (parseInt(e.target.value, 10) || 0) }))}
                           className="w-16 bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono font-bold text-center text-slate-800 dark:text-slate-200"
                         />
                         <span className="text-xs text-slate-400">Days</span>

@@ -949,7 +949,8 @@ export default function NotificationCentreTab() {
                               type="number"
                               min={2}
                               max={31}
-                              value={settings.criteria.lateStreak?.threshold ?? 3}
+                              placeholder="3"
+                              value={settings.criteria.lateStreak?.threshold === 0 || settings.criteria.lateStreak?.threshold === '' ? '' : (settings.criteria.lateStreak?.threshold ?? 3)}
                               onChange={(e) => updateStreakThreshold(e.target.value)}
                               style={{
                                 width: '44px',
@@ -1135,7 +1136,8 @@ export default function NotificationCentreTab() {
                     type="number"
                     min={0}
                     max={720}
-                    value={settings.schedule.delayMinutes}
+                    placeholder="0"
+                    value={settings.schedule.delayMinutes === 0 || settings.schedule.delayMinutes === '' || settings.schedule.delayMinutes == null ? '' : settings.schedule.delayMinutes}
                     onChange={(e) => updateScheduleField('delayMinutes', e.target.value === '' ? '' : Number(e.target.value))}
                     className="nc-input"
                     style={{ fontWeight: 600 }}
