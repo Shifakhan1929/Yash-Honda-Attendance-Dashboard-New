@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
+import { formatMasterDate } from '../../utils/dateHelpers';
 import { useAuth } from '../../context/AuthContext';
 import { DEALERSHIP_LOCATIONS } from '../../utils/constants';
 import { canExportData } from '../../utils/excelService';
@@ -304,7 +305,7 @@ export default function StaffMasterModal() {
                         {emp.deptName || emp.dept || '—'}
                       </td>
                       <td style={{ color: '#64748B' }} className="py-2 px-3 font-mono">
-                        {emp.doj || '—'}
+                        {formatMasterDate(emp.doj)}
                       </td>
                       <td style={{ color: '#475569' }} className="py-2 px-3">
                         <div className="font-medium">{emp.desig || 'Staff'}</div>

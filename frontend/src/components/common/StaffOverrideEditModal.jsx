@@ -7,7 +7,7 @@ import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { DEALERSHIP_LOCATIONS } from '../../utils/constants';
-import { getEmployeeKey, isEmployeeInactive, normalizeLeftDateIso } from '../../utils/dateHelpers';
+import { getEmployeeKey, isEmployeeInactive, normalizeDojIso, normalizeLeftDateIso } from '../../utils/dateHelpers';
 import { resetUserPassword } from '../../api/apiClient';
 import MultiLocationDropdown from './MultiLocationDropdown';
 
@@ -226,10 +226,10 @@ export default function StaffOverrideEditModal() {
 
     setForm({
       name: emp.name || '',
-      dob: emp.dob || '',
-      doj: emp.doj || '',
+      dob: normalizeDojIso(emp.dob) || '',
+      doj: normalizeDojIso(emp.doj) || '',
       phone: emp.phone || '',
-      anniversaryDate: meta.anniversaryDate || '',
+      anniversaryDate: normalizeDojIso(meta.anniversaryDate) || '',
       role: resolvedRole,
       emeContact: emp.emeContact || emp.eme_contact || '',
       emePerson: emp.emePerson || emp.eme_person || 'Spouse',
@@ -276,10 +276,10 @@ export default function StaffOverrideEditModal() {
       pfNumber: stat.pfNumber || '',
       globalFacility: Boolean(fac.global),
       uniformsEnabled: Boolean(fac.uniforms),
-      uniformIssueDate: fac.uniformIssueDate || '',
+      uniformIssueDate: normalizeDojIso(fac.uniformIssueDate) || '',
       overtimeEnabled: Boolean(fac.overtime),
       groupPersonalAccident: Boolean(ins.groupPersonalAccident),
-      accidentInsuranceDate: ins.date || '',
+      accidentInsuranceDate: normalizeDojIso(ins.date) || '',
       bankAccountType: bank.accountType || 'Savings',
       bankName: bank.bankName || '',
       bankAccountNumber: bank.accountNumber || '',
@@ -439,6 +439,18 @@ export default function StaffOverrideEditModal() {
     }
     if (!form.isActive && !form.leftDate) {
       setErrorMsg('Left Date is required when employee is Inactive.');
+      return;
+    }
+    const checkDateYear = (val, label) => {
+      if (!val) return true;
+      const m = String(val).match(/^(\d{4})-\d{2}-\d{2}$/);
+      if (m && parseInt(m[1], 10) < 1900) {
+        setErrorMsg(`Please enter a valid 4-digit year for ${label}.`);
+        return false;
+      }
+      return true;
+    };
+    if (!checkDateYear(form.dob, 'DOB') || !checkDateYear(form.doj, 'DOJ') || !checkDateYear(form.anniversaryDate, 'Anniversary') || !checkDateYear(form.leftDate, 'Left Date')) {
       return;
     }
     if (passwordActionMode === 'custom' && customPasswordInput.trim().length < 4) {

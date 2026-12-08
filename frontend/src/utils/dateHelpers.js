@@ -30,20 +30,12 @@ export function getCalendarDaysInfo(monthIdx = 9, year = CURRENT_YEAR) {
 
 export function formatMasterDate(raw) {
   if (!raw || raw === '-' || raw === '—') return '—';
-  let str = String(raw).trim().replace(/[\sT]00:00:00(\.000Z)?$/, '');
-  let m = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  if (m) {
-    const mon = months[parseInt(m[2], 10) - 1] || m[2];
-    return `${m[3]}-${mon}-${m[1]}`;
+  const iso = normalizeDojIso(raw);
+  if (iso) {
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y}`;
   }
-  m = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-  if (m) {
-    const day = m[1].padStart(2, '0');
-    const mon = months[parseInt(m[2], 10) - 1] || m[2];
-    return `${day}-${mon}-${m[3]}`;
-  }
-  return str;
+  return String(raw).trim();
 }
 
 export function parseDateRobust(val) {

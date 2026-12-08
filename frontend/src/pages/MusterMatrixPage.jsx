@@ -16,6 +16,7 @@ import {
   isEmployeeNewJoiner,
   isEmployeeInactive,
   normalizeLeftDateIso,
+  formatMasterDate,
   isPostExitDate,
   isEmployeeHiddenInMonth,
   resolveCellAttendanceStatus
@@ -236,7 +237,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
           {isEmployeeInactive(emp) && (
             <span
               className="px-1 py-0.2 rounded text-[8.5px] font-extrabold uppercase bg-rose-100 text-rose-700 border border-rose-200 shrink-0"
-              title={`Inactive${normalizeLeftDateIso(emp) ? ` • Left: ${normalizeLeftDateIso(emp)}` : ''}`}
+              title={`Inactive${normalizeLeftDateIso(emp) ? ` • Left: ${formatMasterDate(normalizeLeftDateIso(emp))}` : ''}`}
             >
               LEFT
             </span>
@@ -640,7 +641,7 @@ export default function MusterMatrixPage() {
 
   const handleCellClick = useCallback((emp, dayNum) => {
     if (isPostExitDate(emp, yearToUse, selectedMonthIdx, dayNum)) {
-      toast(`${emp.name} is inactive (Left ${normalizeLeftDateIso(emp) || 'record'}). Switch Active = Yes in Master card to reinstate.`, 'info');
+      toast(`${emp.name} is inactive (Left ${normalizeLeftDateIso(emp) ? formatMasterDate(normalizeLeftDateIso(emp)) : 'record'}). Switch Active = Yes in Master card to reinstate.`, 'info');
       return;
     }
     if (isFutureDate(yearToUse, selectedMonthIdx, dayNum)) {
@@ -735,7 +736,7 @@ export default function MusterMatrixPage() {
       return `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}) (Pre-Joining Date — Joined ${emp.doj})`;
     }
     if (isPostExit) {
-      return `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}) (Inactive / Left${normalizeLeftDateIso(emp) ? ` — Left ${normalizeLeftDateIso(emp)}` : ''})`;
+      return `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}) (Inactive / Left${normalizeLeftDateIso(emp) ? ` — Left ${formatMasterDate(normalizeLeftDateIso(emp))}` : ''})`;
     }
     if (isFuture) {
       return `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}): Future Date`;
