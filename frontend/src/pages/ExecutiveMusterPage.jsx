@@ -308,10 +308,8 @@ export default function ExecutiveMusterPage() {
       if (effectiveMaxDay <= 0) return [];
       return emps.filter(e => metricsIndex.activeMtdSet.has(e));
     }
-    if (key === 'NEWLY') {
-      return emps.filter(e => isEmployeeNewJoiner(e, selectedMonthIdx, rules));
-    }
     if (key === 'OT') {
+      if (effectiveMaxDay <= 0) return [];
       return emps.filter(e => {
         if ((e.otMin > 0) || (e.otHours > 0) || (e.ot > 0)) return true;
         const union = metricsIndex.mtdSets.get(e);
@@ -578,6 +576,7 @@ export default function ExecutiveMusterPage() {
               <th
                 className="w-16 sticky right-14 z-20 text-right px-2.5 py-2 font-sans font-extrabold text-xs cursor-help align-middle"
                 style={{
+                  right: '3.5rem',
                   backgroundColor: '#FFF5F5',
                   color: '#991B1B',
                   borderLeft: '2px solid #DC2626',
@@ -663,7 +662,7 @@ export default function ExecutiveMusterPage() {
 
               <td
                 className="w-16 sticky right-14 z-10 text-right px-2 font-black text-slate-900 dark:text-white text-[11px] font-mono cursor-pointer hover:bg-red-50 hover:text-red-700 transition-colors"
-                style={{ backgroundColor: '#FFF8F8', borderLeft: '2px solid #DC2626' }}
+                style={{ right: '3.5rem', backgroundColor: '#FFF8F8', borderLeft: '2px solid #DC2626' }}
                 onClick={() => handleCellDrilldown(mtdTotalEmps, `${scopeTitle} - Total Employees`, 'MTD', { branchName: scopeTitle, categoryKey: 'TOTAL', categoryLabel: 'Total Employees' })}
                 title={`${scopeTitle} · Total Employees MTD (Click to drill down)`}
               >
@@ -757,7 +756,7 @@ export default function ExecutiveMusterPage() {
 
                   <td
                     className="w-16 sticky right-14 z-10 text-right px-2 font-black text-[11px] font-mono cursor-pointer hover:bg-red-50 transition-colors"
-                    style={{ backgroundColor: '#FFF8F8', borderLeft: '2px solid #DC2626' }}
+                    style={{ right: '3.5rem', backgroundColor: '#FFF8F8', borderLeft: '2px solid #DC2626' }}
                     onClick={() => handleCellDrilldown(mtdEmps, `${scopeTitle} - ${m.label}`, 'MTD', { branchName: scopeTitle, categoryKey: m.key, categoryLabel: m.label, mtdEmployees: mtdEmps })}
                     title={`${scopeTitle} · ${m.label} MTD (Click to drill down)`}
                   >
@@ -854,15 +853,16 @@ export default function ExecutiveMusterPage() {
               style={{ borderTop: '1px solid #FEE2E2' }}
               className="mt-2 pt-2 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-1 normal-case font-medium text-slate-600"
             >
-              <span>P / blank = Present</span>
+              <span>P = Present</span>
               <span>LT = Late (mins)</span>
               <span>EG = Early Goer (mins)</span>
               <span>H = Holiday</span>
-              <span>H = Holiday</span>
+              <span>WO / SWO = Weekly Off</span>
               <span>A = Absent</span>
               <span>MP = Missing Punch</span>
               <span>NJ = New Joiner</span>
               <span>DA = Day Absent</span>
+              <span>HD = Half Day</span>
               <span>HMS = Half / Medical Leave</span>
               <span>LEFT = Left / Resigned</span>
               <span>FILD = Field Visit</span>

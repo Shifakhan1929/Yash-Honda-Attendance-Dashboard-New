@@ -23,6 +23,7 @@ async function run() {
     isEmployeeVisibleInMonth,
     isEmployeeTerminatedOnDay,
     isEmployeeActiveOnDay,
+    isEmployeeNewJoinerOnDay,
     computeEffectiveMaxDay,
     buildDaywiseIndex,
     computeScopeDayCounts,
@@ -412,6 +413,163 @@ async function run() {
     ceoPageSrc.includes('isEmployeeVisibleInMonth(') &&
     ceoPageSrc.includes('getMarksFromDaywiseIndex(') &&
     ceoPageSrc.includes('buildDaywiseIndex(')
+  );
+
+  console.log('\n=== 6. NEWLY JOINED & PRESENT ACCURACY TESTS ===');
+  const njRules = { newJoinerDays: 60, lateGraceMinutes: 5, earlyGraceMinutes: 5, waiveGraceUnderThreshold: true };
+  // Case A: Joined Nov 7, has blank/WO/A/MP/CL/P across Nov 7..30, terminated Nov 25
+  const njNov7 = {
+    id: 'nj_nov7',
+    name: 'Nov 7 Joiner',
+    loc: 'Bigwing',
+    doj: '2026-11-07',
+    status: 'inactive',
+    terminated: true,
+    isActive: false,
+    terminationDate: '2026-11-25',
+    leftDate: '2026-11-25',
+    days: { '7': '', '8': 'WO', '9': 'A', '10': 'MP', '11': 'CL', '12': 'P', '25': 'LEFT' },
+    dayDetails: {}
+  };
+  // Case B: Joined 15/11/2026 (DD/MM/YYYY format)
+  const njDmy = {
+    id: 'nj_dmy',
+    name: 'DMY Joiner',
+    loc: 'Bigwing',
+    doj: '15/11/2026',
+    status: 'active',
+    terminated: false,
+    isActive: true,
+    days: { '15': 'A', '16': 'P' },
+    dayDetails: {}
+  };
+  // Case C: Joined Sep 12 (50 days before Nov 1 -> ages out after Nov 11 under 60-day window)
+  const njAging = {
+    id: 'nj_aging',
+    name: 'Aging Joiner',
+    loc: 'Bigwing',
+    doj: '2026-09-12',
+    status: 'active',
+    terminated: false,
+    isActive: true,
+    days: { '1': 'P', '11': 'P', '12': 'P', '30': 'P' },
+    dayDetails: {}
+  };
+  const njList = [njNov7, njDmy, njAging];
+  const njIdx = buildDaywiseIndex(njList, {
+    year: 2026,
+    monthIdx: 10,
+    totalDays: 30,
+    effectiveMaxDay: 30,
+    rules: njRules,
+    istToday: istDec8
+  });
+  const njCounts = computeScopeDayCounts(njList, njIdx, 30);
+
+  check('6a. Nov 7 joiner is NOT counted before Nov 7, and IS counted Nov 7..24 regardless of blank/WO/A/MP/CL/P',
+    !isEmployeeNewJoinerOnDay(njNov7, 6, 2026, 10, njRules) &&
+    njIdx.daySets.get(njNov7)[7].has('NEWLY') &&
+    njIdx.daySets.get(njNov7)[8].has('NEWLY') &&
+    njIdx.daySets.get(njNov7)[9].has('NEWLY') &&
+    njIdx.daySets.get(njNov7)[10].has('NEWLY') &&
+    njIdx.daySets.get(njNov7)[11].has('NEWLY') &&
+    njIdx.daySets.get(njNov7)[12].has('NEWLY') &&
+    !njIdx.daySets.get(njNov7)[25].has('NEWLY')
+  );
+  check('6b. DD/MM/YYYY DOJ format (15/11/2026) is parsed and counted from Day 15 onward',
+    !njIdx.daySets.get(njDmy)[14].has('NEWLY') &&
+    njIdx.daySets.get(njDmy)[15].has('NEWLY') &&
+    njIdx.daySets.get(njDmy)[16].has('NEWLY')
+  );
+  check('6c. Aging joiner (Sep 12, 60d window) counts Nov 1..11 and stops on Nov 12+',
+    njIdx.daySets.get(njAging)[1].has('NEWLY') &&
+    njIdx.daySets.get(njAging)[11].has('NEWLY') &&
+    !njIdx.daySets.get(njAging)[12].has('NEWLY') &&
+    !njIdx.daySets.get(njAging)[30].has('NEWLY')
+  );
+  check('6d. Daily NEWLY counts match exact active onboarding headcount (Nov 6=1, Nov 7=2, Nov 11=2, Nov 12=1, Nov 15=2, Nov 25=1)',
+    njCounts.NEWLY[6] === 1 &&
+    njCounts.NEWLY[7] === 2 &&
+    njCounts.NEWLY[11] === 2 &&
+    njCounts.NEWLY[12] === 1 &&
+    njCounts.NEWLY[15] === 2 &&
+    njCounts.NEWLY[25] === 1
+  );
+  check('6e. Future joiner (Dec 15) has 0 NEWLY in Dec 1..8 and 0 in Dec MTD',
+    !decJoinerIdx.mtdSets.get(futureDecJoiner).has('NEWLY') &&
+    !getMarksFromDaywiseIndex(futureDecJoiner, { mode: 'mtd', dayNum: 8, effectiveMaxDay: 8, daywiseIndex: decJoinerIdx }).has('NEWLY')
+  );
+
+  // PRESENT, HALF_DAY, LEAVE, HOSP, ML, HMS, LATE+EARLY, 12h time, OT on WO
+  const presentTestEmp = {
+    id: 'pres_emp',
+    name: 'Present Tester',
+    loc: 'Bigwing',
+    dept: 'Sales',
+    doj: '2025-01-01',
+    days: {
+      '1': 'P',
+      '2': 'HD',
+      '3': 'SE',
+      '4': 'MP',
+      '5': 'LT-15',
+      '6': 'HOSP',
+      '7': 'ML',
+      '8': 'CO',
+      '9': 'HMS',
+      '10': 'HDL',
+      '11': 'A',
+      '12': 'WO',
+      '13': 'P'
+    },
+    dayDetails: {
+      '5': { lateMin: 15, earlyMin: 20 },
+      '12': { otMin: 120 },
+      '13': { inTime: '09:45 am', outTime: '06:10 pm' }
+    }
+  };
+  const presRules = {
+    ...njRules,
+    departmentShifts: { Sales: { shiftStartTime: '09:30', shiftEndTime: '18:30' } }
+  };
+  const presIdx = buildDaywiseIndex([presentTestEmp], {
+    year: 2026,
+    monthIdx: 10,
+    totalDays: 30,
+    effectiveMaxDay: 30,
+    rules: presRules,
+    istToday: istDec8
+  });
+  const pSets = presIdx.daySets.get(presentTestEmp);
+  check('6f. Half-day worked (HD, SE) counts in both HALF_DAY and PRESENT',
+    pSets[2].has('HALF_DAY') && pSets[2].has('PRESENT') &&
+    pSets[3].has('HALF_DAY') && pSets[3].has('PRESENT')
+  );
+  check('6g. Missing Punch (MP) counts in MISSING and PRESENT',
+    pSets[4].has('MISSING') && pSets[4].has('PRESENT')
+  );
+  check('6h. Both Late & Early on same day count in PRESENT, LATE, and EARLY (no else-if drop)',
+    pSets[5].has('PRESENT') && pSets[5].has('LATE') && pSets[5].has('EARLY')
+  );
+  check('6i. HOSP, ML, CO count in LEAVE and NEVER in PRESENT',
+    pSets[6].has('LEAVE') && !pSets[6].has('PRESENT') &&
+    pSets[7].has('LEAVE') && !pSets[7].has('PRESENT') &&
+    pSets[8].has('LEAVE') && !pSets[8].has('PRESENT')
+  );
+  check('6j. HMS and HDL (without punches) count in HALF_DAY and NOT in PRESENT',
+    pSets[9].has('HALF_DAY') && !pSets[9].has('PRESENT') &&
+    pSets[10].has('HALF_DAY') && !pSets[10].has('PRESENT')
+  );
+  check('6k. Absent (A) counts in ABSENT only; OT on WO day counts in OT without PRESENT',
+    pSets[11].has('ABSENT') && !pSets[11].has('PRESENT') &&
+    pSets[12].has('OT') && !pSets[12].has('PRESENT')
+  );
+  check('6l. 12-hour inTime/outTime with deptOverride parses accurately (09:45 am -> LATE, 06:10 pm -> EARLY)',
+    pSets[13].has('PRESENT') && pSets[13].has('LATE') && pSets[13].has('EARLY')
+  );
+  check('6m. ExecutiveMusterPage uses inline right offset for sticky MTD column and syncs NEWLY MTD via mtdSets',
+    execPageSrc.includes("right: '3.5rem'") &&
+    !execPageSrc.includes("if (key === 'NEWLY')")
   );
 
   console.log(`\n====================================================`);

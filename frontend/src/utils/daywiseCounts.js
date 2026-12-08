@@ -7,7 +7,6 @@ import {
   normalizeDojIso,
   isPostExitDate,
   isEmployeeHiddenInMonth,
-  isEmployeeNewJoiner,
   applyThresholdGrace
 } from './dateHelpers.js';
 
@@ -196,9 +195,49 @@ export function computeEffectiveMaxDay(year, monthIdx, totalDays, istToday = get
   return Math.min(istToday.day, totalDays);
 }
 
+function parseClockMinutesSafe(timeStr) {
+  if (!timeStr) return null;
+  const s = String(timeStr).trim();
+  const ampmMatch = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+  if (ampmMatch) {
+    let h = parseInt(ampmMatch[1], 10);
+    const m = parseInt(ampmMatch[2], 10);
+    if (isNaN(h) || isNaN(m)) return null;
+    const mer = ampmMatch[3].toUpperCase();
+    if (mer === 'PM' && h < 12) h += 12;
+    if (mer === 'AM' && h === 12) h = 0;
+    return h * 60 + m;
+  }
+  const parts = s.split(':').map(Number);
+  if (parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) return null;
+  return parts[0] * 60 + parts[1];
+}
+
+/**
+ * Determine whether an employee is within the New Joiner onboarding window
+ * (`0 <= (date - doj) <= rules.newJoinerDays`) on a specific calendar date `d`.
+ */
+export function isEmployeeNewJoinerOnDay(emp, d, year, monthIdx, rules = {}) {
+  if (!emp || !emp.doj || !year || monthIdx === undefined || !d) return false;
+  const maxDays = (rules && rules.newJoinerDays !== undefined && rules.newJoinerDays !== null)
+    ? Number(rules.newJoinerDays)
+    : 60;
+  if (!Number.isFinite(maxDays) || maxDays <= 0) return false;
+
+  const dojIso = normalizeDojIso(emp.doj);
+  if (!dojIso) return false;
+  const [dy, dm, dd] = dojIso.split('-').map(Number);
+  const dojUtcMs = Date.UTC(dy, dm - 1, dd);
+  const cellUtcMs = Date.UTC(Number(year), Number(monthIdx), Number(d));
+  const diffDays = Math.floor((cellUtcMs - dojUtcMs) / 86400000);
+  return diffDays >= 0 && diffDays <= maxDays;
+}
+
 /**
  * Classify operational attendance metrics for one employee on one day.
- * Preserves existing attendance code, shift override, and grace reconciliation rules.
+ * Preserves existing attendance code, shift override, and grace reconciliation rules,
+ * while ensuring NEWLY JOINED and PRESENT (including half-day physical attendance,
+ * late+early coexistence, and proper leave/hospital exclusion) are accurate.
  */
 export function classifyDayMetrics(emp, d, { year, monthIdx, totalDays = 31, rules = {}, istToday = null } = {}) {
   const res = new Set();
@@ -214,29 +253,55 @@ export function classifyDayMetrics(emp, d, { year, monthIdx, totalDays = 31, rul
   const code = String(rawDayVal || '').trim().toUpperCase();
   const rawDetail = (emp.dayDetails && (emp.dayDetails[String(d)] || emp.dayDetails[d])) || null;
 
+  if (/^LEFT/.test(code)) {
+    res.add('TERMINATED');
+    return res;
+  }
+
+  // Active employee on date `d`: check onboarding window & overtime regardless of WO/H/A/MP/blank
+  if (isEmployeeNewJoinerOnDay(emp, d, year, monthIdx, rules) || /^NJ\b/.test(code)) {
+    res.add('NEWLY');
+  }
+  const otM = (rawDetail && typeof rawDetail.otMin === 'number') ? rawDetail.otMin : 0;
+  if (otM > 0 || /OT/.test(code)) {
+    res.add('OT');
+  }
+
   if ((!code || code === '-') && (!rawDetail || (!rawDetail.inTime && !rawDetail.outTime))) {
     return res;
   }
 
-  if (/^WO\b/.test(code) || code === 'SWO') return res;
-  if (/^LEFT/.test(code)) { res.add('TERMINATED'); return res; }
-  // Approved full-day & half-day leaves are distinct from physical attendance and unapproved absence
-  if (/^HDL\b/.test(code)) {
+  if (/^WO\b/.test(code) || code === 'SWO' || code === 'SUN' || code === 'OFF') return res;
+
+  // Approved half-day / medical half-leaves count as HALF_DAY (and PRESENT only if punches exist)
+  if (/^(HDL|HMS|HL)\b/.test(code)) {
     res.add('HALF_DAY');
+    if (rawDetail && (rawDetail.inTime || rawDetail.outTime)) {
+      res.add('PRESENT');
+    }
     return res;
   }
-  if (/^(PL|CL|SL|EL|L|LEAVE)\b/.test(code)) {
+
+  // Full-day leave / hospital / comp-off / on-duty are LEAVE, never PRESENT
+  if (/^(PL|CL|SL|EL|L|LEAVE|ML|HOSP|CO|OD|RH)\b/.test(code)) {
     res.add('LEAVE');
     return res;
   }
-  if (/^A\b|^\d{1,2}A\b|^DA\b|LOP/.test(code)) { res.add('ABSENT'); return res; }
+
+  if (/^A\b|^\d{1,2}A\b|^DA\b|LOP|ABSENT/.test(code)) {
+    res.add('ABSENT');
+    return res;
+  }
+
   if (/MP|MISS/.test(code)) {
     res.add('MISSING');
     res.add('PRESENT');
     return res;
   }
-  if (/^H\b|^HMS/.test(code)) return res;
-  const isHalfDay = /^(HD|SE)\b/.test(code);
+
+  if (/^H\b/.test(code)) return res;
+
+  const isHalfDay = /^(HD|SE|SHORT)\b/.test(code);
 
   const lateGrace = rawDetail?.shiftInfo?.graceMinutes ?? ((rules && typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5);
   const earlyGrace = rawDetail?.shiftInfo?.earlyGraceMinutes ?? rawDetail?.shiftInfo?.graceMinutes ?? ((rules && typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5);
@@ -244,18 +309,18 @@ export function classifyDayMetrics(emp, d, { year, monthIdx, totalDays = 31, rul
 
   let lateM = 0;
   let earlyM = 0;
-  let otM = 0;
 
   const deptName = (emp.department || emp.dept || emp._deptName || '').trim();
-  const deptOverride = (rules && rules.departmentShifts && deptName && rules.departmentShifts[deptName])
+  const hasExplicitShift = Boolean(rawDetail?.shiftInfo) || (Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 0);
+  const deptOverride = (!hasExplicitShift && rules && rules.departmentShifts && deptName && rules.departmentShifts[deptName])
     ? rules.departmentShifts[deptName]
     : null;
 
   if (deptOverride && rawDetail && rawDetail.inTime) {
-    const [ih, im] = rawDetail.inTime.split(':').map(Number);
-    const [sh, sm] = (deptOverride.shiftStartTime || rules.shiftStartTime || '09:30').split(':').map(Number);
-    if (!isNaN(ih) && !isNaN(im) && !isNaN(sh) && !isNaN(sm)) {
-      lateM = Math.max(0, (ih * 60 + im) - (sh * 60 + sm));
+    const inM = parseClockMinutesSafe(rawDetail.inTime);
+    const shM = parseClockMinutesSafe(deptOverride.shiftStartTime || rules.shiftStartTime || '09:30');
+    if (inM !== null && shM !== null) {
+      lateM = Math.max(0, inM - shM);
     }
   } else if (rawDetail && typeof rawDetail.lateMin === 'number') {
     lateM = rawDetail.lateMin;
@@ -266,20 +331,16 @@ export function classifyDayMetrics(emp, d, { year, monthIdx, totalDays = 31, rul
   }
 
   if (deptOverride && rawDetail && rawDetail.outTime) {
-    const [oh, om] = rawDetail.outTime.split(':').map(Number);
-    const [eh, em] = (deptOverride.shiftEndTime || rules.shiftEndTime || '18:30').split(':').map(Number);
-    if (!isNaN(oh) && !isNaN(om) && !isNaN(eh) && !isNaN(em)) {
-      earlyM = Math.max(0, (eh * 60 + em) - (oh * 60 + om));
+    const outM = parseClockMinutesSafe(rawDetail.outTime);
+    const endM = parseClockMinutesSafe(deptOverride.shiftEndTime || rules.shiftEndTime || '18:30');
+    if (outM !== null && endM !== null) {
+      earlyM = Math.max(0, endM - outM);
     }
   } else if (rawDetail && typeof rawDetail.earlyMin === 'number') {
     earlyM = rawDetail.earlyMin;
   } else {
     const m = code.match(/EG[^\d]*(\d+)/i) || (/\bEG\b|EARLY/i.test(code) ? code.match(/(\d+)/) : null);
     if (m) earlyM = parseInt(m[1], 10);
-  }
-
-  if (rawDetail && typeof rawDetail.otMin === 'number') {
-    otM = rawDetail.otMin;
   }
 
   const alreadyReconciled = Boolean(
@@ -299,17 +360,12 @@ export function classifyDayMetrics(emp, d, { year, monthIdx, totalDays = 31, rul
 
   if (isHalfDay) {
     res.add('HALF_DAY');
-  } else if (effectiveLateM > 0) {
-    res.add('LATE');
-    res.add('PRESENT');
-  } else if (effectiveEarlyM > 0) {
-    res.add('EARLY');
     res.add('PRESENT');
   } else {
     res.add('PRESENT');
+    if (effectiveLateM > 0) res.add('LATE');
+    if (effectiveEarlyM > 0) res.add('EARLY');
   }
-  if (otM > 0 || /OT/.test(code)) res.add('OT');
-  if (isEmployeeNewJoiner(emp, monthIdx, rules)) res.add('NEWLY');
 
   return res;
 }
@@ -393,7 +449,7 @@ export function computeScopeDayCounts(emps, index, totalDays) {
  * Read precomputed Day-Wise marks for one employee in either 'day' or 'mtd' mode
  * (used by Owner View / CeoBentoPage so it matches ExecutiveMusterPage identically).
  */
-export function getMarksFromDaywiseIndex(emp, { mode = 'day', dayNum = 1, monthIdx, rules = {}, effectiveMaxDay = 0, daywiseIndex } = {}) {
+export function getMarksFromDaywiseIndex(emp, { mode = 'day', dayNum = 1, effectiveMaxDay = 0, daywiseIndex } = {}) {
   const marks = new Set();
   if (!emp || !daywiseIndex) return marks;
 
@@ -403,9 +459,6 @@ export function getMarksFromDaywiseIndex(emp, { mode = 'day', dayNum = 1, monthI
     const union = daywiseIndex.mtdSets.get(emp);
     if (union) {
       union.forEach((k) => marks.add(k));
-    }
-    if (daywiseIndex.activeMtdSet.has(emp) && isEmployeeNewJoiner(emp, monthIdx, rules)) {
-      marks.add('NEWLY');
     }
     if (Number(emp.otMin) > 0 || Number(emp.otHours) > 0 || Number(emp.ot) > 0) {
       marks.add('OT');

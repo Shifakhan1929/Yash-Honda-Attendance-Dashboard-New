@@ -145,25 +145,37 @@ export function isEmployeeHiddenInMonth(emp, year, monthIdx) {
   return !hasNonExitData;
 }
 
-export function isEmployeeNewJoiner(emp, monthIdx = 9, rules = {}) {
-  if (!emp) return false;
+export function isEmployeeNewJoiner(emp, monthIdx = 9, rules = {}, year = null) {
+  if (!emp || !emp.doj) return false;
   const maxDays = (rules && rules.newJoinerDays !== undefined && rules.newJoinerDays !== null)
     ? Number(rules.newJoinerDays)
     : 60;
-  if (emp.doj) {
-    const d = parseDateRobust(emp.doj);
-    if (d) {
-      const ist = getIstCurrentDate();
-      const curMonth = MONTHS[monthIdx] || { year: CURRENT_YEAR, days: 30 };
-      const isCurrentMonth = Number(monthIdx) === Number(ist.monthIdx) && Number(curMonth.year) === Number(ist.year);
-      const refDate = isCurrentMonth
-        ? new Date(ist.year, ist.monthIdx, ist.day)
-        : new Date(curMonth.year, monthIdx, curMonth.days);
-      const diffDays = (refDate.getTime() - d.getTime()) / (1000 * 60 * 60 * 24);
-      return diffDays >= 0 && diffDays <= maxDays;
+  if (!Number.isFinite(maxDays) || maxDays <= 0) return false;
+
+  const dojIso = normalizeDojIso(emp.doj);
+  let dojUtcMs = null;
+  if (dojIso) {
+    const [dy, dm, dd] = dojIso.split('-').map(Number);
+    dojUtcMs = Date.UTC(dy, dm - 1, dd);
+  } else {
+    const parsed = parseDateRobust(emp.doj);
+    if (parsed) {
+      dojUtcMs = Date.UTC(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
     }
   }
-  return false;
+  if (dojUtcMs === null) return false;
+
+  const ist = getIstCurrentDate();
+  const yr = Number(year || emp._year || (MONTHS[monthIdx] && MONTHS[monthIdx].year) || CURRENT_YEAR);
+  const isLeap = (yr % 4 === 0 && (yr % 100 !== 0 || yr % 400 === 0));
+  const mDays = monthIdx === 1 ? (isLeap ? 29 : 28) : ((MONTHS[monthIdx] && MONTHS[monthIdx].days) || 30);
+  const isCurrentMonth = Number(monthIdx) === Number(ist.monthIdx) && yr === Number(ist.year);
+  const refUtcMs = isCurrentMonth
+    ? Date.UTC(ist.year, ist.monthIdx, ist.day)
+    : Date.UTC(yr, Number(monthIdx), mDays);
+
+  const diffDays = Math.floor((refUtcMs - dojUtcMs) / 86400000);
+  return diffDays >= 0 && diffDays <= maxDays;
 }
 
 export function getIstCurrentDate() {
