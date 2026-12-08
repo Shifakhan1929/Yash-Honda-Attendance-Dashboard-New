@@ -1669,49 +1669,6 @@ export default function RulesTab() {
 
               {openAccordions[5] && (
                 <div id="rule-acc-body-5" className="p-5 pt-3 border-t border-slate-100 dark:border-white/[0.06] space-y-4">
-                  {/* Enable Auto-WO Switch */}
-                  <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10">
-                    <div>
-                      <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                        Enable Automatic Absent-to-WO Conversion
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        Automatically converts isolated unauthorized absent days into sanctioned weekly offs up to the cap
-                      </div>
-                    </div>
-                    <label className="inline-flex items-center gap-2.5 cursor-pointer select-none shrink-0">
-                      <span
-                        className={`text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md border ${form.enableAbsentToWo
-                          ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50'
-                          : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
-                          }`}
-                      >
-                        {form.enableAbsentToWo ? 'ON' : 'OFF'}
-                      </span>
-                      <input
-                        type="checkbox"
-                        id="rule-enable-absent-to-wo"
-                        checked={Boolean(form.enableAbsentToWo)}
-                        onChange={(e) => setForm(prev => ({ ...prev, enableAbsentToWo: e.target.checked }))}
-                        className="sr-only"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className={`relative inline-flex items-center w-11 h-6 rounded-full transition-colors duration-200 ${form.enableAbsentToWo
-                          ? 'bg-amber-600'
-                          : 'bg-slate-300 dark:bg-slate-700'
-                          }`}
-                      >
-                        <span
-                          className={`inline-block w-5 h-5 rounded-full bg-white shadow-sm transform transition-transform duration-200 ${form.enableAbsentToWo
-                            ? 'translate-x-[22px]'
-                            : 'translate-x-[2px]'
-                            }`}
-                        />
-                      </span>
-                    </label>
-                  </div>
-
                   {/* Preset Buttons & Stepper */}
                   <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 space-y-3">
                     <div className="flex items-center justify-between">
