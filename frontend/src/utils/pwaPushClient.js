@@ -35,11 +35,24 @@ export function detectPwaEnvironment() {
   };
 }
 
+async function findSwRegistration() {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
+  let reg = await navigator.serviceWorker.getRegistration('/').catch(() => null);
+  if (!reg) {
+    reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+  }
+  if (!reg && typeof navigator.serviceWorker.getRegistrations === 'function') {
+    const all = await navigator.serviceWorker.getRegistrations().catch(() => []);
+    if (Array.isArray(all) && all.length > 0) reg = all[0];
+  }
+  return reg || null;
+}
+
 async function getActiveSwRegistration() {
   if (!('serviceWorker' in navigator)) {
     throw new Error('Service Worker is not supported in this browser.');
   }
-  const existing = await navigator.serviceWorker.getRegistration('/sw.js') || await navigator.serviceWorker.getRegistration();
+  const existing = await findSwRegistration();
   if (existing && (existing.active || existing.installing || existing.waiting)) {
     return await navigator.serviceWorker.ready;
   }
@@ -61,7 +74,7 @@ export async function getBrowserPushStatus() {
 
   const permission = Notification.permission || 'default';
   try {
-    const reg = await navigator.serviceWorker.getRegistration('/sw.js') || await navigator.serviceWorker.getRegistration();
+    const reg = await findSwRegistration();
     const sub = reg ? await reg.pushManager.getSubscription() : null;
     return {
       ...env,
@@ -101,8 +114,11 @@ export async function enableBrowserPushNotifications({ orgKey = 'yashhonda', ski
   }
 
   const vapidRes = await fetchVapidPublicKey(orgKey);
-  if (!vapidRes || !vapidRes.configured || !vapidRes.publicKey) {
-    throw new Error('Push notifications are not configured yet on the server (missing VAPID keys).');
+  if (!vapidRes || !vapidRes.ok || !vapidRes.configured || !vapidRes.publicKey) {
+    throw new Error(
+      (vapidRes && (vapidRes.error || vapidRes.message)) ||
+      'Push notifications are not configured yet on the server (missing VAPID keys).'
+    );
   }
 
   const reg = await getActiveSwRegistration();
@@ -135,28 +151,41 @@ export async function enableBrowserPushNotifications({ orgKey = 'yashhonda', ski
     subscription: subJson,
     skipSundays
   });
+  if (!saved || !saved.ok) {
+    throw new Error((saved && (saved.error || saved.message)) || 'Failed to register push subscription on server.');
+  }
 
   return {
+    ...env,
     permission,
     subscribed: true,
     endpoint: sub.endpoint,
-    saved: saved && saved.subscription ? saved.subscription : null
+    saved: saved.subscription || null
   };
 }
 
 export async function disableBrowserPushNotifications({ orgKey = 'yashhonda' } = {}) {
   const env = detectPwaEnvironment();
   if (!env.hasApis) {
-    return { subscribed: false, permission: 'unsupported' };
+    return { ...env, subscribed: false, permission: 'unsupported', endpoint: '' };
   }
 
-  const reg = await navigator.serviceWorker.getRegistration('/sw.js') || await navigator.serviceWorker.getRegistration();
+  const reg = await findSwRegistration();
   const sub = reg ? await reg.pushManager.getSubscription() : null;
   const endpoint = (sub && sub.endpoint) || '';
 
   if (endpoint) {
-    await unsubscribePwaDevice({ orgKey, endpoint }).catch(() => null);
-    await sub.unsubscribe().catch(() => false);
+    const delRes = await unsubscribePwaDevice({ orgKey, endpoint });
+    if (!delRes || !delRes.ok) {
+      throw new Error((delRes && (delRes.error || delRes.message)) || 'Failed to remove push subscription from server.');
+    }
+    const unsubOk = await sub.unsubscribe().catch(() => false);
+    if (!unsubOk) {
+      const checkSub = await reg.pushManager.getSubscription().catch(() => null);
+      if (checkSub) {
+        throw new Error('Browser prevented unsubscribing from push notifications.');
+      }
+    }
   }
 
   return await getBrowserPushStatus();

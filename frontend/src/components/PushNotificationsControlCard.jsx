@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   fetchPwaSubscribers,
   sendPwaNotification,
@@ -37,6 +37,9 @@ export default function PushNotificationsControlCard({
   const [skipSundays, setSkipSundays] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error' | 'info', text: string }
+  const actionInFlightRef = useRef(false);
+  const refreshSeqRef = useRef(0);
+  const currentUserKey = (currentUser && currentUser.userKey) || '';
 
   // Admin state
   const [orgSubscribers, setOrgSubscribers] = useState([]);
@@ -54,7 +57,9 @@ export default function PushNotificationsControlCard({
   const [sendingPush, setSendingPush] = useState(false);
 
   const refreshStatus = useCallback(async () => {
+    const seq = ++refreshSeqRef.current;
     const status = await getBrowserPushStatus();
+    if (seq !== refreshSeqRef.current) return;
     setBrowserStatus(status);
 
     try {
@@ -63,13 +68,14 @@ export default function PushNotificationsControlCard({
         orgKey: effectiveOrgKey,
         scope: showAdminTools ? 'org' : 'own'
       });
+      if (seq !== refreshSeqRef.current) return;
       if (res && res.ok) {
         setVapidConfigured(res.vapidConfigured !== false);
         const list = Array.isArray(res.subscriptions) ? res.subscriptions : [];
         if (showAdminTools) {
           setOrgSubscribers(list);
-          const ownCount = currentUser && currentUser.userKey
-            ? list.filter((s) => s.userKey === currentUser.userKey).length
+          const ownCount = currentUserKey
+            ? list.filter((s) => s.userKey === currentUserKey).length
             : 0;
           setOwnDevicesCount(ownCount);
         } else {
@@ -82,22 +88,28 @@ export default function PushNotificationsControlCard({
     } catch {
       // Non-fatal: keep browser-side status visible
     } finally {
-      setLoadingSubs(false);
+      if (seq === refreshSeqRef.current) {
+        setLoadingSubs(false);
+      }
     }
-  }, [effectiveOrgKey, showAdminTools, currentUser]);
+  }, [effectiveOrgKey, showAdminTools, currentUserKey]);
 
   useEffect(() => {
     refreshStatus();
   }, [refreshStatus]);
 
   const handleEnable = async () => {
+    if (actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setBusy(true);
     setFeedback(null);
     try {
-      await enableBrowserPushNotifications({
+      const enabledStatus = await enableBrowserPushNotifications({
         orgKey: effectiveOrgKey,
         skipSundays
       });
+      refreshSeqRef.current++;
+      setBrowserStatus((prev) => ({ ...prev, ...enabledStatus, subscribed: true }));
       setFeedback({
         type: 'success',
         text: 'Notifications enabled! Biometric punch IN/OUT alerts will be delivered to this device.'
@@ -110,15 +122,20 @@ export default function PushNotificationsControlCard({
       });
       await refreshStatus();
     } finally {
+      actionInFlightRef.current = false;
       setBusy(false);
     }
   };
 
   const handleDisable = async () => {
+    if (actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setBusy(true);
     setFeedback(null);
     try {
-      await disableBrowserPushNotifications({ orgKey: effectiveOrgKey });
+      const disabledStatus = await disableBrowserPushNotifications({ orgKey: effectiveOrgKey });
+      refreshSeqRef.current++;
+      setBrowserStatus((prev) => ({ ...prev, ...disabledStatus, subscribed: false, endpoint: '' }));
       setFeedback({
         type: 'info',
         text: 'Notifications disabled for this device.'
@@ -129,7 +146,9 @@ export default function PushNotificationsControlCard({
         type: 'error',
         text: err.message || 'Could not disable notifications on this device.'
       });
+      await refreshStatus();
     } finally {
+      actionInFlightRef.current = false;
       setBusy(false);
     }
   };
