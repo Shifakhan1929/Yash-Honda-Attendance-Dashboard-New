@@ -655,3 +655,72 @@ export async function exportDateRangeReportToExcel({
   }
   return { success: true, count: totalStaffCount, filename };
 }
+
+export async function exportMasterAttendanceHistoryToExcel({
+  mode = 'daily',
+  orgLabel = 'Yash Honda',
+  startDate = '',
+  endDate = '',
+  rows = []
+} = {}) {
+  const isRaw = mode === 'raw';
+  const filename = `${orgLabel.replace(/\s+/g, '_')}_Master_Attendance_${isRaw ? 'Raw_Punches' : 'Daily_InOut'}_${startDate}_to_${endDate}.xlsx`;
+
+  const aoa = [
+    [`${orgLabel} — Master Attendance (${isRaw ? 'Raw Biometric Punches' : 'Daily Punch IN / OUT History'})`],
+    [`Period: ${startDate} to ${endDate} | Records: ${rows.length}`],
+    [],
+    isRaw
+      ? ['Date (IST)', 'Time (IST)', 'Punch ID', 'Employee Name', 'Department', 'Branch', 'Punch Role', 'Device Name', 'Device SN', 'Source', 'Verify Mode', 'Status']
+      : ['Date (IST)', 'Punch ID', 'Employee Name', 'Department', 'Branch', 'Shift', 'Punch IN', 'IN Device', 'Punch OUT', 'OUT Device', 'Total Scans', 'All Scan Timestamps', 'Duration', 'Status']
+  ];
+
+  rows.forEach((r) => {
+    if (isRaw) {
+      aoa.push([
+        r.dateIso || '',
+        r.timeHms || r.timeStr || '',
+        r.enrollNumber || '',
+        r.empName || '',
+        r.empDept || '',
+        r.location || r.empBranch || '',
+        r.derivedLabel || r.punchType || '',
+        r.deviceName || '',
+        r.deviceSn || '',
+        r.sourceChannel || '',
+        r.verifyMode || '',
+        r.processingStatus || ''
+      ]);
+    } else {
+      aoa.push([
+        r.dateIso || '',
+        r.enrollNumber || '',
+        r.empName || '',
+        r.empDept || '',
+        r.empBranch || '',
+        r.shiftLabel || '',
+        r.inTimeHms || r.inTime || '',
+        r.inDeviceName || r.inDeviceSn || '',
+        r.outTimeHms || r.outTime || (r.isSinglePunch ? 'Single Punch' : ''),
+        r.outDeviceName || r.outDeviceSn || '',
+        r.scanCount || 0,
+        Array.isArray(r.scanTimes) ? r.scanTimes.map(s => s.timeHms || s.timeStr).join(', ') : '',
+        r.duration || '',
+        r.status || ''
+      ]);
+    }
+  });
+
+  const styledOk = await writeStyledAoaWorkbook(aoa, {
+    sheetName: isRaw ? 'Raw Punches' : 'Daily In-Out History',
+    filename,
+    headerRowIndex: 4
+  });
+  if (!styledOk) {
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, isRaw ? 'Raw Punches' : 'Daily In-Out History');
+    XLSX.writeFile(wb, filename);
+  }
+  return { success: true, count: rows.length, filename };
+}

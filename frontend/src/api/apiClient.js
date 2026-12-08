@@ -1142,4 +1142,38 @@ export async function markEmployeeNotificationsRead({ orgKey = 'yashhonda', empK
   });
 }
 
+// --- Master Biometric Punch In / Out History Helper ---
+
+export async function fetchBiometricHistory({
+  orgKey = 'yashhonda',
+  mode = 'daily',
+  startDate = '',
+  endDate = '',
+  branch = 'ALL',
+  dept = 'ALL',
+  deviceSn = 'ALL',
+  empKey = 'ALL',
+  punchRole = 'all',
+  search = '',
+  page = 1,
+  limit = 50,
+  exportAll = false
+} = {}) {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  if (mode) params.set('mode', mode);
+  if (startDate) params.set('startDate', startDate);
+  if (endDate) params.set('endDate', endDate);
+  if (branch && branch !== 'ALL') params.set('branch', branch);
+  if (dept && dept !== 'ALL') params.set('dept', dept);
+  if (deviceSn && deviceSn !== 'ALL') params.set('deviceSn', deviceSn);
+  if (empKey && empKey !== 'ALL') params.set('empKey', empKey);
+  if (punchRole && punchRole !== 'all') params.set('punchRole', punchRole);
+  if (search) params.set('search', search);
+  params.set('page', String(page));
+  params.set('limit', String(limit));
+  if (exportAll) params.set('export', '1');
+  return await apiFetch(`/api/biometrics/history?${params.toString()}`);
+}
+
 

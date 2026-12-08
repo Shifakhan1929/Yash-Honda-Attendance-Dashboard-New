@@ -78,6 +78,14 @@ export const ADMIN_SETUP_TABS = [
     keywords: ['employee', 'master', 'roster', 'staff', 'punch']
   },
   {
+    id: 'master-attendance',
+    label: 'Master Attendance',
+    desc: 'Complete employee punch-in & punch-out biometric history',
+    icon: 'fa-solid fa-fingerprint',
+    perm: 'masterBiometric',
+    keywords: ['master attendance', 'punch', 'punch in', 'punch out', 'history', 'biometric', 'logs']
+  },
+  {
     id: 'departments',
     label: 'Departments',
     desc: 'Define & manage organization departments',

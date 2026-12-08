@@ -91,6 +91,7 @@ const routes = {
   '/api/whatsapp/preference': require('./api/whatsapp/preference'),
   '/api/whatsapp/session-sync': require('./api/whatsapp/session-sync'),
   '/api/biometrics/reconcile': require('./api/biometrics/reconcile'),
+  '/api/biometrics/history': require('./api/biometrics/history'),
   '/api/biometrics/notes': require('./api/biometrics/notes'),
   '/api/biometrics/simulate-punch': require('./api/biometrics/simulate-punch'),
   '/api/biometrics/push': require('./api/biometrics/push'),
