@@ -1041,3 +1041,48 @@ export async function triggerNotificationCriterion({ orgKey = 'yashhonda', crite
   });
 }
 
+// --- Render Baileys WhatsApp Bridge Helpers ---
+
+export async function fetchWhatsAppStatus(orgKey = 'yashhonda') {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  return await apiFetch(`/api/whatsapp/status?${params.toString()}`);
+}
+
+export async function fetchWhatsAppQr(orgKey = 'yashhonda') {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  return await apiFetch(`/api/whatsapp/qr?${params.toString()}`, { timeoutMs: 25000 });
+}
+
+export async function controlWhatsAppSession({ orgKey = 'yashhonda', action = 'start' }) {
+  return await apiFetch('/api/whatsapp/qr', {
+    method: 'POST',
+    body: JSON.stringify({ orgKey, action })
+  });
+}
+
+export async function saveWhatsAppConfig({ orgKey = 'yashhonda', triggers, dailyLimit, monthlyLimit, scheduleEnabled, scheduleTimeIst }) {
+  return await apiFetch('/api/whatsapp/config', {
+    method: 'PUT',
+    body: JSON.stringify({ orgKey, triggers, dailyLimit, monthlyLimit, scheduleEnabled, scheduleTimeIst })
+  });
+}
+
+export async function sendWhatsAppDispatch(payload = {}) {
+  return await apiFetch('/api/whatsapp/send', {
+    method: 'POST',
+    timeoutMs: 30000,
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function clearWhatsAppLogs(orgKey = 'yashhonda') {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  return await apiFetch(`/api/whatsapp/logs?${params.toString()}`, {
+    method: 'DELETE'
+  });
+}
+
+

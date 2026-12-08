@@ -82,6 +82,12 @@ const routes = {
   '/api/pwa/send': require('./api/pwa/send'),
   '/api/pwa/notifications': require('./api/pwa/notifications'),
   '/api/pwa/version': require('./api/pwa/version'),
+  '/api/whatsapp/status': require('./api/whatsapp/status'),
+  '/api/whatsapp/qr': require('./api/whatsapp/qr'),
+  '/api/whatsapp/config': require('./api/whatsapp/config'),
+  '/api/whatsapp/send': require('./api/whatsapp/send'),
+  '/api/whatsapp/logs': require('./api/whatsapp/logs'),
+  '/api/whatsapp/session-sync': require('./api/whatsapp/session-sync'),
   '/api/biometrics/reconcile': require('./api/biometrics/reconcile'),
   '/api/biometrics/notes': require('./api/biometrics/notes'),
   '/api/biometrics/simulate-punch': require('./api/biometrics/simulate-punch'),
@@ -163,6 +169,7 @@ const { initWebSocketServer, broadcastAll } = require('./api/_lib/ws-server');
 initWebSocketServer(server);
 
 const { processScheduledAutoAlerts } = require('./api/_lib/notification-centre');
+const { getBridgeConfig, pingBridgeKeepAlive } = require('./api/_lib/whatsapp-bridge');
 let autoNotificationTickRunning = false;
 if (DB_MODE === 'postgres' && process.env.DISABLE_NOTIFICATION_SCHEDULER !== '1') {
   const autoNotifyTimer = setInterval(async () => {
@@ -181,9 +188,19 @@ if (DB_MODE === 'postgres' && process.env.DISABLE_NOTIFICATION_SCHEDULER !== '1'
   }
 }
 
+// Keep Render free-tier WhatsApp Bridge warm when configured
+if (getBridgeConfig().configured && process.env.DISABLE_WA_BRIDGE_KEEPALIVE !== '1') {
+  const waKeepAliveTimer = setInterval(() => {
+    pingBridgeKeepAlive().catch(() => {});
+  }, 10 * 60 * 1000);
+  if (typeof waKeepAliveTimer.unref === 'function') {
+    waKeepAliveTimer.unref();
+  }
+}
+
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 // Routes whose handlers already broadcast a precise resource event themselves.
-const PRECISE_EVENT_ROUTES = /^\/api\/(state|health|realtime\/|employees|branches|holidays|shifts|leaves|regularizations|rules|ingest|biometrics\/(simulate-punch|import-dat|reconcile|push|notes|devices\/heartbeat))/;
+const PRECISE_EVENT_ROUTES = /^\/api\/(state|health|realtime\/|whatsapp\/|employees|branches|holidays|shifts|leaves|regularizations|rules|ingest|biometrics\/(simulate-punch|import-dat|reconcile|push|notes|devices\/heartbeat))/;
 
 /**
  * Safety net: any successful write that does not emit its own resource event

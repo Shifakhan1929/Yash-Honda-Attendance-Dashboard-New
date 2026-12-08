@@ -1,0 +1,7 @@
+node_modules/
+auth_info_baileys/
+data/
+.env
+.env.*
+!.env.example
+*.log

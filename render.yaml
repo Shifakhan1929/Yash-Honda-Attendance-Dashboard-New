@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: yash-honda-whatsapp-bridge
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: whatsapp-bridge
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: WHATSAPP_BRIDGE_SECRET
+        sync: false
+      - key: BACKEND_BASE_URL
+        value: https://15.206.246.11
+      - key: WHATSAPP_SESSION_KEY
+        value: default
+      - key: MIN_INTERVAL_MS
+        value: "15000"
+      - key: MAX_JITTER_MS
+        value: "10000"
+      - key: DAILY_MAX_MESSAGES
+        value: "50"
+      - key: DEFAULT_COUNTRY_CODE
+        value: "91"
+      - key: SAVE_NUMBER_FOOTER
+        value: Please save this official Yash Honda HR number in your contacts to ensure uninterrupted attendance alerts.

@@ -160,7 +160,7 @@ export function OrgStoreProvider({ children }) {
           return 'employee-portal';
         }
       }
-    } catch {}
+    } catch { }
     const isMobileViewport = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
     const roleUpper = String(currentUser?.role || '').trim().toUpperCase();
     if (isMobileViewport && ['ADMIN', 'OWNER', 'CEO', 'SUPER_ADMIN'].includes(roleUpper)) {
@@ -357,10 +357,10 @@ export function OrgStoreProvider({ children }) {
       const res = useScopedKey
         ? await fetchLeaves(targetOrg, filters.empKey || null, filters.status || null)
         : await queryClient.fetchQuery({
-            queryKey: QUERY_KEYS.leaves(targetOrg),
-            queryFn: () => fetchLeaves(targetOrg, null, null),
-            staleTime: 0
-          });
+          queryKey: QUERY_KEYS.leaves(targetOrg),
+          queryFn: () => fetchLeaves(targetOrg, null, null),
+          staleTime: 0
+        });
       if (res && res.ok && Array.isArray(res.leaves)) {
         setLeaves(res.leaves);
       }
@@ -381,10 +381,10 @@ export function OrgStoreProvider({ children }) {
       const res = useScopedKey
         ? await fetchRegularizations(targetOrg, filters.empKey || null, filters.status || null)
         : await queryClient.fetchQuery({
-            queryKey: QUERY_KEYS.regularizations(targetOrg),
-            queryFn: () => fetchRegularizations(targetOrg, null, null),
-            staleTime: 0
-          });
+          queryKey: QUERY_KEYS.regularizations(targetOrg),
+          queryFn: () => fetchRegularizations(targetOrg, null, null),
+          staleTime: 0
+        });
       if (res && res.ok && Array.isArray(res.regularizations)) {
         setRegularizations(res.regularizations);
       }
@@ -421,7 +421,7 @@ export function OrgStoreProvider({ children }) {
         setDefinedDesignations((res.designations || []).map(d => (typeof d === 'string' ? d : d.name)).filter(Boolean));
         return res;
       }
-    } catch {}
+    } catch { }
     return null;
   }, [currentOrgKey]);
 
@@ -433,7 +433,7 @@ export function OrgStoreProvider({ children }) {
         setDefinedBranches(res.branches.map(b => (typeof b === 'string' ? b : b.name)).filter(Boolean));
         return res;
       }
-    } catch {}
+    } catch { }
     return null;
   }, [currentOrgKey]);
 
@@ -495,7 +495,7 @@ export function OrgStoreProvider({ children }) {
       jobs.push(queryClient.invalidateQueries({ queryKey: ['datBatches', targetOrg] }));
     }
     if (kinds.has('rules') && typeof loadOrgRules === 'function') {
-      jobs.push(Promise.resolve(loadOrgRules(targetOrg)).catch(() => {}));
+      jobs.push(Promise.resolve(loadOrgRules(targetOrg)).catch(() => { }));
     }
     if (kinds.has('shift') || kinds.has('employee') || kinds.has('branch') || kinds.has('all')) {
       jobs.push(queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(targetOrg) }));
@@ -651,7 +651,7 @@ export function OrgStoreProvider({ children }) {
       } else {
         sessionStorage.setItem('yash_portal_nav_state', JSON.stringify(next));
       }
-    } catch {}
+    } catch { }
   }, []);
 
   const switchView = useCallback((view, subTab) => {
@@ -693,7 +693,7 @@ export function OrgStoreProvider({ children }) {
       } else if (viewParam === 'admin' || viewParam === 'admin-panel') {
         switchView('admin-panel', tabParam || undefined);
       }
-    } catch {}
+    } catch { }
   }, [switchView]);
 
   useEffect(() => {
@@ -702,7 +702,7 @@ export function OrgStoreProvider({ children }) {
       navigateFromPushUrl(window.location.pathname + window.location.search);
       try {
         window.history.replaceState({}, '', window.location.pathname);
-      } catch {}
+      } catch { }
     }
   }, [isAuth, mustChangePassword, navigateFromPushUrl]);
 
@@ -914,28 +914,28 @@ export function OrgStoreProvider({ children }) {
               (emp.dayDetails[dStr] && typeof emp.dayDetails[dStr] === 'object') ? emp.dayDetails[dStr] : {};
             const updatedDetail = isCleared
               ? {
-                  ...restExistingDetail,
-                  status: '',
-                  is_manual: false,
-                  cleared: true,
-                  lateMin: 0,
-                  earlyMin: 0,
-                  rawLateMin: 0,
-                  rawEarlyMin: 0,
-                  isLateWaived: false,
-                  isEarlyWaived: false
-                }
+                ...restExistingDetail,
+                status: '',
+                is_manual: false,
+                cleared: true,
+                lateMin: 0,
+                earlyMin: 0,
+                rawLateMin: 0,
+                rawEarlyMin: 0,
+                isLateWaived: false,
+                isEarlyWaived: false
+              }
               : {
-                  ...restExistingDetail,
-                  status: newCode,
-                  is_manual: true,
-                  lateMin: nextLateMin,
-                  earlyMin: nextEarlyMin,
-                  rawLateMin: nextLateMin,
-                  rawEarlyMin: nextEarlyMin,
-                  isLateWaived: false,
-                  isEarlyWaived: false
-                };
+                ...restExistingDetail,
+                status: newCode,
+                is_manual: true,
+                lateMin: nextLateMin,
+                earlyMin: nextEarlyMin,
+                rawLateMin: nextLateMin,
+                rawEarlyMin: nextEarlyMin,
+                isLateWaived: false,
+                isEarlyWaived: false
+              };
             emp.dayDetails[dStr] = updatedDetail;
             if (!emp.monthlyDayDetails) emp.monthlyDayDetails = {};
             if (!emp.monthlyDayDetails[mStr]) emp.monthlyDayDetails[mStr] = {};
@@ -1083,9 +1083,9 @@ export function OrgStoreProvider({ children }) {
         try {
           sessionStorage.removeItem(`yash_state_cache_${orgKey}`);
           if (stateCacheRef.current) delete stateCacheRef.current[orgKey];
-        } catch {}
-        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(orgKey) }).catch(() => {});
-        reloadFromCloud().catch(() => {});
+        } catch { }
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(orgKey) }).catch(() => { });
+        reloadFromCloud().catch(() => { });
       }
       return res;
     } catch (err) {
@@ -1143,7 +1143,7 @@ export function OrgStoreProvider({ children }) {
       if (!apiRes || apiRes.ok === false) {
         return { ok: false, error: apiRes?.error || 'Database persistence rejected by backend.' };
       }
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(orgKey) }).catch(() => {});
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(orgKey) }).catch(() => { });
     } catch (err) {
       console.error('Failed to persist employee to PostgreSQL:', err);
       return { ok: false, error: err.message };
