@@ -1304,30 +1304,6 @@ export default function EmployeePortalPage() {
                     )}
                   </div>
 
-                  {/* Quick Communicate Actions */}
-                  {selectedDirectoryEmp.phone && (
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <a
-                        href={`tel:${selectedDirectoryEmp.phone}`}
-                        style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
-                        className="py-2.5 px-4 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm hover:opacity-95"
-                      >
-                        <i className="fa-solid fa-phone"></i>
-                        <span>Call Now</span>
-                      </a>
-                      <a
-                        href={`https://wa.me/${selectedDirectoryEmp.phone.replace(/\D/g, '').length === 10 ? '91' + selectedDirectoryEmp.phone.replace(/\D/g, '') : selectedDirectoryEmp.phone.replace(/\D/g, '')}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ backgroundColor: '#16A34A', color: '#FFFFFF' }}
-                        className="py-2.5 px-4 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm hover:opacity-95"
-                      >
-                        <i className="fa-brands fa-whatsapp text-sm"></i>
-                        <span>WhatsApp</span>
-                      </a>
-                    </div>
-                  )}
-
                   <button
                     type="button"
                     onClick={() => {
