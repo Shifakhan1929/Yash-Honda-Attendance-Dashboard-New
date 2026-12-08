@@ -14,6 +14,7 @@ const {
   isDateAfterExit
 } = require('./employee-status');
 const { resolveHolidayAndExceptionForDate } = require('./holiday-resolver');
+const { recordEmployeeNotification } = require('./employee-notifications');
 const {
   fetchRawSubscriptionsForAudience,
   deliverPushToSubscriptions,
@@ -626,11 +627,14 @@ async function evaluateAndDispatchCriterion({
       threshold
     });
 
+    const critDedupKey = mode === 'auto'
+      ? `auto_crit:${criterion}:${normalizedOrg}:${item.emp.empKey}:${evalDateIso}`
+      : '';
     const empRes = await deliverWithOptionalDedup({
       orgKey: normalizedOrg,
       empKey: item.emp.empKey,
       eventType: `crit_${criterion}`,
-      dedupKey: mode === 'auto' ? `auto_crit:${criterion}:${normalizedOrg}:${item.emp.empKey}:${evalDateIso}` : null,
+      dedupKey: critDedupKey || null,
       subscriptions: empSubs,
       payload: {
         title: msg.title,
@@ -642,6 +646,21 @@ async function evaluateAndDispatchCriterion({
         data: { type: 'criterion', criterion, empKey: item.emp.empKey, dateIso: evalDateIso }
       }
     });
+
+    if (!empRes.dedupSkipped) {
+      await recordEmployeeNotification({
+        orgKey: normalizedOrg,
+        empKey: item.emp.empKey,
+        channel: 'push',
+        category: 'criterion',
+        eventKey: critDedupKey,
+        title: msg.title,
+        body: msg.body,
+        actor: mode === 'manual' ? actor : 'AutoScheduler',
+        status: empRes.sent > 0 ? 'Delivered' : (empRes.attempted === 0 ? 'Logged' : 'Failed'),
+        meta: { criterion, code: item.code, dateIso: evalDateIso }
+      });
+    }
 
     totalAttempted += empRes.attempted;
     totalSent += empRes.sent;

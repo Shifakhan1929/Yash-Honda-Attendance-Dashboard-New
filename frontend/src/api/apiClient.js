@@ -1125,4 +1125,21 @@ export async function clearWhatsAppLogs(orgKey = 'yashhonda') {
   });
 }
 
+// --- Employee Portal Notification History Helpers ---
+
+export async function fetchEmployeeNotifications({ orgKey = 'yashhonda', empKey = '', limit = 50 } = {}) {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  if (empKey) params.set('empKey', empKey);
+  if (limit) params.set('limit', String(limit));
+  return await apiFetch(`/api/employee/notifications?${params.toString()}`);
+}
+
+export async function markEmployeeNotificationsRead({ orgKey = 'yashhonda', empKey = '' } = {}) {
+  return await apiFetch('/api/employee/notifications', {
+    method: 'POST',
+    body: JSON.stringify({ orgKey, empKey: empKey || undefined, action: 'mark_read' })
+  });
+}
+
 

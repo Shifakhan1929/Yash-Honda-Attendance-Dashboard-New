@@ -8,8 +8,31 @@ import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR } from '../utils/constants';
 import { getEmployeeDayBiometric, resolveDurationThresholdsMin } from '../utils/attendanceCalculations';
 import { isEmployeeInactive } from '../utils/dateHelpers';
-import { fetchEmployeeDirectory } from '../api/apiClient';
+import {
+  fetchEmployeeDirectory,
+  fetchEmployeeNotifications,
+  markEmployeeNotificationsRead
+} from '../api/apiClient';
 import { ensureDefaultBrowserPushNotifications } from '../utils/pwaPushClient';
+
+function formatNotifIstTime(isoValue) {
+  if (!isoValue) return '';
+  try {
+    const dt = new Date(isoValue);
+    if (isNaN(dt.getTime())) return '';
+    return new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    }).format(dt);
+  } catch {
+    return String(isoValue).slice(0, 16);
+  }
+}
 
 export default function EmployeePortalPage() {
   const {
@@ -101,6 +124,14 @@ export default function EmployeePortalPage() {
 
   // Leave Management State
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
+
+  // Employee Notification History State
+  const [isNotifModalOpen, setIsNotifModalOpen] = useState(false);
+  const [notifHistory, setNotifHistory] = useState([]);
+  const [notifUnreadCount, setNotifUnreadCount] = useState(0);
+  const [notifLoading, setNotifLoading] = useState(false);
+  const [notifError, setNotifError] = useState('');
+  const [notifFilter, setNotifFilter] = useState('all'); // 'all' | 'push' | 'whatsapp'
   const [leaveSubmitting, setLeaveSubmitting] = useState(false);
   const [leaveError, setLeaveError] = useState('');
   const [leaveSuccess, setLeaveSuccess] = useState('');
@@ -137,6 +168,67 @@ export default function EmployeePortalPage() {
     }
     return null;
   }, [allRosterEmployees, currentUser, isEmployee, portalPreviewEmp]);
+
+  const notifTargetOrgKey = currentOrgKey || currentUser?.orgKey || 'yashhonda';
+  const notifTargetEmpKey = !isEmployee
+    ? String(currentEmp?.empKey || currentEmp?.id || portalPreviewEmp?.empKey || portalPreviewEmp?.id || '').trim()
+    : '';
+
+  const loadNotificationHistory = async ({ silent = false } = {}) => {
+    if (!currentUser) return null;
+    if (!silent) {
+      setNotifLoading(true);
+      setNotifError('');
+    }
+    try {
+      const res = await fetchEmployeeNotifications({
+        orgKey: notifTargetOrgKey,
+        empKey: notifTargetEmpKey,
+        limit: 50
+      });
+      if (res && res.ok) {
+        setNotifHistory(Array.isArray(res.items) ? res.items : []);
+        setNotifUnreadCount(Number(res.unreadCount || 0));
+      } else if (!silent) {
+        setNotifError((res && res.error) || 'Failed to load notification history.');
+      }
+      return res;
+    } catch (err) {
+      if (!silent) {
+        setNotifError(err?.message || 'Unable to load notification history.');
+      }
+      return null;
+    } finally {
+      if (!silent) {
+        setNotifLoading(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!currentUser) return undefined;
+    loadNotificationHistory({ silent: true });
+    const intervalId = setInterval(() => {
+      loadNotificationHistory({ silent: true });
+    }, 60000);
+    return () => clearInterval(intervalId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notifTargetOrgKey, notifTargetEmpKey, currentUser?.userKey]);
+
+  const openNotificationHistory = async () => {
+    setNotifFilter('all');
+    setIsNotifModalOpen(true);
+    const res = await loadNotificationHistory({ silent: false });
+    if (isEmployee && res && res.ok) {
+      setNotifUnreadCount(0);
+      markEmployeeNotificationsRead({ orgKey: notifTargetOrgKey }).catch(() => {});
+    }
+  };
+
+  const filteredNotifications = useMemo(() => {
+    if (notifFilter === 'all') return notifHistory;
+    return notifHistory.filter((item) => String(item.channel || '').toLowerCase() === notifFilter);
+  }, [notifHistory, notifFilter]);
 
   const curMonth = MONTHS[selectedMonthIdx] || { name: 'November', short: 'Nov', year: CURRENT_YEAR, days: 30 };
   const daysInMonth = curMonth.days || 30;
@@ -627,6 +719,25 @@ export default function EmployeePortalPage() {
                 </span>
               </div>
 
+              <button
+                type="button"
+                onClick={openNotificationHistory}
+                id="ess-btn-notifications"
+                className="relative inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 backdrop-blur-md border border-white/30 text-white shadow-md transition-all cursor-pointer"
+                title="Notification History"
+                aria-label="Notification History"
+              >
+                <i className="fa-regular fa-bell text-sm"></i>
+                {notifUnreadCount > 0 && (
+                  <span
+                    id="ess-notif-unread-badge"
+                    className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-white text-white text-[10px] font-black font-mono flex items-center justify-center shadow-sm"
+                  >
+                    {notifUnreadCount > 9 ? '9+' : notifUnreadCount}
+                  </span>
+                )}
+              </button>
+
               {logout && (
                 <button
                   type="button"
@@ -831,6 +942,29 @@ export default function EmployeePortalPage() {
                   <span>Back to Portal</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={openNotificationHistory}
+                id="ess-btn-notifications-report"
+                style={{
+                  backgroundColor: '#FEF2F2',
+                  color: '#DC2626',
+                  border: '1px solid #FECACA'
+                }}
+                className="relative inline-flex items-center justify-center w-9 h-9 rounded-xl hover:bg-red-100 active:scale-95 transition cursor-pointer shadow-2xs"
+                title="Notification History"
+                aria-label="Notification History"
+              >
+                <i className="fa-regular fa-bell text-sm"></i>
+                {notifUnreadCount > 0 && (
+                  <span
+                    className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 border-2 border-white text-white text-[10px] font-black font-mono flex items-center justify-center shadow-sm"
+                  >
+                    {notifUnreadCount > 9 ? '9+' : notifUnreadCount}
+                  </span>
+                )}
+              </button>
               {/* Month Dropdown Selector */}
               <div className="relative">
                 <select
@@ -1818,6 +1952,210 @@ export default function EmployeePortalPage() {
           </div>
         </div>
       )}
+      {/* ================= NOTIFICATION HISTORY MODAL ================= */}
+      {isNotifModalOpen && (
+        <div
+          id="ess-notif-history-modal"
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setIsNotifModalOpen(false)}
+        >
+          <div
+            style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }}
+            className="w-full max-w-lg max-h-[85vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderBottom: '1px solid #F1F5F9',
+                borderTop: '4px solid #DC2626'
+              }}
+              className="px-6 py-4 flex items-center justify-between gap-3 shrink-0"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  style={{ backgroundColor: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
+                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                >
+                  <i className="fa-regular fa-bell text-base"></i>
+                </div>
+                <div className="min-w-0">
+                  <h3 style={{ color: '#0F172A' }} className="text-base font-black tracking-tight truncate">
+                    Notification History
+                  </h3>
+                  <p style={{ color: '#64748B' }} className="text-xs font-medium truncate">
+                    {currentEmp?.name || currentUser?.name || 'Employee'} &bull; Punch, Attendance &amp; Alert Updates
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => loadNotificationHistory({ silent: false })}
+                  disabled={notifLoading}
+                  style={{ backgroundColor: '#F8FAFC', color: '#475569', border: '1px solid #E2E8F0' }}
+                  className="w-8 h-8 rounded-full flex items-center justify-center transition cursor-pointer hover:bg-slate-100 disabled:opacity-50"
+                  title="Refresh Notification History"
+                >
+                  <i className={`fa-solid fa-rotate text-xs ${notifLoading ? 'fa-spin' : ''}`}></i>
+                </button>
+                <button
+                  type="button"
+                  id="ess-notif-close-btn"
+                  onClick={() => setIsNotifModalOpen(false)}
+                  style={{ backgroundColor: '#FEF2F2', color: '#DC2626', border: '1px solid #FEE2E2' }}
+                  className="w-8 h-8 rounded-full flex items-center justify-center transition cursor-pointer hover:opacity-80"
+                  title="Close"
+                >
+                  <i className="fa-solid fa-xmark text-sm"></i>
+                </button>
+              </div>
+            </div>
+
+            {/* Channel Filter Pills */}
+            <div
+              style={{ backgroundColor: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}
+              className="px-6 py-2.5 flex items-center justify-between gap-2 shrink-0 flex-wrap"
+            >
+              <div className="flex items-center gap-1.5">
+                {[
+                  { key: 'all', label: 'All', count: notifHistory.length },
+                  { key: 'push', label: 'App Push', count: notifHistory.filter(i => i.channel === 'push').length },
+                  { key: 'whatsapp', label: 'WhatsApp', count: notifHistory.filter(i => i.channel === 'whatsapp').length }
+                ].map((tab) => {
+                  const active = notifFilter === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setNotifFilter(tab.key)}
+                      style={active ? {
+                        backgroundColor: '#DC2626',
+                        color: '#FFFFFF',
+                        border: '1px solid #DC2626'
+                      } : {
+                        backgroundColor: '#FFFFFF',
+                        color: '#475569',
+                        border: '1px solid #E2E8F0'
+                      }}
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5"
+                    >
+                      <span>{tab.label}</span>
+                      <span
+                        className="px-1.5 py-0.2 rounded-full text-[10px] font-mono"
+                        style={active ? { backgroundColor: 'rgba(255,255,255,0.22)', color: '#FFFFFF' } : { backgroundColor: '#F1F5F9', color: '#64748B' }}
+                      >
+                        {tab.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Scrollable Notification List */}
+            <div className="flex-1 overflow-y-auto custom-scrollbar divide-y divide-slate-100 bg-white">
+              {notifLoading && notifHistory.length === 0 ? (
+                <div className="py-12 px-6 text-center space-y-2.5">
+                  <i className="fa-solid fa-circle-notch fa-spin text-2xl text-red-600"></i>
+                  <p className="text-xs font-semibold text-slate-500">Loading your notification history...</p>
+                </div>
+              ) : notifError && notifHistory.length === 0 ? (
+                <div className="py-10 px-6 text-center space-y-3">
+                  <div className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+                    <i className="fa-solid fa-triangle-exclamation text-sm"></i>
+                  </div>
+                  <p className="text-xs font-semibold text-rose-700">{notifError}</p>
+                  <button
+                    type="button"
+                    onClick={() => loadNotificationHistory({ silent: false })}
+                    className="px-4 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold cursor-pointer hover:bg-red-700"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : filteredNotifications.length === 0 ? (
+                <div id="ess-notif-empty-state" className="py-12 px-6 text-center space-y-2">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                    <i className="fa-regular fa-bell-slash text-lg"></i>
+                  </div>
+                  <p className="text-sm font-extrabold text-slate-800">No notifications yet</p>
+                  <p className="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
+                    Biometric punch alerts, attendance notices, and management announcements sent to you will appear here.
+                  </p>
+                </div>
+              ) : (
+                filteredNotifications.map((item) => {
+                  const isWa = item.channel === 'whatsapp';
+                  const statusLower = String(item.status || '').toLowerCase();
+                  const statusStyle = statusLower === 'delivered'
+                    ? { bg: '#ECFDF5', color: '#047857', border: '#A7F3D0' }
+                    : statusLower === 'failed'
+                      ? { bg: '#FFF1F2', color: '#BE123C', border: '#FECDD3' }
+                      : { bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' };
+
+                  return (
+                    <div
+                      key={item.id}
+                      className={`px-6 py-4 transition-colors ${item.isUnread ? 'bg-red-50/40' : 'bg-white hover:bg-slate-50/70'}`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider"
+                            style={isWa
+                              ? { backgroundColor: '#DCFCE7', color: '#15803D', border: '1px solid #BBF7D0' }
+                              : { backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                          >
+                            <i className={isWa ? 'fa-brands fa-whatsapp text-[10px]' : 'fa-solid fa-bell text-[9px]'}></i>
+                            <span>{isWa ? 'WhatsApp' : 'App Push'}</span>
+                          </span>
+                          {item.isUnread && (
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-red-600 text-white tracking-wider">
+                              NEW
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10.5px] font-mono text-slate-400 shrink-0">
+                          {formatNotifIstTime(item.createdAt)}
+                        </span>
+                      </div>
+
+                      <h4 className="text-xs font-extrabold text-slate-900 mt-1.5 leading-snug">
+                        {item.title}
+                      </h4>
+                      {item.body && (
+                        <p className="text-xs text-slate-600 mt-1 whitespace-pre-line leading-relaxed">
+                          {item.body}
+                        </p>
+                      )}
+
+                      <div className="flex items-center justify-between gap-2 mt-2.5 text-[10.5px]">
+                        <span className="text-slate-400 font-medium truncate">
+                          From: <strong className="text-slate-600 font-semibold">{item.actor || 'System'}</strong>
+                        </span>
+                        <span
+                          className="px-2 py-0.5 rounded-full font-bold text-[10px] shrink-0"
+                          style={{
+                            backgroundColor: statusStyle.bg,
+                            color: statusStyle.color,
+                            border: `1px solid ${statusStyle.border}`
+                          }}
+                        >
+                          {item.status || 'Delivered'}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

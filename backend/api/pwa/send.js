@@ -1,7 +1,9 @@
+const crypto = require('crypto');
 const { sendJson, parseRequestBody } = require('../_lib/http');
 const { getDatabaseMode, query } = require('../_lib/db');
 const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES, hasPermission, loadOrgRbacConfig } = require('../_lib/auth');
 const { sendPushToOrgAudience } = require('../_lib/push-notifications');
+const { recordEmployeeNotification } = require('../_lib/employee-notifications');
 
 async function canSendAdminPush(authUser, orgKey) {
   const roleLower = String(authUser.role || '').trim().toLowerCase();
@@ -103,6 +105,25 @@ module.exports = async function handler(req, res) {
       }
     });
 
+    const eventKey = `pwa_send:${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
+    const actorName = String(authUser.name || authUser.userKey || 'Admin').slice(0, 100);
+
+    if (targetType === 'employee' || targetType === 'user' || targetType === 'self') {
+      await recordEmployeeNotification({
+        orgKey,
+        empKey: targetType === 'employee' ? targetEmpKey : '',
+        userKey: targetType === 'user' || targetType === 'self' ? targetUserKey : '',
+        channel: 'push',
+        category: isTest ? 'test' : 'announcement',
+        eventKey,
+        title: title.slice(0, 180),
+        body: messageBody.slice(0, 1000),
+        actor: actorName,
+        status: result.sent > 0 ? 'Delivered' : (result.attempted === 0 ? 'Logged' : 'Failed'),
+        meta: { targetType, url: targetUrl }
+      });
+    }
+
     if (getDatabaseMode() === 'postgres') {
       await query(
         `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
@@ -110,9 +131,11 @@ module.exports = async function handler(req, res) {
         [
           orgKey,
           isTest ? 'PWA_PUSH_TEST_SENT' : 'PWA_PUSH_ANNOUNCEMENT_SENT',
-          String(authUser.name || authUser.userKey || 'Admin').slice(0, 100),
+          actorName,
           JSON.stringify({
+            eventKey,
             title: title.slice(0, 120),
+            body: messageBody.slice(0, 500),
             targetType,
             targetEmpKey: targetEmpKey || undefined,
             targetRole: targetRole || undefined,

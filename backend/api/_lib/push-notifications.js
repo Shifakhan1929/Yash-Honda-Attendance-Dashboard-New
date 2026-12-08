@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const webpush = require('web-push');
 const { getDatabaseMode, query, queryOne, select } = require('./db');
+const { recordEmployeeNotification } = require('./employee-notifications');
 
 const DEFAULT_ICON_PATH = '/icons/icon-192.png';
 const DEFAULT_BADGE_PATH = '/icons/icon-96.png';
@@ -853,6 +854,23 @@ async function notifyEmployeePunchEvents({ orgKey, events = [] }) {
 
       totalSent += initialSent;
       await finalizeDeliveryCounts(dedupKey, initialSent, delivery.failed || 0);
+      await recordEmployeeNotification({
+        orgKey,
+        empKey: ev.empKey,
+        channel: 'push',
+        category: 'punch',
+        eventKey: dedupKey,
+        title: payload.title,
+        body: payload.body,
+        actor: 'Biometric System',
+        status: initialSent > 0 ? 'Delivered' : 'Failed',
+        meta: {
+          direction: ev.direction,
+          timeStr: ev.timeStr || '',
+          location: ev.location || '',
+          dateIso: ev.attendanceDate || ''
+        }
+      });
 
       if (transientSubs.length > 0 && activeRetryDelaysMs.length > 0) {
         scheduleTransientRetry({

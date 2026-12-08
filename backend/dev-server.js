@@ -82,6 +82,7 @@ const routes = {
   '/api/pwa/send': require('./api/pwa/send'),
   '/api/pwa/notifications': require('./api/pwa/notifications'),
   '/api/pwa/version': require('./api/pwa/version'),
+  '/api/employee/notifications': require('./api/employee/notifications'),
   '/api/whatsapp/status': require('./api/whatsapp/status'),
   '/api/whatsapp/qr': require('./api/whatsapp/qr'),
   '/api/whatsapp/config': require('./api/whatsapp/config'),
