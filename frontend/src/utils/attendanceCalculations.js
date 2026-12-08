@@ -6,7 +6,9 @@ import {
   isEmployeeInactive,
   normalizeLeftDateIso,
   isPostExitDate,
-  applyThresholdGrace
+  applyThresholdGrace,
+  getIstCurrentDate,
+  getIstCurrentTime
 } from './dateHelpers.js';
 export { applyThresholdGrace };
 import { CURRENT_YEAR } from './constants.js';
@@ -246,6 +248,356 @@ function computeSpanMinutes(startStr, endStr) {
   const eMin = parseClockMinutes(endStr);
   if (sMin === null || eMin === null) return 0;
   return eMin > sMin ? (eMin - sMin) : ((1440 - sMin) + eMin);
+}
+
+export const NO_PUNCH_ABSENT_GRACE_MINUTES = 60;
+
+function branchMatchesClient(entryBranch, empBranch) {
+  const b = String(entryBranch || 'ALL').trim().toLowerCase();
+  if (b === 'all') return true;
+  const eb = String(empBranch || '').trim().toLowerCase();
+  return Boolean(eb && b === eb);
+}
+
+function pickBestBranchMatchClient(entries = [], empBranch = '') {
+  if (!entries || entries.length === 0) return null;
+  const eb = String(empBranch || '').trim().toLowerCase();
+  const specific = entries.find(e => String(e.branch || '').trim().toLowerCase() === eb && eb !== '');
+  if (specific) return specific;
+  return entries.find(e => String(e.branch || 'ALL').trim().toLowerCase() === 'all') || null;
+}
+
+export function resolveHolidayAndExceptionClient({
+  dateStr,
+  empBranch = '',
+  holidays = [],
+  exceptions = []
+}) {
+  const matchingExceptions = (exceptions || []).filter(ex => {
+    if (!ex || ex.is_active === false || ex.isActive === false) return false;
+    const exDate = String(ex.exception_date || ex.exceptionDate || '').slice(0, 10);
+    return exDate === dateStr && branchMatchesClient(ex.branch, empBranch);
+  });
+  const activeException = pickBestBranchMatchClient(matchingExceptions, empBranch);
+
+  if (activeException) {
+    const exType = activeException.exception_type || activeException.exceptionType;
+    if (exType === 'special_holiday') {
+      return { isHoliday: true, isSpecialWorkingDay: false, modifiedStartTime: null };
+    }
+    if (exType === 'special_working_day') {
+      return { isHoliday: false, isSpecialWorkingDay: true, modifiedStartTime: null };
+    }
+    if (exType === 'modified_working_hours') {
+      return {
+        isHoliday: false,
+        isSpecialWorkingDay: false,
+        modifiedStartTime: activeException.custom_start_time || activeException.customStartTime || null
+      };
+    }
+  }
+
+  const matchingHolidays = (holidays || []).filter(h => {
+    if (!h || h.is_active === false || h.isActive === false) return false;
+    const hDate = String(h.holiday_date || h.holidayDate || '').slice(0, 10);
+    return hDate === dateStr && branchMatchesClient(h.branch, empBranch);
+  });
+  const activeHoliday = pickBestBranchMatchClient(matchingHolidays, empBranch);
+
+  if (activeHoliday) {
+    return { isHoliday: true, isSpecialWorkingDay: false, modifiedStartTime: null };
+  }
+
+  return { isHoliday: false, isSpecialWorkingDay: false, modifiedStartTime: null };
+}
+
+/**
+ * Resolve the shift start cutoff (shiftStart + graceMinutes) for an employee on a date.
+ * For multi-shift pools on the same day, waits until 60 mins past the latest applicable shift start.
+ */
+export function resolveShiftCutoffMinutesForDay({
+  emp,
+  yr,
+  monthIdx,
+  dayNum,
+  orgShifts = [],
+  holidays = [],
+  exceptions = [],
+  graceMinutes = NO_PUNCH_ABSENT_GRACE_MINUTES
+}) {
+  if (!emp || !yr || monthIdx === undefined || !dayNum) {
+    return { isHoliday: false, hasAssignedShift: false, shiftStartMin: null, shiftStart: '', absentAfterMin: null, source: 'none' };
+  }
+
+  const y = Number(yr);
+  const m = Number(monthIdx);
+  const d = Number(dayNum);
+  const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const dayOfWeek = new Date(y, m, d).getDay();
+
+  const holEx = resolveHolidayAndExceptionClient({
+    dateStr,
+    empBranch: emp.loc || '',
+    holidays,
+    exceptions
+  });
+
+  if (holEx.isHoliday) {
+    return { isHoliday: true, hasAssignedShift: false, shiftStartMin: null, shiftStart: '', absentAfterMin: null, source: 'holiday' };
+  }
+
+  if (holEx.modifiedStartTime) {
+    const modMin = parseClockMinutes(holEx.modifiedStartTime);
+    if (modMin !== null) {
+      return {
+        isHoliday: false,
+        hasAssignedShift: true,
+        shiftStartMin: modMin,
+        shiftStart: String(holEx.modifiedStartTime).trim(),
+        absentAfterMin: modMin + graceMinutes,
+        source: 'modified_working_hours'
+      };
+    }
+  }
+
+  const shiftsMap = new Map();
+  for (const s of (Array.isArray(orgShifts) ? orgShifts : [])) {
+    const sid = s && (s.shift_id || s.shiftId);
+    if (sid) shiftsMap.set(String(sid).trim(), s);
+  }
+
+  // 1. Explicit date schedule override
+  const schedShiftId = emp.shiftSchedules && typeof emp.shiftSchedules === 'object' ? emp.shiftSchedules[dateStr] : null;
+  if (schedShiftId && shiftsMap.has(String(schedShiftId).trim())) {
+    const rawShift = shiftsMap.get(String(schedShiftId).trim());
+    const startStr = rawShift.start_time || rawShift.startTime || '';
+    const startMin = parseClockMinutes(startStr);
+    if (startMin !== null) {
+      return {
+        isHoliday: false,
+        hasAssignedShift: true,
+        shiftStartMin: startMin,
+        shiftStart: String(startStr).trim(),
+        absentAfterMin: startMin + graceMinutes,
+        source: 'shift_schedule'
+      };
+    }
+  }
+
+  // 2. Multi-shift / weekday-scoped assignments (Wait for latest applicable shift start + grace)
+  let hadMappedAssignments = false;
+  if (Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 0 && shiftsMap.size > 0) {
+    const mapped = emp.assignedShifts.filter(as => as && shiftsMap.has(String(as.shiftId || as.shift_id || '').trim()));
+    if (mapped.length > 0) {
+      hadMappedAssignments = true;
+      const applicable = mapped.filter(as => {
+        const days = Array.isArray(as.applicableDays) && as.applicableDays.length > 0
+          ? as.applicableDays
+          : (Array.isArray(as.applicable_days) && as.applicable_days.length > 0 ? as.applicable_days : [0, 1, 2, 3, 4, 5, 6]);
+        return days.includes(dayOfWeek);
+      });
+
+      if (applicable.length === 0) {
+        return { isHoliday: false, hasAssignedShift: false, shiftStartMin: null, shiftStart: '', absentAfterMin: null, source: 'no_shift_today' };
+      }
+
+      const starts = [];
+      for (const as of applicable) {
+        const rawShift = shiftsMap.get(String(as.shiftId || as.shift_id || '').trim());
+        const startStr = rawShift?.start_time || rawShift?.startTime || '';
+        const startMin = parseClockMinutes(startStr);
+        if (startMin !== null) {
+          starts.push({ startMin, startTime: String(startStr).trim() });
+        }
+      }
+
+      if (starts.length > 0) {
+        starts.sort((a, b) => b.startMin - a.startMin);
+        const latest = starts[0];
+        return {
+          isHoliday: false,
+          hasAssignedShift: true,
+          shiftStartMin: latest.startMin,
+          shiftStart: latest.startTime,
+          absentAfterMin: latest.startMin + graceMinutes,
+          shiftCount: starts.length,
+          source: starts.length > 1 ? 'multi_shift' : 'assigned_shift'
+        };
+      }
+    }
+  }
+
+  // 3. Single assignedShiftId
+  if (!hadMappedAssignments && emp.assignedShiftId && shiftsMap.has(String(emp.assignedShiftId).trim())) {
+    const rawShift = shiftsMap.get(String(emp.assignedShiftId).trim());
+    const startStr = rawShift?.start_time || rawShift?.startTime || '';
+    const startMin = parseClockMinutes(startStr);
+    if (startMin !== null) {
+      return {
+        isHoliday: false,
+        hasAssignedShift: true,
+        shiftStartMin: startMin,
+        shiftStart: String(startStr).trim(),
+        absentAfterMin: startMin + graceMinutes,
+        source: 'assigned_shift_id'
+      };
+    }
+  }
+
+  // 4. Explicit employee shift string fallback (only when catalog/assignments didn't resolve)
+  if (!hadMappedAssignments && !emp.assignedShiftId && emp.shift) {
+    const firstPart = String(emp.shift).split(/\s*(?:-|–|TO)\s*/i)[0].trim();
+    const startMin = parseClockMinutes(firstPart);
+    if (startMin !== null) {
+      return {
+        isHoliday: false,
+        hasAssignedShift: true,
+        shiftStartMin: startMin,
+        shiftStart: firstPart,
+        absentAfterMin: startMin + graceMinutes,
+        source: 'shift_string'
+      };
+    }
+  }
+
+  return { isHoliday: false, hasAssignedShift: false, shiftStartMin: null, shiftStart: '', absentAfterMin: null, source: 'none' };
+}
+
+export function shouldAutoMarkAbsentAfterShift({
+  emp,
+  year,
+  monthIdx,
+  dayNum,
+  rawCode = '',
+  dayDetail = null,
+  orgShifts = [],
+  holidays = [],
+  exceptions = [],
+  istToday = null,
+  istTime = null,
+  graceMinutes = NO_PUNCH_ABSENT_GRACE_MINUTES
+}) {
+  if (!emp || year === undefined || monthIdx === undefined || dayNum === undefined) {
+    return { markAbsent: false, cutoffInfo: null };
+  }
+
+  const today = istToday || getIstCurrentDate();
+  const time = istTime || getIstCurrentTime();
+  const y = Number(year);
+  const m = Number(monthIdx);
+  const d = Number(dayNum);
+
+  if (y !== Number(today.year) || m !== Number(today.monthIdx) || d !== Number(today.day)) {
+    return { markAbsent: false, cutoffInfo: null };
+  }
+
+  if (isPreJoiningDate(emp.doj, y, m, d) || isPostExitDate(emp, y, m, d)) {
+    return { markAbsent: false, cutoffInfo: null };
+  }
+
+  const cleanCode = String(rawCode || '').trim();
+  if (cleanCode && cleanCode !== '-') {
+    return { markAbsent: false, cutoffInfo: null };
+  }
+
+  const cleanDetailStatus = String(dayDetail?.status || '').trim();
+  if (cleanDetailStatus && cleanDetailStatus !== '-') {
+    return { markAbsent: false, cutoffInfo: null };
+  }
+
+  if (dayDetail && (
+    dayDetail.is_manual ||
+    dayDetail.approved_cr ||
+    dayDetail.cleared ||
+    dayDetail.inTime ||
+    dayDetail.outTime ||
+    dayDetail.singlePunch ||
+    Number(dayDetail.punchCount || 0) > 0
+  )) {
+    return { markAbsent: false, cutoffInfo: null };
+  }
+
+  const cutoffInfo = resolveShiftCutoffMinutesForDay({
+    emp,
+    yr: y,
+    monthIdx: m,
+    dayNum: d,
+    orgShifts,
+    holidays,
+    exceptions,
+    graceMinutes
+  });
+
+  if (!cutoffInfo.hasAssignedShift || cutoffInfo.isHoliday || cutoffInfo.absentAfterMin === null) {
+    return { markAbsent: false, cutoffInfo };
+  }
+
+  return {
+    markAbsent: Number(time.totalMinutes) >= Number(cutoffInfo.absentAfterMin),
+    cutoffInfo
+  };
+}
+
+export function applyAutoAbsentAfterShift(emp, {
+  yr,
+  monthIdx,
+  daysInMonth = 31,
+  orgShifts = [],
+  holidays = [],
+  exceptions = [],
+  istToday = null,
+  istTime = null,
+  graceMinutes = NO_PUNCH_ABSENT_GRACE_MINUTES
+} = {}) {
+  if (!emp) return emp;
+  const today = istToday || getIstCurrentDate();
+  const time = istTime || getIstCurrentTime();
+  const targetYear = Number(yr || emp._year || CURRENT_YEAR);
+
+  if (targetYear !== Number(today.year) || Number(monthIdx) !== Number(today.monthIdx)) {
+    return emp;
+  }
+  if (today.day < 1 || today.day > Number(daysInMonth || 31)) {
+    return emp;
+  }
+
+  const dStr = String(today.day);
+  const rawCode = emp.days ? emp.days[dStr] : '';
+  const detail = emp.dayDetails ? emp.dayDetails[dStr] : null;
+
+  const { markAbsent, cutoffInfo } = shouldAutoMarkAbsentAfterShift({
+    emp,
+    year: targetYear,
+    monthIdx: Number(monthIdx),
+    dayNum: today.day,
+    rawCode,
+    dayDetail: detail,
+    orgShifts,
+    holidays,
+    exceptions,
+    istToday: today,
+    istTime: time,
+    graceMinutes
+  });
+
+  if (!markAbsent) return emp;
+
+  if (!emp.days || typeof emp.days !== 'object') emp.days = {};
+  if (!emp.dayDetails || typeof emp.dayDetails !== 'object') emp.dayDetails = {};
+
+  emp.days[dStr] = 'A';
+  emp.dayDetails[dStr] = {
+    ...(detail && typeof detail === 'object' ? detail : {}),
+    status: 'A',
+    inTime: '',
+    outTime: '',
+    duration: '',
+    autoAbsentShiftMissed: true,
+    shiftStart: cutoffInfo.shiftStart || '',
+    cutoffMinutes: graceMinutes
+  };
+  emp.ab = (Number(emp.ab) || 0) + 1;
+  return emp;
 }
 
 function normalizeShiftObj(s) {

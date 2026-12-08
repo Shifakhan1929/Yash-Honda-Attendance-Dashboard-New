@@ -88,6 +88,54 @@ function applyExitBoundaryToMonthRow({ year, monthIdx, daysInMonth, existingRow,
   return { changed, days, dayDetails };
 }
 
+function resolveTodayAbsentCutoff({
+  dateStr,
+  dayOfWeek,
+  empMeta,
+  empShiftsList,
+  shiftsMap,
+  orgHolidays,
+  orgExceptions,
+  graceMinutes = 60
+}) {
+  const baseShift = resolveEmployeeShiftForDate({
+    dayOfWeek,
+    empMeta,
+    empShiftsList,
+    shiftsMap,
+    inMinutes: null
+  });
+  const holEx = resolveHolidayAndExceptionForDate({
+    dateStr,
+    empBranch: empMeta.loc || '',
+    holidays: orgHolidays,
+    exceptions: orgExceptions,
+    baseShift
+  });
+  if (holEx.isHoliday) {
+    return { shouldCheckCutoff: false, isHoliday: true, shiftStart: '', absentAfterMin: null };
+  }
+  const eff = holEx.effectiveShift;
+  if (!eff) {
+    return { shouldCheckCutoff: false, isHoliday: false, shiftStart: '', absentAfterMin: null };
+  }
+  const isModifiedHours = Boolean(holEx.exception && holEx.exception.exception_type === 'modified_working_hours' && holEx.exception.custom_start_time);
+  const latestStartMin = (!isModifiedHours && eff._multiShiftWindow && typeof eff._multiShiftWindow.latestStartMin === 'number')
+    ? eff._multiShiftWindow.latestStartMin
+    : parseTimeToMinutes(eff.start_time || eff.startTime || '');
+  if (latestStartMin === null || isNaN(latestStartMin)) {
+    return { shouldCheckCutoff: false, isHoliday: false, shiftStart: '', absentAfterMin: null };
+  }
+  const hh = String(Math.floor(latestStartMin / 60) % 24).padStart(2, '0');
+  const mm = String(latestStartMin % 60).padStart(2, '0');
+  return {
+    shouldCheckCutoff: true,
+    isHoliday: false,
+    shiftStart: `${hh}:${mm}`,
+    absentAfterMin: latestStartMin + graceMinutes
+  };
+}
+
 async function executeReconciliation(options = {}) {
   const {
     orgKey,
@@ -528,6 +576,52 @@ async function executeReconciliation(options = {}) {
         if (dIso < istTodayIso && !isDateBeforeDoj(dIso, empMeta.doj)) {
           incomingDays[dStr] = 'A';
           incomingDetails[dStr] = { status: 'A', inTime: '', outTime: '', duration: '', shortfallMin: 0 };
+        } else if (
+          dIso === istTodayIso &&
+          !isDateBeforeDoj(dIso, empMeta.doj) &&
+          !isDateAfterExit(dIso, empMeta) &&
+          !(isEmployeeInactive(empMeta) && !getEmployeeLeftDateIso(empMeta))
+        ) {
+          const prevDetail = (existingDetails && existingDetails[dStr]) || null;
+          const isSkipDetail = Boolean(
+            prevDetail && (
+              prevDetail.is_manual ||
+              prevDetail.approved_cr ||
+              prevDetail.cleared ||
+              prevDetail.inTime ||
+              prevDetail.outTime ||
+              prevDetail.singlePunch ||
+              Number(prevDetail.punchCount || 0) > 0
+            )
+          );
+          if (!isSkipDetail) {
+            const istNow = toIstComponents(new Date());
+            const istNowMinutes = istNow.hours * 60 + istNow.minutes;
+            const dayOfWeek = new Date(Date.UTC(bYear, bMonthIdx, parseInt(dStr, 10))).getUTCDay();
+            const cutoff = resolveTodayAbsentCutoff({
+              dateStr: dIso,
+              dayOfWeek,
+              empMeta,
+              empShiftsList,
+              shiftsMap,
+              orgHolidays,
+              orgExceptions,
+              graceMinutes: 60
+            });
+            if (cutoff.shouldCheckCutoff && istNowMinutes >= cutoff.absentAfterMin) {
+              incomingDays[dStr] = 'A';
+              incomingDetails[dStr] = {
+                status: 'A',
+                autoAbsentShiftMissed: true,
+                shiftStart: cutoff.shiftStart,
+                cutoffMinutes: 60,
+                inTime: '',
+                outTime: '',
+                duration: '',
+                shortfallMin: 0
+              };
+            }
+          }
         }
       }
 

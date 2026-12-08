@@ -77,10 +77,10 @@ import {
   fetchBranches,
   fetchRealtimeVersion
 } from '../api/apiClient';
-import { recalculateEmployeeWithRules } from '../utils/attendanceCalculations';
+import { recalculateEmployeeWithRules, applyAutoAbsentAfterShift } from '../utils/attendanceCalculations';
 import { useRules } from './RulesContext';
 import { useAuth } from './AuthContext';
-import { getEmployeeKey } from '../utils/dateHelpers';
+import { getEmployeeKey, getIstCurrentDate, getIstCurrentTime } from '../utils/dateHelpers';
 import { useAttendanceSocket } from '../hooks/useAttendanceSocket';
 import { queryClient, QUERY_KEYS } from '../lib/queryClient';
 
@@ -151,6 +151,18 @@ export function OrgStoreProvider({ children }) {
   const [selectedMonthIdx, setSelectedMonthIdx] = useState(determineInitialMonthIdx);
   const [selectedYear, setSelectedYear] = useState(determineInitialYear);
   const [currentActiveDay, setCurrentActiveDay] = useState(ACTIVE_DAY_IN_MONTH);
+  const [istMinuteTick, setIstMinuteTick] = useState(() => Math.floor(Date.now() / 60000));
+
+  useEffect(() => {
+    const intervalId = setInterval(() => {
+      setIstMinuteTick(Math.floor(Date.now() / 60000));
+      const istDay = getIstCurrentDate()?.day;
+      if (istDay) {
+        setCurrentActiveDay(prev => (prev === istDay ? prev : istDay));
+      }
+    }, 60000);
+    return () => clearInterval(intervalId);
+  }, []);
   const [currentSuiteView, setCurrentSuiteView] = useState(() => {
     try {
       const saved = sessionStorage.getItem('yash_portal_nav_state');
@@ -791,6 +803,11 @@ export function OrgStoreProvider({ children }) {
       : ((MONTHS[selectedMonthIdx] && MONTHS[selectedMonthIdx].days) || 31);
     const mStr = String(selectedMonthIdx);
     const isTargetYear = (yr === Number(CURRENT_YEAR));
+    const effectiveShifts = (shifts && shifts.length > 0 ? shifts : (org.shifts || []));
+    const orgHolidaysList = Array.isArray(org.holidays) ? org.holidays : [];
+    const orgExceptionsList = Array.isArray(org.exceptions) ? org.exceptions : [];
+    const istToday = getIstCurrentDate();
+    const istTime = getIstCurrentTime();
 
     // Deep clone and sync month-scoped days
     return rawDepts.map(dept => {
@@ -824,18 +841,28 @@ export function OrgStoreProvider({ children }) {
           emp.lateMin = 0;
           emp.tot = 0;
         }
-        return recalculateEmployeeWithRules(
+        const recalculated = recalculateEmployeeWithRules(
           emp,
           rules,
           selectedMonthIdx,
           daysInMonth,
-          (shifts && shifts.length > 0 ? shifts : (org.shifts || [])),
+          effectiveShifts,
           org.shiftSchedules || []
         );
+        return applyAutoAbsentAfterShift(recalculated, {
+          yr,
+          monthIdx: selectedMonthIdx,
+          daysInMonth,
+          orgShifts: effectiveShifts,
+          holidays: orgHolidaysList,
+          exceptions: orgExceptionsList,
+          istToday,
+          istTime
+        });
       });
       return clonedDept;
     });
-  }, [orgStore, currentOrgKey, selectedMonthIdx, selectedYear, rules, shifts]);
+  }, [orgStore, currentOrgKey, selectedMonthIdx, selectedYear, rules, shifts, istMinuteTick]);
 
   // Flat list of all employees in current org
   const allRosterEmployees = useMemo(() => {

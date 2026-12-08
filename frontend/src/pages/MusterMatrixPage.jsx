@@ -745,6 +745,9 @@ export default function MusterMatrixPage() {
       ? (hidePStatus && rawPunch.toUpperCase() === 'P' ? 'Present (P hidden)' : 'No attendance marked')
       : displayStatus;
     let title = `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}) • Status: ${statusText}`;
+    if (dayDetail?.autoAbsentShiftMissed) {
+      title += ` (Auto-Absent: No punch within ${dayDetail.cutoffMinutes || 60}m of shift${dayDetail.shiftStart ? ` ${dayDetail.shiftStart}` : ''})`;
+    }
     if (dayDetail && (dayDetail.inTime || dayDetail.outTime || dayDetail.duration || dayDetail.totDuration)) {
       const inVal = dayDetail.inTime || '--';
       const outVal = dayDetail.outTime || '--';
@@ -1316,6 +1319,16 @@ export default function MusterMatrixPage() {
                       ({editingCell.dayDetail?.inTime ? `IN ${editingCell.dayDetail.inTime}` : `OUT ${editingCell.dayDetail.outTime}`})
                     </span>
                   )}
+                </span>
+              </div>
+            )}
+
+            {/* Auto-Absent after 60m shift grace notice */}
+            {editingCell.dayDetail?.autoAbsentShiftMissed && (editingCell.rawVal || '').toUpperCase() === 'A' && (
+              <div className="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 flex items-center gap-1.5 text-[10px] text-rose-800 dark:text-rose-200 leading-tight">
+                <i className="fa-regular fa-clock text-rose-600 shrink-0"></i>
+                <span className="truncate">
+                  <strong className="font-extrabold">Auto-Marked Absent</strong> (no punch within {editingCell.dayDetail.cutoffMinutes || 60}m of shift{editingCell.dayDetail.shiftStart ? ` ${editingCell.dayDetail.shiftStart}` : ''})
                 </span>
               </div>
             )}
