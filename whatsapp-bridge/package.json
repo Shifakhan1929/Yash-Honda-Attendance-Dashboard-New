@@ -6,6 +6,7 @@
   "description": "Lightweight Baileys WhatsApp Web bridge with anti-ban paced queue and PostgreSQL session sync for Render",
   "main": "index.js",
   "scripts": {
+    "build": "node --check index.js",
     "start": "node index.js"
   },
   "engines": {
