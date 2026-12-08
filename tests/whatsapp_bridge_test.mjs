@@ -417,10 +417,12 @@ try {
     assert(tabSrc.includes('Trigger Timing &amp; Delivery Schedule'));
     assert(!tabSrc.includes('yashAttSuite.v2.whatsappConfig'));
     const essSrc = fs.readFileSync(path.resolve(process.cwd(), 'frontend', 'src', 'pages', 'EmployeePortalPage.jsx'), 'utf8');
-    assert(essSrc.includes('WhatsAppAlertsControlCard'));
+    assert(!essSrc.includes('<WhatsAppAlertsControlCard'));
+    assert(!essSrc.includes('<PushNotificationsControlCard'));
+    assert(essSrc.includes('ensureDefaultBrowserPushNotifications'));
   });
 
-  await runTest('Employee WhatsApp opt-out preference blocks trigger & broadcast delivery until re-enabled', async () => {
+  await runTest('Employee defaults to WhatsApp ON and cannot disable; Admin override still controls opt-out cleanly', async () => {
     const todayIst = waLib.getIstClock().dateIso;
     const dayKey = String(Number(todayIst.slice(8, 10)));
     const year = Number(todayIst.slice(0, 4));
@@ -434,17 +436,25 @@ try {
     attMap.set('emp_test', { days: { '1': 'LT', '2': 'LT', [dayKey]: 'HD' }, dayDetails: {} });
     waLib.mockStore.attendanceByOrg.set(`yashhonda::${year}::${monthIdx}`, attMap);
 
-    // Employee checks default (enabled) then turns OFF WhatsApp Alerts
+    // Employee defaults ON and cannot disable WhatsApp notifications (403)
     const getPref1 = await (await fetch(`${backendBaseUrl}/api/whatsapp/preference?orgKey=yashhonda`, {
       headers: { Authorization: `Bearer ${employeeToken}` }
     })).json();
     assert.strictEqual(getPref1.ok, true);
     assert.strictEqual(getPref1.enabled, true);
 
-    const putOff = await (await fetch(`${backendBaseUrl}/api/whatsapp/preference`, {
+    const empPutRes = await fetch(`${backendBaseUrl}/api/whatsapp/preference`, {
       method: 'PUT',
       headers: { Authorization: `Bearer ${employeeToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ orgKey: 'yashhonda', enabled: false })
+    });
+    assert.strictEqual(empPutRes.status, 403);
+
+    // Admin override disables emp_test -> Half Day criterion skips
+    const putOff = await (await fetch(`${backendBaseUrl}/api/whatsapp/preference`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orgKey: 'yashhonda', empKey: 'emp_test', phone: '9888888888', enabled: false })
     })).json();
     assert.strictEqual(putOff.ok, true);
     assert.strictEqual(putOff.enabled, false);
@@ -459,11 +469,11 @@ try {
     assert.strictEqual(hdSkipped.queued, 0);
     assert.strictEqual(hdSkipped.skippedOptOut, 1);
 
-    // Re-enable WhatsApp Alerts for employee -> Half Day criterion now queues
+    // Admin re-enables WhatsApp Alerts for employee -> Half Day criterion now queues
     await fetch(`${backendBaseUrl}/api/whatsapp/preference`, {
       method: 'PUT',
-      headers: { Authorization: `Bearer ${employeeToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ orgKey: 'yashhonda', enabled: true })
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orgKey: 'yashhonda', empKey: 'emp_test', phone: '9888888888', enabled: true })
     });
     const hdSent = await (await fetch(`${backendBaseUrl}/api/whatsapp/send`, {
       method: 'POST',

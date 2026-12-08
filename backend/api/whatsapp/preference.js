@@ -1,6 +1,6 @@
 const { sendJson, parseRequestBody } = require('../_lib/http');
 const { getDatabaseMode, queryOne } = require('../_lib/db');
-const { authenticateToken, enforceOrgAccess } = require('../_lib/auth');
+const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES, hasPermission, loadOrgRbacConfig } = require('../_lib/auth');
 const { resolveAuthoritativeEmployee } = require('../_lib/employee-status');
 const {
   authorizeWhatsAppRequest,
@@ -76,22 +76,39 @@ module.exports = async function handler(req, res) {
       const orgKey = String((body && body.orgKey) || authUser.orgKey || 'yashhonda').trim().toLowerCase();
       if (!enforceOrgAccess(req, res, orgKey)) return;
 
+      const roleLower = String(authUser.role || '').trim().toLowerCase();
+      let canManagePreferences = SOVEREIGN_ROLES.has(roleLower);
+      if (!canManagePreferences && getDatabaseMode() === 'postgres') {
+        const orgRbac = await loadOrgRbacConfig(orgKey).catch(() => null);
+        if (hasPermission(authUser.role, 'whatsapp_editConfig', orgRbac)) {
+          canManagePreferences = true;
+        }
+      }
+      if (!canManagePreferences) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: 'Forbidden: WhatsApp attendance notifications are enabled by default and managed by Administrator.'
+        });
+      }
+
       if (typeof body?.enabled !== 'boolean') {
         return sendJson(res, 400, { ok: false, error: 'Boolean "enabled" field is required.' });
       }
 
-      const resolved = await resolveAuthoritativeEmployee(orgKey, authUser, { getDatabaseMode, queryOne });
-      const effectivePhone = resolved.phone || authUser.phone || '';
+      const resolved = (body.empKey || body.userKey || body.phone)
+        ? { empKey: String(body.empKey || '').trim(), userKey: String(body.userKey || '').trim(), phone: String(body.phone || '').trim() }
+        : await resolveAuthoritativeEmployee(orgKey, authUser, { getDatabaseMode, queryOne });
+      const effectivePhone = resolved.phone || (!body.empKey && !body.userKey ? authUser.phone : '') || '';
       if (body.enabled && !normalizePhoneDigits(effectivePhone)) {
         return sendJson(res, 400, {
           ok: false,
-          error: 'No valid mobile number is linked to your profile. Please contact HR to update your number in Employee Master.'
+          error: 'No valid mobile number is linked to this profile. Please update the number in Employee Master.'
         });
       }
 
       const pref = await setEmployeeWhatsAppPreference({
         orgKey,
-        userKey: authUser.userKey,
+        userKey: resolved.userKey || authUser.userKey,
         empKey: resolved.empKey || '',
         phone: effectivePhone,
         enabled: body.enabled
@@ -103,8 +120,8 @@ module.exports = async function handler(req, res) {
         empKey: resolved.empKey || '',
         ...pref,
         message: pref.enabled
-          ? 'WhatsApp attendance alerts enabled for your number.'
-          : 'WhatsApp attendance alerts disabled for your number.'
+          ? 'WhatsApp attendance alerts enabled.'
+          : 'WhatsApp attendance alerts disabled.'
       });
     }
 

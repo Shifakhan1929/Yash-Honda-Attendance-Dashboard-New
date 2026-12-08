@@ -142,6 +142,12 @@ module.exports = async function handler(req, res) {
       const endpoint = (body && body.endpoint) || urlObj.searchParams.get('endpoint') || '';
       const subKey = (body && body.subKey) || urlObj.searchParams.get('subKey') || '';
       const isAdmin = await isAuthorizedAdmin(authUser, requestedOrgKey);
+      if (!isAdmin) {
+        return sendJson(res, 403, {
+          ok: false,
+          error: 'Forbidden: Notification settings are managed by Administrator and cannot be disabled by employees.'
+        });
+      }
 
       const result = await deletePushSubscription({
         orgKey: requestedOrgKey,

@@ -833,10 +833,17 @@ if (!isSafeLocalPg) {
       assert.strictEqual(left.length, 1);
       assert.strictEqual(left[0].endpoint, empDesktopEp);
 
-      // Employee explicitly disables notification on Desktop
-      const rDel = await fetch(`${baseUrl}/api/pwa/subscribe`, {
+      // Employee cannot unsubscribe own device (403); only Admin can manage subscriptions (200)
+      const rEmpDel = await fetch(`${baseUrl}/api/pwa/subscribe`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${empToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orgKey: testOrg, endpoint: empDesktopEp })
+      });
+      assert.strictEqual(rEmpDel.status, 403);
+
+      const rDel = await fetch(`${baseUrl}/api/pwa/subscribe`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ orgKey: testOrg, endpoint: empDesktopEp })
       });
       assert.strictEqual(rDel.status, 200);

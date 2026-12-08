@@ -190,3 +190,29 @@ export async function disableBrowserPushNotifications({ orgKey = 'yashhonda' } =
 
   return await getBrowserPushStatus();
 }
+
+/**
+ * Automatically subscribes an employee's browser/PWA to push alerts by default
+ * without displaying any manual opt-out controls on the Employee Portal screen.
+ */
+export async function ensureDefaultBrowserPushNotifications({ orgKey = 'yashhonda', skipSundays = false } = {}) {
+  const env = detectPwaEnvironment();
+  if (!env.hasApis || env.needsIosInstall) {
+    return { ok: false, skipped: true, reason: 'unsupported_or_ios_install_required' };
+  }
+  if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+    return { ok: false, skipped: true, reason: 'browser_permission_denied' };
+  }
+
+  const status = await getBrowserPushStatus().catch(() => null);
+  if (status && status.subscribed && status.permission === 'granted') {
+    return { ok: true, alreadySubscribed: true, ...status };
+  }
+
+  try {
+    const enabled = await enableBrowserPushNotifications({ orgKey, skipSundays });
+    return { ok: true, ...enabled };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'auto_subscribe_deferred', permission: typeof Notification !== 'undefined' ? Notification.permission : 'default' };
+  }
+}

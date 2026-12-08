@@ -9,8 +9,7 @@ import { MONTHS, CURRENT_YEAR } from '../utils/constants';
 import { getEmployeeDayBiometric, resolveDurationThresholdsMin } from '../utils/attendanceCalculations';
 import { isEmployeeInactive } from '../utils/dateHelpers';
 import { fetchEmployeeDirectory } from '../api/apiClient';
-import PushNotificationsControlCard from '../components/PushNotificationsControlCard';
-import WhatsAppAlertsControlCard from '../components/WhatsAppAlertsControlCard';
+import { ensureDefaultBrowserPushNotifications } from '../utils/pwaPushClient';
 
 export default function EmployeePortalPage() {
   const {
@@ -50,6 +49,38 @@ export default function EmployeePortalPage() {
     }
   }, [portalNavOrigin]);
   const [essDisplayMode, setEssDisplayMode] = useState('table'); // 'table' | 'leaves'
+
+  // Notifications are mandatory / default-enabled for employees (no employee toggle controls).
+  // Automatically register browser Web Push silently when permitted or on first portal interaction.
+  useEffect(() => {
+    if (!isEmployee) return undefined;
+    const orgKey = currentOrgKey || currentUser?.orgKey || 'yashhonda';
+    let cancelled = false;
+    let firstTapHandler = null;
+
+    const triggerEnsurePush = async () => {
+      const res = await ensureDefaultBrowserPushNotifications({ orgKey, skipSundays: false }).catch(() => null);
+      if (cancelled) return;
+      if (res && !res.ok && typeof window !== 'undefined' && typeof Notification !== 'undefined' && Notification.permission === 'default' && !firstTapHandler) {
+        firstTapHandler = () => {
+          window.removeEventListener('pointerdown', firstTapHandler);
+          firstTapHandler = null;
+          if (!cancelled) {
+            ensureDefaultBrowserPushNotifications({ orgKey, skipSundays: false }).catch(() => {});
+          }
+        };
+        window.addEventListener('pointerdown', firstTapHandler, { once: true });
+      }
+    };
+
+    triggerEnsurePush();
+    return () => {
+      cancelled = true;
+      if (firstTapHandler && typeof window !== 'undefined') {
+        window.removeEventListener('pointerdown', firstTapHandler);
+      }
+    };
+  }, [isEmployee, currentOrgKey, currentUser?.orgKey]);
 
   // Employee Directory (Google-style live search) State
   const [isDirectoryOpen, setIsDirectoryOpen] = useState(false);
@@ -734,21 +765,6 @@ export default function EmployeePortalPage() {
                 <i className="fa-solid fa-address-book text-sm"></i>
                 <span>Employee Directory</span>
               </button>
-
-              {/* 4. Compact PWA Web Push Punch Notification Toggle */}
-              <PushNotificationsControlCard
-                mode="employee"
-                variant="compact"
-                orgKey={currentOrgKey || currentUser?.orgKey || 'yashhonda'}
-                currentUser={currentUser}
-              />
-
-              {/* 5. Compact WhatsApp Attendance Alerts Toggle */}
-              <WhatsAppAlertsControlCard
-                orgKey={currentOrgKey || currentUser?.orgKey || 'yashhonda'}
-                currentUser={currentUser}
-                empPhone={currentEmp?.phone}
-              />
             </div>
           </div>
         </div>

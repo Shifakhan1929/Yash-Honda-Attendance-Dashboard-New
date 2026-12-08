@@ -197,9 +197,10 @@ try {
       assert(tabSrc.includes(expected), `Missing expected UI feature/contract in WhatsAppTab.jsx: ${expected}`);
     }
 
-    const cardSrc = fs.readFileSync(path.resolve(process.cwd(), 'frontend/src/components/WhatsAppAlertsControlCard.jsx'), 'utf8');
-    assert(cardSrc.includes('if (!hasPhone) {'), 'WhatsAppAlertsControlCard must short-circuit whenever !hasPhone');
-    assert(cardSrc.includes('fetchWhatsAppPreference') && cardSrc.includes('updateWhatsAppPreference'));
+    const essSrc = fs.readFileSync(path.resolve(process.cwd(), 'frontend', 'src', 'pages', 'EmployeePortalPage.jsx'), 'utf8');
+    assert(!essSrc.includes('<WhatsAppAlertsControlCard'), 'Employee Portal must not show WhatsApp toggle');
+    assert(!essSrc.includes('<PushNotificationsControlCard'), 'Employee Portal must not show Push toggle');
+    assert(essSrc.includes('ensureDefaultBrowserPushNotifications'), 'Employee Portal must ensure default push registration');
   });
 
   await runTest('2. Session lifecycle: QR scan -> Connected -> Disconnect -> Re-link works end-to-end', async () => {
@@ -530,14 +531,17 @@ try {
     await new Promise((r) => setTimeout(r, 250));
   });
 
-  await runTest('7. Employee Portal preference edge cases, Subscriber Stats accuracy, Test Send & Clear Log', async () => {
-    // Missing phone user cannot enable alerts (400)
+  await runTest('7. Employee Portal preference locks out employee opt-out, Subscriber Stats accuracy, Test Send & Clear Log', async () => {
+    // Missing phone user still reports hasPhone: false on read, and Employees are blocked (403) from toggling
     const noPhoneGet = await api('/api/whatsapp/preference?orgKey=yashhonda', { token: noPhoneToken });
     assert.strictEqual(noPhoneGet.status, 200);
     assert.strictEqual(noPhoneGet.json.hasPhone, false);
 
-    const noPhoneEnable = await api('/api/whatsapp/preference', { method: 'PUT', token: noPhoneToken, body: { orgKey: 'yashhonda', enabled: true } });
-    assert.strictEqual(noPhoneEnable.status, 400);
+    const empOptOutTry = await api('/api/whatsapp/preference', { method: 'PUT', token: employeeToken, body: { orgKey: 'yashhonda', enabled: false } });
+    assert.strictEqual(empOptOutTry.status, 403);
+
+    const noPhoneAdminEnable = await api('/api/whatsapp/preference', { method: 'PUT', token: adminToken, body: { orgKey: 'yashhonda', empKey: 'emp_nophone', enabled: true } });
+    assert.strictEqual(noPhoneAdminEnable.status, 400);
 
     // Org subscriber scope blocked for Employee & Manager (403 without whatsapp_view), allowed for Admin (200)
     const empOrgScope = await api('/api/whatsapp/preference?orgKey=yashhonda&scope=org', { token: employeeToken });
