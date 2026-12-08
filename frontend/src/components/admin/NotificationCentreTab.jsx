@@ -131,7 +131,6 @@ export default function NotificationCentreTab() {
   const [testingDevice, setTestingDevice] = useState(false);
 
   const [savingRules, setSavingRules] = useState(false);
-  const [savingTrigger, setSavingTrigger] = useState(false);
   const [sendingCritKey, setSendingCritKey] = useState(null);
   const [sendingBroadcast, setSendingBroadcast] = useState(false);
 
@@ -279,16 +278,6 @@ export default function NotificationCentreTab() {
     }));
   };
 
-  const updateScheduleField = (field, value) => {
-    setSettings((prev) => ({
-      ...prev,
-      schedule: {
-        ...prev.schedule,
-        [field]: value
-      }
-    }));
-  };
-
   const handleSaveRules = async () => {
     setSavingRules(true);
     try {
@@ -318,29 +307,6 @@ export default function NotificationCentreTab() {
       toast(err.message || 'Failed to save rules.', 'error');
     } finally {
       setSavingRules(false);
-    }
-  };
-
-  const handleSaveTrigger = async () => {
-    setSavingTrigger(true);
-    try {
-      const res = await saveNotificationCentre({
-        orgKey,
-        schedule: {
-          ...settings.schedule,
-          delayMinutes: Math.max(0, Math.min(720, Number(settings.schedule.delayMinutes) || 0))
-        }
-      });
-      if (res && res.ok) {
-        if (res.settings) setSettings(res.settings);
-        toast('Trigger timing & delivery schedule saved.', 'success');
-      } else {
-        toast((res && (res.error || res.message)) || 'Failed to save trigger schedule.', 'error');
-      }
-    } catch (err) {
-      toast(err.message || 'Failed to save trigger schedule.', 'error');
-    } finally {
-      setSavingTrigger(false);
     }
   };
 
@@ -571,27 +537,6 @@ export default function NotificationCentreTab() {
             grid-template-columns: repeat(3, minmax(0, 1fr));
           }
         }
-        .nc-trigger-grid-3 {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr);
-          gap: 12px;
-        }
-        @media (min-width: 640px) {
-          .nc-trigger-grid-3 {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-          }
-        }
-        .nc-trigger-grid-2 {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr);
-          gap: 12px;
-          margin-top: 14px;
-        }
-        @media (min-width: 640px) {
-          .nc-trigger-grid-2 {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-          }
-        }
         .nc-tap-row {
           display: grid;
           grid-template-columns: minmax(0, 1fr);
@@ -633,20 +578,6 @@ export default function NotificationCentreTab() {
           box-shadow: 0 2px 6px rgba(220, 38, 38, 0.22);
         }
         .nc-btn-emerald:hover { background: #b91c1c; }
-        .nc-btn-indigo {
-          background: linear-gradient(135deg, #dc2626, #b91c1c);
-          color: #ffffff;
-          border: 1px solid #b91c1c;
-          border-radius: 9px;
-          padding: 6px 14px;
-          font-size: 12px;
-          font-weight: 700;
-          cursor: pointer;
-          white-space: nowrap;
-          flex-shrink: 0;
-          box-shadow: 0 2px 6px rgba(220, 38, 38, 0.22);
-        }
-        .nc-btn-indigo:hover { background: #b91c1c; }
         .nc-btn-sendnow {
           background: #ffffff;
           color: #b91c1c;
@@ -676,7 +607,7 @@ export default function NotificationCentreTab() {
           box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25);
         }
         .nc-btn-broadcast:hover { background: #b91c1c; }
-        .nc-btn-emerald:disabled, .nc-btn-indigo:disabled, .nc-btn-sendnow:disabled, .nc-btn-broadcast:disabled {
+        .nc-btn-emerald:disabled, .nc-btn-sendnow:disabled, .nc-btn-broadcast:disabled {
           opacity: 0.6;
           cursor: default;
         }
@@ -905,7 +836,7 @@ export default function NotificationCentreTab() {
         {/* MAIN 2-COLUMN WORKSPACE */}
         <div className="nc-main-grid">
 
-          {/* LEFT COLUMN: Predefined Criteria + Trigger Timing */}
+          {/* LEFT COLUMN: Predefined Criteria */}
           <div className="nc-col-stack">
 
             {/* CARD 1: PREDEFINED NOTIFICATION CRITERIA */}
@@ -1096,139 +1027,6 @@ export default function NotificationCentreTab() {
                     />
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>14-Day Lock Warning</span>
                   </label>
-                </div>
-              </div>
-            </div>
-
-            {/* CARD 2: TRIGGER TIMING & DELIVERY SCHEDULE */}
-            <div className="nc-card nc-card-accent">
-              <div className="nc-card-header">
-                <div style={{ minWidth: 0 }}>
-                  <h3 style={{ fontSize: '14.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-                    Trigger Timing &amp; Delivery Schedule
-                  </h3>
-                  <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0' }}>
-                    Configure when PWA alerts trigger after attendance updates (e.g. 10-minute delay)
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={savingTrigger}
-                  onClick={handleSaveTrigger}
-                  className="nc-btn-indigo"
-                >
-                  {savingTrigger ? 'Saving...' : 'Save Trigger'}
-                </button>
-              </div>
-
-              <div className="nc-trigger-grid-3">
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
-                    Trigger Mode
-                  </label>
-                  <select
-                    value={settings.schedule.triggerMode}
-                    onChange={(e) => updateScheduleField('triggerMode', e.target.value)}
-                    className="nc-input"
-                  >
-                    <option value="after_update_delay">After Attendance Update (Delay)</option>
-                    <option value="immediate">Immediate (Real-Time)</option>
-                    <option value="scheduled_time">Scheduled Daily Time</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
-                    Delay After Update (mins)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={720}
-                    placeholder="0"
-                    value={settings.schedule.delayMinutes === 0 || settings.schedule.delayMinutes === '' || settings.schedule.delayMinutes == null ? '' : settings.schedule.delayMinutes}
-                    onChange={(e) => updateScheduleField('delayMinutes', e.target.value === '' ? '' : Number(e.target.value))}
-                    className="nc-input"
-                    style={{ fontWeight: 600 }}
-                  />
-                  <div style={{ fontSize: '10px', color: '#94a3b8', marginTop: '4px' }}>
-                    Default: 10 mins after Late/HD update
-                  </div>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
-                    Scheduled Time (IST)
-                  </label>
-                  <input
-                    type="time"
-                    value={settings.schedule.scheduledTimeIst}
-                    onChange={(e) => updateScheduleField('scheduledTimeIst', e.target.value)}
-                    className="nc-input"
-                    style={{ fontWeight: 600 }}
-                  />
-                </div>
-              </div>
-
-              <div className="nc-trigger-grid-2">
-                <label style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '10px',
-                  padding: '12px',
-                  borderRadius: '12px',
-                  background: '#fffbfb',
-                  border: '1px solid #fecaca',
-                  cursor: 'pointer'
-                }}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(settings.schedule.skipSundaysHolidays)}
-                    onChange={(e) => updateScheduleField('skipSundaysHolidays', e.target.checked)}
-                    className="nc-checkbox"
-                    style={{ marginTop: '2px' }}
-                  />
-                  <div style={{ fontSize: '11.5px', lineHeight: 1.45 }}>
-                    <div style={{ fontWeight: 700, color: '#0f172a' }}>Skip Sundays / Holidays</div>
-                    <p style={{ fontSize: '11px', color: '#64748b', margin: '3px 0 0' }}>
-                      Unchecked by default so notifications send <strong style={{ color: '#991b1b' }}>365 days/year</strong>. Employees &amp; admins can activate this to pause Sunday alerts.
-                    </p>
-                  </div>
-                </label>
-
-                <div style={{
-                  padding: '12px',
-                  borderRadius: '12px',
-                  background: '#fffbfb',
-                  border: '1px solid #fecaca'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                    <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#0f172a' }}>Quiet Hours (Do Not Disturb)</span>
-                    <input
-                      type="checkbox"
-                      aria-label="Enable Quiet Hours (Do Not Disturb)"
-                      checked={Boolean(settings.schedule.quietHoursEnabled)}
-                      onChange={(e) => updateScheduleField('quietHoursEnabled', e.target.checked)}
-                      className="nc-checkbox"
-                    />
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <input
-                      type="time"
-                      value={settings.schedule.quietStartIst}
-                      onChange={(e) => updateScheduleField('quietStartIst', e.target.value)}
-                      className="nc-input"
-                      style={{ background: '#ffffff', padding: '6px 8px', fontWeight: 600 }}
-                    />
-                    <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>to</span>
-                    <input
-                      type="time"
-                      value={settings.schedule.quietEndIst}
-                      onChange={(e) => updateScheduleField('quietEndIst', e.target.value)}
-                      className="nc-input"
-                      style={{ background: '#ffffff', padding: '6px 8px', fontWeight: 600 }}
-                    />
-                  </div>
                 </div>
               </div>
             </div>
