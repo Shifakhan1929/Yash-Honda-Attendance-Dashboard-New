@@ -8,6 +8,7 @@ import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR } from '../utils/constants';
 import { getEmployeeDayBiometric, resolveDurationThresholdsMin } from '../utils/attendanceCalculations';
 import { isEmployeeInactive } from '../utils/dateHelpers';
+import { fetchEmployeeDirectory } from '../api/apiClient';
 import PushNotificationsControlCard from '../components/PushNotificationsControlCard';
 
 export default function EmployeePortalPage() {
@@ -55,6 +56,8 @@ export default function EmployeePortalPage() {
   const [selectedDirectoryEmp, setSelectedDirectoryEmp] = useState(null);
   const [highlightedIdx, setHighlightedIdx] = useState(0);
   const [copiedPhone, setCopiedPhone] = useState(false);
+  const [remoteDirectory, setRemoteDirectory] = useState(null);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
   const directoryInputRef = useRef(null);
 
   useEffect(() => {
@@ -360,8 +363,11 @@ export default function EmployeePortalPage() {
     return (parts[0] ? parts[0].slice(0, 2) : 'EP').toUpperCase();
   }, [currentEmp]);
 
-  // Directory Search: Ranked Google-style live suggestions from active org roster
+  // Directory Search: Ranked Google-style live suggestions from full active org directory
   const directoryList = useMemo(() => {
+    if (Array.isArray(remoteDirectory) && remoteDirectory.length > 0) {
+      return remoteDirectory;
+    }
     return (allRosterEmployees || [])
       .filter(e => e && e.name && !isEmployeeInactive(e))
       .map(e => ({
@@ -373,7 +379,7 @@ export default function EmployeePortalPage() {
         desig: String(e.desig || '').trim(),
         loc: String(e.loc || '').trim()
       }));
-  }, [allRosterEmployees]);
+  }, [remoteDirectory, allRosterEmployees]);
 
   const directorySuggestions = useMemo(() => {
     const q = directoryQuery.trim().toLowerCase();
@@ -410,6 +416,16 @@ export default function EmployeePortalPage() {
     setHighlightedIdx(0);
     setCopiedPhone(false);
     setIsDirectoryOpen(true);
+    const orgKey = currentOrgKey || currentUser?.orgKey || 'yashhonda';
+    setDirectoryLoading(true);
+    fetchEmployeeDirectory(orgKey)
+      .then((res) => {
+        if (res && res.ok && Array.isArray(res.directory) && res.directory.length > 0) {
+          setRemoteDirectory(res.directory);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setDirectoryLoading(false));
   };
 
   const handleSelectDirectoryEmp = (emp) => {
@@ -1316,6 +1332,13 @@ export default function EmployeePortalPage() {
                   >
                     Search another employee
                   </button>
+                </div>
+              ) : directoryLoading && directorySuggestions.length <= 1 ? (
+                <div className="p-8 text-center">
+                  <i className="fa-solid fa-spinner fa-spin text-xl text-rose-500 mb-2"></i>
+                  <p style={{ color: '#0F172A' }} className="text-sm font-bold">
+                    Loading employee directory...
+                  </p>
                 </div>
               ) : directorySuggestions.length === 0 ? (
                 <div className="p-8 text-center">

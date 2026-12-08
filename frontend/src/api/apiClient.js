@@ -967,6 +967,13 @@ export async function confirmEmployeeBulkUpload({ orgKey = 'yashhonda', fileBase
   });
 }
 
+export async function fetchEmployeeDirectory(orgKey = 'yashhonda') {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  params.set('directory', '1');
+  return await apiFetch(`/api/employees?${params.toString()}`);
+}
+
 // --- PWA Web Push Notification Helpers ---
 
 export async function fetchVapidPublicKey(orgKey = 'yashhonda') {

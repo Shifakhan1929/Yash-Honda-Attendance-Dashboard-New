@@ -19,7 +19,7 @@
  */
 
 const { sendJson, parseRequestBody } = require('./_lib/http');
-const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction } = require('./_lib/db');
+const { getDatabaseMode, query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction } = require('./_lib/db');
 const {
   authenticateToken,
   checkPermission,
@@ -48,6 +48,44 @@ async function handleListEmployees(req, res) {
 
   if (!enforceOrgAccess(req, res, orgKey)) {
     return;
+  }
+
+  // Lightweight privacy-safe colleague directory for ESS Employee Directory search
+  if (searchParams.get('directory') === '1') {
+    if (getDatabaseMode() !== 'postgres') {
+      return sendJson(res, 200, { ok: true, orgKey, count: 0, directory: [] });
+    }
+    try {
+      const dirRes = await pgQuery(
+        `SELECT emp_key, sl, punc, name, phone, dept_name, desig, loc, extra_meta
+         FROM org_employees
+         WHERE org_key = $1
+         ORDER BY sl ASC, name ASC`,
+        [orgKey]
+      );
+      const rows = Array.isArray(dirRes) ? dirRes : (dirRes?.rows || []);
+      const directory = rows
+        .filter((e) => e && e.name && !isEmployeeInactive(e))
+        .map((e) => ({
+          key: String(e.emp_key || e.punc || e.name),
+          empKey: e.emp_key || '',
+          name: String(e.name || '').trim(),
+          punch: String(e.punc || e.sl || '').trim(),
+          phone: String(e.phone || '').trim(),
+          dept: String(e.dept_name || '').trim(),
+          desig: String(e.desig || '').trim(),
+          loc: String(e.loc || '').trim()
+        }));
+      return sendJson(res, 200, {
+        ok: true,
+        orgKey,
+        count: directory.length,
+        directory
+      });
+    } catch (err) {
+      console.error('[employees] Directory list failed:', err);
+      return sendJson(res, 500, { ok: false, error: 'Database query failed: ' + err.message });
+    }
   }
 
   try {
