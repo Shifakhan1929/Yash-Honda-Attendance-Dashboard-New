@@ -106,7 +106,7 @@ async function handleCreateShift(req, res, authUser) {
   const requiredHours = Number(body.requiredHours || body.required_hours || 9.0);
   const breakMinutes = parseInt(body.breakMinutes ?? body.break_minutes ?? 60, 10);
   const breakPolicy = String(body.breakPolicy || body.break_policy || 'inclusive').toLowerCase().trim();
-  const graceMinutes = parseInt(body.graceMinutes ?? body.grace_minutes ?? 5, 10);
+  const graceMinutes = parseInt(body.graceMinutes ?? body.grace_minutes);
   const earlyGraceMinutes = parseInt(body.earlyGraceMinutes ?? body.early_grace_minutes ?? graceMinutes, 10);
   const isActive = body.isActive !== undefined ? Boolean(body.isActive) : (body.is_active !== undefined ? Boolean(body.is_active) : true);
   const isDefault = body.isDefault !== undefined ? Boolean(body.isDefault) : (body.is_default !== undefined ? Boolean(body.is_default) : false);
