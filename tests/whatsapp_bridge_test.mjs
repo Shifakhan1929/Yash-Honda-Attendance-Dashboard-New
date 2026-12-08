@@ -25,6 +25,7 @@ const qrHandler = require('../backend/api/whatsapp/qr');
 const configHandler = require('../backend/api/whatsapp/config');
 const sendHandler = require('../backend/api/whatsapp/send');
 const logsHandler = require('../backend/api/whatsapp/logs');
+const prefHandler = require('../backend/api/whatsapp/preference');
 const sessionSyncHandler = require('../backend/api/whatsapp/session-sync');
 
 const results = { passed: [], failed: [] };
@@ -47,6 +48,7 @@ async function startBackendTestServer() {
     '/api/whatsapp/config': configHandler,
     '/api/whatsapp/send': sendHandler,
     '/api/whatsapp/logs': logsHandler,
+    '/api/whatsapp/preference': prefHandler,
     '/api/whatsapp/session-sync': sessionSyncHandler
   };
 
@@ -101,14 +103,14 @@ try {
     }
     return {
       user: { id: '919800000001:1@s.whatsapp.net' },
-      sendPresenceUpdate: async () => {},
+      sendPresenceUpdate: async () => { },
       sendMessage: async (jid, content) => {
         const msgId = `MSG-${sentMessages.length + 1}`;
         sentMessages.push({ jid, text: content.text, msgId });
         return { key: { id: msgId } };
       },
-      logout: async () => {},
-      end: () => {}
+      logout: async () => { },
+      end: () => { }
     };
   };
 
@@ -369,7 +371,7 @@ try {
         const restored = JSON.parse(fs.readFileSync(path.join(authDir, 'creds.json'), 'utf8'));
         assert.strictEqual(restored.restoredMarker, true);
         onOpen('919800000001');
-        return { end: () => {} };
+        return { end: () => { } };
       }
     });
 
@@ -407,11 +409,131 @@ try {
     const tabSrc = fs.readFileSync(path.resolve(process.cwd(), 'frontend', 'src', 'components', 'admin', 'WhatsAppTab.jsx'), 'utf8');
     assert(tabSrc.includes('Link WhatsApp (QR)'));
     assert(tabSrc.includes('fetchWhatsAppStatus'));
+    assert(tabSrc.includes('hasQueuedMessages'));
+    assert(tabSrc.includes('Predefined Notification Criteria'));
+    assert(tabSrc.includes('Trigger Timing &amp; Delivery Schedule'));
+    assert(tabSrc.includes('hasQueuedMessages'));
+    assert(tabSrc.includes('Predefined Notification Criteria'));
+    assert(tabSrc.includes('Trigger Timing &amp; Delivery Schedule'));
     assert(!tabSrc.includes('yashAttSuite.v2.whatsappConfig'));
+    const essSrc = fs.readFileSync(path.resolve(process.cwd(), 'frontend', 'src', 'pages', 'EmployeePortalPage.jsx'), 'utf8');
+    assert(essSrc.includes('WhatsAppAlertsControlCard'));
+  });
+
+  await runTest('Employee WhatsApp opt-out preference blocks trigger & broadcast delivery until re-enabled', async () => {
+    const todayIst = waLib.getIstClock().dateIso;
+    const dayKey = String(Number(todayIst.slice(8, 10)));
+    const year = Number(todayIst.slice(0, 4));
+    const monthIdx = Number(todayIst.slice(5, 7)) - 1;
+
+    waLib.mockStore.employeesByOrg.set('yashhonda', [
+      { empKey: 'emp_test', name: 'Staff User', phone: '9888888888', role: 'Employee', dept: 'Sales', loc: 'HQ', doj: '2024-01-01', extraMeta: {} },
+      { empKey: 'adm_test', name: 'Admin User', phone: '9999999999', role: 'Admin', dept: 'Management', loc: 'HQ', doj: '2024-01-01', extraMeta: {} }
+    ]);
+    const attMap = new Map();
+    attMap.set('emp_test', { days: { '1': 'LT', '2': 'LT', [dayKey]: 'HD' }, dayDetails: {} });
+    waLib.mockStore.attendanceByOrg.set(`yashhonda::${year}::${monthIdx}`, attMap);
+
+    // Employee checks default (enabled) then turns OFF WhatsApp Alerts
+    const getPref1 = await (await fetch(`${backendBaseUrl}/api/whatsapp/preference?orgKey=yashhonda`, {
+      headers: { Authorization: `Bearer ${employeeToken}` }
+    })).json();
+    assert.strictEqual(getPref1.ok, true);
+    assert.strictEqual(getPref1.enabled, true);
+
+    const putOff = await (await fetch(`${backendBaseUrl}/api/whatsapp/preference`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${employeeToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orgKey: 'yashhonda', enabled: false })
+    })).json();
+    assert.strictEqual(putOff.ok, true);
+    assert.strictEqual(putOff.enabled, false);
+
+    // Half Day criterion skips opted-out employee
+    const hdSkipped = await (await fetch(`${backendBaseUrl}/api/whatsapp/send`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orgKey: 'yashhonda', mode: 'criterion', criterion: 'halfDay', dateIso: todayIst })
+    })).json();
+    assert.strictEqual(hdSkipped.ok, true);
+    assert.strictEqual(hdSkipped.queued, 0);
+    assert.strictEqual(hdSkipped.skippedOptOut, 1);
+
+    // Re-enable WhatsApp Alerts for employee -> Half Day criterion now queues
+    await fetch(`${backendBaseUrl}/api/whatsapp/preference`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${employeeToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orgKey: 'yashhonda', enabled: true })
+    });
+    const hdSent = await (await fetch(`${backendBaseUrl}/api/whatsapp/send`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orgKey: 'yashhonda', mode: 'criterion', criterion: 'halfDay', dateIso: todayIst })
+    })).json();
+    assert.strictEqual(hdSent.ok, true);
+    assert.strictEqual(hdSent.queued, 1);
+  });
+
+  await runTest('Notification Centre parity config saves schedule, quiet hours, streak threshold & escalates lateStreak to Admin', async () => {
+    const putRes = await (await fetch(`${backendBaseUrl}/api/whatsapp/config`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orgKey: 'yashhonda',
+        criteria: {
+          lateArrival: { enabled: true },
+          lateStreak: { enabled: true, threshold: 2 },
+          absentToday: { enabled: false },
+          earlyLogout: { enabled: false },
+          halfDay: { enabled: true }
+        },
+        adminAlerts: { attendanceUploaded: true, lockWarning: false },
+        schedule: {
+          triggerMode: 'after_update_delay',
+          delayMinutes: 15,
+          scheduledTimeIst: '19:45',
+          skipSundaysHolidays: true,
+          quietHoursEnabled: true,
+          quietStartIst: '22:00',
+          quietEndIst: '07:30'
+        }
+      })
+    })).json();
+    assert.strictEqual(putRes.ok, true);
+    assert.strictEqual(putRes.config.criteria.lateStreak.threshold, 2);
+    assert.strictEqual(putRes.config.schedule.delayMinutes, 15);
+    assert.strictEqual(putRes.config.adminAlerts.lockWarning, false);
+
+    // Evaluate lateStreak (emp_test has 2 Lates -> matches threshold 2 -> notifies emp_test + escalates to Admin User)
+    const todayIst = waLib.getIstClock().dateIso;
+    const streakRes = await (await fetch(`${backendBaseUrl}/api/whatsapp/send`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orgKey: 'yashhonda', mode: 'criterion', criterion: 'lateStreak', dateIso: todayIst })
+    })).json();
+    assert.strictEqual(streakRes.ok, true);
+    assert.strictEqual(streakRes.matchedCount, 1);
+    assert.strictEqual(streakRes.queued, 2); // 1 employee + 1 admin escalation
+  });
+
+  await runTest('Early deliveryUpdate callback arriving before insertDispatchLogs preserves Delivered status', async () => {
+    const earlyRef = 'WA-EARLY1';
+    await waLib.updateDispatchStatusByRef({ refId: earlyRef, status: 'Delivered' });
+    await waLib.insertDispatchLogs('yashhonda', [{
+      refId: earlyRef,
+      recipientName: 'Early Test',
+      recipientPhone: '919800000002',
+      triggerType: 'Broadcast',
+      status: 'Queued',
+      messagePreview: 'Hello'
+    }]);
+    const list = await waLib.listDispatchLogs('yashhonda', 10);
+    const found = list.find((item) => item.refId === earlyRef);
+    assert(found && found.status === 'Delivered');
   });
 } finally {
-  if (bridgeA) await bridgeA.stop().catch(() => {});
-  if (bridgeB) await bridgeB.stop().catch(() => {});
+  if (bridgeA) await bridgeA.stop().catch(() => { });
+  if (bridgeB) await bridgeB.stop().catch(() => { });
   if (backendServerInfo?.server) {
     await new Promise((resolve) => backendServerInfo.server.close(resolve));
   }

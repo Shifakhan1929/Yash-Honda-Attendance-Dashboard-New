@@ -10,6 +10,7 @@ import { getEmployeeDayBiometric, resolveDurationThresholdsMin } from '../utils/
 import { isEmployeeInactive } from '../utils/dateHelpers';
 import { fetchEmployeeDirectory } from '../api/apiClient';
 import PushNotificationsControlCard from '../components/PushNotificationsControlCard';
+import WhatsAppAlertsControlCard from '../components/WhatsAppAlertsControlCard';
 
 export default function EmployeePortalPage() {
   const {
@@ -227,7 +228,10 @@ export default function EmployeePortalPage() {
         badgeColorHex: '#0369a1',
         statusText: 'MP (MISSING PUNCH)',
         titleText: 'Punch-In Recorded',
-        subtitleText: todayBio.inTime ? `Punch In: ${todayBio.inTime} • Punch Out pending` : 'Single punch logged'
+        subtitleText: todayBio.inTime ? `Punch In: ${todayBio.inTime} • Punch Out pending` : 'Single punch logged',
+        statusNote: todayBio.inTime
+          ? 'Punch-out pending — submit a regularization request if needed.'
+          : 'Missing punch recorded — submit a regularization request if needed.'
       };
     } else if (/^P\b|PRESENT/.test(todayStatus)) {
       return {
@@ -237,7 +241,8 @@ export default function EmployeePortalPage() {
         badgeColorHex: '#047857',
         statusText: 'PRESENT',
         titleText: 'Present for Today',
-        subtitleText: todayBio.outTime ? `Punch In: ${todayBio.inTime} • Punch Out: ${todayBio.outTime}` : 'Full day attendance recorded'
+        subtitleText: todayBio.outTime ? `Punch In: ${todayBio.inTime} • Punch Out: ${todayBio.outTime}` : 'Full day attendance recorded',
+        statusNote: 'Attendance verified and synced.'
       };
     } else if (/^HD|HALF/.test(todayStatus)) {
       return {
@@ -247,7 +252,8 @@ export default function EmployeePortalPage() {
         badgeColorHex: '#92400e',
         statusText: 'HALF DAY (HD)',
         titleText: 'Half Day Logged',
-        subtitleText: todayBio.outTime ? `Punch In: ${todayBio.inTime} • Punch Out: ${todayBio.outTime}` : 'Partial shift hours recorded'
+        subtitleText: todayBio.outTime ? `Punch In: ${todayBio.inTime} • Punch Out: ${todayBio.outTime}` : 'Partial shift hours recorded',
+        statusNote: 'Half-day hours recorded — contact HR if a correction is needed.'
       };
     } else if (/^WO\b|SWO/.test(todayStatus)) {
       return {
@@ -257,7 +263,8 @@ export default function EmployeePortalPage() {
         badgeColorHex: '#3730a3',
         statusText: 'WEEKLY OFF',
         titleText: 'Scheduled rest day',
-        subtitleText: 'Scheduled rest day / weekly holiday.'
+        subtitleText: 'Scheduled rest day / weekly holiday.',
+        statusNote: 'Enjoy your weekly off — no punch required today.'
       };
     } else if (/^H\b|HOLIDAY/.test(todayStatus)) {
       return {
@@ -267,7 +274,8 @@ export default function EmployeePortalPage() {
         badgeColorHex: '#6b21a8',
         statusText: 'PUBLIC HOLIDAY',
         titleText: 'Dealership holiday',
-        subtitleText: 'Official dealership recognized holiday.'
+        subtitleText: 'Official dealership recognized holiday.',
+        statusNote: 'Holiday observed — no punch required today.'
       };
     } else if (/^PL\b|^CL\b|^SL\b|^EL\b|^L\b|LEAVE/.test(todayStatus)) {
       return {
@@ -277,7 +285,8 @@ export default function EmployeePortalPage() {
         badgeColorHex: '#6b21a8',
         statusText: 'ON LEAVE',
         titleText: 'On approved leave',
-        subtitleText: 'Approved leave for today.'
+        subtitleText: 'Approved leave for today.',
+        statusNote: 'Leave approved — no punch required today.'
       };
     } else if (/^HDL\b/.test(todayStatus)) {
       return {
@@ -287,7 +296,8 @@ export default function EmployeePortalPage() {
         badgeColorHex: '#6b21a8',
         statusText: 'HALF DAY LEAVE',
         titleText: 'Half day leave',
-        subtitleText: 'Approved half-day leave for today.'
+        subtitleText: 'Approved half-day leave for today.',
+        statusNote: 'Half-day leave approved — remember to punch for your working half.'
       };
     }
     return {
@@ -297,7 +307,8 @@ export default function EmployeePortalPage() {
       badgeColorHex: '#9f1239',
       statusText: 'ABSENT',
       titleText: 'No punch recorded',
-      subtitleText: 'No punch-in recorded yet for today.'
+      subtitleText: 'No punch-in recorded yet for today.',
+      statusNote: 'No punch synced yet — contact HR if you already punched in.'
     };
   }, [todayStatus, todayBio]);
 
@@ -626,6 +637,11 @@ export default function EmployeePortalPage() {
               <p id="ess-today-status-subtitle" className="text-xs md:text-sm text-white/75 font-normal">
                 {todayTheme.subtitleText}
               </p>
+              {todayTheme.statusNote && (
+                <p id="ess-today-status-note" className="text-[11px] md:text-xs text-white/65 font-normal tracking-wide pt-0.5">
+                  {todayTheme.statusNote}
+                </p>
+              )}
             </div>
 
             {/* Punch Timestamps Bento Grid */}
@@ -725,6 +741,13 @@ export default function EmployeePortalPage() {
                 variant="compact"
                 orgKey={currentOrgKey || currentUser?.orgKey || 'yashhonda'}
                 currentUser={currentUser}
+              />
+
+              {/* 5. Compact WhatsApp Attendance Alerts Toggle */}
+              <WhatsAppAlertsControlCard
+                orgKey={currentOrgKey || currentUser?.orgKey || 'yashhonda'}
+                currentUser={currentUser}
+                empPhone={currentEmp?.phone}
               />
             </div>
           </div>

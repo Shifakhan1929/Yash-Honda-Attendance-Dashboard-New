@@ -19,6 +19,10 @@ const {
   dispatchAdminSystemAlert
 } = require('./_lib/notification-centre');
 const {
+  recordWhatsAppAttendanceActivity,
+  dispatchWhatsAppAdminAlert
+} = require('./_lib/whatsapp-bridge');
+const {
   hashPassword,
   isPasswordHash,
   isTrustworthyPassword
@@ -271,12 +275,20 @@ module.exports = async function handler(req, res) {
       broadcastToOrg(orgKey, { type: 'ATTENDANCE_UPDATED', resource: 'attendance', reason: 'ingest_commit', year, monthIdx });
 
       await recordAttendanceActivity(orgKey).catch(() => {});
+      await recordWhatsAppAttendanceActivity(orgKey).catch(() => {});
       await dispatchAdminSystemAlert({
         orgKey,
         alertKey: 'attendanceUploaded',
         title: 'Attendance Uploaded',
         body: `${actor || 'Admin'} uploaded attendance (${fileName || `${year}-${monthIdx + 1}`}).`,
         url: '/?view=attendance',
+        actor: actor || 'Admin'
+      }).catch(() => {});
+      await dispatchWhatsAppAdminAlert({
+        orgKey,
+        alertKey: 'attendanceUploaded',
+        title: 'Attendance Uploaded',
+        body: `${actor || 'Admin'} uploaded attendance (${fileName || `${year}-${monthIdx + 1}`}).`,
         actor: actor || 'Admin'
       }).catch(() => {});
 

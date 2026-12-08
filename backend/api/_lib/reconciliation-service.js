@@ -25,6 +25,7 @@ const { resolveEmployeeShiftForDate } = require('./shift-resolver');
 const { resolveHolidayAndExceptionForDate } = require('./holiday-resolver');
 const { notifyEmployeePunchEvents } = require('./push-notifications');
 const { triggerAutoCriteriaAfterReconcile } = require('./notification-centre');
+const { triggerWhatsAppAutoCriteriaAfterReconcile } = require('./whatsapp-bridge');
 const { broadcastToOrg } = require('./ws-server');
 const {
   normalizeDateIso,
@@ -686,6 +687,9 @@ async function executeReconciliation(options = {}) {
     setImmediate(() => {
       triggerAutoCriteriaAfterReconcile({ orgKey: result.orgKey }).catch((critErr) => {
         console.error('[reconciliation-service] Auto criteria trigger error:', critErr);
+      });
+      triggerWhatsAppAutoCriteriaAfterReconcile({ orgKey: result.orgKey }).catch((waErr) => {
+        console.error('[reconciliation-service] Auto WhatsApp trigger error:', waErr);
       });
     });
   }

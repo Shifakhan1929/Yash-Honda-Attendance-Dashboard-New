@@ -33,13 +33,14 @@ async function runMigration() {
     return;
   }
 
-  const sqlPath = path.resolve(__dirname, '../migrations/20261208_013_whatsapp_bridge.sql');
-  const sql = fs.readFileSync(sqlPath, 'utf8');
+  for (const fileName of ['20261208_013_whatsapp_bridge.sql', '20261208_014_whatsapp_preferences.sql']) {
+    const sqlPath = path.resolve(__dirname, '../migrations', fileName);
+    const sql = fs.readFileSync(sqlPath, 'utf8');
+    await query(sql);
+    console.log(`Executed ${fileName}`);
+  }
 
-  await query(sql);
-  console.log('Executed 20261208_013_whatsapp_bridge.sql');
-
-  for (const tbl of ['whatsapp_bridge_sessions', 'whatsapp_dispatch_logs']) {
+  for (const tbl of ['whatsapp_bridge_sessions', 'whatsapp_dispatch_logs', 'whatsapp_employee_preferences']) {
     const check = await query(
       `SELECT column_name
        FROM information_schema.columns

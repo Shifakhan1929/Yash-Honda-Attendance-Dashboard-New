@@ -27,7 +27,45 @@ const {
   isDateAfterExit
 } = require('./employee-status');
 
+const {
+  CRITERIA_KEYS,
+  getIstClockNow,
+  normalizeTimeHhmm,
+  parseTimeToMinutes,
+  isWithinQuietHours,
+  isLateCode,
+  isEarlyCode,
+  isHalfDayCode,
+  isAbsentCode,
+  fetchHolidayContext,
+  isDayBlockedForEmployee,
+  countMonthlyLateDaysUpTo
+} = require('./notification-centre');
+
+const WA_ADMIN_ALERT_KEYS = ['attendanceUploaded', 'lockWarning'];
+const TRIGGER_MODES = new Set(['after_update_delay', 'immediate', 'scheduled_time']);
+
 const DEFAULT_WHATSAPP_CONFIG = {
+  criteria: {
+    lateArrival: { enabled: true },
+    lateStreak: { enabled: true, threshold: 3 },
+    absentToday: { enabled: false },
+    earlyLogout: { enabled: false },
+    halfDay: { enabled: true }
+  },
+  adminAlerts: {
+    attendanceUploaded: true,
+    lockWarning: true
+  },
+  schedule: {
+    triggerMode: 'after_update_delay',
+    delayMinutes: 10,
+    scheduledTimeIst: '20:30',
+    skipSundaysHolidays: false,
+    quietHoursEnabled: true,
+    quietStartIst: '21:00',
+    quietEndIst: '08:00'
+  },
   triggers: {
     late: true,
     early: false,
@@ -45,7 +83,10 @@ const mockStore = {
   configsByOrg: new Map(),
   logsByOrg: new Map(),
   employeesByOrg: new Map(),
-  attendanceByOrg: new Map()
+  attendanceByOrg: new Map(),
+  preferencesByOrg: new Map(),
+  runtimeByOrg: new Map(),
+  earlyDeliveryUpdates: new Map()
 };
 
 let tablesEnsuredPromise = null;
@@ -56,6 +97,9 @@ function resetMockWhatsAppStore() {
   mockStore.logsByOrg.clear();
   mockStore.employeesByOrg.clear();
   mockStore.attendanceByOrg.clear();
+  mockStore.preferencesByOrg.clear();
+  mockStore.runtimeByOrg.clear();
+  mockStore.earlyDeliveryUpdates.clear();
 }
 
 function getBridgeConfig() {
@@ -126,6 +170,18 @@ async function ensureWhatsAppTables() {
         );
         CREATE UNIQUE INDEX IF NOT EXISTS idx_wa_dispatch_ref_id ON whatsapp_dispatch_logs (ref_id);
         CREATE INDEX IF NOT EXISTS idx_wa_dispatch_org_created ON whatsapp_dispatch_logs (org_key, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_wa_dispatch_dedup ON whatsapp_dispatch_logs (org_key, dedup_key);
+        CREATE TABLE IF NOT EXISTS whatsapp_employee_preferences (
+          pref_key VARCHAR(120) PRIMARY KEY,
+          org_key VARCHAR(50) NOT NULL REFERENCES organizations(org_key) ON DELETE CASCADE,
+          user_key VARCHAR(150) NOT NULL DEFAULT '',
+          emp_key VARCHAR(100) NOT NULL DEFAULT '',
+          phone VARCHAR(30) NOT NULL DEFAULT '',
+          enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_wa_emp_pref_org_emp ON whatsapp_employee_preferences (org_key, emp_key);
+        CREATE INDEX IF NOT EXISTS idx_wa_emp_pref_org_user ON whatsapp_employee_preferences (org_key, user_key);
       `);
     } catch (err) {
       tablesEnsuredPromise = null;
@@ -232,26 +288,87 @@ function normalizePhoneDigits(rawPhone, defaultCountryCode = '91') {
 function normalizeWhatsAppConfig(raw = {}, base = DEFAULT_WHATSAPP_CONFIG) {
   const current = base && typeof base === 'object' ? base : DEFAULT_WHATSAPP_CONFIG;
   const src = raw && typeof raw === 'object' ? raw : {};
+
+  const srcCrit = src.criteria && typeof src.criteria === 'object' ? src.criteria : {};
+  const baseCrit = current.criteria || DEFAULT_WHATSAPP_CONFIG.criteria;
   const srcTrig = src.triggers && typeof src.triggers === 'object' ? src.triggers : {};
   const baseTrig = current.triggers || DEFAULT_WHATSAPP_CONFIG.triggers;
 
+  const normalizedCriteria = {};
+  for (const key of CRITERIA_KEYS) {
+    const baseItem = baseCrit[key] || DEFAULT_WHATSAPP_CONFIG.criteria[key];
+    const inItem = srcCrit[key] && typeof srcCrit[key] === 'object' ? srcCrit[key] : {};
+    let enabled = typeof inItem.enabled === 'boolean' ? inItem.enabled : Boolean(baseItem.enabled);
+
+    // Sync legacy trigger toggles when caller passed `triggers` without `criteria`
+    if (typeof inItem.enabled !== 'boolean') {
+      if (key === 'lateArrival' && typeof srcTrig.late === 'boolean') enabled = srcTrig.late;
+      if (key === 'earlyLogout' && typeof srcTrig.early === 'boolean') enabled = srcTrig.early;
+      if (key === 'absentToday' && typeof srcTrig.absent === 'boolean') enabled = srcTrig.absent;
+    }
+
+    if (key === 'lateStreak') {
+      const rawThresh = inItem.threshold !== undefined ? Number(inItem.threshold) : Number(baseItem.threshold || 3);
+      const threshold = Number.isFinite(rawThresh)
+        ? Math.max(2, Math.min(31, Math.round(rawThresh)))
+        : 3;
+      normalizedCriteria[key] = { enabled, threshold };
+    } else {
+      normalizedCriteria[key] = { enabled };
+    }
+  }
+
+  const srcAlerts = src.adminAlerts && typeof src.adminAlerts === 'object' ? src.adminAlerts : {};
+  const baseAlerts = current.adminAlerts || DEFAULT_WHATSAPP_CONFIG.adminAlerts;
+  const normalizedAlerts = {
+    attendanceUploaded: typeof srcAlerts.attendanceUploaded === 'boolean'
+      ? srcAlerts.attendanceUploaded
+      : Boolean(baseAlerts.attendanceUploaded),
+    lockWarning: typeof srcAlerts.lockWarning === 'boolean'
+      ? srcAlerts.lockWarning
+      : Boolean(baseAlerts.lockWarning)
+  };
+
+  const srcSched = src.schedule && typeof src.schedule === 'object' ? src.schedule : {};
+  const baseSched = current.schedule || DEFAULT_WHATSAPP_CONFIG.schedule;
+  const candidateMode = String(srcSched.triggerMode || baseSched.triggerMode || 'after_update_delay').trim();
+  const triggerMode = TRIGGER_MODES.has(candidateMode) ? candidateMode : 'after_update_delay';
+  const rawDelay = srcSched.delayMinutes !== undefined ? Number(srcSched.delayMinutes) : Number(baseSched.delayMinutes);
+  const delayMinutes = Number.isFinite(rawDelay) ? Math.max(0, Math.min(720, Math.round(rawDelay))) : 10;
+  const scheduledTimeIst = normalizeTimeHhmm(
+    srcSched.scheduledTimeIst || src.scheduleTimeIst,
+    baseSched.scheduledTimeIst || '20:30'
+  );
+
   const dailyRaw = src.dailyLimit !== undefined ? Number(src.dailyLimit) : Number(current.dailyLimit || 50);
   const monthlyRaw = src.monthlyLimit !== undefined ? Number(src.monthlyLimit) : Number(current.monthlyLimit || 1000);
-  const schedTime = /^\d{2}:\d{2}$/.test(String(src.scheduleTimeIst || ''))
-    ? String(src.scheduleTimeIst)
-    : (current.scheduleTimeIst || '20:30');
 
   return {
+    criteria: normalizedCriteria,
+    adminAlerts: normalizedAlerts,
+    schedule: {
+      triggerMode,
+      delayMinutes,
+      scheduledTimeIst,
+      skipSundaysHolidays: typeof srcSched.skipSundaysHolidays === 'boolean'
+        ? srcSched.skipSundaysHolidays
+        : Boolean(baseSched.skipSundaysHolidays),
+      quietHoursEnabled: typeof srcSched.quietHoursEnabled === 'boolean'
+        ? srcSched.quietHoursEnabled
+        : Boolean(baseSched.quietHoursEnabled),
+      quietStartIst: normalizeTimeHhmm(srcSched.quietStartIst, baseSched.quietStartIst || '21:00'),
+      quietEndIst: normalizeTimeHhmm(srcSched.quietEndIst, baseSched.quietEndIst || '08:00')
+    },
     triggers: {
-      late: typeof srcTrig.late === 'boolean' ? srcTrig.late : Boolean(baseTrig.late),
-      early: typeof srcTrig.early === 'boolean' ? srcTrig.early : Boolean(baseTrig.early),
-      absent: typeof srcTrig.absent === 'boolean' ? srcTrig.absent : Boolean(baseTrig.absent),
+      late: normalizedCriteria.lateArrival.enabled,
+      early: normalizedCriteria.earlyLogout.enabled,
+      absent: normalizedCriteria.absentToday.enabled,
       payslip: typeof srcTrig.payslip === 'boolean' ? srcTrig.payslip : Boolean(baseTrig.payslip)
     },
     dailyLimit: Number.isFinite(dailyRaw) ? Math.max(1, Math.min(250, Math.round(dailyRaw))) : 50,
     monthlyLimit: Number.isFinite(monthlyRaw) ? Math.max(1, Math.min(5000, Math.round(monthlyRaw))) : 1000,
-    scheduleEnabled: typeof src.scheduleEnabled === 'boolean' ? src.scheduleEnabled : Boolean(current.scheduleEnabled),
-    scheduleTimeIst: schedTime
+    scheduleEnabled: triggerMode === 'scheduled_time',
+    scheduleTimeIst: scheduledTimeIst
   };
 }
 
@@ -411,19 +528,24 @@ async function insertDispatchLogs(orgKey = 'yashhonda', entries = []) {
   const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
   if (!Array.isArray(entries) || entries.length === 0) return [];
 
-  const normalized = entries.map((e) => ({
-    refId: String(e.refId || makeRefId()).slice(0, 32),
-    recipientName: String(e.recipientName || '').slice(0, 150),
-    recipientPhone: String(e.recipientPhone || '').slice(0, 30),
-    empKey: String(e.empKey || '').slice(0, 100),
-    triggerType: String(e.triggerType || 'Attendance Alert').slice(0, 60),
-    status: String(e.status || 'Queued').slice(0, 32),
-    messagePreview: String(e.messagePreview || '').slice(0, 500),
-    errorText: String(e.errorText || '').slice(0, 300),
-    dedupKey: String(e.dedupKey || '').slice(0, 180),
-    actor: String(e.actor || 'Admin').slice(0, 100),
-    createdAt: e.createdAt || new Date().toISOString()
-  }));
+  const normalized = entries.map((e) => {
+    const refId = String(e.refId || makeRefId()).slice(0, 32);
+    const early = mockStore.earlyDeliveryUpdates.get(refId);
+    if (early) mockStore.earlyDeliveryUpdates.delete(refId);
+    return {
+      refId,
+      recipientName: String(e.recipientName || '').slice(0, 150),
+      recipientPhone: String(e.recipientPhone || '').slice(0, 30),
+      empKey: String(e.empKey || '').slice(0, 100),
+      triggerType: String(e.triggerType || 'Attendance Alert').slice(0, 60),
+      status: early ? early.status : String(e.status || 'Queued').slice(0, 32),
+      messagePreview: String(e.messagePreview || '').slice(0, 500),
+      errorText: early ? early.errorText : String(e.errorText || '').slice(0, 300),
+      dedupKey: String(e.dedupKey || '').slice(0, 180),
+      actor: String(e.actor || 'Admin').slice(0, 100),
+      createdAt: e.createdAt || new Date().toISOString()
+    };
+  });
 
   if (getDatabaseMode() !== 'postgres') {
     const arr = mockStore.logsByOrg.get(normalizedOrg) || [];
@@ -442,8 +564,14 @@ async function insertDispatchLogs(orgKey = 'yashhonda', entries = []) {
          status, message_preview, error_text, dedup_key, actor, created_at, updated_at
        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), NOW())
        ON CONFLICT (ref_id) DO UPDATE SET
-         status = EXCLUDED.status,
-         error_text = EXCLUDED.error_text,
+         status = CASE
+           WHEN whatsapp_dispatch_logs.status IN ('Delivered', 'Failed') THEN whatsapp_dispatch_logs.status
+           ELSE EXCLUDED.status
+         END,
+         error_text = CASE
+           WHEN whatsapp_dispatch_logs.status IN ('Delivered', 'Failed') THEN whatsapp_dispatch_logs.error_text
+           ELSE EXCLUDED.error_text
+         END,
          updated_at = NOW()`,
       [
         normalizedOrg,
@@ -471,24 +599,37 @@ async function updateDispatchStatusByRef({ refId, status, error = '' }) {
   const cleanErr = String(error || '').trim().slice(0, 300);
 
   if (getDatabaseMode() !== 'postgres') {
+    let matched = false;
     for (const arr of mockStore.logsByOrg.values()) {
       for (const row of arr) {
         if (row.refId === cleanRef) {
           row.status = cleanStatus;
           row.errorText = cleanErr;
+          matched = true;
         }
       }
+    }
+    if (!matched) {
+      mockStore.earlyDeliveryUpdates.set(cleanRef, { status: cleanStatus, errorText: cleanErr });
     }
     return;
   }
 
   await ensureWhatsAppTables();
-  await query(
+  const upd = await query(
     `UPDATE whatsapp_dispatch_logs
      SET status = $2, error_text = $3, updated_at = NOW()
      WHERE ref_id = $1`,
     [cleanRef, cleanStatus, cleanErr]
-  ).catch(() => {});
+  ).catch(() => null);
+
+  if (!upd || !upd.rowCount) {
+    mockStore.earlyDeliveryUpdates.set(cleanRef, { status: cleanStatus, errorText: cleanErr });
+    if (mockStore.earlyDeliveryUpdates.size > 500) {
+      const oldest = mockStore.earlyDeliveryUpdates.keys().next().value;
+      if (oldest) mockStore.earlyDeliveryUpdates.delete(oldest);
+    }
+  }
 }
 
 async function listDispatchLogs(orgKey = 'yashhonda', limit = 50) {
@@ -587,27 +728,13 @@ async function getQuotaSummary(orgKey = 'yashhonda') {
   };
 }
 
-function isLateCode(code) {
-  const c = String(code || '').trim().toUpperCase();
-  return c === 'LT' || /^LT-\d+$/.test(c);
-}
-
-function isEarlyCode(code) {
-  const c = String(code || '').trim().toUpperCase();
-  return c === 'EG' || /^EG-\d+$/.test(c);
-}
-
-function isAbsentCode(code) {
-  const c = String(code || '').trim().toUpperCase();
-  return c === 'A' || c === 'AB';
-}
-
 async function fetchEmployeesWithAttendance(orgKey, year, monthIdx) {
   if (getDatabaseMode() !== 'postgres') {
     const emps = mockStore.employeesByOrg.get(orgKey) || [];
     const att = mockStore.attendanceByOrg.get(`${orgKey}::${year}::${monthIdx}`) || new Map();
     return emps.map((e) => ({
       ...e,
+      role: e.role || e.extraMeta?.role || 'Employee',
       days: (att.get(e.empKey)?.days) || e.days || {},
       dayDetails: (att.get(e.empKey)?.dayDetails) || e.dayDetails || {}
     }));
@@ -640,12 +767,228 @@ async function fetchEmployeesWithAttendance(orgKey, year, monthIdx) {
       phone: emp.phone || '',
       dept: emp.dept_name || '',
       loc: emp.loc || '',
+      role: (emp.extra_meta && emp.extra_meta.role) || 'Employee',
       doj: emp.doj || '',
       extraMeta: emp.extra_meta || {},
       days: att.days,
       dayDetails: att.dayDetails
     };
   });
+}
+
+function buildPrefKey(orgKey, empKey, userKey) {
+  const cleanOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+  const id = String(empKey || userKey || 'unknown').trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+  return `${cleanOrg}:${id}`;
+}
+
+async function getEmployeeWhatsAppPreference({ orgKey = 'yashhonda', userKey = '', empKey = '', phone = '' }) {
+  const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+  const digits = normalizePhoneDigits(phone);
+
+  if (getDatabaseMode() !== 'postgres') {
+    const orgMap = mockStore.preferencesByOrg.get(normalizedOrg) || new Map();
+    const row = (empKey && orgMap.get(empKey)) || (userKey && orgMap.get(userKey)) || null;
+    return {
+      enabled: row ? Boolean(row.enabled) : true,
+      hasPhone: Boolean(digits),
+      phone: digits || ''
+    };
+  }
+
+  await ensureWhatsAppTables();
+  const row = await queryOne(
+    `SELECT enabled, phone
+       FROM whatsapp_employee_preferences
+      WHERE org_key = $1
+        AND (($2 <> '' AND emp_key = $2) OR ($3 <> '' AND user_key = $3))
+      ORDER BY updated_at DESC
+      LIMIT 1`,
+    [normalizedOrg, String(empKey || '').trim(), String(userKey || '').trim()]
+  ).catch(() => null);
+
+  return {
+    enabled: row ? Boolean(row.enabled) : true,
+    hasPhone: Boolean(digits),
+    phone: digits || ''
+  };
+}
+
+async function setEmployeeWhatsAppPreference({
+  orgKey = 'yashhonda',
+  userKey = '',
+  empKey = '',
+  phone = '',
+  enabled = true
+}) {
+  const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+  const digits = normalizePhoneDigits(phone);
+  const nextEnabled = Boolean(enabled);
+
+  if (getDatabaseMode() !== 'postgres') {
+    if (!mockStore.preferencesByOrg.has(normalizedOrg)) {
+      mockStore.preferencesByOrg.set(normalizedOrg, new Map());
+    }
+    const orgMap = mockStore.preferencesByOrg.get(normalizedOrg);
+    const entry = { userKey, empKey, phone: digits || '', enabled: nextEnabled, updatedAt: new Date().toISOString() };
+    if (empKey) orgMap.set(empKey, entry);
+    if (userKey) orgMap.set(userKey, entry);
+    return {
+      enabled: nextEnabled,
+      hasPhone: Boolean(digits),
+      phone: digits || ''
+    };
+  }
+
+  await ensureWhatsAppTables();
+  const prefKey = buildPrefKey(normalizedOrg, empKey, userKey);
+  await query(
+    `INSERT INTO whatsapp_employee_preferences (
+       pref_key, org_key, user_key, emp_key, phone, enabled, updated_at
+     ) VALUES ($1, $2, $3, $4, $5, $6, NOW())
+     ON CONFLICT (pref_key) DO UPDATE SET
+       user_key = EXCLUDED.user_key,
+       emp_key = EXCLUDED.emp_key,
+       phone = EXCLUDED.phone,
+       enabled = EXCLUDED.enabled,
+       updated_at = NOW()`,
+    [prefKey, normalizedOrg, String(userKey || '').slice(0, 150), String(empKey || '').slice(0, 100), digits || '', nextEnabled]
+  );
+
+  return {
+    enabled: nextEnabled,
+    hasPhone: Boolean(digits),
+    phone: digits || ''
+  };
+}
+
+async function fetchOptedOutKeys(orgKey = 'yashhonda') {
+  const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+  const empKeys = new Set();
+  const userKeys = new Set();
+  const phones10 = new Set();
+
+  if (getDatabaseMode() !== 'postgres') {
+    const orgMap = mockStore.preferencesByOrg.get(normalizedOrg);
+    if (orgMap) {
+      for (const row of orgMap.values()) {
+        if (row.enabled !== false) continue;
+        if (row.empKey) empKeys.add(row.empKey);
+        if (row.userKey) userKeys.add(row.userKey);
+        const p = String(row.phone || '').replace(/\D/g, '');
+        if (p.length >= 10) phones10.add(p.slice(-10));
+      }
+    }
+    return { empKeys, userKeys, phones10 };
+  }
+
+  await ensureWhatsAppTables();
+  const rows = await select(
+    `SELECT emp_key, user_key, phone
+       FROM whatsapp_employee_preferences
+      WHERE org_key = $1 AND enabled = FALSE`,
+    [normalizedOrg]
+  ).catch(() => []);
+
+  for (const r of rows) {
+    if (r.emp_key) empKeys.add(r.emp_key);
+    if (r.user_key) userKeys.add(r.user_key);
+    const p = String(r.phone || '').replace(/\D/g, '');
+    if (p.length >= 10) phones10.add(p.slice(-10));
+  }
+  return { empKeys, userKeys, phones10 };
+}
+
+function isOptedOut(optedOut, { empKey = '', userKey = '', phone = '' }) {
+  if (!optedOut) return false;
+  if (empKey && optedOut.empKeys.has(empKey)) return true;
+  if (userKey && optedOut.userKeys.has(userKey)) return true;
+  const p = String(phone || '').replace(/\D/g, '');
+  if (p.length >= 10 && optedOut.phones10.has(p.slice(-10))) return true;
+  return false;
+}
+
+async function listOrgWhatsAppSubscribers(orgKey = 'yashhonda') {
+  const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+  const ist = getIstClock();
+  const [snapshot, optedOut] = await Promise.all([
+    fetchEmployeesWithAttendance(normalizedOrg, ist.year, ist.monthIdx),
+    fetchOptedOutKeys(normalizedOrg)
+  ]);
+
+  const list = [];
+  for (const emp of snapshot) {
+    if (!filterActiveEmployee(emp, ist.dateIso)) continue;
+    const digits = normalizePhoneDigits(emp.phone);
+    const opted = isOptedOut(optedOut, { empKey: emp.empKey, phone: digits || emp.phone });
+    list.push({
+      empKey: emp.empKey,
+      name: emp.name,
+      phone: digits || '',
+      hasPhone: Boolean(digits),
+      dept: emp.dept || '',
+      loc: emp.loc || '',
+      role: emp.role || 'Employee',
+      enabled: Boolean(digits) && !opted,
+      optedOut: opted
+    });
+  }
+  return list.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+async function fetchProvisionedRecipients(orgKey = 'yashhonda', { roles = null } = {}) {
+  const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+  const roleSet = roles ? new Set(roles.map((r) => String(r).toLowerCase())) : null;
+
+  if (getDatabaseMode() !== 'postgres') {
+    const emps = mockStore.employeesByOrg.get(normalizedOrg) || [];
+    return emps
+      .filter((e) => !roleSet || roleSet.has(String(e.role || e.extraMeta?.role || 'employee').toLowerCase()))
+      .map((e) => ({
+        userKey: e.userKey || e.empKey,
+        empKey: e.empKey,
+        name: e.name,
+        phone: e.phone,
+        role: e.role || 'Employee'
+      }));
+  }
+
+  const rows = await select(
+    `SELECT user_key, emp_key, name, phone, COALESCE(role_key, role, 'Employee') AS role_name
+       FROM provisioned_users
+      WHERE org_key = $1`,
+    [normalizedOrg]
+  ).catch(() => []);
+
+  return rows
+    .filter((r) => !roleSet || roleSet.has(String(r.role_name || '').trim().toLowerCase()))
+    .map((r) => ({
+      userKey: r.user_key,
+      empKey: r.emp_key || '',
+      name: r.name || r.user_key,
+      phone: r.phone || '',
+      role: r.role_name || 'Employee'
+    }));
+}
+
+async function hasSentDedupKey(orgKey, dedupKey) {
+  if (!dedupKey) return false;
+  const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+
+  if (getDatabaseMode() !== 'postgres') {
+    const arr = mockStore.logsByOrg.get(normalizedOrg) || [];
+    return arr.some((r) => r.dedupKey === dedupKey && r.status !== 'Failed');
+  }
+
+  await ensureWhatsAppTables();
+  const row = await queryOne(
+    `SELECT 1 AS found
+       FROM whatsapp_dispatch_logs
+      WHERE org_key = $1 AND dedup_key = $2 AND status <> 'Failed'
+      LIMIT 1`,
+    [normalizedOrg, String(dedupKey).slice(0, 180)]
+  ).catch(() => null);
+  return Boolean(row);
 }
 
 function filterActiveEmployee(emp, evalDateIso) {
@@ -659,18 +1002,65 @@ function filterActiveEmployee(emp, evalDateIso) {
 
 async function buildBroadcastMessages({
   orgKey = 'yashhonda',
+  title = '',
   text,
   targetType = 'all',
+  targetRole = '',
   targetDept = '',
   targetLocation = '',
   targetEmpKey = ''
 }) {
   const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
   const ist = getIstClock();
-  const snapshot = await fetchEmployeesWithAttendance(normalizedOrg, ist.year, ist.monthIdx);
+  const [snapshot, optedOut] = await Promise.all([
+    fetchEmployeesWithAttendance(normalizedOrg, ist.year, ist.monthIdx),
+    fetchOptedOutKeys(normalizedOrg)
+  ]);
 
   const messages = [];
   let skippedNoPhone = 0;
+  let skippedOptOut = 0;
+  const heading = String(title || '').trim() || 'Yash Honda Announcement';
+  const cleanBody = String(text || '').trim();
+
+  if (targetType === 'admins' || targetType === 'role') {
+    const targetRoles = targetType === 'admins'
+      ? ['super_admin', 'admin', 'owner', 'ceo']
+      : [String(targetRole || 'Employee').trim().toLowerCase()];
+    const recipients = await fetchProvisionedRecipients(normalizedOrg, { roles: targetRoles });
+    const seenPhones = new Set();
+
+    // Fall back to org_employees role metadata if provisioned_users had no role matches
+    const candidates = recipients.length > 0
+      ? recipients
+      : snapshot
+          .filter((emp) => filterActiveEmployee(emp, ist.dateIso) && targetRoles.includes(String(emp.role || 'Employee').toLowerCase()))
+          .map((emp) => ({ userKey: '', empKey: emp.empKey, name: emp.name, phone: emp.phone }));
+
+    for (const rec of candidates) {
+      if (isOptedOut(optedOut, rec)) {
+        skippedOptOut += 1;
+        continue;
+      }
+      const digits = normalizePhoneDigits(rec.phone);
+      if (!digits) {
+        skippedNoPhone += 1;
+        continue;
+      }
+      if (seenPhones.has(digits)) continue;
+      seenPhones.add(digits);
+
+      messages.push({
+        refId: makeRefId(),
+        empKey: rec.empKey || '',
+        name: rec.name,
+        phone: digits,
+        type: 'Broadcast',
+        text: `Dear *${rec.name}*,\n\n*[${heading}]*\n${cleanBody}\n\n— Yash Honda HR & Management`
+      });
+    }
+    return { messages, skippedNoPhone, skippedOptOut, dateIso: ist.dateIso };
+  }
 
   for (const emp of snapshot) {
     if (!filterActiveEmployee(emp, ist.dateIso)) continue;
@@ -685,124 +1075,655 @@ async function buildBroadcastMessages({
       continue;
     }
 
+    if (isOptedOut(optedOut, { empKey: emp.empKey, phone: emp.phone })) {
+      skippedOptOut += 1;
+      continue;
+    }
+
     const digits = normalizePhoneDigits(emp.phone);
     if (!digits) {
       skippedNoPhone += 1;
       continue;
     }
 
-    const refId = makeRefId();
-    const formatted = `Dear *${emp.name}*,\n\n*[Yash Honda Announcement]*\n${String(text || '').trim()}\n\n— Yash Honda HR & Management`;
     messages.push({
-      refId,
+      refId: makeRefId(),
       empKey: emp.empKey,
       name: emp.name,
       phone: digits,
       type: 'Broadcast',
-      text: formatted
+      text: `Dear *${emp.name}*,\n\n*[${heading}]*\n${cleanBody}\n\n— Yash Honda HR & Management`
     });
   }
 
-  return { messages, skippedNoPhone, dateIso: ist.dateIso };
+  return { messages, skippedNoPhone, skippedOptOut, dateIso: ist.dateIso };
 }
+
+function getWhatsAppCriterionLabel(criterion) {
+  switch (criterion) {
+    case 'lateArrival': return 'Late Arrival (Daily)';
+    case 'lateStreak': return 'Late Arrival Streak';
+    case 'absentToday': return 'Marked Absent Today';
+    case 'earlyLogout': return 'Early Logout';
+    case 'halfDay': return 'Half Day (HD)';
+    default: return criterion;
+  }
+}
+
+function buildWhatsAppCriterionText({ criterion, empName, displayDate, detail, lateCount, threshold, rules }) {
+  const lateGrace = rules?.lateGraceMinutes ?? 5;
+  const earlyGrace = rules?.earlyGraceMinutes ?? 5;
+  const shiftStart = rules?.shiftStartTime || '09:30';
+  const shiftEnd = rules?.shiftEndTime || '18:30';
+  const absentCeil = Number(rules?.absentCeilingHours !== undefined ? rules.absentCeilingHours : 4.0).toFixed(1);
+  const inNote = detail?.inTime ? ` (IN: ${detail.inTime})` : '';
+  const outNote = detail?.outTime ? ` (OUT: ${detail.outTime})` : '';
+
+  switch (criterion) {
+    case 'lateArrival':
+      return `Dear *${empName}*, your clock-in exceeded the shift grace limit (${lateGrace} mins) on *${displayDate}*${inNote}. Shift start: ${shiftStart}. Status logged as *LATE*.`;
+    case 'lateStreak':
+      return `Dear *${empName}*, you have reached *${lateCount} Late arrivals* this month (threshold: ${threshold}). Please ensure punctual check-ins.`;
+    case 'absentToday':
+      return `Dear *${empName}*, your recorded work duration on *${displayDate}* was below the minimum shift threshold (< ${absentCeil} hrs). Status logged as *ABSENT*. Please submit a regularization request in Employee Portal if applicable.`;
+    case 'earlyLogout':
+      return `Dear *${empName}*, your punch-out was recorded before scheduled shift completion (*${shiftEnd}*) on *${displayDate}*${outNote}. Early tolerance buffer: ${earlyGrace} mins. Status logged as *EARLY LOGOUT*.`;
+    case 'halfDay':
+      return `Dear *${empName}*, your attendance for *${displayDate}* has been logged as *HALF DAY (HD)*. Check your Employee Portal for details.`;
+    default:
+      return `Dear *${empName}*, please check your attendance update for *${displayDate}* in Employee Portal.`;
+  }
+}
+
+async function evaluateAndDispatchWhatsAppCriterion({
+  orgKey = 'yashhonda',
+  criterion,
+  mode = 'manual',
+  actor = 'Admin',
+  settingsOverride = null,
+  nowDate = new Date(),
+  targetDateIso = null
+}) {
+  if (!CRITERIA_KEYS.includes(criterion)) {
+    throw new Error(`Invalid WhatsApp criterion: ${criterion}`);
+  }
+
+  const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+  const settings = settingsOverride || (await getWhatsAppConfig(normalizedOrg));
+  const critConfig = settings.criteria?.[criterion] || {};
+
+  if (mode === 'auto' && critConfig.enabled !== true) {
+    return { ok: true, criterion, skipped: true, reason: 'rule_disabled', matchedCount: 0, queued: 0 };
+  }
+
+  if (mode === 'auto' && isWithinQuietHours(settings.schedule, nowDate)) {
+    return { ok: true, criterion, skipped: true, reason: 'quiet_hours', matchedCount: 0, queued: 0 };
+  }
+
+  const bridgeCfg = getBridgeConfig();
+  if (!bridgeCfg.configured) {
+    if (mode === 'auto') {
+      return { ok: true, criterion, skipped: true, reason: 'bridge_not_configured', matchedCount: 0, queued: 0 };
+    }
+    const err = new Error('WA_BRIDGE_URL is not configured yet. Deploy whatsapp-bridge on Render first.');
+    err.status = 400;
+    throw err;
+  }
+
+  const ist = getIstClockNow(nowDate);
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  let evalYear = ist.year;
+  let evalMonthIdx = ist.monthIdx;
+  let evalDayNum = ist.dayNum;
+  let evalDayOfWeek = ist.dayOfWeek;
+  let evalDateIso = ist.dateIso;
+
+  if (targetDateIso && /^\d{4}-\d{2}-\d{2}$/.test(String(targetDateIso).trim())) {
+    const clean = String(targetDateIso).trim();
+    const [y, m, d] = clean.split('-').map(Number);
+    evalYear = y;
+    evalMonthIdx = m - 1;
+    evalDayNum = d;
+    evalDayOfWeek = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    evalDateIso = clean;
+  }
+  const displayDate = `${String(evalDayNum).padStart(2, '0')}-${monthNames[evalMonthIdx]}-${evalYear}`;
+
+  const [{ holidays, exceptions }, snapshot, rules, optedOut, quota] = await Promise.all([
+    settings.schedule?.skipSundaysHolidays
+      ? fetchHolidayContext(normalizedOrg)
+      : Promise.resolve({ holidays: [], exceptions: [] }),
+    fetchEmployeesWithAttendance(normalizedOrg, evalYear, evalMonthIdx),
+    getDatabaseMode() === 'postgres'
+      ? getOrgAttendanceRules(normalizedOrg)
+      : Promise.resolve({ ...DEFAULT_ATTENDANCE_RULES }),
+    fetchOptedOutKeys(normalizedOrg),
+    getQuotaSummary(normalizedOrg)
+  ]);
+
+  const threshold = Number(settings.criteria?.lateStreak?.threshold || 3);
+  const dayKey = String(evalDayNum);
+  const matched = [];
+
+  for (const emp of snapshot) {
+    if (!filterActiveEmployee(emp, evalDateIso)) continue;
+    if (mode === 'auto' && settings.schedule?.skipSundaysHolidays) {
+      if (isDayBlockedForEmployee({ dateIso: evalDateIso, dayOfWeek: evalDayOfWeek, empBranch: emp.loc, holidays, exceptions })) {
+        continue;
+      }
+    }
+
+    const code = emp.days[dayKey];
+    const detail = emp.dayDetails[dayKey] || null;
+    if (criterion === 'lateArrival' && isLateCode(code)) {
+      matched.push({ emp, code, detail });
+    } else if (criterion === 'earlyLogout' && isEarlyCode(code)) {
+      matched.push({ emp, code, detail });
+    } else if (criterion === 'halfDay' && isHalfDayCode(code)) {
+      matched.push({ emp, code: 'HD', detail });
+    } else if (criterion === 'absentToday' && isAbsentCode(code)) {
+      matched.push({ emp, code, detail });
+    } else if (criterion === 'lateStreak') {
+      const empMeta = { ...emp.extraMeta, status: emp.extraMeta?.status, terminated: emp.extraMeta?.terminated };
+      const lateCount = countMonthlyLateDaysUpTo(emp.days, evalDayNum, {
+        dojIso: normalizeDateIso(emp.doj || emp.extraMeta?.doj),
+        leftIso: getEmployeeLeftDateIso(empMeta),
+        year: evalYear,
+        monthIdx: evalMonthIdx
+      });
+      if (lateCount >= threshold) {
+        matched.push({ emp, code, detail, lateCount });
+      }
+    }
+  }
+
+  const label = getWhatsAppCriterionLabel(criterion);
+  if (matched.length === 0) {
+    return {
+      ok: true,
+      criterion,
+      dateIso: evalDateIso,
+      matchedCount: 0,
+      queued: 0,
+      skippedNoPhone: 0,
+      skippedOptOut: 0,
+      skippedDuplicate: 0,
+      quota,
+      logs: await listDispatchLogs(normalizedOrg, 50),
+      message: `No active employees matched "${label}" on ${evalDateIso}.`
+    };
+  }
+
+  const messagesToQueue = [];
+  let skippedNoPhone = 0;
+  let skippedOptOut = 0;
+  let skippedDuplicate = 0;
+  const streakAdminItems = [];
+
+  for (const item of matched) {
+    if (criterion === 'lateStreak') streakAdminItems.push(item);
+
+    if (isOptedOut(optedOut, { empKey: item.emp.empKey, phone: item.emp.phone })) {
+      skippedOptOut += 1;
+      continue;
+    }
+
+    const digits = normalizePhoneDigits(item.emp.phone);
+    if (!digits) {
+      skippedNoPhone += 1;
+      continue;
+    }
+
+    const dedupKey = mode === 'auto'
+      ? `auto_wa:${criterion}:${normalizedOrg}:${item.emp.empKey}:${evalDateIso}`
+      : '';
+    if (dedupKey && (await hasSentDedupKey(normalizedOrg, dedupKey))) {
+      skippedDuplicate += 1;
+      continue;
+    }
+
+    messagesToQueue.push({
+      refId: makeRefId(),
+      empKey: item.emp.empKey,
+      name: item.emp.name,
+      phone: digits,
+      type: `${label}${mode === 'auto' ? ' (Auto)' : ''}`,
+      text: buildWhatsAppCriterionText({
+        criterion,
+        empName: item.emp.name,
+        displayDate,
+        detail: item.detail,
+        lateCount: item.lateCount,
+        threshold,
+        rules
+      }),
+      dedupKey
+    });
+  }
+
+  // Late Arrival Streak escalates to Admins (never HR/Staff)
+  if (criterion === 'lateStreak' && streakAdminItems.length > 0) {
+    const admins = await fetchProvisionedRecipients(normalizedOrg, {
+      roles: ['super_admin', 'admin', 'owner', 'ceo']
+    });
+    const seenAdminPhones = new Set();
+    for (const admin of admins) {
+      if (isOptedOut(optedOut, admin)) continue;
+      const adminDigits = normalizePhoneDigits(admin.phone);
+      if (!adminDigits || seenAdminPhones.has(adminDigits)) continue;
+      seenAdminPhones.add(adminDigits);
+
+      if (mode === 'auto') {
+        for (const item of streakAdminItems) {
+          const adminDedup = `auto_wa:lateStreakAdmin:${normalizedOrg}:${adminDigits}:${item.emp.empKey}:${evalDateIso}`;
+          if (await hasSentDedupKey(normalizedOrg, adminDedup)) {
+            skippedDuplicate += 1;
+            continue;
+          }
+          messagesToQueue.push({
+            refId: makeRefId(),
+            empKey: admin.empKey || '',
+            name: admin.name,
+            phone: adminDigits,
+            type: 'Admin Alert: Late Streak (Auto)',
+            text: `*Admin Alert (Late Streak)*: *${item.emp.name}* reached *${item.lateCount} Lates* this month (threshold: ${threshold}).`,
+            dedupKey: adminDedup
+          });
+        }
+      } else {
+        const preview = streakAdminItems.slice(0, 3).map((x) => `${x.emp.name} (${x.lateCount})`).join(', ');
+        const suffix = streakAdminItems.length > 3 ? ` +${streakAdminItems.length - 3} more` : '';
+        messagesToQueue.push({
+          refId: makeRefId(),
+          empKey: admin.empKey || '',
+          name: admin.name,
+          phone: adminDigits,
+          type: 'Admin Alert: Late Streak',
+          text: `*Admin Alert (Late Streak)*: ${streakAdminItems.length} employee(s) reached ${threshold}+ Lates this month: ${preview}${suffix}.`,
+          dedupKey: ''
+        });
+      }
+    }
+  }
+
+  if (messagesToQueue.length === 0) {
+    return {
+      ok: true,
+      criterion,
+      dateIso: evalDateIso,
+      matchedCount: matched.length,
+      queued: 0,
+      skippedNoPhone,
+      skippedOptOut,
+      skippedDuplicate,
+      quota,
+      logs: await listDispatchLogs(normalizedOrg, 50),
+      message: skippedDuplicate > 0
+        ? `Matched ${matched.length} employee(s), already sent automatically today.`
+        : `Matched ${matched.length} employee(s), but none had an active WhatsApp opt-in with a valid mobile number.`
+    };
+  }
+
+  if (quota.monthlyCount + messagesToQueue.length > settings.monthlyLimit) {
+    const err = new Error(`WhatsApp dispatch of ${messagesToQueue.length} messages would exceed the ${settings.monthlyLimit} monthly limit.`);
+    err.status = 429;
+    throw err;
+  }
+
+  const bridgeRes = await callBridge('/queue/enqueue', {
+    method: 'POST',
+    body: { messages: messagesToQueue },
+    timeoutMs: 20000
+  });
+
+  const queuedCount = Number(bridgeRes.queued || 0);
+  if (queuedCount > 0) {
+    const queuedRefs = new Set((bridgeRes.queuedItems || []).map((q) => q.refId));
+    const toInsert = queuedRefs.size > 0
+      ? messagesToQueue.filter((m) => queuedRefs.has(m.refId))
+      : messagesToQueue;
+
+    await insertDispatchLogs(
+      normalizedOrg,
+      toInsert.map((m) => ({
+        refId: m.refId,
+        recipientName: m.name,
+        recipientPhone: m.phone,
+        empKey: m.empKey,
+        triggerType: m.type,
+        status: 'Queued',
+        messagePreview: m.text,
+        dedupKey: m.dedupKey,
+        actor
+      }))
+    );
+  }
+
+  const [logs, nextQuota] = await Promise.all([
+    listDispatchLogs(normalizedOrg, 50),
+    getQuotaSummary(normalizedOrg)
+  ]);
+
+  return {
+    ok: true,
+    criterion,
+    dateIso: evalDateIso,
+    matchedCount: matched.length,
+    queued: queuedCount,
+    skippedNoPhone,
+    skippedOptOut,
+    skippedDuplicate: skippedDuplicate + Number(bridgeRes.skippedDuplicate || 0),
+    estimatedMinutes: Number(bridgeRes.estimatedMinutes || 0),
+    quota: nextQuota,
+    logs,
+    message: queuedCount > 0
+      ? `Queued ${queuedCount} WhatsApp "${label}" alert(s) across ${matched.length} matched employee(s).`
+      : `All matching "${label}" alerts were deduplicated.`
+  };
+}
+
+async function dispatchWhatsAppAdminAlert({
+  orgKey = 'yashhonda',
+  alertKey,
+  title,
+  body,
+  dedupKey = null,
+  actor = 'System'
+}) {
+  if (!WA_ADMIN_ALERT_KEYS.includes(alertKey)) {
+    return { ok: false, skipped: true, reason: 'invalid_alert_key' };
+  }
+  const bridgeCfg = getBridgeConfig();
+  if (!bridgeCfg.configured) {
+    return { ok: true, skipped: true, reason: 'bridge_not_configured' };
+  }
+
+  const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+  const settings = await getWhatsAppConfig(normalizedOrg);
+  if (!settings.adminAlerts || settings.adminAlerts[alertKey] !== true) {
+    return { ok: true, skipped: true, reason: 'rule_disabled', queued: 0 };
+  }
+
+  const [admins, optedOut, quota] = await Promise.all([
+    fetchProvisionedRecipients(normalizedOrg, { roles: ['super_admin', 'admin', 'owner', 'ceo'] }),
+    fetchOptedOutKeys(normalizedOrg),
+    getQuotaSummary(normalizedOrg)
+  ]);
+
+  const seenPhones = new Set();
+  const messages = [];
+  for (const admin of admins) {
+    if (isOptedOut(optedOut, admin)) continue;
+    const digits = normalizePhoneDigits(admin.phone);
+    if (!digits || seenPhones.has(digits)) continue;
+    seenPhones.add(digits);
+
+    const perAdminDedup = dedupKey ? `${dedupKey}:${digits}` : '';
+    if (perAdminDedup && (await hasSentDedupKey(normalizedOrg, perAdminDedup))) continue;
+
+    messages.push({
+      refId: makeRefId(),
+      empKey: admin.empKey || '',
+      name: admin.name,
+      phone: digits,
+      type: `Admin Alert: ${title}`,
+      text: `*${title}*\n${body}`,
+      dedupKey: perAdminDedup
+    });
+  }
+
+  if (messages.length === 0 || quota.monthlyCount + messages.length > settings.monthlyLimit) {
+    return { ok: true, skipped: true, reason: messages.length === 0 ? 'no_recipients_or_dedup' : 'quota_limit', queued: 0 };
+  }
+
+  const bridgeRes = await callBridge('/queue/enqueue', {
+    method: 'POST',
+    body: { messages },
+    timeoutMs: 15000
+  });
+  const queuedCount = Number(bridgeRes.queued || 0);
+  if (queuedCount > 0) {
+    await insertDispatchLogs(
+      normalizedOrg,
+      messages.map((m) => ({
+        refId: m.refId,
+        recipientName: m.name,
+        recipientPhone: m.phone,
+        empKey: m.empKey,
+        triggerType: m.type,
+        status: 'Queued',
+        messagePreview: m.text,
+        dedupKey: m.dedupKey,
+        actor
+      }))
+    );
+  }
+  return { ok: true, queued: queuedCount };
+}
+
+async function recordWhatsAppAttendanceActivity(orgKey = 'yashhonda', atIso = new Date().toISOString()) {
+  const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+  if (getDatabaseMode() !== 'postgres') {
+    mockStore.runtimeByOrg.set(normalizedOrg, { lastAttendanceUpdateAt: atIso });
+    return;
+  }
+
+  await query(
+    `UPDATE organizations
+        SET company_profile = COALESCE(company_profile, '{}'::jsonb) || jsonb_build_object(
+          'whatsapp_runtime',
+          COALESCE(company_profile->'whatsapp_runtime', '{}'::jsonb) || jsonb_build_object('lastAttendanceUpdateAt', $2::text)
+        ),
+        updated_at = NOW()
+      WHERE org_key = $1`,
+    [normalizedOrg, atIso]
+  ).catch(() => {});
+}
+
+async function runEnabledWhatsAppAutoCriteriaForOrg({ orgKey, settings, nowDate = new Date() }) {
+  const results = {};
+  for (const criterion of CRITERIA_KEYS) {
+    if (settings.criteria?.[criterion]?.enabled !== true) continue;
+    try {
+      results[criterion] = await evaluateAndDispatchWhatsAppCriterion({
+        orgKey,
+        criterion,
+        mode: 'auto',
+        actor: 'AutoScheduler',
+        settingsOverride: settings,
+        nowDate
+      });
+    } catch (err) {
+      console.error(`[whatsapp-bridge] Auto rule "${criterion}" failed for "${orgKey}":`, err.message);
+      results[criterion] = { ok: false, error: err.message };
+    }
+  }
+  return results;
+}
+
+async function triggerWhatsAppAutoCriteriaAfterReconcile({ orgKey = 'yashhonda', nowDate = new Date() }) {
+  try {
+    const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+    await recordWhatsAppAttendanceActivity(normalizedOrg, new Date(nowDate).toISOString());
+
+    if (!getBridgeConfig().configured) {
+      return { ok: true, skipped: true, reason: 'bridge_not_configured' };
+    }
+    const settings = await getWhatsAppConfig(normalizedOrg);
+    if (settings.schedule?.triggerMode !== 'immediate') {
+      return { ok: true, skipped: true, reason: `mode_${settings.schedule?.triggerMode || 'after_update_delay'}` };
+    }
+    return await runEnabledWhatsAppAutoCriteriaForOrg({ orgKey: normalizedOrg, settings, nowDate });
+  } catch (err) {
+    console.error('[whatsapp-bridge] Immediate reconcile trigger error:', err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
+async function processScheduledWhatsAppAutoAlerts(nowDate = new Date()) {
+  if (!getBridgeConfig().configured) {
+    return { ok: true, skipped: true, reason: 'bridge_not_configured' };
+  }
+  if (getDatabaseMode() !== 'postgres') {
+    return { ok: true, skipped: true, reason: 'non_postgres_mode' };
+  }
+
+  try {
+    const orgRows = await select('SELECT org_key, company_profile FROM organizations');
+    const ist = getIstClockNow(nowDate);
+    const nowMs = nowDate instanceof Date ? nowDate.getTime() : Date.now();
+    const summary = {};
+
+    for (const row of orgRows) {
+      const orgKey = row.org_key;
+      const profile = row.company_profile && typeof row.company_profile === 'object' ? row.company_profile : {};
+      const settings = normalizeWhatsAppConfig(profile.whatsapp_settings || {});
+
+      const anyRuleEnabled = CRITERIA_KEYS.some((k) => settings.criteria?.[k]?.enabled === true);
+      if (!anyRuleEnabled) continue;
+
+      if (isWithinQuietHours(settings.schedule, nowDate)) continue;
+
+      const mode = settings.schedule.triggerMode;
+      let shouldRun = false;
+
+      if (mode === 'immediate') {
+        shouldRun = true;
+      } else if (mode === 'scheduled_time') {
+        const targetMin = parseTimeToMinutes(settings.schedule.scheduledTimeIst);
+        if (ist.minutesOfDay >= targetMin) shouldRun = true;
+      } else if (mode === 'after_update_delay') {
+        const runtime = profile.whatsapp_runtime || {};
+        const lastUpdateIso = runtime.lastAttendanceUpdateAt;
+        if (lastUpdateIso) {
+          const updateMs = new Date(lastUpdateIso).getTime();
+          if (Number.isFinite(updateMs)) {
+            const updateIst = getIstClockNow(new Date(updateMs));
+            const delayMs = Number(settings.schedule.delayMinutes || 0) * 60 * 1000;
+            if (updateIst.dateIso === ist.dateIso && (nowMs - updateMs) >= delayMs) {
+              shouldRun = true;
+            }
+          }
+        }
+      }
+
+      if (shouldRun) {
+        summary[orgKey] = await runEnabledWhatsAppAutoCriteriaForOrg({ orgKey, settings, nowDate });
+      }
+    }
+
+    return { ok: true, processedOrgs: Object.keys(summary).length, summary };
+  } catch (err) {
+    console.error('[whatsapp-bridge] Scheduled tick error:', err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
+const LEGACY_TRIGGER_MAP = {
+  late: 'lateArrival',
+  early: 'earlyLogout',
+  absent: 'absentToday'
+};
 
 async function buildTriggerMessages({
   orgKey = 'yashhonda',
   triggerKey,
   dateIso = null
 }) {
-  const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
-  const ist = getIstClock();
-  let evalYear = ist.year;
-  let evalMonthIdx = ist.monthIdx;
-  let evalDayNum = ist.dayNum;
-  let evalDateIso = ist.dateIso;
-  let displayDate = ist.displayDate;
-  let monthLabel = ist.monthLabel;
-
-  if (dateIso && /^\d{4}-\d{2}-\d{2}$/.test(String(dateIso).trim())) {
-    const clean = String(dateIso).trim();
-    const [y, m, d] = clean.split('-').map(Number);
+  const mappedCriterion = LEGACY_TRIGGER_MAP[triggerKey];
+  if (mappedCriterion) {
+    const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+    const ist = getIstClock();
+    const targetIso = dateIso || ist.dateIso;
+    const [y, m, d] = targetIso.split('-').map(Number);
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    evalYear = y;
-    evalMonthIdx = m - 1;
-    evalDayNum = d;
-    evalDateIso = clean;
-    displayDate = `${String(d).padStart(2, '0')}-${monthNames[m - 1]}-${y}`;
-    monthLabel = `${monthNames[m - 1]} ${y}`;
+    const displayDate = `${String(d).padStart(2, '0')}-${monthNames[m - 1]}-${y}`;
+    const [snapshot, rules, optedOut] = await Promise.all([
+      fetchEmployeesWithAttendance(normalizedOrg, y, m - 1),
+      getDatabaseMode() === 'postgres' ? getOrgAttendanceRules(normalizedOrg) : Promise.resolve({ ...DEFAULT_ATTENDANCE_RULES }),
+      fetchOptedOutKeys(normalizedOrg)
+    ]);
+    const dayKey = String(d);
+    const messages = [];
+    let matchedCount = 0;
+    let skippedNoPhone = 0;
+    let skippedOptOut = 0;
+
+    for (const emp of snapshot) {
+      if (!filterActiveEmployee(emp, targetIso)) continue;
+      const code = emp.days[dayKey];
+      const detail = emp.dayDetails[dayKey] || null;
+      const matches =
+        (mappedCriterion === 'lateArrival' && isLateCode(code)) ||
+        (mappedCriterion === 'earlyLogout' && isEarlyCode(code)) ||
+        (mappedCriterion === 'absentToday' && isAbsentCode(code));
+      if (!matches) continue;
+      matchedCount += 1;
+      if (isOptedOut(optedOut, { empKey: emp.empKey, phone: emp.phone })) {
+        skippedOptOut += 1;
+        continue;
+      }
+      const digits = normalizePhoneDigits(emp.phone);
+      if (!digits) {
+        skippedNoPhone += 1;
+        continue;
+      }
+      messages.push({
+        refId: makeRefId(),
+        empKey: emp.empKey,
+        name: emp.name,
+        phone: digits,
+        type: getWhatsAppCriterionLabel(mappedCriterion),
+        text: buildWhatsAppCriterionText({ criterion: mappedCriterion, empName: emp.name, displayDate, detail, rules }),
+        dedupKey: `wa:${triggerKey}:${normalizedOrg}:${emp.empKey}:${targetIso}`
+      });
+    }
+    return { messages, matchedCount, skippedNoPhone, skippedOptOut, dateIso: targetIso };
   }
 
-  const [snapshot, rules] = await Promise.all([
-    fetchEmployeesWithAttendance(normalizedOrg, evalYear, evalMonthIdx),
-    getDatabaseMode() === 'postgres'
-      ? getOrgAttendanceRules(normalizedOrg)
-      : Promise.resolve({ ...DEFAULT_ATTENDANCE_RULES })
+  // Monthly Attendance Summary ('payslip')
+  const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+  const ist = getIstClock();
+  const targetIso = dateIso && /^\d{4}-\d{2}-\d{2}$/.test(String(dateIso).trim()) ? String(dateIso).trim() : ist.dateIso;
+  const [y, m] = targetIso.split('-').map(Number);
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthLabel = `${monthNames[m - 1]} ${y}`;
+
+  const [snapshot, optedOut] = await Promise.all([
+    fetchEmployeesWithAttendance(normalizedOrg, y, m - 1),
+    fetchOptedOutKeys(normalizedOrg)
   ]);
-
-  const lateGrace = rules?.lateGraceMinutes ?? 5;
-  const earlyGrace = rules?.earlyGraceMinutes ?? 5;
-  const shiftStart = rules?.shiftStartTime || '09:30';
-  const shiftEnd = rules?.shiftEndTime || '18:30';
-  const absentCeil = Number(rules?.absentCeilingHours !== undefined ? rules.absentCeilingHours : 4.0).toFixed(1);
-  const dayKey = String(evalDayNum);
-
-  const typeLabelMap = {
-    late: 'Late Alert',
-    early: 'Early Logout',
-    absent: 'Absent Alert',
-    payslip: 'Monthly Attendance Summary'
-  };
 
   const messages = [];
   let matchedCount = 0;
   let skippedNoPhone = 0;
+  let skippedOptOut = 0;
 
   for (const emp of snapshot) {
-    if (!filterActiveEmployee(emp, evalDateIso)) continue;
-    const code = emp.days[dayKey];
-    const detail = emp.dayDetails[dayKey] || null;
-
-    let bodyText = '';
-    if (triggerKey === 'late' && isLateCode(code)) {
-      const inNote = detail?.inTime ? ` (IN: ${detail.inTime})` : '';
-      bodyText = `Dear *${emp.name}*, your clock-in exceeded the shift grace limit (${lateGrace} mins) on *${displayDate}*${inNote}. Shift start: ${shiftStart}. Status logged as *LATE*.`;
-    } else if (triggerKey === 'early' && isEarlyCode(code)) {
-      const outNote = detail?.outTime ? ` (OUT: ${detail.outTime})` : '';
-      bodyText = `Dear *${emp.name}*, your punch-out was recorded before scheduled shift completion (*${shiftEnd}*) on *${displayDate}*${outNote}. Early tolerance buffer: ${earlyGrace} mins. Status logged as *EARLY LOGOUT*.`;
-    } else if (triggerKey === 'absent' && isAbsentCode(code)) {
-      bodyText = `Dear *${emp.name}*, your recorded work duration on *${displayDate}* was below the minimum shift threshold (< ${absentCeil} hrs). Status logged as *ABSENT*. Please submit a regularization request in Employee Portal if applicable.`;
-    } else if (triggerKey === 'payslip') {
-      const presentCount = Object.values(emp.days || {}).filter((v) => String(v || '').trim().toUpperCase() === 'P').length;
-      bodyText = `Dear *${emp.name}*, your monthly attendance summary for *${monthLabel}* (${presentCount} Present day(s) recorded so far) is ready to view in your Employee Portal.`;
-    }
-
-    if (!bodyText) continue;
+    if (!filterActiveEmployee(emp, targetIso)) continue;
     matchedCount += 1;
-
+    if (isOptedOut(optedOut, { empKey: emp.empKey, phone: emp.phone })) {
+      skippedOptOut += 1;
+      continue;
+    }
     const digits = normalizePhoneDigits(emp.phone);
     if (!digits) {
       skippedNoPhone += 1;
       continue;
     }
-
-    const refId = makeRefId();
+    const presentCount = Object.values(emp.days || {}).filter((v) => String(v || '').trim().toUpperCase() === 'P').length;
     messages.push({
-      refId,
+      refId: makeRefId(),
       empKey: emp.empKey,
       name: emp.name,
       phone: digits,
-      type: typeLabelMap[triggerKey] || 'Attendance Alert',
-      text: bodyText,
-      dedupKey: `wa:${triggerKey}:${normalizedOrg}:${emp.empKey}:${evalDateIso}`
+      type: 'Monthly Attendance Summary',
+      text: `Dear *${emp.name}*, your monthly attendance summary for *${monthLabel}* (${presentCount} Present day(s) recorded so far) is ready to view in your Employee Portal.`,
+      dedupKey: `wa:payslip:${normalizedOrg}:${emp.empKey}:${targetIso}`
     });
   }
 
-  return {
-    messages,
-    matchedCount,
-    skippedNoPhone,
-    dateIso: evalDateIso
-  };
+  return { messages, matchedCount, skippedNoPhone, skippedOptOut, dateIso: targetIso };
 }
 
 async function pingBridgeKeepAlive() {
@@ -845,6 +1766,8 @@ async function authorizeWhatsAppRequest(req, res, { requireEdit = false, request
 }
 
 module.exports = {
+  CRITERIA_KEYS,
+  WA_ADMIN_ALERT_KEYS,
   DEFAULT_WHATSAPP_CONFIG,
   mockStore,
   resetMockWhatsAppStore,
@@ -857,6 +1780,9 @@ module.exports = {
   normalizeWhatsAppConfig,
   getWhatsAppConfig,
   saveWhatsAppConfig,
+  getEmployeeWhatsAppPreference,
+  setEmployeeWhatsAppPreference,
+  listOrgWhatsAppSubscribers,
   getBridgeSession,
   saveBridgeSession,
   makeRefId,
@@ -867,6 +1793,11 @@ module.exports = {
   getQuotaSummary,
   buildBroadcastMessages,
   buildTriggerMessages,
+  evaluateAndDispatchWhatsAppCriterion,
+  dispatchWhatsAppAdminAlert,
+  recordWhatsAppAttendanceActivity,
+  triggerWhatsAppAutoCriteriaAfterReconcile,
+  processScheduledWhatsAppAutoAlerts,
   pingBridgeKeepAlive,
   authorizeWhatsAppRequest
 };

@@ -1,0 +1,117 @@
+const { sendJson, parseRequestBody } = require('../_lib/http');
+const { getDatabaseMode, queryOne } = require('../_lib/db');
+const { authenticateToken, enforceOrgAccess } = require('../_lib/auth');
+const { resolveAuthoritativeEmployee } = require('../_lib/employee-status');
+const {
+  authorizeWhatsAppRequest,
+  getBridgeConfig,
+  normalizePhoneDigits,
+  getEmployeeWhatsAppPreference,
+  setEmployeeWhatsAppPreference,
+  listOrgWhatsAppSubscribers
+} = require('../_lib/whatsapp-bridge');
+
+module.exports = async function handler(req, res) {
+  if (req.method === 'OPTIONS') {
+    return sendJson(res, 200, { ok: true });
+  }
+
+  try {
+    if (req.method === 'GET') {
+      const url = new URL(req.url || '/', 'http://localhost');
+      const scope = String(url.searchParams.get('scope') || 'own').trim().toLowerCase();
+
+      if (scope === 'org') {
+        const auth = await authorizeWhatsAppRequest(req, res, {
+          requireEdit: false,
+          requestedOrgKey: url.searchParams.get('orgKey')
+        });
+        if (!auth) return;
+
+        const subscribers = await listOrgWhatsAppSubscribers(auth.orgKey);
+        const activeCount = subscribers.filter((s) => s.enabled).length;
+        const optedOutCount = subscribers.filter((s) => s.optedOut).length;
+        const missingPhoneCount = subscribers.filter((s) => !s.hasPhone).length;
+
+        return sendJson(res, 200, {
+          ok: true,
+          scope: 'org',
+          orgKey: auth.orgKey,
+          subscribers,
+          activeCount,
+          optedOutCount,
+          missingPhoneCount
+        });
+      }
+
+      const authUser = await authenticateToken(req, res);
+      if (!authUser) return;
+
+      const orgKey = String(url.searchParams.get('orgKey') || authUser.orgKey || 'yashhonda').trim().toLowerCase();
+      if (!enforceOrgAccess(req, res, orgKey)) return;
+
+      const resolved = await resolveAuthoritativeEmployee(orgKey, authUser, { getDatabaseMode, queryOne });
+      const pref = await getEmployeeWhatsAppPreference({
+        orgKey,
+        userKey: authUser.userKey,
+        empKey: resolved.empKey || '',
+        phone: resolved.phone || authUser.phone || ''
+      });
+
+      return sendJson(res, 200, {
+        ok: true,
+        scope: 'own',
+        orgKey,
+        empKey: resolved.empKey || '',
+        bridgeConfigured: getBridgeConfig().configured,
+        ...pref
+      });
+    }
+
+    if (req.method === 'PUT' || req.method === 'POST') {
+      const authUser = await authenticateToken(req, res);
+      if (!authUser) return;
+
+      const body = await parseRequestBody(req).catch(() => ({}));
+      const orgKey = String((body && body.orgKey) || authUser.orgKey || 'yashhonda').trim().toLowerCase();
+      if (!enforceOrgAccess(req, res, orgKey)) return;
+
+      if (typeof body?.enabled !== 'boolean') {
+        return sendJson(res, 400, { ok: false, error: 'Boolean "enabled" field is required.' });
+      }
+
+      const resolved = await resolveAuthoritativeEmployee(orgKey, authUser, { getDatabaseMode, queryOne });
+      const effectivePhone = resolved.phone || authUser.phone || '';
+      if (body.enabled && !normalizePhoneDigits(effectivePhone)) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'No valid mobile number is linked to your profile. Please contact HR to update your number in Employee Master.'
+        });
+      }
+
+      const pref = await setEmployeeWhatsAppPreference({
+        orgKey,
+        userKey: authUser.userKey,
+        empKey: resolved.empKey || '',
+        phone: effectivePhone,
+        enabled: body.enabled
+      });
+
+      return sendJson(res, 200, {
+        ok: true,
+        orgKey,
+        empKey: resolved.empKey || '',
+        ...pref,
+        message: pref.enabled
+          ? 'WhatsApp attendance alerts enabled for your number.'
+          : 'WhatsApp attendance alerts disabled for your number.'
+      });
+    }
+
+    res.setHeader('Allow', 'GET, PUT, POST, OPTIONS');
+    return sendJson(res, 405, { ok: false, error: 'Method not allowed.' });
+  } catch (err) {
+    console.error('[api/whatsapp/preference] Error:', err.message);
+    return sendJson(res, 500, { ok: false, error: 'Failed to update WhatsApp notification preference.' });
+  }
+};

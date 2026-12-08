@@ -43,8 +43,8 @@ module.exports = async function handler(req, res) {
           await callBridge('/schedule/config', {
             method: 'POST',
             body: {
-              enabled: config.scheduleEnabled,
-              timeIST: config.scheduleTimeIst,
+              enabled: config.schedule?.triggerMode === 'scheduled_time',
+              timeIST: config.schedule?.scheduledTimeIst || config.scheduleTimeIst,
               triggers: config.triggers
             },
             timeoutMs: 8000

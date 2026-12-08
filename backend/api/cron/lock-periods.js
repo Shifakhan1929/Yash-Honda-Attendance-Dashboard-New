@@ -18,6 +18,9 @@ const {
 const {
   dispatchAdminSystemAlert
 } = require('../_lib/notification-centre');
+const {
+  dispatchWhatsAppAdminAlert
+} = require('../_lib/whatsapp-bridge');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'POST') {
@@ -152,6 +155,14 @@ module.exports = async function handler(req, res) {
             body: `14-day attendance retention lock applied to period(s): ${periodLabels.join(', ')} (cutoff ${cutoffIso}).`,
             url: '/?view=attendance',
             dedupKey: `lock_warning:${lockOrgKey}:${cutoffIso}`,
+            actor: 'Vercel-Cron'
+          }).catch(() => {});
+          await dispatchWhatsAppAdminAlert({
+            orgKey: lockOrgKey,
+            alertKey: 'lockWarning',
+            title: '14-Day Lock Warning',
+            body: `14-day attendance retention lock applied to period(s): ${periodLabels.join(', ')} (cutoff ${cutoffIso}).`,
+            dedupKey: `wa_lock_warning:${lockOrgKey}:${cutoffIso}`,
             actor: 'Vercel-Cron'
           }).catch(() => {});
         }

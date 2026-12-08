@@ -46,7 +46,7 @@ const CRITERIA_ROWS = [
     number: '1',
     title: 'Late Arrival (Daily)',
     badge: 'Employee',
-    badgeStyle: { background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a' },
+    badgeStyle: { background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' },
     desc: 'Notifies the employee immediately when marked Late (L) for the day.'
   },
   {
@@ -54,7 +54,7 @@ const CRITERIA_ROWS = [
     number: '2',
     title: 'Late Arrival Streak',
     badge: 'Employee + Admins',
-    badgeStyle: { background: '#ffe4e6', color: '#be123c', border: '1px solid #fecdd3' },
+    badgeStyle: { background: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' },
     isStreak: true
   },
   {
@@ -62,7 +62,7 @@ const CRITERIA_ROWS = [
     number: '3',
     title: 'Marked Absent Today',
     badge: 'Employee',
-    badgeStyle: { background: '#eef2ff', color: '#4338ca', border: '1px solid #c7d2fe' },
+    badgeStyle: { background: '#FFE4E6', color: '#9F1239', border: '1px solid #FECDD3' },
     desc: 'Alerts employees marked Absent (A) on the active day.'
   },
   {
@@ -70,7 +70,7 @@ const CRITERIA_ROWS = [
     number: '4',
     title: 'Early Logout',
     badge: 'Employee',
-    badgeStyle: { background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1' },
+    badgeStyle: { background: '#FFFFFF', color: '#991B1B', border: '1px solid #FECACA' },
     desc: 'Notifies employees when clock-out is recorded before shift end.'
   },
   {
@@ -78,7 +78,7 @@ const CRITERIA_ROWS = [
     number: '5',
     title: 'Half Day (HD)',
     badge: 'Employee',
-    badgeStyle: { background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd' },
+    badgeStyle: { background: '#FEF2F2', color: '#991B1B', border: '1px solid #FCA5A5' },
     desc: 'Alerts employees when their attendance for the day is marked as Half Day.'
   }
 ];
@@ -476,7 +476,7 @@ export default function NotificationCentreTab() {
           display: flex;
           flex-direction: column;
           overflow-y: auto;
-          background: #f5f6fb;
+          background: #fffbfb;
           padding: 18px 20px 64px;
           position: relative;
         }
@@ -490,11 +490,14 @@ export default function NotificationCentreTab() {
         }
         .nc-card {
           background: #ffffff;
-          border: 1px solid #e2e8f0;
-          border-radius: 16px;
-          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+          border: 1.5px solid #fecaca;
+          border-radius: 20px;
+          box-shadow: 0 4px 16px rgba(220, 38, 38, 0.05);
           padding: 18px 20px;
           box-sizing: border-box;
+        }
+        .nc-card-accent {
+          border-top: 4px solid #dc2626;
         }
         .nc-main-grid {
           display: grid;
@@ -519,6 +522,8 @@ export default function NotificationCentreTab() {
           justify-content: space-between;
           gap: 12px;
           margin-bottom: 14px;
+          padding-bottom: 10px;
+          border-bottom: 1px solid #fee2e2;
         }
         .nc-rule-list {
           display: flex;
@@ -532,9 +537,9 @@ export default function NotificationCentreTab() {
           gap: 14px;
           width: 100%;
           box-sizing: border-box;
-          background: #f8f8fc;
-          border: 1px solid #e2e8f0;
-          border-radius: 12px;
+          background: #fffbfb;
+          border: 1px solid #fecaca;
+          border-radius: 14px;
           padding: 11px 14px;
         }
         .nc-rule-info {
@@ -550,9 +555,9 @@ export default function NotificationCentreTab() {
         }
         .nc-admin-box {
           margin-top: 14px;
-          background: #f3f5fc;
-          border: 1px solid #c7d2fe;
-          border-radius: 12px;
+          background: #fef2f2;
+          border: 1px solid #fecaca;
+          border-radius: 14px;
           padding: 13px 14px;
         }
         .nc-admin-grid {
@@ -601,63 +606,65 @@ export default function NotificationCentreTab() {
         .nc-input {
           width: 100%;
           box-sizing: border-box;
-          background: #f3f4f8;
-          border: 1px solid #e2e8f0;
-          border-radius: 9px;
+          background: #fffbfb;
+          border: 1px solid #fecaca;
+          border-radius: 10px;
           padding: 8px 11px;
           font-size: 12px;
           color: #0f172a;
           outline: none;
         }
         .nc-input:focus {
-          border-color: #6366f1;
+          border-color: #dc2626;
           background: #ffffff;
-          box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+          box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
         }
         .nc-btn-emerald {
-          background: #059669;
+          background: linear-gradient(135deg, #dc2626, #b91c1c);
           color: #ffffff;
-          border: 1px solid #047857;
-          border-radius: 8px;
+          border: 1px solid #b91c1c;
+          border-radius: 9px;
           padding: 6px 14px;
           font-size: 12px;
           font-weight: 700;
           cursor: pointer;
           white-space: nowrap;
           flex-shrink: 0;
+          box-shadow: 0 2px 6px rgba(220, 38, 38, 0.22);
         }
-        .nc-btn-emerald:hover { background: #047857; }
+        .nc-btn-emerald:hover { background: #b91c1c; }
         .nc-btn-indigo {
-          background: #4f46e5;
+          background: linear-gradient(135deg, #dc2626, #b91c1c);
           color: #ffffff;
-          border: 1px solid #4338ca;
-          border-radius: 8px;
+          border: 1px solid #b91c1c;
+          border-radius: 9px;
           padding: 6px 14px;
           font-size: 12px;
           font-weight: 700;
           cursor: pointer;
           white-space: nowrap;
           flex-shrink: 0;
+          box-shadow: 0 2px 6px rgba(220, 38, 38, 0.22);
         }
-        .nc-btn-indigo:hover { background: #4338ca; }
+        .nc-btn-indigo:hover { background: #b91c1c; }
         .nc-btn-sendnow {
-          background: #f1f5f9;
-          color: #1e293b;
-          border: 1px solid #cbd5e1;
+          background: #ffffff;
+          color: #b91c1c;
+          border: 1px solid #fecaca;
           border-radius: 8px;
           padding: 5px 11px;
           font-size: 11px;
-          font-weight: 600;
+          font-weight: 700;
           cursor: pointer;
           white-space: nowrap;
         }
-        .nc-btn-sendnow:hover { background: #e2e8f0; }
+        .nc-btn-sendnow:hover { background: #fef2f2; }
         .nc-btn-broadcast {
           width: 100%;
-          background: #4f46e5;
+          background: linear-gradient(135deg, #dc2626, #b91c1c);
           color: #ffffff;
-          border: 1px solid #4338ca;
-          border-radius: 10px;
+          border: 1px solid #b91c1c;
+          border-radius: 12px;
           padding: 10px 16px;
           font-size: 12.5px;
           font-weight: 700;
@@ -666,9 +673,9 @@ export default function NotificationCentreTab() {
           align-items: center;
           justify-content: center;
           gap: 8px;
-          box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
+          box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25);
         }
-        .nc-btn-broadcast:hover { background: #4338ca; }
+        .nc-btn-broadcast:hover { background: #b91c1c; }
         .nc-btn-emerald:disabled, .nc-btn-indigo:disabled, .nc-btn-sendnow:disabled, .nc-btn-broadcast:disabled {
           opacity: 0.6;
           cursor: default;
@@ -676,7 +683,7 @@ export default function NotificationCentreTab() {
         .nc-checkbox {
           width: 16px;
           height: 16px;
-          accent-color: #4f46e5;
+          accent-color: #dc2626;
           cursor: pointer;
           flex-shrink: 0;
         }
@@ -685,18 +692,18 @@ export default function NotificationCentreTab() {
       <div className="nc-container">
 
         {/* TOP HEADER BANNER */}
-        <div className="nc-card" style={{ paddingRight: '52px' }}>
+        <div className="nc-card" style={{ paddingRight: '52px', boxShadow: '0 4px 18px rgba(220, 38, 38, 0.06)' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
             <div style={{
               width: '44px',
               height: '44px',
               borderRadius: '12px',
-              background: '#f8fafc',
-              border: '1px solid #e2e8f0',
+              background: '#FEF2F2',
+              border: '1px solid #FECACA',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#4f46e5',
+              color: '#DC2626',
               flexShrink: 0
             }}>
               <i className="fa-solid fa-bell" style={{ fontSize: '18px' }}></i>
@@ -704,7 +711,7 @@ export default function NotificationCentreTab() {
 
             <div style={{ flex: '1 1 auto', minWidth: 0 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
-                <h2 style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
+                <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
                   PWA Background Push &amp; Notification Center
                 </h2>
                 {vapidConfigured ? (
@@ -714,8 +721,9 @@ export default function NotificationCentreTab() {
                     fontSize: '10px',
                     fontWeight: 700,
                     letterSpacing: '0.05em',
-                    background: '#dcfce7',
-                    color: '#15803d',
+                    background: '#FEF2F2',
+                    border: '1px solid #FECACA',
+                    color: '#B91C1C',
                     textTransform: 'uppercase'
                   }}>
                     BACKGROUND PUSH READY
@@ -728,6 +736,7 @@ export default function NotificationCentreTab() {
                     fontWeight: 700,
                     letterSpacing: '0.05em',
                     background: '#fef3c7',
+                    border: '1px solid #fde68a',
                     color: '#92400e',
                     textTransform: 'uppercase'
                   }}>
@@ -750,15 +759,15 @@ export default function NotificationCentreTab() {
                     gap: '8px',
                     padding: '6px 12px',
                     borderRadius: '10px',
-                    background: '#f5f4fb',
-                    border: '1px solid #e0e7ff',
+                    background: '#FFF5F5',
+                    border: '1px solid #FECACA',
                     cursor: 'pointer',
                     textAlign: 'left'
                   }}
                 >
-                  <i className="fa-solid fa-mobile-screen-button" style={{ color: '#64748b', fontSize: '12px' }}></i>
+                  <i className="fa-solid fa-mobile-screen-button" style={{ color: '#DC2626', fontSize: '12px' }}></i>
                   <div style={{ lineHeight: 1.2 }}>
-                    <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.05em', color: '#64748b', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.05em', color: '#991B1B', textTransform: 'uppercase' }}>
                       SUBSCRIBED DEVICES
                     </div>
                     <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>
@@ -773,13 +782,13 @@ export default function NotificationCentreTab() {
                   gap: '6px',
                   padding: '8px 12px',
                   borderRadius: '10px',
-                  background: '#ecfdf5',
-                  border: '1px solid #a7f3d0',
-                  color: '#065f46',
+                  background: '#FFFFFF',
+                  border: '1px solid #FECACA',
+                  color: '#991B1B',
                   fontSize: '12px',
                   fontWeight: 600
                 }}>
-                  <i className="fa-solid fa-circle-check" style={{ color: '#059669' }}></i>
+                  <i className="fa-solid fa-circle-check" style={{ color: '#DC2626' }}></i>
                   <span>PWA Push: Mandatory Default ON</span>
                 </div>
 
@@ -794,11 +803,11 @@ export default function NotificationCentreTab() {
                       gap: '6px',
                       padding: '8px 12px',
                       borderRadius: '10px',
-                      background: '#eef2ff',
-                      border: '1px solid #c7d2fe',
-                      color: '#4338ca',
+                      background: '#DC2626',
+                      border: '1px solid #B91C1C',
+                      color: '#FFFFFF',
                       fontSize: '12px',
-                      fontWeight: 600,
+                      fontWeight: 700,
                       cursor: 'pointer'
                     }}
                   >
@@ -818,15 +827,15 @@ export default function NotificationCentreTab() {
                       gap: '6px',
                       padding: '8px 12px',
                       borderRadius: '10px',
-                      background: '#f8fafc',
-                      border: '1px solid #cbd5e1',
-                      color: '#334155',
+                      background: '#FFFFFF',
+                      border: '1px solid #FECACA',
+                      color: '#B91C1C',
                       fontSize: '12px',
-                      fontWeight: 600,
+                      fontWeight: 700,
                       cursor: 'pointer'
                     }}
                   >
-                    <i className="fa-solid fa-paper-plane" style={{ fontSize: '11px' }}></i>
+                    <i className="fa-solid fa-paper-plane" style={{ fontSize: '11px', color: '#DC2626' }}></i>
                     <span>{testingDevice ? 'Testing...' : 'Send Test to This Device'}</span>
                   </button>
                 )}
@@ -835,15 +844,15 @@ export default function NotificationCentreTab() {
           </div>
 
           {showDevicesDrawer && (
-            <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid #e2e8f0' }}>
+            <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid #FEE2E2' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b' }}>
+                <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#991B1B' }}>
                   Active Registered PWA Subscriptions ({subscribers.length})
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowDevicesDrawer(false)}
-                  style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', background: 'transparent', border: 'none', cursor: 'pointer' }}
+                  style={{ fontSize: '12px', fontWeight: 600, color: '#B91C1C', background: 'transparent', border: 'none', cursor: 'pointer' }}
                 >
                   Close
                 </button>
@@ -864,8 +873,8 @@ export default function NotificationCentreTab() {
                         gap: '8px',
                         padding: '8px 10px',
                         borderRadius: '10px',
-                        background: '#f8fafc',
-                        border: '1px solid #e2e8f0',
+                        background: '#FFFBFB',
+                        border: '1px solid #FECACA',
                         fontSize: '12px'
                       }}
                     >
@@ -881,7 +890,7 @@ export default function NotificationCentreTab() {
                         type="button"
                         onClick={() => handleRemoveSubscriber(sub.subKey)}
                         title="Remove subscription"
-                        style={{ padding: '4px 6px', borderRadius: '6px', background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', flexShrink: 0 }}
+                        style={{ padding: '4px 6px', borderRadius: '6px', background: 'transparent', border: 'none', color: '#DC2626', cursor: 'pointer', flexShrink: 0 }}
                       >
                         <i className="fa-solid fa-trash-can" style={{ fontSize: '12px' }}></i>
                       </button>
@@ -900,7 +909,7 @@ export default function NotificationCentreTab() {
           <div className="nc-col-stack">
 
             {/* CARD 1: PREDEFINED NOTIFICATION CRITERIA */}
-            <div className="nc-card">
+            <div className="nc-card nc-card-accent">
               <div className="nc-card-header">
                 <div style={{ minWidth: 0 }}>
                   <h3 style={{ fontSize: '14.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
@@ -957,7 +966,7 @@ export default function NotificationCentreTab() {
                                 padding: '1px 4px',
                                 textAlign: 'center',
                                 borderRadius: '6px',
-                                border: '1px solid #cbd5e1',
+                                border: '1px solid #fecaca',
                                 background: '#ffffff',
                                 color: '#0f172a',
                                 fontWeight: 700,
@@ -997,11 +1006,11 @@ export default function NotificationCentreTab() {
               <div className="nc-admin-box">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 700, color: '#0f172a' }}>
-                    <i className="fa-solid fa-shield-halved" style={{ color: '#4f46e5' }}></i>
+                    <i className="fa-solid fa-shield-halved" style={{ color: '#DC2626' }}></i>
                     <span>Admin System Alerts (Sent to Admins Only — Not HR)</span>
                   </div>
                   <span style={{
-                    background: '#4f46e5',
+                    background: '#DC2626',
                     color: '#ffffff',
                     padding: '2px 8px',
                     borderRadius: '6px',
@@ -1023,8 +1032,8 @@ export default function NotificationCentreTab() {
                       gap: '6px',
                       padding: '9px 10px',
                       borderRadius: '10px',
-                      background: 'rgba(255,255,255,0.75)',
-                      border: '1px solid #e2e8f0',
+                      background: 'rgba(255,255,255,0.8)',
+                      border: '1px solid #FECACA',
                       fontSize: '11.5px',
                       fontWeight: 600,
                       color: '#64748b',
@@ -1035,7 +1044,7 @@ export default function NotificationCentreTab() {
                       <input type="checkbox" checked={false} disabled readOnly style={{ width: '14px', height: '14px' }} />
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>WhatsApp Disconnected</span>
                     </span>
-                    <span style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', background: '#f1f5f9', padding: '1px 5px', borderRadius: '4px', flexShrink: 0 }}>
+                    <span style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA', padding: '1px 5px', borderRadius: '4px', flexShrink: 0 }}>
                       Paused
                     </span>
                   </label>
@@ -1048,7 +1057,7 @@ export default function NotificationCentreTab() {
                       padding: '9px 10px',
                       borderRadius: '10px',
                       background: '#ffffff',
-                      border: '1px solid #cbd5e1',
+                      border: '1px solid #FECACA',
                       fontSize: '11.5px',
                       fontWeight: 600,
                       color: '#1e293b',
@@ -1072,7 +1081,7 @@ export default function NotificationCentreTab() {
                       padding: '9px 10px',
                       borderRadius: '10px',
                       background: '#ffffff',
-                      border: '1px solid #cbd5e1',
+                      border: '1px solid #FECACA',
                       fontSize: '11.5px',
                       fontWeight: 600,
                       color: '#1e293b',
@@ -1092,7 +1101,7 @@ export default function NotificationCentreTab() {
             </div>
 
             {/* CARD 2: TRIGGER TIMING & DELIVERY SCHEDULE */}
-            <div className="nc-card">
+            <div className="nc-card nc-card-accent">
               <div className="nc-card-header">
                 <div style={{ minWidth: 0 }}>
                   <h3 style={{ fontSize: '14.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
@@ -1168,8 +1177,8 @@ export default function NotificationCentreTab() {
                   gap: '10px',
                   padding: '12px',
                   borderRadius: '12px',
-                  background: '#f8f8fc',
-                  border: '1px solid #e2e8f0',
+                  background: '#fffbfb',
+                  border: '1px solid #fecaca',
                   cursor: 'pointer'
                 }}>
                   <input
@@ -1182,7 +1191,7 @@ export default function NotificationCentreTab() {
                   <div style={{ fontSize: '11.5px', lineHeight: 1.45 }}>
                     <div style={{ fontWeight: 700, color: '#0f172a' }}>Skip Sundays / Holidays</div>
                     <p style={{ fontSize: '11px', color: '#64748b', margin: '3px 0 0' }}>
-                      Unchecked by default so notifications send <strong style={{ color: '#334155' }}>365 days/year</strong>. Employees &amp; admins can activate this to pause Sunday alerts.
+                      Unchecked by default so notifications send <strong style={{ color: '#991b1b' }}>365 days/year</strong>. Employees &amp; admins can activate this to pause Sunday alerts.
                     </p>
                   </div>
                 </label>
@@ -1190,8 +1199,8 @@ export default function NotificationCentreTab() {
                 <div style={{
                   padding: '12px',
                   borderRadius: '12px',
-                  background: '#f8f8fc',
-                  border: '1px solid #e2e8f0'
+                  background: '#fffbfb',
+                  border: '1px solid #fecaca'
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                     <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#0f172a' }}>Quiet Hours (Do Not Disturb)</span>
@@ -1229,7 +1238,7 @@ export default function NotificationCentreTab() {
           <div className="nc-col-stack">
 
             {/* CARD 3: ANNOUNCEMENTS / BROADCASTS */}
-            <form onSubmit={handleSendBroadcast} className="nc-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <form onSubmit={handleSendBroadcast} className="nc-card nc-card-accent" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <h3 style={{ fontSize: '14.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
                   Announcements / Broadcasts
@@ -1415,21 +1424,24 @@ export default function NotificationCentreTab() {
             </form>
 
             {/* CARD 4: RECENT PWA PUSH LOG */}
-            <div className="nc-card">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b' }}>
-                  RECENT PWA PUSH LOG
+            <div className="nc-card nc-card-accent">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px', paddingBottom: '8px', borderBottom: '1px solid #FEE2E2' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#0f172a' }}>
+                  <i className="fa-solid fa-clock-rotate-left" style={{ color: '#DC2626' }}></i>
+                  <span>RECENT PWA PUSH LOG</span>
                 </span>
                 <button
                   type="button"
                   disabled={refreshingSubs}
                   onClick={() => loadAll(true)}
                   style={{
-                    fontSize: '11.5px',
-                    fontWeight: 600,
-                    color: '#4f46e5',
-                    background: 'transparent',
-                    border: 'none',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    color: '#B91C1C',
+                    background: '#FEF2F2',
+                    border: '1px solid #FECACA',
+                    borderRadius: '8px',
+                    padding: '4px 10px',
                     cursor: 'pointer'
                   }}
                 >
@@ -1449,8 +1461,8 @@ export default function NotificationCentreTab() {
                       style={{
                         padding: '9px 11px',
                         borderRadius: '10px',
-                        background: '#f8f8fc',
-                        border: '1px solid #e2e8f0',
+                        background: '#FFFBFB',
+                        border: '1px solid #FECACA',
                         display: 'flex',
                         alignItems: 'flex-start',
                         justifyContent: 'space-between',
@@ -1473,8 +1485,9 @@ export default function NotificationCentreTab() {
                           fontSize: '10px',
                           fontWeight: 700,
                           flexShrink: 0,
-                          background: entry.sent > 0 ? '#dcfce7' : '#e2e8f0',
-                          color: entry.sent > 0 ? '#15803d' : '#475569'
+                          background: entry.sent > 0 ? '#DC2626' : '#FEF2F2',
+                          border: entry.sent > 0 ? '1px solid #B91C1C' : '1px solid #FECACA',
+                          color: entry.sent > 0 ? '#FFFFFF' : '#991B1B'
                         }}
                       >
                         {entry.sent}/{entry.attempted}

@@ -87,6 +87,7 @@ const routes = {
   '/api/whatsapp/config': require('./api/whatsapp/config'),
   '/api/whatsapp/send': require('./api/whatsapp/send'),
   '/api/whatsapp/logs': require('./api/whatsapp/logs'),
+  '/api/whatsapp/preference': require('./api/whatsapp/preference'),
   '/api/whatsapp/session-sync': require('./api/whatsapp/session-sync'),
   '/api/biometrics/reconcile': require('./api/biometrics/reconcile'),
   '/api/biometrics/notes': require('./api/biometrics/notes'),
@@ -169,14 +170,20 @@ const { initWebSocketServer, broadcastAll } = require('./api/_lib/ws-server');
 initWebSocketServer(server);
 
 const { processScheduledAutoAlerts } = require('./api/_lib/notification-centre');
-const { getBridgeConfig, pingBridgeKeepAlive } = require('./api/_lib/whatsapp-bridge');
+const {
+  getBridgeConfig,
+  pingBridgeKeepAlive,
+  processScheduledWhatsAppAutoAlerts
+} = require('./api/_lib/whatsapp-bridge');
 let autoNotificationTickRunning = false;
 if (DB_MODE === 'postgres' && process.env.DISABLE_NOTIFICATION_SCHEDULER !== '1') {
   const autoNotifyTimer = setInterval(async () => {
     if (autoNotificationTickRunning) return;
     autoNotificationTickRunning = true;
     try {
-      await processScheduledAutoAlerts(new Date());
+      const tickDate = new Date();
+      await processScheduledAutoAlerts(tickDate);
+      await processScheduledWhatsAppAutoAlerts(tickDate);
     } catch (err) {
       console.error('[notification-scheduler] Tick error:', err.message);
     } finally {

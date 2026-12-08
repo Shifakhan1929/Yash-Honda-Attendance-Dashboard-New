@@ -5,7 +5,8 @@ const {
   callBridge,
   getWhatsAppConfig,
   listDispatchLogs,
-  getQuotaSummary
+  getQuotaSummary,
+  listOrgWhatsAppSubscribers
 } = require('../_lib/whatsapp-bridge');
 
 module.exports = async function handler(req, res) {
@@ -26,11 +27,19 @@ module.exports = async function handler(req, res) {
 
   try {
     const cfg = getBridgeConfig();
-    const [orgConfig, logs, quota] = await Promise.all([
+    const [orgConfig, logs, quota, subscribers] = await Promise.all([
       getWhatsAppConfig(auth.orgKey),
       listDispatchLogs(auth.orgKey, 50),
-      getQuotaSummary(auth.orgKey)
+      getQuotaSummary(auth.orgKey),
+      listOrgWhatsAppSubscribers(auth.orgKey)
     ]);
+
+    const subscriberStats = {
+      total: subscribers.length,
+      active: subscribers.filter((s) => s.enabled).length,
+      optedOut: subscribers.filter((s) => s.optedOut).length,
+      missingPhone: subscribers.filter((s) => !s.hasPhone).length
+    };
 
     if (!cfg.configured) {
       return sendJson(res, 200, {
@@ -43,6 +52,8 @@ module.exports = async function handler(req, res) {
         config: orgConfig,
         quota,
         logs,
+        subscribers,
+        subscriberStats,
         message: 'Set WA_BRIDGE_URL and WHATSAPP_BRIDGE_SECRET in backend environment variables to connect your Render WhatsApp Bridge.'
       });
     }
@@ -66,7 +77,9 @@ module.exports = async function handler(req, res) {
         maxJitterMs: Number(health.maxJitterMs ?? 10000),
         config: orgConfig,
         quota,
-        logs
+        logs,
+        subscribers,
+        subscriberStats
       });
     } catch (bridgeErr) {
       return sendJson(res, 200, {
@@ -80,7 +93,9 @@ module.exports = async function handler(req, res) {
         bridgeError: bridgeErr.message,
         config: orgConfig,
         quota,
-        logs
+        logs,
+        subscribers,
+        subscriberStats
       });
     }
   } catch (err) {

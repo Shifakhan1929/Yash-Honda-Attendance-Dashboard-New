@@ -1062,11 +1062,51 @@ export async function controlWhatsAppSession({ orgKey = 'yashhonda', action = 's
   });
 }
 
-export async function saveWhatsAppConfig({ orgKey = 'yashhonda', triggers, dailyLimit, monthlyLimit, scheduleEnabled, scheduleTimeIst }) {
+export async function saveWhatsAppConfig({
+  orgKey = 'yashhonda',
+  criteria,
+  adminAlerts,
+  schedule,
+  triggers,
+  dailyLimit,
+  monthlyLimit,
+  scheduleEnabled,
+  scheduleTimeIst
+}) {
   return await apiFetch('/api/whatsapp/config', {
     method: 'PUT',
-    body: JSON.stringify({ orgKey, triggers, dailyLimit, monthlyLimit, scheduleEnabled, scheduleTimeIst })
+    body: JSON.stringify({
+      orgKey,
+      criteria,
+      adminAlerts,
+      schedule,
+      triggers,
+      dailyLimit,
+      monthlyLimit,
+      scheduleEnabled,
+      scheduleTimeIst
+    })
   });
+}
+
+export async function fetchWhatsAppPreference(orgKey = 'yashhonda') {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  return await apiFetch(`/api/whatsapp/preference?${params.toString()}`);
+}
+
+export async function updateWhatsAppPreference({ orgKey = 'yashhonda', enabled }) {
+  return await apiFetch('/api/whatsapp/preference', {
+    method: 'PUT',
+    body: JSON.stringify({ orgKey, enabled: Boolean(enabled) })
+  });
+}
+
+export async function fetchWhatsAppSubscribers(orgKey = 'yashhonda') {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  params.set('scope', 'org');
+  return await apiFetch(`/api/whatsapp/preference?${params.toString()}`);
 }
 
 export async function sendWhatsAppDispatch(payload = {}) {

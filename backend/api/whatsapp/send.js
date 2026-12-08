@@ -1,5 +1,6 @@
 const { sendJson, parseRequestBody } = require('../_lib/http');
 const {
+  CRITERIA_KEYS,
   authorizeWhatsAppRequest,
   getBridgeConfig,
   callBridge,
@@ -10,7 +11,8 @@ const {
   normalizePhoneDigits,
   makeRefId,
   buildBroadcastMessages,
-  buildTriggerMessages
+  buildTriggerMessages,
+  evaluateAndDispatchWhatsAppCriterion
 } = require('../_lib/whatsapp-bridge');
 
 module.exports = async function handler(req, res) {
@@ -111,18 +113,23 @@ module.exports = async function handler(req, res) {
 
       const built = await buildBroadcastMessages({
         orgKey: auth.orgKey,
+        title: body.title || '',
         text,
         targetType: body.targetType || 'all',
+        targetRole: body.targetRole || '',
         targetDept: body.targetDept || '',
         targetLocation: body.targetLocation || '',
         targetEmpKey: body.targetEmpKey || ''
       });
 
       if (built.messages.length === 0) {
+        const parts = [];
+        if (built.skippedOptOut > 0) parts.push(`${built.skippedOptOut} opted out`);
+        if (built.skippedNoPhone > 0) parts.push(`${built.skippedNoPhone} missing phone`);
         return sendJson(res, 400, {
           ok: false,
-          error: built.skippedNoPhone > 0
-            ? `No matching active staff had valid mobile numbers (${built.skippedNoPhone} skipped without phone).`
+          error: parts.length > 0
+            ? `No eligible WhatsApp recipients (${parts.join(', ')}).`
             : 'No active employees matched the selected broadcast audience.'
         });
       }
@@ -147,7 +154,7 @@ module.exports = async function handler(req, res) {
           recipientName: m.name,
           recipientPhone: m.phone,
           empKey: m.empKey,
-          triggerType: 'Broadcast',
+          triggerType: body.title ? `Broadcast: ${String(body.title).slice(0, 40)}` : 'Broadcast',
           status: 'Queued',
           messagePreview: m.text,
           actor
@@ -164,11 +171,30 @@ module.exports = async function handler(req, res) {
         mode: 'broadcast',
         queued: bridgeRes.queued ?? built.messages.length,
         skippedNoPhone: built.skippedNoPhone,
+        skippedOptOut: built.skippedOptOut || 0,
         skippedDuplicate: bridgeRes.skippedDuplicate || 0,
         estimatedMinutes: bridgeRes.estimatedMinutes || 1,
         quota: nextQuota,
         logs,
         message: `Broadcast queued for ${bridgeRes.queued ?? built.messages.length} staff member(s) with 15-25s anti-ban pacing.`
+      });
+    }
+
+    if (mode === 'criterion' || mode === 'send_criterion') {
+      const criterion = String(body.criterion || '').trim();
+      if (!CRITERIA_KEYS.includes(criterion)) {
+        return sendJson(res, 400, { ok: false, error: 'Valid criterion key is required.' });
+      }
+      const result = await evaluateAndDispatchWhatsAppCriterion({
+        orgKey: auth.orgKey,
+        criterion,
+        mode: 'manual',
+        actor,
+        targetDateIso: body.dateIso ? String(body.dateIso).trim() : null
+      });
+      return sendJson(res, result.queued > 0 ? 202 : 200, {
+        mode: 'criterion',
+        ...result
       });
     }
 
