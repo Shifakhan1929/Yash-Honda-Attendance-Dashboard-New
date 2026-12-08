@@ -615,14 +615,14 @@ export function OrgStoreProvider({ children }) {
     if (!cloudSyncState.dbConfigured) return;
     const timer = setTimeout(() => {
       postState({
-        year: CURRENT_YEAR,
+        year: Number(selectedYear || CURRENT_YEAR),
         orgStore: storeToSync,
         actor: 'Admin',
         auditAction: 'UI State Change'
       });
     }, 1200);
     return () => clearTimeout(timer);
-  }, [cloudSyncState.dbConfigured]);
+  }, [cloudSyncState.dbConfigured, selectedYear]);
 
   const switchOrg = useCallback((orgKey) => {
     if (orgStore[orgKey]) {
@@ -889,13 +889,44 @@ export function OrgStoreProvider({ children }) {
             String(emp.empKey || '') === targetKey ||
             String(emp.id || '') === targetKey
           ) {
+            const dStr = String(dayNum);
             if (!emp.days) emp.days = {};
-            emp.days[String(dayNum)] = newCode;
+            emp.days[dStr] = newCode;
+            if (emp._rawDays && typeof emp._rawDays === 'object') {
+              emp._rawDays[dStr] = newCode;
+            }
             if (!emp.monthlyDays) emp.monthlyDays = {};
             if (!emp.monthlyDays[mStr]) emp.monthlyDays[mStr] = {};
-            emp.monthlyDays[mStr][String(dayNum)] = newCode;
+            emp.monthlyDays[mStr][dStr] = newCode;
             if (emp.monthlyDays[selectedMonthIdx] && typeof emp.monthlyDays[selectedMonthIdx] === 'object') {
-              emp.monthlyDays[selectedMonthIdx][String(dayNum)] = newCode;
+              emp.monthlyDays[selectedMonthIdx][dStr] = newCode;
+            }
+
+            const upperCode = String(newCode || '').trim().toUpperCase();
+            const ltMatch = upperCode.match(/^LT[-:\s]?(\d+)$/);
+            const egMatch = upperCode.match(/^EG[-:\s]?(\d+)$/);
+            const nextLateMin = ltMatch ? parseInt(ltMatch[1], 10) : (upperCode === 'LT' ? 15 : 0);
+            const nextEarlyMin = egMatch ? parseInt(egMatch[1], 10) : (upperCode === 'EG' ? 15 : 0);
+
+            if (!emp.dayDetails) emp.dayDetails = {};
+            const existingDetail = (emp.dayDetails[dStr] && typeof emp.dayDetails[dStr] === 'object') ? emp.dayDetails[dStr] : {};
+            const updatedDetail = {
+              ...existingDetail,
+              status: newCode,
+              is_manual: Boolean(upperCode),
+              lateMin: nextLateMin,
+              earlyMin: nextEarlyMin,
+              rawLateMin: nextLateMin,
+              rawEarlyMin: nextEarlyMin,
+              isLateWaived: false,
+              isEarlyWaived: false
+            };
+            emp.dayDetails[dStr] = updatedDetail;
+            if (!emp.monthlyDayDetails) emp.monthlyDayDetails = {};
+            if (!emp.monthlyDayDetails[mStr]) emp.monthlyDayDetails[mStr] = {};
+            emp.monthlyDayDetails[mStr][dStr] = { ...updatedDetail };
+            if (emp.monthlyDayDetails[selectedMonthIdx] && typeof emp.monthlyDayDetails[selectedMonthIdx] === 'object') {
+              emp.monthlyDayDetails[selectedMonthIdx][dStr] = { ...updatedDetail };
             }
             found = true;
           }

@@ -394,6 +394,8 @@ export default function MusterMatrixPage() {
   const [exceptionsOnly, setExceptionsOnly] = useState(false);
   const [editingCell, setEditingCell] = useState(null); // { empKey, day, empName, dayDetail, currentVal }
   const [customLateMins, setCustomLateMins] = useState('');
+  const [customEarlyMins, setCustomEarlyMins] = useState('');
+  const [minuteMode, setMinuteMode] = useState('LT'); // 'LT' | 'EG'
   const [isLateMode, setIsLateMode] = useState(false);
   const [highlightedEmpId, setHighlightedEmpId] = useState(null);
   const [kpiDropdownOpen, setKpiDropdownOpen] = useState(false);
@@ -656,11 +658,16 @@ export default function MusterMatrixPage() {
     const currentVal = rawVal || 'P';
     const dayDetail = (emp.dayDetails && (emp.dayDetails[String(dayNum)] || emp.dayDetails[dayNum])) || null;
 
-    // Detect if existing punch is late minutes like LT-15, LT 20
+    // Detect if existing punch is late or early goer minutes like LT-15, EG-20
     let existingLate = '';
     const lateMatch = currentVal.match(/LT[-:\s]?(\d+)/i);
     if (lateMatch) {
       existingLate = lateMatch[1];
+    }
+    let existingEarly = '';
+    const earlyMatch = currentVal.match(/EG[-:\s]?(\d+)/i);
+    if (earlyMatch) {
+      existingEarly = earlyMatch[1];
     }
 
     const shiftTimings = extractEmpShiftTimings(
@@ -669,8 +676,12 @@ export default function MusterMatrixPage() {
       (Array.isArray(shifts) && shifts.length > 0) ? shifts : (currentOrgConfig?.shifts || [])
     );
 
+    const initialMode = /^EG\b/i.test(currentVal) ? 'EG' : 'LT';
     setEditingCell({ empKey, emp, day: dayNum, empName: emp.name, dayDetail, currentVal, rawVal, shiftTimings });
+    setMinuteMode(initialMode);
+    setIsLateMode(initialMode === 'LT' && /^LT\b/i.test(currentVal));
     setCustomLateMins(existingLate || '');
+    setCustomEarlyMins(existingEarly || '');
   }, [yearToUse, selectedMonthIdx, canInlineEdit, isCellLockedForEdit, curMonth.year, toast, shifts, currentOrgConfig]);
 
   const applyStatusCode = (code) => {
@@ -680,11 +691,14 @@ export default function MusterMatrixPage() {
     setEditingCell(null);
   };
 
-  const handleSetLate = (minsToUse) => {
+  const handleSetLate = (minsToUse, modeOverride) => {
     if (!editingCell) return;
-    const mins = minsToUse !== undefined ? minsToUse : (customLateMins || '15');
-    const cleanMins = String(mins).replace(/[^0-9]/g, '');
-    const finalCode = cleanMins ? `LT-${cleanMins}` : 'LT';
+    const activeMode = modeOverride || minuteMode || 'LT';
+    const rawMins = minsToUse !== undefined
+      ? minsToUse
+      : ((activeMode === 'EG' ? customEarlyMins : customLateMins) || '15');
+    const cleanMins = String(rawMins).replace(/[^0-9]/g, '');
+    const finalCode = cleanMins ? `${activeMode}-${cleanMins}` : activeMode;
     applyStatusCode(finalCode);
   };
 
@@ -1325,17 +1339,14 @@ export default function MusterMatrixPage() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsLateMode(true);
-                    if (!customLateMins) setCustomLateMins('15');
-                  }}
-                  className={`py-1.5 px-1 rounded-lg border text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${isLateMode || (editingCell.rawVal || '').startsWith('LT')
+                  onClick={() => applyStatusCode('A')}
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${editingCell.rawVal === 'A'
                     ? 'yh-active-pill border-red-600'
                     : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
                     }`}
                 >
-                  <i className="fa-solid fa-clock text-[10px]"></i>
-                  <span>Late (LT)</span>
+                  <i className="fa-solid fa-xmark text-[10px]"></i>
+                  <span>Absent (A)</span>
                 </button>
 
                 <button
@@ -1351,65 +1362,106 @@ export default function MusterMatrixPage() {
                   <span>Half Day (HD)</span>
                 </button>
               </div>
-            </div>
 
-            {/* SECTION 2: LATE MINUTES */}
-            <div className="p-2 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800/40 space-y-1.5">
-              <div className="flex items-center gap-1 text-[9px] font-black text-red-700 dark:text-red-400 uppercase tracking-wider">
-                <i className="fa-solid fa-clock text-[10px]"></i>
-                <span>LATE MINUTES</span>
-              </div>
-
-              <div className="grid grid-cols-5 gap-1">
-                {[15, 20, 30, 45, 60].map((mins) => (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => {
-                      setIsLateMode(true);
-                      setCustomLateMins(String(mins));
-                    }}
-                    className={`py-1 rounded-md border text-xs font-bold transition active:scale-95 text-center cursor-pointer ${String(customLateMins) === String(mins)
-                      ? 'yh-active-pill border-red-600'
-                      : 'bg-white dark:bg-slate-900 border-red-200 dark:border-red-800/50 text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:border-red-300 hover:text-red-700'
-                      }`}
-                  >
-                    {mins}m
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <div className="relative flex-1 min-w-0">
-                  <input
-                    type="number"
-                    min="1"
-                    max="360"
-                    value={customLateMins}
-                    onChange={(e) => {
-                      setIsLateMode(true);
-                      setCustomLateMins(e.target.value);
-                    }}
-                    placeholder="Custom (e.g. 20)"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleSetLate();
-                    }}
-                    className="w-full py-1 px-2 pr-9 bg-white dark:bg-slate-900 border border-red-200 dark:border-red-800/50 rounded-md text-xs font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-red-500 font-mono"
-                  />
-                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-slate-400 pointer-events-none">
-                    mins
-                  </span>
-                </div>
+              <div className="grid grid-cols-2 gap-1.5 mt-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMinuteMode('LT');
+                    setIsLateMode(true);
+                    if (!customLateMins) setCustomLateMins('15');
+                  }}
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${(minuteMode === 'LT' && isLateMode) || (editingCell.rawVal || '').startsWith('LT')
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                    }`}
+                >
+                  <i className="fa-solid fa-clock text-[10px]"></i>
+                  <span>Late (LT)</span>
+                </button>
 
                 <button
                   type="button"
-                  onClick={() => handleSetLate()}
-                  className="yh-btn-primary px-3 py-1 active:scale-95 font-extrabold text-xs rounded-md transition cursor-pointer shrink-0"
+                  onClick={() => {
+                    setMinuteMode('EG');
+                    setIsLateMode(false);
+                    if (!customEarlyMins) setCustomEarlyMins('15');
+                  }}
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${minuteMode === 'EG' || (editingCell.rawVal || '').startsWith('EG')
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                    }`}
                 >
-                  Save Changes
+                  <i className="fa-solid fa-person-walking-arrow-right text-[10px]"></i>
+                  <span>Early Goer (EG)</span>
                 </button>
               </div>
             </div>
+
+            {/* SECTION 2: LATE / EARLY GOER MINUTES */}
+            {(() => {
+              const isEg = minuteMode === 'EG';
+              const activeMins = isEg ? customEarlyMins : customLateMins;
+              const setActiveMins = isEg ? setCustomEarlyMins : setCustomLateMins;
+              return (
+                <div className="p-2 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800/40 space-y-1.5">
+                  <div className="flex items-center gap-1 text-[9px] font-black text-red-700 dark:text-red-400 uppercase tracking-wider">
+                    <i className={`fa-solid ${isEg ? 'fa-person-walking-arrow-right' : 'fa-clock'} text-[10px]`}></i>
+                    <span>{isEg ? 'EARLY GOER MINUTES' : 'LATE MINUTES'}</span>
+                  </div>
+
+                  <div className="grid grid-cols-5 gap-1">
+                    {[15, 20, 30, 45, 60].map((mins) => (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => {
+                          if (!isEg) setIsLateMode(true);
+                          setActiveMins(String(mins));
+                        }}
+                        className={`py-1 rounded-md border text-xs font-bold transition active:scale-95 text-center cursor-pointer ${String(activeMins) === String(mins)
+                          ? 'yh-active-pill border-red-600'
+                          : 'bg-white dark:bg-slate-900 border-red-200 dark:border-red-800/50 text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:border-red-300 hover:text-red-700'
+                          }`}
+                      >
+                        {mins}m
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        type="number"
+                        min="1"
+                        max="360"
+                        value={activeMins}
+                        onChange={(e) => {
+                          if (!isEg) setIsLateMode(true);
+                          setActiveMins(e.target.value);
+                        }}
+                        placeholder="Custom (e.g. 20)"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleSetLate();
+                        }}
+                        className="w-full py-1 px-2 pr-9 bg-white dark:bg-slate-900 border border-red-200 dark:border-red-800/50 rounded-md text-xs font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-red-500 font-mono"
+                      />
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-slate-400 pointer-events-none">
+                        mins
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSetLate()}
+                      className="yh-btn-primary px-3 py-1 active:scale-95 font-extrabold text-xs rounded-md transition cursor-pointer shrink-0"
+                    >
+                      Save Changes
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* SECTION 5: DYNAMIC RULE GRACE TIME & MISSING PUNCH */}
             <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800/40">
