@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useOrgStore } from '../../context/OrgStoreContext';
+import { useOrgStore, useRealtimeTick } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { friendlyLocName } from '../../utils/constants';
@@ -239,6 +239,13 @@ export default function NotificationCentreTab() {
   useEffect(() => {
     loadAll(false);
   }, [loadAll]);
+
+  const notifCentreTick = useRealtimeTick(['all', 'employee', 'attendance']);
+  useEffect(() => {
+    if (notifCentreTick > 0) {
+      loadAll(false);
+    }
+  }, [notifCentreTick, loadAll]);
 
   const toggleCriterion = (key) => {
     setSettings((prev) => ({

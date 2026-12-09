@@ -1,7 +1,7 @@
 // Employee Self-Service (ESS) PWA Portal matching dashboard-v1.html lines 3195-3385 & 1069720-1070500
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { useOrgStore } from '../context/OrgStoreContext';
+import { useOrgStore, useRealtimeTick } from '../context/OrgStoreContext';
 import { useAuth } from '../context/AuthContext';
 import { useRules } from '../context/RulesContext';
 import { useModal } from '../context/ModalContext';
@@ -14,6 +14,7 @@ import {
   markEmployeeNotificationsRead
 } from '../api/apiClient';
 import { ensureDefaultBrowserPushNotifications } from '../utils/pwaPushClient';
+import AppRefreshButton from '../components/common/AppRefreshButton';
 
 function formatNotifIstTime(isoValue) {
   if (!isoValue) return '';
@@ -214,6 +215,15 @@ export default function EmployeePortalPage() {
     return () => clearInterval(intervalId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notifTargetOrgKey, notifTargetEmpKey, currentUser?.userKey]);
+
+  const portalTick = useRealtimeTick(['all', 'employee', 'attendance']);
+  useEffect(() => {
+    if (portalTick > 0 && currentUser) {
+      setRemoteDirectory(null);
+      loadNotificationHistory({ silent: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [portalTick]);
 
   const openNotificationHistory = async () => {
     setNotifFilter('all');
@@ -677,7 +687,7 @@ export default function EmployeePortalPage() {
 
       {/* SCREEN 1: MINIMALIST DYNAMIC TODAY STATUS SCREEN (FULL VIEWPORT EDGE-TO-EDGE) */}
       {activeEssScreen === 'today' && (
-        <div id="ess-view-today" className="flex-1 min-h-full w-full flex flex-col justify-between p-6 md:p-8 lg:p-10 relative z-10">
+        <div id="ess-view-today" className="flex-1 min-h-full w-full flex flex-col justify-between p-4 sm:p-6 md:p-8 lg:p-10 relative z-10">
           {/* Top Bar: Back Button (Admin Preview) + Big Profile on Left, Date Pill & Highlighted Logout on Right */}
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-3 md:gap-4 min-w-0">
@@ -711,13 +721,15 @@ export default function EmployeePortalPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 text-white text-xs font-mono font-medium shadow-xs">
+            <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-end">
+              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 text-white text-xs font-mono font-medium shadow-xs">
                 <i className="fa-regular fa-calendar text-xs"></i>
                 <span id="ess-today-date-text">
                   Today &middot; {todayDayNum} {curMonth.short || curMonth.name.slice(0, 3)} {curMonth.year}
                 </span>
               </div>
+
+              <AppRefreshButton variant="ess-today" />
 
               <button
                 type="button"
@@ -942,6 +954,8 @@ export default function EmployeePortalPage() {
                   <span>Back to Portal</span>
                 </button>
               )}
+
+              <AppRefreshButton variant="ess-report" />
 
               <button
                 type="button"

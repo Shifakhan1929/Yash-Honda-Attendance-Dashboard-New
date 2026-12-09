@@ -8,6 +8,7 @@ import { useModal } from '../context/ModalContext';
 import { usePreferences } from '../context/PreferencesContext';
 import MonthPickerPopover from '../components/common/MonthPickerPopover';
 import PwaInstallButton from '../components/common/PwaInstallButton';
+import AppRefreshButton from '../components/common/AppRefreshButton';
 
 export default function MobileTopBar() {
   const { currentSuiteView, switchView } = useOrgStore();
@@ -76,6 +77,7 @@ export default function MobileTopBar() {
 
           <div className="flex items-center gap-1.5 shrink-0">
             <MonthPickerPopover compact={true} />
+            <AppRefreshButton variant="mobile-bar" />
             <button
               id="mobile-nav-drawer-toggle"
               type="button"
@@ -269,6 +271,10 @@ export default function MobileTopBar() {
                   <i className="fa-solid fa-magnifying-glass w-4 text-center"></i>
                   <span>Quick Search</span>
                 </button>
+                <AppRefreshButton
+                  variant="mobile-drawer"
+                  onAfterRefresh={() => setDrawerOpen(false)}
+                />
                 <PwaInstallButton variant="drawer" />
               </div>
 

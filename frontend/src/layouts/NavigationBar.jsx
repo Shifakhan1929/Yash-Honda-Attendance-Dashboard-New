@@ -6,6 +6,7 @@ import { useOrgStore } from '../context/OrgStoreContext';
 import { useAuth } from '../context/AuthContext';
 import { SUITE_VIEWS } from '../utils/navigationRegistry';
 import PwaInstallButton from '../components/common/PwaInstallButton';
+import AppRefreshButton from '../components/common/AppRefreshButton';
 
 export default function NavigationBar() {
   const { currentSuiteView, switchView } = useOrgStore();
@@ -71,6 +72,7 @@ export default function NavigationBar() {
 
       {/* Right: Secondary Context & Persona Sandbox Ribbon */}
       <div className="flex items-center gap-2.5 text-[11px]">
+        <AppRefreshButton variant="desktop-header" />
         <PwaInstallButton variant="header" />
         {/* Active Role & User Pill */}
         <div

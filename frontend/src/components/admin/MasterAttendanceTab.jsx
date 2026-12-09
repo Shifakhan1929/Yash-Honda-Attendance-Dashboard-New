@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useOrgStore } from '../../context/OrgStoreContext';
+import { useOrgStore, useRealtimeTick } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { fetchBiometricHistory } from '../../api/apiClient';
@@ -174,6 +174,13 @@ export default function MasterAttendanceTab() {
   useEffect(() => {
     loadHistory();
   }, [loadHistory]);
+
+  const masterAttendanceTick = useRealtimeTick(['attendance', 'employee', 'all']);
+  useEffect(() => {
+    if (masterAttendanceTick > 0) {
+      loadHistory();
+    }
+  }, [masterAttendanceTick, loadHistory]);
 
   const applyPreset = (presetKey) => {
     const next = getDefaultRange(presetKey);

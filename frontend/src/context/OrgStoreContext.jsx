@@ -467,6 +467,8 @@ export function OrgStoreProvider({ children }) {
   // costs a single /api/state fetch instead of thirty-four.
   const pendingKindsRef = useRef(new Set());
   const isRefreshingRef = useRef(false);
+  const manualRefreshPromiseRef = useRef(null);
+  const [isRefreshingData, setIsRefreshingData] = useState(false);
 
   // Surfaces that keep their own local state (holiday list, device registry, user
   // groups...) cannot see the context refresh. They subscribe with useRealtimeTick()
@@ -491,23 +493,31 @@ export function OrgStoreProvider({ children }) {
       jobs.push(queryClient.invalidateQueries({ queryKey: QUERY_KEYS.regularizations(targetOrg) }));
       jobs.push(reloadRegularizations({ orgKey: targetOrg }));
     }
-    if (kinds.has('device')) {
+    if (kinds.has('device') || kinds.has('all')) {
       jobs.push(queryClient.invalidateQueries({ queryKey: QUERY_KEYS.devices(targetOrg) }));
     }
 
     // Attendance, employees, branches, holidays, rules and shift assignments all live
     // inside /api/state (the roster renders the assigned shift name).
     const needsState = ['attendance', 'employee', 'branch', 'holiday', 'rules', 'shift', 'all'].some(k => kinds.has(k));
+    let stateJobPromise = null;
     if (needsState) {
       jobs.push(queryClient.invalidateQueries({ queryKey: QUERY_KEYS.orgState(targetOrg) }));
-      jobs.push(reloadFromCloud(targetOrg));
+      stateJobPromise = reloadFromCloud(targetOrg);
+      jobs.push(stateJobPromise);
     }
     // Biometric ingest batches are listed from their own endpoint.
     if (kinds.has('attendance') || kinds.has('all')) {
       jobs.push(queryClient.invalidateQueries({ queryKey: ['datBatches', targetOrg] }));
     }
-    if (kinds.has('rules') && typeof loadOrgRules === 'function') {
+    if ((kinds.has('rules') || kinds.has('all')) && typeof loadOrgRules === 'function') {
       jobs.push(Promise.resolve(loadOrgRules(targetOrg)).catch(() => { }));
+    }
+    if (kinds.has('employee') || kinds.has('all')) {
+      jobs.push(reloadDefinedDeptsAndDesigs(targetOrg));
+    }
+    if (kinds.has('branch') || kinds.has('all')) {
+      jobs.push(reloadBranches(targetOrg));
     }
     if (kinds.has('shift') || kinds.has('employee') || kinds.has('branch') || kinds.has('all')) {
       jobs.push(queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(targetOrg) }));
@@ -515,7 +525,61 @@ export function OrgStoreProvider({ children }) {
 
     await Promise.allSettled(jobs);
     setRealtimeSignal(prev => ({ n: prev.n + 1, kinds: Array.from(kinds) }));
-  }, [currentOrgKey, reloadFromCloud, reloadShifts, reloadLeaves, reloadRegularizations, loadOrgRules]);
+    if (stateJobPromise) {
+      const stateData = await stateJobPromise.catch(() => null);
+      return Boolean(stateData && stateData.ok);
+    }
+    return true;
+  }, [currentOrgKey, reloadFromCloud, reloadShifts, reloadLeaves, reloadRegularizations, reloadDefinedDeptsAndDesigs, reloadBranches, loadOrgRules]);
+
+  const refreshAllData = useCallback(() => {
+    if (!isAuth || mustChangePassword) {
+      return Promise.resolve({ ok: false, error: 'Not authenticated' });
+    }
+    if (manualRefreshPromiseRef.current) {
+      return manualRefreshPromiseRef.current;
+    }
+
+    setIsRefreshingData(true);
+    const job = (async () => {
+      try {
+        const allKinds = new Set([
+          'all',
+          'attendance',
+          'employee',
+          'branch',
+          'holiday',
+          'shift',
+          'rules',
+          'leave',
+          'regularization',
+          'device'
+        ]);
+        const stateOk = await runRefreshFor(allKinds);
+
+        // Silently check SW in background without forcing a whole-page reload.
+        if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistration('/sw.js')
+            .then((reg) => reg?.update?.().catch(() => { }))
+            .catch(() => { });
+        }
+
+        if (!stateOk) {
+          return { ok: false, error: 'Unable to sync latest data from server.' };
+        }
+        return { ok: true };
+      } catch (err) {
+        console.warn('[manual-refresh] failed:', err);
+        return { ok: false, error: err?.message || 'Refresh failed' };
+      } finally {
+        manualRefreshPromiseRef.current = null;
+        setIsRefreshingData(false);
+      }
+    })();
+
+    manualRefreshPromiseRef.current = job;
+    return job;
+  }, [isAuth, mustChangePassword, runRefreshFor]);
 
   const drainRealtimeQueue = useCallback(async () => {
     if (isRefreshingRef.current) return;
@@ -1457,7 +1521,9 @@ export function OrgStoreProvider({ children }) {
         deleteEmployeeMaster,
         toggleDepartment,
         socketConnected,
-        realtimeSignal
+        realtimeSignal,
+        isRefreshingData,
+        refreshAllData
       }}
     >
       {children}
