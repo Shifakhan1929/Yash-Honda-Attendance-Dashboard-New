@@ -16,6 +16,7 @@ import {
 import { ensureDefaultBrowserPushNotifications } from '../utils/pwaPushClient';
 import AppRefreshButton from '../components/common/AppRefreshButton';
 import SpecialShiftTag from '../components/common/SpecialShiftTag';
+import { buildTodayStatusContent, getLedgerStatusExplanation } from '../utils/essStatusMessages';
 
 function formatNotifIstTime(isoValue) {
   if (!isoValue) return '';
@@ -351,100 +352,19 @@ export default function EmployeePortalPage() {
 
   const todayRaw = String((currentEmp?.days || {})[String(todayDayNum)] || (currentEmp?.days || {})[todayDayNum] || todayBio.status || '').trim();
   const todayStatus = resolveEssDayStatus(todayBio, todayRaw).toUpperCase();
+  const todayDayDetail = currentEmp?.dayDetails?.[String(todayDayNum)] || currentEmp?.dayDetails?.[todayDayNum] || null;
 
-  // Dynamic status-based background and theme colors matching reference UI
-  const todayTheme = useMemo(() => {
-    if (/^MP\b|MISSING/.test(todayStatus)) {
-      return {
-        style: {
-          background: 'radial-gradient(ellipse at 30% 20%, #0284c7 0%, #0369a1 45%, #075985 100%)'
-        },
-        badgeColorHex: '#0369a1',
-        statusText: 'MP (MISSING PUNCH)',
-        titleText: 'Punch-In Recorded',
-        subtitleText: todayBio.inTime ? `Punch In: ${todayBio.inTime} • Punch Out pending` : 'Single punch logged',
-        statusNote: todayBio.inTime
-          ? 'Punch-out pending — submit a regularization request if needed.'
-          : 'Missing punch recorded — submit a regularization request if needed.'
-      };
-    } else if (/^P\b|PRESENT/.test(todayStatus)) {
-      return {
-        style: {
-          background: 'radial-gradient(ellipse at 30% 20%, #10b981 0%, #059669 45%, #047857 100%)'
-        },
-        badgeColorHex: '#047857',
-        statusText: 'PRESENT',
-        titleText: 'Present for Today',
-        subtitleText: todayBio.outTime ? `Punch In: ${todayBio.inTime} • Punch Out: ${todayBio.outTime}` : 'Full day attendance recorded',
-        statusNote: 'Attendance verified and synced.'
-      };
-    } else if (/^HD|HALF/.test(todayStatus)) {
-      return {
-        style: {
-          background: 'radial-gradient(ellipse at 30% 20%, #f59e0b 0%, #d97706 45%, #b45309 100%)'
-        },
-        badgeColorHex: '#92400e',
-        statusText: 'HALF DAY (HD)',
-        titleText: 'Half Day Logged',
-        subtitleText: todayBio.outTime ? `Punch In: ${todayBio.inTime} • Punch Out: ${todayBio.outTime}` : 'Partial shift hours recorded',
-        statusNote: 'Half-day hours recorded — contact HR if a correction is needed.'
-      };
-    } else if (/^WO\b|SWO/.test(todayStatus)) {
-      return {
-        style: {
-          background: 'radial-gradient(ellipse at 30% 20%, #6366f1 0%, #4f46e5 45%, #312e81 100%)'
-        },
-        badgeColorHex: '#3730a3',
-        statusText: 'WEEKLY OFF',
-        titleText: 'Scheduled rest day',
-        subtitleText: 'Scheduled rest day / weekly holiday.',
-        statusNote: 'Enjoy your weekly off — no punch required today.'
-      };
-    } else if (/^H\b|HOLIDAY/.test(todayStatus)) {
-      return {
-        style: {
-          background: 'radial-gradient(ellipse at 30% 20%, #a855f7 0%, #7e22ce 45%, #581c87 100%)'
-        },
-        badgeColorHex: '#6b21a8',
-        statusText: 'PUBLIC HOLIDAY',
-        titleText: 'Dealership holiday',
-        subtitleText: 'Official dealership recognized holiday.',
-        statusNote: 'Holiday observed — no punch required today.'
-      };
-    } else if (/^PL\b|^CL\b|^SL\b|^EL\b|^L\b|LEAVE/.test(todayStatus)) {
-      return {
-        style: {
-          background: 'radial-gradient(ellipse at 30% 20%, #8b5cf6 0%, #7c3aed 45%, #5b21b6 100%)'
-        },
-        badgeColorHex: '#6b21a8',
-        statusText: 'ON LEAVE',
-        titleText: 'On approved leave',
-        subtitleText: 'Approved leave for today.',
-        statusNote: 'Leave approved — no punch required today.'
-      };
-    } else if (/^HDL\b/.test(todayStatus)) {
-      return {
-        style: {
-          background: 'radial-gradient(ellipse at 30% 20%, #8b5cf6 0%, #6d28d9 45%, #4c1d95 100%)'
-        },
-        badgeColorHex: '#6b21a8',
-        statusText: 'HALF DAY LEAVE',
-        titleText: 'Half day leave',
-        subtitleText: 'Approved half-day leave for today.',
-        statusNote: 'Half-day leave approved — remember to punch for your working half.'
-      };
-    }
-    return {
-      style: {
-        background: 'radial-gradient(ellipse at 30% 20%, #f43f5e 0%, #e11d48 45%, #9f1239 100%)'
-      },
-      badgeColorHex: '#9f1239',
-      statusText: 'ABSENT',
-      titleText: 'No punch recorded',
-      subtitleText: 'No punch-in recorded yet for today.',
-      statusNote: 'No punch synced yet — contact HR if you already punched in.'
-    };
-  }, [todayStatus, todayBio]);
+  // Dynamic status-based background, theme colors, and explanatory status guidance
+  const todayTheme = useMemo(() => buildTodayStatusContent({
+    todayStatus,
+    todayRaw,
+    todayBio,
+    dayDetail: todayDayDetail,
+    scheduledIn,
+    scheduledOut,
+    scheduledSpanMinutes,
+    rules
+  }), [todayStatus, todayRaw, todayBio, todayDayDetail, scheduledIn, scheduledOut, scheduledSpanMinutes, rules]);
 
   // Punch and Duration Display Values (never fabricate fake punch times)
   const displayInTime = todayBio.inTime || '--:--';
@@ -785,17 +705,21 @@ export default function EmployeePortalPage() {
             </div>
 
             {/* Title & Subtitle */}
-            <div className="space-y-1">
-              <h2 className="text-base md:text-lg font-semibold text-white tracking-tight">
+            <div className="space-y-1.5">
+              <h2 className="text-lg md:text-xl font-bold text-white tracking-tight">
                 {todayTheme.titleText}
               </h2>
-              <p id="ess-today-status-subtitle" className="text-xs md:text-sm text-white/75 font-normal">
+              <p id="ess-today-status-subtitle" className="text-xs md:text-sm text-white/90 font-medium leading-relaxed">
                 {todayTheme.subtitleText}
               </p>
               {todayTheme.statusNote && (
-                <p id="ess-today-status-note" className="text-[11px] md:text-xs text-white/65 font-normal tracking-wide pt-0.5">
-                  {todayTheme.statusNote}
-                </p>
+                <div
+                  id="ess-today-status-note"
+                  className="mt-2.5 px-3.5 py-2.5 rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 text-left text-[11.5px] md:text-xs text-white/90 font-normal leading-relaxed shadow-xs flex items-start gap-2"
+                >
+                  <i className="fa-solid fa-circle-info text-white/80 text-xs mt-0.5 shrink-0" aria-hidden="true"></i>
+                  <span>{todayTheme.statusNote}</span>
+                </div>
               )}
             </div>
 
@@ -1127,6 +1051,8 @@ export default function EmployeePortalPage() {
                         );
                       }
 
+                      const ledgerExplain = getLedgerStatusExplanation(r, rules);
+
                       return (
                         <tr
                           key={r.day}
@@ -1159,10 +1085,15 @@ export default function EmployeePortalPage() {
                               <span className="text-slate-300 dark:text-slate-600">—</span>
                             )}
                           </td>
-                          <td className="px-3 py-2.5 text-center font-mono">
+                          <td className="px-3 py-2.5 text-center font-mono" title={ledgerExplain.detail || undefined}>
                             <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${badgeCls}`}>
                               {r.status || '—'}
                             </span>
+                            {ledgerExplain.shortLabel && (
+                              <div className="text-[9.5px] font-sans font-medium text-slate-500 mt-0.5 leading-tight">
+                                {ledgerExplain.shortLabel}
+                              </div>
+                            )}
                           </td>
                         </tr>
                       );
