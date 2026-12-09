@@ -50,8 +50,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. STRICT EXCLUSIONS: Never intercept or cache API, biometric, or WebSocket traffic
+  // 2. STRICT EXCLUSIONS: Never intercept or cache API, biometric, build version manifest, or WebSocket traffic
   if (
+    url.pathname === '/version.json' ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/iclock') ||
     url.pathname.startsWith('/ws') ||
@@ -167,6 +168,12 @@ self.addEventListener('notificationclick', (event) => {
 self.addEventListener('message', (event) => {
   const msg = event.data;
   if (!msg || typeof msg !== 'object') return;
+  if (msg.type === 'CLEAR_STATIC_CACHES') {
+    event.waitUntil(
+      caches.keys().then((names) => Promise.all(names.map((n) => caches.delete(n))))
+    );
+    return;
+  }
   if (msg.type === 'SKIP_WAITING' || msg.type === 'APP_FORCE_UPDATE') {
     self.skipWaiting();
     if (msg.type === 'APP_FORCE_UPDATE') {

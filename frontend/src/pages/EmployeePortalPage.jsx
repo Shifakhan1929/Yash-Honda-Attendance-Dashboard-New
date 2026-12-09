@@ -14,7 +14,6 @@ import {
   markEmployeeNotificationsRead
 } from '../api/apiClient';
 import { ensureDefaultBrowserPushNotifications } from '../utils/pwaPushClient';
-import AppRefreshButton from '../components/common/AppRefreshButton';
 import SpecialShiftTag from '../components/common/SpecialShiftTag';
 import { buildTodayStatusContent, getLedgerStatusExplanation } from '../utils/essStatusMessages';
 
@@ -650,8 +649,6 @@ export default function EmployeePortalPage() {
                 </span>
               </div>
 
-              <AppRefreshButton variant="ess-today" />
-
               <button
                 type="button"
                 onClick={openNotificationHistory}
@@ -882,8 +879,6 @@ export default function EmployeePortalPage() {
                   <span>Back to Portal</span>
                 </button>
               )}
-
-              <AppRefreshButton variant="ess-report" />
 
               <button
                 type="button"
