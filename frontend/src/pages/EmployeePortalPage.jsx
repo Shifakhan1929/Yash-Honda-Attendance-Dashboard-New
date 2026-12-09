@@ -15,6 +15,7 @@ import {
 } from '../api/apiClient';
 import { ensureDefaultBrowserPushNotifications } from '../utils/pwaPushClient';
 import AppRefreshButton from '../components/common/AppRefreshButton';
+import SpecialShiftTag from '../components/common/SpecialShiftTag';
 
 function formatNotifIstTime(isoValue) {
   if (!isoValue) return '';
@@ -836,10 +837,13 @@ export default function EmployeePortalPage() {
             )}
 
             {/* Shift & Duration Info Row */}
-            <div className="flex items-center justify-between text-xs text-white/80 font-mono px-1">
-              <span id="ess-hdr-shift" className="flex items-center gap-1.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-white/80 font-mono px-1">
+              <span id="ess-hdr-shift" className="flex items-center gap-1.5 flex-wrap">
                 <i className="fa-regular fa-clock text-xs"></i>
                 <span>Shift: {scheduledIn} - {scheduledOut}</span>
+                {scheduledSpanMinutes > 0 && Math.abs(scheduledSpanMinutes - 540) > 1 && (
+                  <SpecialShiftTag size="xs" variant="hero" />
+                )}
                 {Array.isArray(currentEmp?.assignedShifts) && currentEmp.assignedShifts.length > 1 && (
                   <span
                     className="px-1.5 py-0.2 rounded text-[8.5px] bg-white/25 font-bold"

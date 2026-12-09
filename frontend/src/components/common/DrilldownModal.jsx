@@ -17,6 +17,8 @@ import { MONTHS, CURRENT_YEAR, friendlyLocName } from '../../utils/constants';
 import { getCalendarDaysInfo, getEmployeeKey, resolveEmployeeShiftForDate } from '../../utils/dateHelpers';
 import { getEmployeeDayBiometric } from '../../utils/attendanceCalculations';
 import { canExportData, exportStyledTableToExcel } from '../../utils/excelService';
+import { isSpecialShiftObj, parseShiftStringHours } from '../../utils/shiftHelpers';
+import SpecialShiftTag from './SpecialShiftTag';
 
 const DOW_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -285,7 +287,8 @@ export default function DrilldownModal() {
         requiredHours: num(def.required_hours) || 9,
         grace: def.grace_minutes != null ? Number(def.grace_minutes) : 5,
         days: Array.isArray(a.applicableDays) ? a.applicableDays : [0, 1, 2, 3, 4, 5, 6],
-        isResolved: a.shiftId === resolvedId
+        isResolved: a.shiftId === resolvedId,
+        isSpecial: isSpecialShiftObj(def)
       });
     });
     list.sort((a, b) => a.slot - b.slot);
@@ -293,7 +296,7 @@ export default function DrilldownModal() {
     const pills = list.slice(0, 3);
     pills.forEach((p) => {
       p.label = `${p.start} – ${p.end}`;
-      p.tipLabel = `Shift ${p.slot}${pills.length > 1 ? ` of ${pills.length}` : ''} · ${p.name}`;
+      p.tipLabel = `Shift ${p.slot}${pills.length > 1 ? ` of ${pills.length}` : ''} · ${p.name}${p.isSpecial ? ' (Special Shift)' : ''}`;
       p.tipBody = `${p.start} – ${p.end} · ${p.requiredHours}h required · ${p.grace} min grace\n`
         + (p.days.length < 7 ? `Applies: ${p.days.map((d) => DOW_SHORT[d]).join(', ')}` : 'Applies: every day')
         + (p.isResolved ? '\nThis is the shift the selected day is measured against.' : '\nAlternate slot — used only on the days listed above.');
@@ -302,14 +305,17 @@ export default function DrilldownModal() {
     if (!pills.length) {
       const fallback = emp.shift || (resolved ? `${fmtShiftTime(resolved.start_time)} – ${fmtShiftTime(resolved.end_time)}` : '');
       if (fallback) {
+        const parsedHrs = resolved ? null : parseShiftStringHours(fallback);
+        const isSpec = resolved ? isSpecialShiftObj(resolved) : (parsedHrs !== null && Math.abs(parsedHrs - 9) > 0.01);
         pills.push({
           id: 'master-shift',
           slot: 1,
           label: fallback,
           isResolved: true,
+          isSpecial: isSpec,
           grace: 5,
           requiredHours: 9,
-          tipLabel: 'Rostered shift',
+          tipLabel: `Rostered shift${isSpec ? ' (Special Shift)' : ''}`,
           tipBody: `${fallback}\nTaken from the employee master because no shift slot is assigned.`
         });
       }
@@ -705,7 +711,8 @@ export default function DrilldownModal() {
                                   key={p.id}
                                   className={`yh-dd-shiftpill${p.isResolved ? ' is-resolved' : ''}`}
                                 >
-                                  {p.label}
+                                  <span>{p.label}</span>
+                                  {p.isSpecial && <SpecialShiftTag size="xs" compact className="ml-1" />}
                                 </span>
                               ))}
                             </div>

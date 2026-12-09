@@ -6,6 +6,8 @@ import { createPortal } from 'react-dom';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
+import { getShiftDurationHours, isSpecialShiftObj, getEmployeeShiftMeta } from '../../utils/shiftHelpers';
+import SpecialShiftTag from '../common/SpecialShiftTag';
 
 function formatTime12h(hhmm) {
   if (!hhmm || !hhmm.includes(':')) return hhmm || '';
@@ -399,19 +401,8 @@ export default function ShiftManagementTab() {
                 </tr>
               ) : (
                 filteredShifts.map((shift) => {
-                  const reqHoursNum = Number(shift.required_hours);
-                  let spanHoursNum = null;
-                  const [sh, sm] = String(shift.start_time || '').trim().split(':').map(Number);
-                  const [eh, em] = String(shift.end_time || '').trim().split(':').map(Number);
-                  if (!isNaN(sh) && !isNaN(sm) && !isNaN(eh) && !isNaN(em)) {
-                    let spanMins = (eh * 60 + em) - (sh * 60 + sm);
-                    if (spanMins <= 0) spanMins += 1440;
-                    spanHoursNum = Number((spanMins / 60).toFixed(2));
-                  }
-                  const hoursNum = (Number.isFinite(reqHoursNum) && reqHoursNum > 0)
-                    ? reqHoursNum
-                    : (spanHoursNum ?? 9);
-                  const isSpecialShift = Math.abs(hoursNum - 9) > 0.01;
+                  const hoursNum = getShiftDurationHours(shift) ?? 9;
+                  const isSpecialShift = isSpecialShiftObj(shift);
                   const durationLabel = `${Number.isInteger(hoursNum) ? hoursNum : hoursNum.toFixed(1)} Hours`;
 
                   return (
@@ -437,15 +428,7 @@ export default function ShiftManagementTab() {
                       <td className="py-2.5 px-4 font-mono font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap">
                         <div className="inline-flex items-center gap-2">
                           <span>{durationLabel}</span>
-                          {isSpecialShift && (
-                            <span
-                              title="Shifts other than 9 hours are marked as Special Shift"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700/50 font-sans text-[10px] font-extrabold uppercase tracking-wide"
-                            >
-                              <i className="fa-solid fa-star text-[8.5px] text-amber-500"></i>
-                              Special Shift
-                            </span>
-                          )}
+                          {isSpecialShift && <SpecialShiftTag />}
                         </div>
                       </td>
                       <td className="py-2.5 px-4 whitespace-nowrap">
@@ -719,12 +702,7 @@ export default function ShiftManagementTab() {
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5 flex items-center gap-2 flex-wrap">
                   <span>Timings: {assigningShift.start_time} - {assigningShift.end_time} &bull; {assigningShift.required_hours}h required</span>
-                  {Math.abs(Number(assigningShift.required_hours || 9) - 9) > 0.01 && (
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-700/50 font-sans text-[9.5px] font-extrabold uppercase tracking-wide">
-                      <i className="fa-solid fa-star text-[8px] text-amber-500"></i>
-                      Special Shift
-                    </span>
-                  )}
+                  {isSpecialShiftObj(assigningShift) && <SpecialShiftTag size="xs" />}
                 </p>
               </div>
               <button
@@ -784,6 +762,7 @@ export default function ShiftManagementTab() {
               {filteredStaffForAssign.map((emp) => {
                 const k = emp.empKey || emp.id || `punc_${emp.punc}`;
                 const isSelected = selectedEmpKeys.includes(k);
+                const empShiftMeta = getEmployeeShiftMeta(emp, shifts);
 
                 return (
                   <label
@@ -817,9 +796,12 @@ export default function ShiftManagementTab() {
                         </div>
                       </div>
                     </div>
-                    <span className="text-[10.5px] font-mono text-slate-500 dark:text-slate-400">
-                      {emp.shift || 'Default'}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[10.5px] font-mono text-slate-500 dark:text-slate-400">
+                        {emp.shift || 'Default'}
+                      </span>
+                      {empShiftMeta.isSpecial && <SpecialShiftTag size="xs" compact />}
+                    </div>
                   </label>
                 );
               })}
@@ -875,8 +857,9 @@ export default function ShiftManagementTab() {
                   <i className="fa-solid fa-users text-red-600"></i>
                   <span>Staff Assigned to {viewingEmployeesShift.name}</span>
                 </h3>
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                  {viewingEmployeesShift.start_time} - {viewingEmployeesShift.end_time}
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono flex items-center gap-2 flex-wrap">
+                  <span>{viewingEmployeesShift.start_time} - {viewingEmployeesShift.end_time}</span>
+                  {isSpecialShiftObj(viewingEmployeesShift) && <SpecialShiftTag size="xs" />}
                 </span>
               </div>
               <button
@@ -903,11 +886,14 @@ export default function ShiftManagementTab() {
                       {emp._deptName || emp.dept || emp.dept_name || 'General'} &bull; {emp.desig || 'Staff'} &bull; {emp.loc || 'HQ'}
                     </div>
                   </div>
-                  <span className="text-[9.5px] font-bold px-2 py-0.5 rounded bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300 border border-red-200">
-                    {Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 1
-                      ? `${emp.assignedShifts.length} SHIFTS`
-                      : (emp.isDynamicShift ? 'CUSTOM' : 'DEFAULT')}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {isSpecialShiftObj(viewingEmployeesShift) && <SpecialShiftTag size="xs" />}
+                    <span className="text-[9.5px] font-bold px-2 py-0.5 rounded bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300 border border-red-200">
+                      {Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 1
+                        ? `${emp.assignedShifts.length} SHIFTS`
+                        : (emp.isDynamicShift ? 'CUSTOM' : 'DEFAULT')}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>

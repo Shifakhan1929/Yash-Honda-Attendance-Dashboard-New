@@ -7,6 +7,8 @@ import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import MultiLocationDropdown from './MultiLocationDropdown';
+import { isSpecialShiftObj } from '../../utils/shiftHelpers';
+import SpecialShiftTag from './SpecialShiftTag';
 
 const DEFAULT_DEPARTMENTS = [
   'Service Workshop',
@@ -864,8 +866,11 @@ export default function AddEmployeeModal() {
                   <div className="text-[10px] font-bold text-red-600">{fieldErrors.shift}</div>
                 )}
                 <div className="space-y-1">
-                  {formData.assignedShifts.map((assign, idx) => (
-                    <div key={assign.shiftId || idx} className="flex items-center gap-1.5">
+                  {formData.assignedShifts.map((assign, idx) => {
+                    const selectedShift = activeShifts.find(s => s.shift_id === assign.shiftId) || (shifts || []).find(s => s.shift_id === assign.shiftId);
+                    const isSelectedSpecial = isSpecialShiftObj(selectedShift);
+                    return (
+                    <div key={assign.shiftId || idx} className="flex items-center gap-1.5 flex-wrap">
                       <span
                         style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
                         className="px-1.5 py-0.5 rounded text-[9.5px] font-bold shrink-0"
@@ -889,11 +894,12 @@ export default function AddEmployeeModal() {
                         ) : (
                           activeShifts.map(s => (
                             <option key={s.shift_id} value={s.shift_id}>
-                              {s.name} ({s.start_time} - {s.end_time})
+                              {s.name} ({s.start_time} - {s.end_time}){isSpecialShiftObj(s) ? ' ★ Special Shift' : ''}
                             </option>
                           ))
                         )}
                       </select>
+                      {isSelectedSpecial && <SpecialShiftTag size="xs" />}
                       {formData.assignedShifts.length > 1 && (
                         <>
                           <button
@@ -920,7 +926,7 @@ export default function AddEmployeeModal() {
                         </>
                       )}
                     </div>
-                  ))}
+                  );})}
                 </div>
               </div>
 

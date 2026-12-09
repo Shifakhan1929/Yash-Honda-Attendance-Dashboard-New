@@ -7,12 +7,14 @@ import { formatMasterDate } from '../../utils/dateHelpers';
 import { useAuth } from '../../context/AuthContext';
 import { DEALERSHIP_LOCATIONS } from '../../utils/constants';
 import { canExportData } from '../../utils/excelService';
+import { getEmployeeShiftMeta } from '../../utils/shiftHelpers';
+import SpecialShiftTag from './SpecialShiftTag';
 
 export default function StaffMasterModal() {
   const { activeModal, closeModal, openModal, toast } = useModal();
   const { currentUser } = useAuth();
   const allowExport = canExportData(currentUser?.role);
-  const { allRosterEmployees, activeDepartments, updateEmployeeMaster, orgBranches } = useOrgStore();
+  const { allRosterEmployees, activeDepartments, updateEmployeeMaster, orgBranches, shifts } = useOrgStore();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('ALL');
@@ -293,6 +295,7 @@ export default function StaffMasterModal() {
               <tbody id="staff-master-tbody" className="divide-y divide-red-100">
                 {filteredStaff.map((emp, idx) => {
                   const hasOverride = Boolean(emp.overridden || (emp.masterOverrides && Object.keys(emp.masterOverrides).length > 0));
+                  const shiftMeta = getEmployeeShiftMeta(emp, shifts);
                   return (
                     <tr key={emp.punc || idx} className="hover:bg-red-50/40 transition">
                       <td style={{ color: '#991B1B' }} className="py-2 px-3 font-mono font-bold">
@@ -309,13 +312,14 @@ export default function StaffMasterModal() {
                       </td>
                       <td style={{ color: '#475569' }} className="py-2 px-3">
                         <div className="font-medium">{emp.desig || 'Staff'}</div>
-                        <div className="text-[10px] font-mono text-red-700 mt-0.5">
-                          {emp.shift || '09:30 - 18:30'}
+                        <div className="text-[10px] font-mono text-red-700 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                          <span>{emp.shift || '09:30 - 18:30'}</span>
                           {Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 1 && (
-                            <span className="ml-1 px-1 py-0.2 rounded bg-red-100 text-red-800 text-[9px] font-bold">
+                            <span className="px-1 py-0.2 rounded bg-red-100 text-red-800 text-[9px] font-bold">
                               +{emp.assignedShifts.length - 1} shift{emp.assignedShifts.length > 2 ? 's' : ''}
                             </span>
                           )}
+                          {shiftMeta.isSpecial && <SpecialShiftTag size="xs" />}
                         </div>
                       </td>
                       <td className="py-2 px-3">

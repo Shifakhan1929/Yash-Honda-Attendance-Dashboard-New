@@ -1,4 +1,6 @@
 import React from 'react';
+import { isSpecialShiftObj } from '../../utils/shiftHelpers';
+import SpecialShiftTag from './SpecialShiftTag';
 
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -128,13 +130,15 @@ export default function MultiShiftSelector({
                       const usedElsewhere = assignments.some((a, i) => i !== idx && a.shiftId === s.shift_id);
                       return (
                         <option key={s.shift_id} value={s.shift_id} disabled={usedElsewhere}>
-                          {s.name} ({formatTime12h(s.start_time)} – {formatTime12h(s.end_time)}){usedElsewhere ? ' (Assigned)' : ''}
+                          {s.name} ({formatTime12h(s.start_time)} – {formatTime12h(s.end_time)}){isSpecialShiftObj(s) ? ' ★ Special Shift' : ''}{usedElsewhere ? ' (Assigned)' : ''}
                         </option>
                       );
                     })}
                   </select>
                   <i className="fa-solid fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[9px] pointer-events-none"></i>
                 </div>
+
+                {shiftObj && isSpecialShiftObj(shiftObj) && <SpecialShiftTag size="xs" />}
 
                 {item.isPrimary ? (
                   <span

@@ -22,6 +22,8 @@ import {
   resolveCellAttendanceStatus
 } from '../utils/dateHelpers';
 import { exportDepartmentMatrixToExcel, canExportData } from '../utils/excelService';
+import { isSpecialShiftObj, parseShiftStringHours } from '../utils/shiftHelpers';
+import SpecialShiftTag from '../components/common/SpecialShiftTag';
 
 function getStatusBg(code) {
   const c = String(code || '').toUpperCase().trim();
@@ -78,10 +80,12 @@ function extractEmpShiftTimings(emp, dayDetail, orgShifts = []) {
       const start = fmtShiftClock(def?.start_time || def?.startTime || assign?.start_time || assign?.startTime);
       const end = fmtShiftClock(def?.end_time || def?.endTime || assign?.end_time || assign?.endTime);
       if (start && end) {
+        const spanHrs = def ? null : parseShiftStringHours(`${start} - ${end}`);
         results.push({
           id: sid,
           label: `${start} - ${end}`,
-          isMatched: Boolean(matchedId && sid === matchedId)
+          isMatched: Boolean(matchedId && sid === matchedId),
+          isSpecial: def ? isSpecialShiftObj(def) : (spanHrs !== null && Math.abs(spanHrs - 9) > 0.01)
         });
       }
       if (results.length >= 3) break;
@@ -98,7 +102,8 @@ function extractEmpShiftTimings(emp, dayDetail, orgShifts = []) {
         results.push({
           id: singleId,
           label: `${start} - ${end}`,
-          isMatched: Boolean(matchedId && singleId === matchedId)
+          isMatched: Boolean(matchedId && singleId === matchedId),
+          isSpecial: isSpecialShiftObj(singleDef)
         });
       }
     }
@@ -108,10 +113,13 @@ function extractEmpShiftTimings(emp, dayDetail, orgShifts = []) {
     const start = fmtShiftClock(dayDetail.shiftInfo.start || dayDetail.shiftInfo.start_time);
     const end = fmtShiftClock(dayDetail.shiftInfo.end || dayDetail.shiftInfo.end_time);
     if (start && end) {
+      const matchedDef = matchedId ? shiftById.get(matchedId) : null;
+      const spanHrs = matchedDef ? null : parseShiftStringHours(`${start} - ${end}`);
       results.push({
         id: matchedId || 'day-shift',
         label: `${start} - ${end}`,
-        isMatched: true
+        isMatched: true,
+        isSpecial: matchedDef ? isSpecialShiftObj(matchedDef) : (spanHrs !== null && Math.abs(spanHrs - 9) > 0.01)
       });
     }
   }
@@ -119,7 +127,13 @@ function extractEmpShiftTimings(emp, dayDetail, orgShifts = []) {
   if (results.length === 0 && emp.shift) {
     const clean = String(emp.shift).trim();
     if (clean && clean !== '-' && clean !== '--') {
-      results.push({ id: 'emp-shift', label: clean, isMatched: false });
+      const spanHrs = parseShiftStringHours(clean);
+      results.push({
+        id: 'emp-shift',
+        label: clean,
+        isMatched: false,
+        isSpecial: spanHrs !== null && Math.abs(spanHrs - 9) > 0.01
+      });
     }
   }
 
@@ -1296,12 +1310,13 @@ export default function MusterMatrixPage() {
                   {editingCell.shiftTimings.map((st, idx) => (
                     <span
                       key={st.id || idx}
-                      className={`px-1.5 py-0.5 rounded-md border text-[10px] font-mono font-bold whitespace-nowrap ${st.isMatched
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-mono font-bold whitespace-nowrap ${st.isMatched
                         ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800/50 text-red-700 dark:text-red-300'
                         : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
                         }`}
                     >
-                      {st.label}
+                      <span>{st.label}</span>
+                      {st.isSpecial && <SpecialShiftTag size="xs" compact />}
                     </span>
                   ))}
                 </div>

@@ -11,6 +11,8 @@ import { MONTHS, CURRENT_YEAR } from '../../utils/constants';
 import { getCalendarDaysInfo, getEmployeeKey, resolveEmployeeShiftForDate } from '../../utils/dateHelpers';
 import { getEmployeeDayBiometric, recalculateEmployeeWithRules } from '../../utils/attendanceCalculations';
 import { ensureExcelJs, canExportData } from '../../utils/excelService';
+import { getEmployeeShiftMeta } from '../../utils/shiftHelpers';
+import SpecialShiftTag from './SpecialShiftTag';
 
 function getStatusBadgeStyle(status) {
   const s = String(status || '').toUpperCase().trim();
@@ -132,6 +134,7 @@ export default function FacilityRosterModal() {
       );
 
       const resolvedShift = resolveEmployeeShiftForDate(emp, { dayNum: dMax, monthIdx: selectedMonthIdx, year: yearToUse, shifts, rules });
+      const shiftMeta = getEmployeeShiftMeta(emp, shifts, resolvedShift);
       const shiftDisplay = resolvedShift
         ? `${resolvedShift.start_time} - ${resolvedShift.end_time}${Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 1 ? ` (${emp.assignedShifts.length})` : ''}`
         : (emp.shift || '09:30 - 18:30');
@@ -145,6 +148,7 @@ export default function FacilityRosterModal() {
         desig: emp.desig || 'Staff',
         loc: emp.loc || 'HQ',
         shift: shiftDisplay,
+        isSpecialShift: shiftMeta.isSpecial,
         dayStatus: dayBio.status || '-',
         punchIn: dayBio.inTime || '-',
         punchOut: dayBio.outTime || '-',
@@ -159,7 +163,7 @@ export default function FacilityRosterModal() {
     }
 
     return result;
-  }, [isOpen, isAllStaff, allRosterEmployees, passedEmployees, dMax, rules, yearToUse, selectedMonthIdx]);
+  }, [isOpen, isAllStaff, allRosterEmployees, passedEmployees, dMax, rules, yearToUse, selectedMonthIdx, shifts]);
 
   const filteredRows = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -494,7 +498,7 @@ export default function FacilityRosterModal() {
                           </span>
                         </div>
 
-                        <div className="mt-1.5">
+                        <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
                           <span
                             style={{ backgroundColor: '#FEF2F2', color: '#991B1B', border: '1px solid #FECACA' }}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-bold"
@@ -502,6 +506,7 @@ export default function FacilityRosterModal() {
                             <i className="fa-regular fa-clock text-[9px]"></i>
                             Shift: {row.shift}
                           </span>
+                          {row.isSpecialShift && <SpecialShiftTag size="xs" />}
                         </div>
                       </td>
 

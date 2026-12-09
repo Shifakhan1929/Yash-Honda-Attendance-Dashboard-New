@@ -17,6 +17,8 @@ import {
   normalizeLeftDateIso
 } from '../../utils/dateHelpers';
 import { exportMasterBiometricToExcel, canExportData } from '../../utils/excelService';
+import { getEmployeeShiftMeta } from '../../utils/shiftHelpers';
+import SpecialShiftTag from '../common/SpecialShiftTag';
 
 export default function EmployeeMasterTab() {
   const {
@@ -714,10 +716,13 @@ export default function EmployeeMasterTab() {
                               </div>
 
                               {/* Master Fields Row 2: Shift Timing, Duration & Dynamic Shift Status */}
+                              {(() => {
+                                const shiftMeta = getEmployeeShiftMeta(emp, shifts);
+                                return (
                               <div className="flex items-center gap-1.5 flex-wrap mt-1">
                                 <span
                                   className="inline-flex items-center px-2 py-0.5 rounded font-mono text-[9.5px] font-semibold bg-amber-50/90 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500/25"
-                                  title={`Assigned Shift: ${emp.shift || '09:30 - 18:30'} (9.0h Required Duration)`}
+                                  title={`Assigned Shift: ${emp.shift || '09:30 - 18:30'} (${shiftMeta.hoursLabel} Required Duration${shiftMeta.isSpecial ? ' • Special Shift' : ''})`}
                                 >
                                   <i className="fa-solid fa-clock text-[8.5px] mr-1 text-amber-600 dark:text-amber-400"></i>
                                   Shift:{' '}
@@ -739,8 +744,10 @@ export default function EmployeeMasterTab() {
                                       +{emp.assignedShifts.length - 1}
                                     </span>
                                   )}
-                                  <span className="ml-1 text-[8.5px] text-amber-600 dark:text-amber-400 font-bold">&bull; 9h</span>
+                                  <span className="ml-1 text-[8.5px] text-amber-600 dark:text-amber-400 font-bold">&bull; {shiftMeta.hoursLabel}</span>
                                 </span>
+
+                                {shiftMeta.isSpecial && <SpecialShiftTag size="xs" />}
 
                                 <span
                                   className={`inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[8.5px] font-bold ${emp.isDynamicShift
@@ -762,6 +769,8 @@ export default function EmployeeMasterTab() {
                                   </span>
                                 )}
                               </div>
+                                );
+                              })()}
 
                               {/* Master Fields Row 3: Phone & Emergency Contact */}
                               {(emp.phone || emp.emeContact) && (
@@ -991,31 +1000,39 @@ export default function EmployeeMasterTab() {
                               <i className="fa-solid fa-cake-candles text-[7.5px] mr-0.5"></i>
                               DOB: {formatMasterDate(emp.dob)}
                             </span>
-                            <span
-                              className="px-1.5 py-0.2 rounded font-medium bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500/20"
-                              title={`Shift: ${emp.shift || '09:30 - 18:30'} (${emp.isDynamicShift ? 'Dynamic' : 'Default'})`}
-                            >
-                              <i className="fa-solid fa-clock text-[7.5px] mr-0.5"></i>
-                              {emp.shift || '09:30 - 18:30'}
-                              {Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 1 && (
-                                <span
-                                  className="ml-1 px-1 rounded bg-amber-200/70 dark:bg-amber-800/60 text-[7px] font-bold"
-                                  title={emp.assignedShifts.map(a => {
-                                    const s = (shifts || []).find(x => x.shift_id === a.shiftId);
-                                    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-                                    const daysStr = Array.isArray(a.applicableDays) && a.applicableDays.length < 7
-                                      ? ` (${a.applicableDays.map(d => dayNames[d]).join(',')})`
-                                      : '';
-                                    return `${s ? `${s.name} ${s.start_time}-${s.end_time}` : a.shiftId}${daysStr}`;
-                                  }).join(' | ')}
-                                >
-                                  +{emp.assignedShifts.length - 1}
-                                </span>
-                              )}
-                              {emp.isDynamicShift && (
-                                <span className="ml-1 text-[7px] font-bold text-purple-600 dark:text-purple-400 uppercase">Dyn</span>
-                              )}
-                            </span>
+                            {(() => {
+                              const compactShiftMeta = getEmployeeShiftMeta(emp, shifts);
+                              return (
+                                <>
+                                  <span
+                                    className="px-1.5 py-0.2 rounded font-medium bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500/20"
+                                    title={`Shift: ${emp.shift || '09:30 - 18:30'} (${compactShiftMeta.hoursLabel}${compactShiftMeta.isSpecial ? ' • Special Shift' : ''})`}
+                                  >
+                                    <i className="fa-solid fa-clock text-[7.5px] mr-0.5"></i>
+                                    {emp.shift || '09:30 - 18:30'}
+                                    {Array.isArray(emp.assignedShifts) && emp.assignedShifts.length > 1 && (
+                                      <span
+                                        className="ml-1 px-1 rounded bg-amber-200/70 dark:bg-amber-800/60 text-[7px] font-bold"
+                                        title={emp.assignedShifts.map(a => {
+                                          const s = (shifts || []).find(x => x.shift_id === a.shiftId);
+                                          const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                                          const daysStr = Array.isArray(a.applicableDays) && a.applicableDays.length < 7
+                                            ? ` (${a.applicableDays.map(d => dayNames[d]).join(',')})`
+                                            : '';
+                                          return `${s ? `${s.name} ${s.start_time}-${s.end_time}` : a.shiftId}${daysStr}`;
+                                        }).join(' | ')}
+                                      >
+                                        +{emp.assignedShifts.length - 1}
+                                      </span>
+                                    )}
+                                    {emp.isDynamicShift && (
+                                      <span className="ml-1 text-[7px] font-bold text-purple-600 dark:text-purple-400 uppercase">Dyn</span>
+                                    )}
+                                  </span>
+                                  {compactShiftMeta.isSpecial && <SpecialShiftTag size="xs" compact />}
+                                </>
+                              );
+                            })()}
                             {emp.phone && (
                               <span className="text-slate-500 dark:text-slate-400 font-semibold">
                                 <i className="fa-solid fa-phone text-[7.5px] text-emerald-500 mr-0.5"></i>
