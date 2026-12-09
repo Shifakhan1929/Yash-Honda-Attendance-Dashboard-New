@@ -43,9 +43,9 @@ export default function AdminPanelPage() {
   const { rbacConfig, setRbacConfig, provisionedUsers, currentUser, hasRbacPermission } = useAuth();
   const { openModal, toast } = useModal();
 
-  // Local state for RBAC expanded sections & Setup hub search
-  const [expandedSections, setExpandedSections] = useState({});
+  // Local state for Setup hub search, mobile sidebar drawer & profile view mode
   const [setupSearch, setSetupSearch] = useState('');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [profileMode, setProfileMode] = useState('company');
   const showHub = adminHubOpen;
   const setShowHub = setAdminHubOpen;
@@ -101,12 +101,19 @@ export default function AdminPanelPage() {
     if (tabId === 'profile') setProfileMode('company');
     switchAdminTab(tabId);
     setShowHub(false);
+    setMobileSidebarOpen(false);
   };
 
   const handleOpenMyProfile = () => {
     setProfileMode('personal');
     switchAdminTab('profile');
     setShowHub(false);
+    setMobileSidebarOpen(false);
+  };
+
+  const handleBackToSetupHome = () => {
+    setMobileSidebarOpen(false);
+    setShowHub(true);
   };
 
   if (showHub) {
@@ -260,30 +267,238 @@ export default function AdminPanelPage() {
 
   return (
     <div id="module-admin-panel" style={{ backgroundColor: '#FFFBFB' }} className="flex-1 min-h-0 flex flex-col overflow-hidden relative z-10 w-full h-full">
-      {/* Compact Exit Icon Button back to Setup Hub */}
-      <button
-        id="btn-back-to-setup-hub"
-        type="button"
-        onClick={() => setShowHub(true)}
-        style={{
-          position: 'absolute',
-          top: '14px',
-          right: '16px',
-          zIndex: 30,
-          backgroundColor: '#FFFFFF',
-          border: '1.5px solid #FCA5A5',
-          color: '#DC2626',
-          boxShadow: '0 4px 12px -2px rgba(220, 38, 38, 0.18)'
-        }}
-        className="w-8 h-8 rounded-full hover:bg-red-50 transition cursor-pointer active:scale-95 flex items-center justify-center"
-        title="Exit to All Setup"
-        aria-label="Exit to All Setup"
-      >
-        <i className="fa-solid fa-xmark text-sm"></i>
-      </button>
+      <style>{`
+        #module-admin-panel .setup-shell {
+          flex: 1 1 0%;
+          min-height: 0;
+          width: 100%;
+          height: 100%;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          position: relative;
+        }
+        #module-admin-panel .setup-mobile-topbar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 8px 12px;
+          background-color: #FFFFFF;
+          border-bottom: 1px solid #FECACA;
+          flex-shrink: 0;
+        }
+        #module-admin-panel .setup-sidebar-backdrop {
+          display: none;
+        }
+        #module-admin-panel .setup-sidebar {
+          display: none;
+          background-color: #FFFFFF;
+          border-right: 1px solid #E2E8F0;
+          flex-direction: column;
+          overflow-y: auto;
+          padding: 14px 10px 20px;
+          box-sizing: border-box;
+        }
+        #module-admin-panel .setup-sidebar.is-mobile-open {
+          display: flex;
+          position: fixed;
+          inset: 0 auto 0 0;
+          width: 248px;
+          max-width: 82vw;
+          z-index: 60;
+          box-shadow: 0 20px 44px -12px rgba(15, 23, 42, 0.28);
+        }
+        #module-admin-panel .setup-sidebar-backdrop.is-mobile-open {
+          display: block;
+          position: fixed;
+          inset: 0;
+          background-color: rgba(15, 23, 42, 0.36);
+          backdrop-filter: blur(2px);
+          z-index: 55;
+        }
+        #module-admin-panel .setup-sidebar-heading {
+          font-size: 10.5px;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: #94A3B8;
+          padding: 4px 12px 8px;
+          user-select: none;
+        }
+        #module-admin-panel .setup-sidebar-list {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+        }
+        #module-admin-panel .setup-sidebar-item {
+          width: 100%;
+          text-align: left;
+          padding: 7px 12px;
+          border-radius: 9px;
+          font-size: 13px;
+          line-height: 1.35;
+          border: none;
+          cursor: pointer;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          transition: background-color 140ms ease, color 140ms ease;
+        }
+        #module-admin-panel .setup-sidebar-item:hover:not(.is-active) {
+          background-color: #FFF5F5 !important;
+          color: #0F172A !important;
+        }
+        #module-admin-panel .setup-main {
+          flex: 1 1 0%;
+          min-width: 0;
+          min-height: 0;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          position: relative;
+        }
+        @media (min-width: 768px) {
+          #module-admin-panel .setup-shell {
+            flex-direction: row;
+          }
+          #module-admin-panel .setup-mobile-topbar {
+            display: none !important;
+          }
+          #module-admin-panel .setup-sidebar-backdrop.is-mobile-open {
+            display: none !important;
+          }
+          #module-admin-panel .setup-sidebar {
+            display: flex;
+            position: static;
+            width: 224px;
+            flex-shrink: 0;
+            height: 100%;
+            box-shadow: none;
+            z-index: 10;
+          }
+          #module-admin-panel .setup-sidebar.is-mobile-open {
+            position: static;
+            width: 224px;
+            max-width: none;
+            box-shadow: none;
+            z-index: 10;
+          }
+          #module-admin-panel .setup-mobile-close-row {
+            display: none !important;
+          }
+        }
+      `}</style>
 
-      {/* Admin Tab Content Panes Container */}
-      <div className="flex-1 min-h-0 flex flex-col overflow-hidden relative">
+      <div className="setup-shell">
+        {/* Compact Mobile Sub-Tab Switcher Bar (< 768px) */}
+        <div className="setup-mobile-topbar">
+          <button
+            id="btn-mobile-setup-menu"
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            style={{
+              backgroundColor: '#FEF2F2',
+              border: '1px solid #FECACA',
+              color: '#B91C1C'
+            }}
+            className="compact-chip inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer min-w-0"
+          >
+            <i className="fa-solid fa-bars text-xs shrink-0" aria-hidden="true"></i>
+            <span className="truncate">{activeTabObj?.label || 'Setup Menu'}</span>
+            <i className="fa-solid fa-chevron-down text-[10px] opacity-75 shrink-0" aria-hidden="true"></i>
+          </button>
+
+          <button
+            id="btn-mobile-setup-home"
+            type="button"
+            onClick={handleBackToSetupHome}
+            style={{
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #E2E8F0',
+              color: '#475569'
+            }}
+            className="compact-chip inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer shrink-0 hover:bg-slate-50"
+          >
+            <i className="fa-solid fa-grip text-[11px] text-red-600" aria-hidden="true"></i>
+            <span>Setup home</span>
+          </button>
+        </div>
+
+        {/* Mobile Drawer Backdrop */}
+        <div
+          className={`setup-sidebar-backdrop ${mobileSidebarOpen ? 'is-mobile-open' : ''}`}
+          onClick={() => setMobileSidebarOpen(false)}
+          aria-hidden="true"
+        />
+
+        {/* Persistent Left Setup Navigation Sidebar */}
+        <aside
+          aria-label="Setup navigation"
+          className={`setup-sidebar custom-scrollbar ${mobileSidebarOpen ? 'is-mobile-open' : ''}`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="setup-sidebar-heading">SETUP</div>
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(false)}
+              aria-label="Close setup navigation"
+              className="setup-mobile-close-row compact-chip w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <i className="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <nav className="setup-sidebar-list">
+            <button
+              id="btn-back-to-setup-hub"
+              type="button"
+              onClick={handleBackToSetupHome}
+              title="Back to all Setup cards"
+              style={{
+                backgroundColor: 'transparent',
+                color: '#334155',
+                fontWeight: 500
+              }}
+              className="setup-sidebar-item"
+            >
+              Setup home
+            </button>
+
+            {availableAdminTabs.map((tab) => {
+              const isActive = tab.id === effectiveAdminTab;
+              return (
+                <button
+                  key={tab.id}
+                  id={`setup-sidebar-tab-${tab.id}`}
+                  type="button"
+                  onClick={() => handleOpenSubTab(tab.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  title={tab.label}
+                  style={
+                    isActive
+                      ? {
+                          backgroundColor: '#FEE2E2',
+                          color: '#DC2626',
+                          fontWeight: 600
+                        }
+                      : {
+                          backgroundColor: 'transparent',
+                          color: '#334155',
+                          fontWeight: 500
+                        }
+                  }
+                  className={`setup-sidebar-item ${isActive ? 'is-active' : ''}`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+        {/* Admin Tab Content Panes Container */}
+        <div className="setup-main">
         {/* SUBTAB 1: MASTER BIOMETRIC DATABASE */}
         {effectiveAdminTab === 'master' && <EmployeeMasterTab />}
 
@@ -345,6 +560,7 @@ export default function AdminPanelPage() {
             <DeviceStatusTab />
           </div>
         )}
+        </div>
       </div>
     </div>
   );
