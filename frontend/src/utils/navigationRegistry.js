@@ -116,10 +116,10 @@ export const ADMIN_SETUP_TABS = [
   {
     id: 'shifts',
     label: 'Shifts & Timings',
-    desc: 'Manage shift timings, grace periods & multi-shift rosters',
+    desc: 'Manage shift timings, grace periods & rosters',
     icon: 'fa-solid fa-business-time',
     perm: 'rulesConfig',
-    keywords: ['shift', 'shift division', 'timing', 'schedule', 'grace']
+    keywords: ['shift', 'shift division', 'multi-shift', 'rosters', 'timing', 'schedule', 'grace']
   },
   {
     id: 'devices',
@@ -156,10 +156,10 @@ export const ADMIN_SETUP_TABS = [
   {
     id: 'bulk-data',
     label: 'Bulk Data',
-    desc: 'Download smart master template & bulk upload employees',
+    desc: 'Download template & bulk upload employees',
     icon: 'fa-solid fa-file-excel',
     perm: 'masterBiometric',
-    keywords: ['bulk', 'excel', 'template', 'upload', 'employee', 'import']
+    keywords: ['bulk', 'excel', 'template', 'smart master', 'upload', 'employee', 'import']
   },
   {
     id: 'profile',
