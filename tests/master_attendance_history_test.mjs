@@ -120,12 +120,17 @@ try {
 
   // 5. Frontend wiring & component contracts
   const navSrc = fs.readFileSync(path.resolve('frontend/src/utils/navigationRegistry.js'), 'utf8');
-  const adminSrc = fs.readFileSync(path.resolve('frontend/src/pages/AdminPanelPage.jsx'), 'utf8');
+  const mainSrc = fs.readFileSync(path.resolve('frontend/src/layouts/MainLayout.jsx'), 'utf8');
+  const mobileBarSrc = fs.readFileSync(path.resolve('frontend/src/layouts/MobileTopBar.jsx'), 'utf8');
+  const punchesPageSrc = fs.readFileSync(path.resolve('frontend/src/pages/PunchesPage.jsx'), 'utf8');
   const tabSrc = fs.readFileSync(path.resolve('frontend/src/components/admin/MasterAttendanceTab.jsx'), 'utf8');
-  assert.ok(navSrc.includes("id: 'master-attendance'") && navSrc.includes("label: 'Master Attendance'"));
-  assert.ok(adminSrc.includes("effectiveAdminTab === 'master-attendance'") && adminSrc.includes('<MasterAttendanceTab />'));
+  assert.ok(navSrc.includes("id: 'punches'") && navSrc.includes("navLabel: 'Punches'"));
+  assert.ok(!navSrc.includes("id: 'master-attendance'"));
+  assert.ok(mainSrc.includes("currentSuiteView === 'punches'") && mainSrc.includes('<PunchesPage />'));
+  assert.ok(mobileBarSrc.includes('mview-btn-punches') && punchesPageSrc.includes('<MasterAttendanceTab />'));
   assert.ok(tabSrc.includes('master-attendance-daily-table') && tabSrc.includes('master-attendance-raw-table'));
-  console.log('  [PASS] 5. Setup sub-tab registration & MasterAttendanceTab UI contracts verified');
+  assert.ok(tabSrc.includes('Punches'));
+  console.log('  [PASS] 5. Top-level Punches suite tab registration & UI contracts verified');
 
   console.log('\nALL MASTER ATTENDANCE PUNCH IN / OUT TESTS PASSED!');
 } finally {

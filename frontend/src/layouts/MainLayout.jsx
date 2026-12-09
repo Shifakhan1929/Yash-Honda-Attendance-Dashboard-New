@@ -17,6 +17,7 @@ import { prefetchAppChunks } from '../utils/prefetchChunks';
 const ExecutiveMusterPage = lazy(() => import('../pages/ExecutiveMusterPage'));
 const MusterMatrixPage = lazy(() => import('../pages/MusterMatrixPage'));
 const CeoBentoPage = lazy(() => import('../pages/CeoBentoPage'));
+const PunchesPage = lazy(() => import('../pages/PunchesPage'));
 const AdminPanelPage = lazy(() => import('../pages/AdminPanelPage'));
 const EmployeePortalPage = lazy(() => import('../pages/EmployeePortalPage'));
 
@@ -123,7 +124,8 @@ export default function MainLayout() {
         if (e.key === '1') { switchView('executive-muster'); }
         else if (e.key === '2') { switchView('ceo-bento'); }
         else if (e.key === '3') { switchView('muster-matrix'); }
-        else if (e.key === '4') { switchView('admin-panel'); }
+        else if (e.key === '4') { switchView('punches'); }
+        else if (e.key === '5') { switchView('admin-panel'); }
       }
     };
 
@@ -206,6 +208,7 @@ export default function MainLayout() {
                   {currentSuiteView === 'executive-muster' && <ExecutiveMusterPage />}
                   {currentSuiteView === 'muster-matrix' && <MusterMatrixPage />}
                   {currentSuiteView === 'ceo-bento' && <CeoBentoPage />}
+                  {currentSuiteView === 'punches' && <PunchesPage />}
                   {currentSuiteView === 'admin-panel' && <AdminPanelPage />}
                   {currentSuiteView === 'employee-portal' && <EmployeePortalPage />}
                 </>

@@ -16,7 +16,8 @@ export default function ShortcutsModal() {
     { key: '1', desc: 'Switch to Day-Wise Register' },
     { key: '2', desc: 'Switch to CEO Executive View' },
     { key: '3', desc: 'Switch to Department Month Matrix' },
-    { key: '4', desc: 'Switch to Enterprise Setup & Admin' },
+    { key: '4', desc: 'Switch to Punches (IN / OUT Logs)' },
+    { key: '5', desc: 'Switch to Enterprise Setup & Admin' },
     { key: 'Esc', desc: 'Close any active modal or popover' }
   ];
 

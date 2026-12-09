@@ -10,6 +10,7 @@ const CHUNKS = [
   () => import('../pages/AdminPanelPage'),
   () => import('../pages/MusterMatrixPage'),
   () => import('../pages/ExecutiveMusterPage'),
+  () => import('../pages/PunchesPage'),
   () => import('../pages/CeoBentoPage'),
   () => import('../pages/EmployeePortalPage'),
   // Most-used overlays

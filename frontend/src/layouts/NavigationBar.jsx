@@ -49,6 +49,7 @@ export default function NavigationBar() {
             view.id === 'executive-muster' ? 'nav-tab-exec' :
             view.id === 'ceo-bento' ? 'nav-tab-ceo' :
             view.id === 'muster-matrix' ? 'nav-tab-matrix' :
+            view.id === 'punches' ? 'nav-tab-punches' :
             view.id === 'admin-panel' ? 'nav-tab-admin' : `nav-tab-${view.id}`;
           return (
             <button

@@ -149,10 +149,10 @@ export default function MasterAttendanceTab() {
           pagination: res.pagination || { page: 1, limit, total: 0, totalPages: 1 }
         });
       } else {
-        setError((res && res.error) || 'Failed to load Master Attendance punch history.');
+        setError((res && res.error) || 'Failed to load Punches history.');
       }
     } catch (err) {
-      setError(err?.message || 'Unable to load Master Attendance history.');
+      setError(err?.message || 'Unable to load Punches history.');
     } finally {
       setLoading(false);
     }
@@ -229,7 +229,7 @@ export default function MasterAttendanceTab() {
         endDate,
         rows: exportRows
       });
-      toast(`Exported ${out.count} Master Attendance record(s) to Excel`, 'success');
+      toast(`Exported ${out.count} Punches record(s) to Excel`, 'success');
     } catch (err) {
       toast('Export failed: ' + (err?.message || 'Unknown error'), 'error');
     } finally {
@@ -258,14 +258,14 @@ export default function MasterAttendanceTab() {
   return (
     <div id="master-attendance-tab" className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#FFFBFB]">
       {/* Header Banner */}
-      <div className="px-4 md:px-6 py-3.5 bg-white border-b border-red-200/70 flex flex-wrap items-center justify-between gap-3 shrink-0 pr-14">
+      <div className="px-4 md:px-6 py-3.5 bg-white border-b border-red-200/70 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
             <i className="fa-solid fa-fingerprint text-lg"></i>
           </div>
           <div>
             <h1 className="text-base md:text-lg font-black text-slate-900 tracking-tight leading-tight">
-              Master Attendance
+              Punches
             </h1>
             <p className="text-xs text-slate-500 font-medium">
               Complete employee Punch IN &amp; Punch OUT history across all biometric devices

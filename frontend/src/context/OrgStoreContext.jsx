@@ -739,6 +739,10 @@ export function OrgStoreProvider({ children }) {
       setPortalNavOrigin(null);
       persistPortalNav({ previewEmp: null, origin: null, searchQuery: portalSearchQuery });
     }
+    if (view === 'admin-panel' && subTab === 'master-attendance') {
+      setCurrentSuiteView('punches');
+      return;
+    }
     setCurrentSuiteView(view);
     if (subTab) {
       setCurrentAdminTab(subTab);
@@ -764,6 +768,8 @@ export function OrgStoreProvider({ children }) {
         switchView('muster-matrix');
       } else if (viewParam === 'ceo' || viewParam === 'ceo-bento') {
         switchView('ceo-bento');
+      } else if (viewParam === 'punches' || viewParam === 'master-attendance') {
+        switchView('punches');
       } else if (viewParam === 'rules') {
         switchView('admin-panel', 'rules');
       } else if (viewParam === 'admin' || viewParam === 'admin-panel') {

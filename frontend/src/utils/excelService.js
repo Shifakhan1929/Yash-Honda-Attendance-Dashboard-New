@@ -664,10 +664,10 @@ export async function exportMasterAttendanceHistoryToExcel({
   rows = []
 } = {}) {
   const isRaw = mode === 'raw';
-  const filename = `${orgLabel.replace(/\s+/g, '_')}_Master_Attendance_${isRaw ? 'Raw_Punches' : 'Daily_InOut'}_${startDate}_to_${endDate}.xlsx`;
+  const filename = `${orgLabel.replace(/\s+/g, '_')}_Punches_${isRaw ? 'Raw_Logs' : 'Daily_InOut'}_${startDate}_to_${endDate}.xlsx`;
 
   const aoa = [
-    [`${orgLabel} — Master Attendance (${isRaw ? 'Raw Biometric Punches' : 'Daily Punch IN / OUT History'})`],
+    [`${orgLabel} — Punches (${isRaw ? 'Raw Biometric Punches' : 'Daily Punch IN / OUT History'})`],
     [`Period: ${startDate} to ${endDate} | Records: ${rows.length}`],
     [],
     isRaw

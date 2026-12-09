@@ -39,6 +39,18 @@ export const SUITE_VIEWS = [
       ['SUPER_ADMIN', 'Admin', 'Owner', 'CEO', 'HR', 'Finance'].includes(userRole)
   },
   {
+    id: 'punches',
+    navLabel: 'Punches',
+    label: 'Punches',
+    desc: 'Complete employee punch-in & punch-out biometric history',
+    icon: 'fa-solid fa-fingerprint',
+    title: 'Punches (Punch IN / OUT History)',
+    keywords: ['punches', 'punch', 'punch in', 'punch out', 'history', 'biometric', 'master attendance', 'logs'],
+    checkVisible: ({ userRole, hasRbacPermission }) =>
+      (hasRbacPermission && hasRbacPermission(userRole, 'masterBiometric')) ||
+      ['SUPER_ADMIN', 'Admin', 'Owner', 'CEO', 'HR', 'Manager', 'Auditor'].includes(userRole)
+  },
+  {
     id: 'admin-panel',
     navLabel: 'Setup',
     label: 'Enterprise Setup',
@@ -76,14 +88,6 @@ export const ADMIN_SETUP_TABS = [
     icon: 'fa-solid fa-users-gear',
     perm: 'masterBiometric',
     keywords: ['employee', 'master', 'roster', 'staff', 'punch']
-  },
-  {
-    id: 'master-attendance',
-    label: 'Master Attendance',
-    desc: 'Complete employee punch-in & punch-out biometric history',
-    icon: 'fa-solid fa-fingerprint',
-    perm: 'masterBiometric',
-    keywords: ['master attendance', 'punch', 'punch in', 'punch out', 'history', 'biometric', 'logs']
   },
   {
     id: 'departments',
