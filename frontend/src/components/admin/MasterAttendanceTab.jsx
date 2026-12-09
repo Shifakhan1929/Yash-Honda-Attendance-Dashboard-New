@@ -1,10 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useOrgStore, useRealtimeTick } from '../../context/OrgStoreContext';
-import { useAuth } from '../../context/AuthContext';
-import { useModal } from '../../context/ModalContext';
 import { fetchBiometricHistory } from '../../api/apiClient';
 import { getIstCurrentDate } from '../../utils/dateHelpers';
-import { exportMasterAttendanceHistoryToExcel, canExportData } from '../../utils/excelService';
 
 function toIstDateIso(dateObj) {
   const y = dateObj.getFullYear();
@@ -65,12 +62,9 @@ function getRoleBadgeStyle(role) {
 export default function MasterAttendanceTab() {
   const {
     currentOrgKey,
-    currentOrgConfig,
     allRosterEmployees,
     openEmployeeFromPortal
   } = useOrgStore();
-  const { currentUser } = useAuth();
-  const { toast } = useModal();
 
   const initialRange = useMemo(() => getDefaultRange('7d'), []);
   const [viewMode, setViewMode] = useState('daily'); // 'daily' | 'raw'
@@ -88,7 +82,6 @@ export default function MasterAttendanceTab() {
   const [limit] = useState(50);
 
   const [loading, setLoading] = useState(true);
-  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
   const [data, setData] = useState({
     summary: { totalPunches: 0, dailyRecords: 0, uniqueStaff: 0, singlePunchDays: 0, unmatchedPunches: 0 },
@@ -194,45 +187,6 @@ export default function MasterAttendanceTab() {
     setPage(1);
   };
 
-  const handleExport = async () => {
-    if (exporting) return;
-    setExporting(true);
-    try {
-      const res = await fetchBiometricHistory({
-        orgKey: currentOrgKey || 'yashhonda',
-        mode: viewMode,
-        startDate,
-        endDate,
-        branch: 'ALL',
-        dept: selectedDept,
-        deviceSn: 'ALL',
-        empKey: selectedEmpKey,
-        punchRole: selectedPunchRole,
-        search: debouncedSearch,
-        page: 1,
-        limit: 5000,
-        exportAll: true
-      });
-      const exportRows = (res && res.ok && Array.isArray(res.rows)) ? res.rows : [];
-      if (exportRows.length === 0) {
-        toast('No punch records in the selected filter to export.', 'info');
-        return;
-      }
-      const out = await exportMasterAttendanceHistoryToExcel({
-        mode: viewMode,
-        orgLabel: currentOrgConfig?.label || 'Yash Honda',
-        startDate,
-        endDate,
-        rows: exportRows
-      });
-      toast(`Exported ${out.count} Punches record(s) to Excel`, 'success');
-    } catch (err) {
-      toast('Export failed: ' + (err?.message || 'Unknown error'), 'error');
-    } finally {
-      setExporting(false);
-    }
-  };
-
   const resetFilters = () => {
     const next = getDefaultRange('7d');
     setDatePreset('7d');
@@ -247,7 +201,6 @@ export default function MasterAttendanceTab() {
   };
 
   const { filterOptions, rows, pagination } = data;
-  const userCanExport = canExportData(currentUser?.role);
 
   return (
     <div id="master-attendance-tab" className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#FFFBFB]">
@@ -255,7 +208,7 @@ export default function MasterAttendanceTab() {
       <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 md:p-6 space-y-4">
         {/* Filter & View Mode Toolbar */}
         <div className="bg-white rounded-2xl border border-red-200/70 p-3.5 shadow-2xs space-y-3">
-          {/* Row 1: View Switcher + Date Presets + Custom Dates + Export */}
+          {/* Row 1: View Switcher + Date Presets + Custom Dates */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 gap-1">
               <button
@@ -328,19 +281,6 @@ export default function MasterAttendanceTab() {
                   className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs font-mono font-semibold focus:outline-none focus:border-red-400"
                 />
               </div>
-
-              {userCanExport && (
-                <button
-                  type="button"
-                  id="btn-master-att-export"
-                  onClick={handleExport}
-                  disabled={exporting || loading}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold border border-emerald-200 shadow-2xs transition cursor-pointer disabled:opacity-50"
-                >
-                  <i className={`fa-solid ${exporting ? 'fa-circle-notch fa-spin' : 'fa-file-excel'} text-emerald-600 text-xs`}></i>
-                  <span>{exporting ? 'Exporting…' : 'Export Excel'}</span>
-                </button>
-              )}
             </div>
           </div>
 
