@@ -80,9 +80,7 @@ export default function MasterAttendanceTab() {
 
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [selectedBranch, setSelectedBranch] = useState('ALL');
   const [selectedDept, setSelectedDept] = useState('ALL');
-  const [selectedDeviceSn, setSelectedDeviceSn] = useState('ALL');
   const [selectedEmpKey, setSelectedEmpKey] = useState('ALL');
   const [selectedPunchRole, setSelectedPunchRole] = useState('all');
 
@@ -132,9 +130,9 @@ export default function MasterAttendanceTab() {
         mode: viewMode,
         startDate,
         endDate,
-        branch: selectedBranch,
+        branch: 'ALL',
         dept: selectedDept,
-        deviceSn: selectedDeviceSn,
+        deviceSn: 'ALL',
         empKey: selectedEmpKey,
         punchRole: selectedPunchRole,
         search: debouncedSearch,
@@ -161,9 +159,7 @@ export default function MasterAttendanceTab() {
     viewMode,
     startDate,
     endDate,
-    selectedBranch,
     selectedDept,
-    selectedDeviceSn,
     selectedEmpKey,
     selectedPunchRole,
     debouncedSearch,
@@ -207,9 +203,9 @@ export default function MasterAttendanceTab() {
         mode: viewMode,
         startDate,
         endDate,
-        branch: selectedBranch,
+        branch: 'ALL',
         dept: selectedDept,
-        deviceSn: selectedDeviceSn,
+        deviceSn: 'ALL',
         empKey: selectedEmpKey,
         punchRole: selectedPunchRole,
         search: debouncedSearch,
@@ -244,132 +240,32 @@ export default function MasterAttendanceTab() {
     setEndDate(next.endDate);
     setSearchInput('');
     setDebouncedSearch('');
-    setSelectedBranch('ALL');
     setSelectedDept('ALL');
-    setSelectedDeviceSn('ALL');
     setSelectedEmpKey('ALL');
     setSelectedPunchRole('all');
     setPage(1);
   };
 
-  const { summary, filterOptions, rows, pagination } = data;
+  const { filterOptions, rows, pagination } = data;
   const userCanExport = canExportData(currentUser?.role);
 
   return (
     <div id="master-attendance-tab" className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#FFFBFB]">
-      {/* Header Banner */}
-      <div className="px-4 md:px-6 py-3.5 bg-white border-b border-red-200/70 flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
-            <i className="fa-solid fa-fingerprint text-lg"></i>
-          </div>
-          <div>
-            <h1 className="text-base md:text-lg font-black text-slate-900 tracking-tight leading-tight">
-              Punches
-            </h1>
-            <p className="text-xs text-slate-500 font-medium">
-              Complete employee Punch IN &amp; Punch OUT history across all biometric devices
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            id="btn-master-att-refresh"
-            onClick={loadHistory}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold border border-slate-200 shadow-2xs transition cursor-pointer disabled:opacity-50"
-          >
-            <i className={`fa-solid fa-rotate text-[11px] ${loading ? 'fa-spin' : ''}`}></i>
-            <span>Refresh</span>
-          </button>
-
-          {userCanExport && (
-            <button
-              type="button"
-              id="btn-master-att-export"
-              onClick={handleExport}
-              disabled={exporting || loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold border border-emerald-200 shadow-2xs transition cursor-pointer disabled:opacity-50"
-            >
-              <i className={`fa-solid ${exporting ? 'fa-circle-notch fa-spin' : 'fa-file-excel'} text-emerald-600 text-xs`}></i>
-              <span>{exporting ? 'Exporting…' : 'Export Excel'}</span>
-            </button>
-          )}
-        </div>
-      </div>
-
       {/* Main Scrollable Content */}
       <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 md:p-6 space-y-4">
-        {/* KPI Strip */}
-        <div id="master-attendance-kpis" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-          <div className="bg-white rounded-2xl border border-red-200/70 p-3.5 shadow-2xs">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 block">
-              Daily Punch Records
-            </span>
-            <strong id="kpi-ma-daily" className="text-xl font-black font-mono text-slate-900 mt-0.5 block">
-              {summary.dailyRecords}
-            </strong>
-            <span className="text-[10.5px] text-slate-500">Employee day logs</span>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-red-200/70 p-3.5 shadow-2xs">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 block">
-              Total Biometric Scans
-            </span>
-            <strong id="kpi-ma-total" className="text-xl font-black font-mono text-red-600 mt-0.5 block">
-              {summary.totalPunches}
-            </strong>
-            <span className="text-[10.5px] text-slate-500">All IN / OUT scans</span>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-red-200/70 p-3.5 shadow-2xs">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 block">
-              Staff Punched
-            </span>
-            <strong id="kpi-ma-staff" className="text-xl font-black font-mono text-emerald-600 mt-0.5 block">
-              {summary.uniqueStaff}
-            </strong>
-            <span className="text-[10.5px] text-slate-500">Unique employees</span>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-red-200/70 p-3.5 shadow-2xs">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 block">
-              Single Punch (No Out)
-            </span>
-            <strong id="kpi-ma-single" className="text-xl font-black font-mono text-amber-600 mt-0.5 block">
-              {summary.singlePunchDays}
-            </strong>
-            <span className="text-[10.5px] text-slate-500">Pending / Missing out</span>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-red-200/70 p-3.5 shadow-2xs">
-            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 block">
-              Unmatched Machine IDs
-            </span>
-            <strong
-              id="kpi-ma-unmatched"
-              className={`text-xl font-black font-mono mt-0.5 block ${summary.unmatchedPunches > 0 ? 'text-rose-600' : 'text-slate-700'}`}
-            >
-              {summary.unmatchedPunches}
-            </strong>
-            <span className="text-[10.5px] text-slate-500">Unmapped raw scans</span>
-          </div>
-        </div>
-
         {/* Filter & View Mode Toolbar */}
         <div className="bg-white rounded-2xl border border-red-200/70 p-3.5 shadow-2xs space-y-3">
-          {/* Row 1: View Switcher + Date Presets + Custom Dates */}
+          {/* Row 1: View Switcher + Date Presets + Custom Dates + Export */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 gap-1">
               <button
                 type="button"
                 id="btn-master-att-daily"
                 onClick={() => handleModeSwitch('daily')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${viewMode === 'daily'
-                  ? 'bg-red-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'}`}
+                style={viewMode === 'daily'
+                  ? { background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)', color: '#FFFFFF' }
+                  : { backgroundColor: 'transparent', color: '#475569' }}
+                className="px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
               >
                 <i className="fa-solid fa-arrows-left-right text-[10px]"></i>
                 <span>Daily In / Out History</span>
@@ -378,9 +274,10 @@ export default function MasterAttendanceTab() {
                 type="button"
                 id="btn-master-att-raw"
                 onClick={() => handleModeSwitch('raw')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 ${viewMode === 'raw'
-                  ? 'bg-red-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'}`}
+                style={viewMode === 'raw'
+                  ? { background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)', color: '#FFFFFF' }
+                  : { backgroundColor: 'transparent', color: '#475569' }}
+                className="px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
               >
                 <i className="fa-solid fa-list-ul text-[10px]"></i>
                 <span>All Raw Punches</span>
@@ -431,11 +328,24 @@ export default function MasterAttendanceTab() {
                   className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs font-mono font-semibold focus:outline-none focus:border-red-400"
                 />
               </div>
+
+              {userCanExport && (
+                <button
+                  type="button"
+                  id="btn-master-att-export"
+                  onClick={handleExport}
+                  disabled={exporting || loading}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold border border-emerald-200 shadow-2xs transition cursor-pointer disabled:opacity-50"
+                >
+                  <i className={`fa-solid ${exporting ? 'fa-circle-notch fa-spin' : 'fa-file-excel'} text-emerald-600 text-xs`}></i>
+                  <span>{exporting ? 'Exporting…' : 'Export Excel'}</span>
+                </button>
+              )}
             </div>
           </div>
 
           {/* Row 2: Search & Dropdown Filters */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
             <div className="relative sm:col-span-2 lg:col-span-2">
               <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
               <input
@@ -443,7 +353,7 @@ export default function MasterAttendanceTab() {
                 id="master-att-search"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search employee, punch ID #, device SN, branch..."
+                placeholder="Search employee or punch ID #..."
                 className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-red-400"
               />
             </div>
@@ -466,18 +376,6 @@ export default function MasterAttendanceTab() {
             </select>
 
             <select
-              value={selectedBranch}
-              aria-label="Filter by Branch"
-              onChange={(e) => { setSelectedBranch(e.target.value); setPage(1); }}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-red-400"
-            >
-              <option value="ALL">All Branches</option>
-              {(filterOptions.branches || []).map((b) => (
-                <option key={b} value={b}>{b}</option>
-              ))}
-            </select>
-
-            <select
               value={selectedDept}
               aria-label="Filter by Department"
               onChange={(e) => { setSelectedDept(e.target.value); setPage(1); }}
@@ -489,21 +387,7 @@ export default function MasterAttendanceTab() {
               ))}
             </select>
 
-            <select
-              value={selectedDeviceSn}
-              aria-label="Filter by Biometric Machine"
-              onChange={(e) => { setSelectedDeviceSn(e.target.value); setPage(1); }}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-red-400"
-            >
-              <option value="ALL">All Machines</option>
-              {(filterOptions.devices || []).map((d) => (
-                <option key={d.deviceSn} value={d.deviceSn}>
-                  {d.deviceName} ({d.deviceSn})
-                </option>
-              ))}
-            </select>
-
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 sm:col-span-2 lg:col-span-2">
               <select
                 value={selectedPunchRole}
                 aria-label="Filter by Punch Type"
@@ -556,7 +440,7 @@ export default function MasterAttendanceTab() {
                     <th className="py-3 px-3.5 font-extrabold whitespace-nowrap">Date (IST)</th>
                     <th className="py-3 px-3 font-extrabold whitespace-nowrap">ID</th>
                     <th className="py-3 px-3.5 font-extrabold">Employee</th>
-                    <th className="py-3 px-3 font-extrabold">Branch / Dept</th>
+                    <th className="py-3 px-3 font-extrabold">Branch</th>
                     <th className="py-3 px-3 font-extrabold whitespace-nowrap">Shift</th>
                     <th className="py-3 px-3.5 font-extrabold whitespace-nowrap">Punch IN</th>
                     <th className="py-3 px-3.5 font-extrabold whitespace-nowrap">Punch OUT</th>
@@ -593,7 +477,7 @@ export default function MasterAttendanceTab() {
                             <td className="py-2.5 px-3 font-mono text-[11px] font-bold text-red-600 whitespace-nowrap">
                               #{row.enrollNumber || '--'}
                             </td>
-                            <td className="py-2.5 px-3.5">
+                            <td className="py-2.5 px-3.5 whitespace-nowrap">
                               {matchedEmp ? (
                                 <button
                                   type="button"
@@ -608,15 +492,11 @@ export default function MasterAttendanceTab() {
                                   {row.empName}
                                 </span>
                               )}
-                              <div className="text-[10.5px] text-slate-400 truncate max-w-[180px]">
-                                {row.empDesig || 'Staff'}
-                              </div>
                             </td>
-                            <td className="py-2.5 px-3">
-                              <div className="font-semibold text-slate-700 text-[11px]">{row.empBranch || '--'}</div>
-                              <div className="text-[10px] text-slate-400">{row.empDept || 'General'}</div>
+                            <td className="py-2.5 px-3 whitespace-nowrap">
+                              <span className="font-semibold text-slate-700 text-[11px]">{row.empBranch || '--'}</span>
                               {row.isCrossLocation && (
-                                <span className="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.2 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[9px] font-bold">
+                                <span className="inline-flex items-center gap-1 ml-1.5 px-1.5 py-0.2 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[9px] font-bold">
                                   Cross-Branch
                                 </span>
                               )}
@@ -625,11 +505,11 @@ export default function MasterAttendanceTab() {
                               {row.shiftLabel || '--'}
                             </td>
                             <td className="py-2.5 px-3.5 whitespace-nowrap">
-                              <div className="font-mono font-extrabold text-emerald-700 text-xs">
+                              <div
+                                className="font-mono font-extrabold text-emerald-700 text-xs"
+                                title={row.inDeviceName ? `${row.inDeviceName} (${row.inDeviceSn || ''})` : undefined}
+                              >
                                 {row.inTimeHms || row.inTime || '--'}
-                              </div>
-                              <div className="text-[10px] text-slate-400 truncate max-w-[140px]" title={`${row.inDeviceName} (${row.inDeviceSn})`}>
-                                {row.inDeviceName || row.inLocation}
                               </div>
                             </td>
                             <td className="py-2.5 px-3.5 whitespace-nowrap">
@@ -638,14 +518,12 @@ export default function MasterAttendanceTab() {
                                   Pending / Single Punch
                                 </span>
                               ) : (
-                                <>
-                                  <div className="font-mono font-extrabold text-indigo-700 text-xs">
-                                    {row.outTimeHms || row.outTime || '--'}
-                                  </div>
-                                  <div className="text-[10px] text-slate-400 truncate max-w-[140px]" title={`${row.outDeviceName} (${row.outDeviceSn})`}>
-                                    {row.outDeviceName || row.outLocation}
-                                  </div>
-                                </>
+                                <div
+                                  className="font-mono font-extrabold text-indigo-700 text-xs"
+                                  title={row.outDeviceName ? `${row.outDeviceName} (${row.outDeviceSn || ''})` : undefined}
+                                >
+                                  {row.outTimeHms || row.outTime || '--'}
+                                </div>
                               )}
                             </td>
                             <td className="py-2.5 px-3">
@@ -700,12 +578,12 @@ export default function MasterAttendanceTab() {
               <table id="master-attendance-raw-table" className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-red-50/70 border-b border-red-200/70 text-[10.5px] font-mono uppercase text-slate-600">
-                    <th className="py-3 px-3.5 font-extrabold whitespace-nowrap">Date &amp; Time (IST)</th>
+                    <th className="py-3 px-3.5 font-extrabold whitespace-nowrap">Time &amp; Date (IST)</th>
                     <th className="py-3 px-3 font-extrabold whitespace-nowrap">ID</th>
                     <th className="py-3 px-3.5 font-extrabold">Employee</th>
                     <th className="py-3 px-3 font-extrabold whitespace-nowrap">Punch Role</th>
-                    <th className="py-3 px-3.5 font-extrabold">Device &amp; Location</th>
-                    <th className="py-3 px-3 font-extrabold whitespace-nowrap">Source / Mode</th>
+                    <th className="py-3 px-3.5 font-extrabold">Device</th>
+                    <th className="py-3 px-3 font-extrabold whitespace-nowrap">Source</th>
                     <th className="py-3 px-3.5 font-extrabold whitespace-nowrap text-center">Processing</th>
                   </tr>
                 </thead>
@@ -727,34 +605,29 @@ export default function MasterAttendanceTab() {
                     rows.map((r) => (
                       <tr key={r.id} className="hover:bg-red-50/25 transition-colors">
                         <td className="py-2.5 px-3.5 whitespace-nowrap">
-                          <div className="font-mono font-bold text-slate-900 text-xs">{r.timeHms || r.timeStr}</div>
-                          <div className="font-mono text-[10.5px] text-slate-400">{formatDisplayDate(r.dateIso)}</div>
+                          <span className="font-mono font-bold text-slate-900 text-xs">{r.timeHms || r.timeStr}</span>
+                          <span className="ml-2 font-mono text-[10.5px] text-slate-500">{formatDisplayDate(r.dateIso)}</span>
                         </td>
                         <td className="py-2.5 px-3 font-mono text-[11px] font-bold text-red-600 whitespace-nowrap">
                           #{r.enrollNumber || '--'}
                         </td>
-                        <td className="py-2.5 px-3.5">
-                          <div className={`font-bold ${r.isMatched ? 'text-slate-900' : 'text-rose-700'}`}>
+                        <td className="py-2.5 px-3.5 whitespace-nowrap">
+                          <span className={`font-bold ${r.isMatched ? 'text-slate-900' : 'text-rose-700'}`}>
                             {r.empName}
-                          </div>
-                          <div className="text-[10.5px] text-slate-400">
-                            {r.empDept} &bull; {r.empBranch}
-                          </div>
+                          </span>
                         </td>
                         <td className="py-2.5 px-3 whitespace-nowrap">
                           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10.5px] font-extrabold ${getRoleBadgeStyle(r.derivedRole)}`}>
                             <span>{r.derivedLabel}</span>
                           </span>
                         </td>
-                        <td className="py-2.5 px-3.5">
-                          <div className="font-semibold text-slate-800 text-[11px]">{r.deviceName}</div>
-                          <div className="text-[10px] font-mono text-slate-400">{r.location} &bull; {r.deviceSn}</div>
+                        <td className="py-2.5 px-3.5 whitespace-nowrap" title={`${r.location} • ${r.deviceSn}`}>
+                          <span className="font-semibold text-slate-800 text-[11px]">{r.deviceName}</span>
                         </td>
                         <td className="py-2.5 px-3 whitespace-nowrap">
-                          <div className="text-[11px] font-semibold text-slate-700 capitalize">
+                          <span className="text-[11px] font-semibold text-slate-700 capitalize">
                             {String(r.sourceChannel || '').replace(/_/g, ' ')}
-                          </div>
-                          <div className="text-[10px] text-slate-400 capitalize">{r.verifyMode || 'fingerprint'}</div>
+                          </span>
                         </td>
                         <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
                           <span className={`inline-block px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${r.processingStatus === 'processed'
