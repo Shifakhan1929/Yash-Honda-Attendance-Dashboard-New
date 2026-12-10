@@ -1000,20 +1000,20 @@ export default function ExecutiveMusterPage() {
       )}
 
       {/* ================= SUB-VIEW 3B: SCROLLABLE ALL LOCATIONS CONSECUTIVE ================= */}
-      <main id="view-exec-opt2" className="flex-1 p-3 md:px-6 flex flex-col gap-3.5 max-w-[100vw] pb-20">
+      <main id="view-exec-opt2" className="flex-1 p-2.5 sm:p-3 md:px-6 flex flex-col gap-3 sm:gap-3.5 max-w-[100vw] pb-20">
         {/* 1. MASTER ENTERPRISE CONSOLIDATED SECTION */}
         <section
           className="bg-white dark:bg-slate-900 rounded-xl shadow-xs flex flex-col shrink-0 overflow-hidden"
           style={{ border: '1px solid #FECACA', boxShadow: '0 4px 16px -6px rgba(185, 28, 28, 0.12)' }}
         >
           <div
-            className="sticky top-0 z-20 px-4 py-2 flex items-center justify-between rounded-t-xl"
+            className="sticky top-0 z-20 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-1.5 rounded-t-xl"
             style={{
               background: 'linear-gradient(90deg, #991B1B 0%, #DC2626 48%, #B91C1C 100%)',
               borderBottom: '1px solid #991B1B'
             }}
           >
-            <div className="flex items-center space-x-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xs font-black uppercase tracking-wider text-white">
                 MASTER ENTERPRISE CONSOLIDATED
               </h2>
@@ -1039,13 +1039,13 @@ export default function ExecutiveMusterPage() {
             style={{ border: '1px solid #FECACA', boxShadow: '0 2px 10px -4px rgba(185, 28, 28, 0.08)' }}
           >
             <div
-              className="sticky top-0 z-20 px-4 py-1.5 flex items-center justify-between rounded-t-xl"
+              className="sticky top-0 z-20 px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-1.5 rounded-t-xl"
               style={{
                 background: 'linear-gradient(90deg, #FEF2F2 0%, #FFFFFF 65%)',
                 borderBottom: '1px solid #FECACA'
               }}
             >
-              <div className="flex items-center space-x-2.5">
+              <div className="flex items-center gap-2 min-w-0">
                 <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: '#DC2626' }}></span>
                 <h2 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wide">
                   {fac.name}

@@ -228,7 +228,7 @@ export default function PasswordManagerTab() {
     <div id="subtab-password-manager" className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6">
       <div className="max-w-6xl mx-auto" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
         <div
-          className="bg-white rounded-2xl p-5 shadow-xs flex items-center gap-3.5 pr-12"
+          className="bg-white rounded-2xl p-4 sm:p-5 shadow-xs flex items-center gap-3.5"
           style={{ border: '1.5px solid #FECACA', borderTop: '4px solid #DC2626' }}
         >
           <div

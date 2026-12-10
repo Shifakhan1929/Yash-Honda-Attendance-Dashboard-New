@@ -70,7 +70,7 @@ export default function PortalTab() {
             border: '1.5px solid #FECACA',
             borderTop: '4px solid #DC2626'
           }}
-          className="p-6 pr-12 rounded-2xl shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4"
+          className="p-4 sm:p-6 rounded-2xl shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
         >
           <div className="flex items-center gap-4">
             <div

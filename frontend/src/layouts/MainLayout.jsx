@@ -171,9 +171,9 @@ export default function MainLayout() {
             </>
           )}
 
-          {/* Admin Preview Return Pill */}
+          {/* Admin Preview Return Pill (bottom-right on mobile so it never covers Portal header buttons) */}
           {!isEmployee && currentSuiteView === 'employee-portal' && (
-            <div className="fixed top-4 right-4 z-[999999]">
+            <div className="fixed bottom-4 right-4 sm:bottom-auto sm:top-4 z-[999999]">
               {portalNavOrigin?.source === 'employee-portal' ? (
                 <button
                   type="button"

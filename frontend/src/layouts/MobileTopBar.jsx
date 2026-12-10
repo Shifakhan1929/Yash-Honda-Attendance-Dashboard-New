@@ -93,7 +93,7 @@ export default function MobileTopBar() {
                 color: drawerOpen ? '#FFFFFF' : '#B91C1C',
                 border: '1px solid #FECACA'
               }}
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-base font-bold transition cursor-pointer active:scale-95 shrink-0"
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold transition cursor-pointer active:scale-95 shrink-0"
             >
               <i className={`fa-solid ${drawerOpen ? 'fa-xmark' : 'fa-bars'}`}></i>
             </button>

@@ -271,7 +271,7 @@ export default function CeoBentoPage() {
             </button>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap w-full sm:w-auto">
             <div className="yh-mode-switch">
               <button type="button" className={`yh-mode-pill${mode === 'day' ? ' is-active' : ''}`} onClick={() => setMode('day')}>
                 <span>Day</span>

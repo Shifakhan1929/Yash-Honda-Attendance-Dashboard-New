@@ -629,7 +629,7 @@ export default function AccessTab() {
 
         {/* ACCESS HEADER */}
         <div
-          className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 pr-12 rounded-3xl"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-3xl"
           style={{
             background: '#FFFFFF',
             border: '1.5px solid #FECACA',

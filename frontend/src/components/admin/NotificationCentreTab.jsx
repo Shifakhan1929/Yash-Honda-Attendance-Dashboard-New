@@ -586,6 +586,23 @@ export default function NotificationCentreTab() {
           opacity: 0.6;
           cursor: default;
         }
+        @media (max-width: 767px) {
+          .nc-root {
+            padding: 12px 12px 64px;
+          }
+          .nc-container, .nc-main-grid, .nc-col-stack {
+            gap: 12px;
+          }
+          .nc-card {
+            padding: 14px;
+            border-radius: 16px;
+          }
+          .nc-rule-row {
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 10px 12px;
+          }
+        }
         .nc-checkbox {
           width: 16px;
           height: 16px;
@@ -598,7 +615,7 @@ export default function NotificationCentreTab() {
       <div className="nc-container">
 
         {/* TOP HEADER BANNER */}
-        <div className="nc-card" style={{ paddingRight: '52px', boxShadow: '0 4px 18px rgba(220, 38, 38, 0.06)' }}>
+        <div className="nc-card" style={{ boxShadow: '0 4px 18px rgba(220, 38, 38, 0.06)' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
             <div style={{
               width: '44px',

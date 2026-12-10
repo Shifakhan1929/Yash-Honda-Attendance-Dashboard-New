@@ -182,7 +182,6 @@ export default function EmployeeMasterTab() {
       <div id="module-master-biometric" className="flex-1 flex flex-col overflow-hidden relative">
         {/* ================= STAGE TIER 1: VIEW TITLE & REAL-TIME TELEMETRY DECK ================= */}
         <div
-          style={{ paddingRight: '4.25rem' }}
           className="px-3 md:px-6 py-3 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-white/10 shrink-0 flex flex-col md:flex-row md:items-center md:justify-between gap-3 shadow-2xs"
         >
           {/* Left: Title & Subtitle */}
@@ -225,12 +224,12 @@ export default function EmployeeMasterTab() {
             </div>
 
             {/* Department filter */}
-            <div className="relative">
+            <div className="relative flex-1 sm:flex-none min-w-0">
               <select
                 id="master-dept-filter"
                 value={selectedDept}
                 onChange={(e) => setSelectedDept(e.target.value)}
-                className="appearance-none bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-lg pl-3 pr-8 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none focus:border-indigo-500/50 shadow-2xs transition"
+                className="w-full appearance-none bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-lg pl-3 pr-8 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none focus:border-indigo-500/50 shadow-2xs transition"
               >
                 <option value="ALL">All Departments ({departments.length})</option>
                 {departments.map((d) => (
@@ -243,12 +242,12 @@ export default function EmployeeMasterTab() {
             </div>
 
             {/* Branch filter */}
-            <div className="relative">
+            <div className="relative flex-1 sm:flex-none min-w-0">
               <select
                 id="master-branch-filter"
                 value={selectedBranch}
                 onChange={(e) => setSelectedBranch(e.target.value)}
-                className="appearance-none bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-lg pl-3 pr-8 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none focus:border-indigo-500/50 shadow-2xs transition"
+                className="w-full appearance-none bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-lg pl-3 pr-8 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none focus:border-indigo-500/50 shadow-2xs transition"
               >
                 <option value="ALL">All Branches ({branches.length})</option>
                 {branches.map((b) => (

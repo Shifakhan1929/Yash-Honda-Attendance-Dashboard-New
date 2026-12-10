@@ -298,9 +298,9 @@ export default function ShiftManagementTab() {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
+    <div className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-6">
       {/* Screen Heading */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pr-12">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <div
             style={{

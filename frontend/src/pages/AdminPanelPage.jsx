@@ -306,7 +306,8 @@ export default function AdminPanelPage() {
           inset: 0 auto 0 0;
           width: 248px;
           max-width: 82vw;
-          z-index: 60;
+          height: 100dvh;
+          z-index: 120;
           box-shadow: 0 20px 44px -12px rgba(15, 23, 42, 0.28);
         }
         #module-admin-panel .setup-sidebar-backdrop.is-mobile-open {
@@ -315,7 +316,7 @@ export default function AdminPanelPage() {
           inset: 0;
           background-color: rgba(15, 23, 42, 0.36);
           backdrop-filter: blur(2px);
-          z-index: 55;
+          z-index: 110;
         }
         #module-admin-panel .setup-sidebar-heading {
           font-size: 10.5px;

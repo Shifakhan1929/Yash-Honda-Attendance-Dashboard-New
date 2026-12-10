@@ -620,7 +620,7 @@ export default function RulesTab() {
               borderTop: '4px solid #DC2626',
               boxShadow: '0 10px 28px -12px rgba(220, 38, 38, 0.14)'
             }}
-            className="rounded-2xl p-5 sm:p-6 pr-12 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            className="rounded-2xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4"
           >
             <div>
               <h2

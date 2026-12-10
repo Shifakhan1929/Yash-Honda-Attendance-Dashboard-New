@@ -596,8 +596,13 @@ export default function EmployeePortalPage() {
   return (
     <div
       id="module-employee-portal"
-      style={activeEssScreen === 'today' ? todayTheme.style : { backgroundColor: '#F8FAFC', colorScheme: 'light' }}
-      className={`fixed inset-0 w-screen h-screen min-h-screen flex flex-col overflow-y-auto custom-scrollbar z-40 transition-all duration-500 ${activeEssScreen === 'today' ? 'text-white' : 'text-slate-900'
+      style={{
+        ...(activeEssScreen === 'today' ? todayTheme.style : { backgroundColor: '#F8FAFC', colorScheme: 'light' }),
+        height: '100dvh',
+        minHeight: '100dvh',
+        maxWidth: '100vw'
+      }}
+      className={`fixed inset-0 w-full flex flex-col overflow-y-auto overflow-x-hidden custom-scrollbar z-40 transition-all duration-500 ${activeEssScreen === 'today' ? 'text-white' : 'text-slate-900'
         }`}
     >
       {/* Subtle Grid Pattern Overlay */}
@@ -607,9 +612,9 @@ export default function EmployeePortalPage() {
 
       {/* SCREEN 1: MINIMALIST DYNAMIC TODAY STATUS SCREEN (FULL VIEWPORT EDGE-TO-EDGE) */}
       {activeEssScreen === 'today' && (
-        <div id="ess-view-today" className="flex-1 min-h-full w-full flex flex-col justify-between p-4 sm:p-6 md:p-8 lg:p-10 relative z-10">
-          {/* Top Bar: Back Button (Admin Preview) + Big Profile on Left, Date Pill & Highlighted Logout on Right */}
-          <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div id="ess-view-today" className="flex-1 min-h-full w-full flex flex-col justify-between p-3.5 sm:p-6 md:p-8 lg:p-10 relative z-10">
+          {/* Top Bar: Back Button (Admin Preview) + Profile on Left, Date Pill & Controls on Right */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 w-full">
             <div className="flex items-center gap-3 md:gap-4 min-w-0">
               {canReturnToPortal && (
                 <button
@@ -641,7 +646,7 @@ export default function EmployeePortalPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-end">
+            <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-between sm:justify-end w-full sm:w-auto">
               <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 text-white text-xs font-mono font-medium shadow-xs">
                 <i className="fa-regular fa-calendar text-xs"></i>
                 <span id="ess-today-date-text">
@@ -684,12 +689,12 @@ export default function EmployeePortalPage() {
           </div>
 
           {/* Center Hero: Status, Heading, Bento Punch Timestamps, and Action Buttons */}
-          <div className="my-auto py-6 text-center max-w-lg mx-auto w-full space-y-4">
+          <div className="my-auto py-4 sm:py-6 text-center max-w-lg mx-auto w-full space-y-3.5 sm:space-y-4">
             {/* Status Pill - Compact crisp padding matching reference */}
             <div>
               <div
                 id="ess-today-status-badge"
-                style={{ padding: '10px 34px' }}
+                style={{ padding: '9px 26px' }}
                 className="inline-block rounded-2xl bg-white shadow-2xl"
               >
                 <span
@@ -721,27 +726,27 @@ export default function EmployeePortalPage() {
             </div>
 
             {/* Punch Timestamps Bento Grid */}
-            <div className="grid grid-cols-2 gap-3.5 pt-1">
-              <div className="p-5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xs text-center">
-                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-white/70 block mb-1.5">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 pt-1">
+              <div className="p-3.5 sm:p-5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xs text-center">
+                <span className="text-[10.5px] sm:text-[11px] font-mono font-bold uppercase tracking-wider text-white/70 block mb-1">
                   PUNCH IN
                 </span>
-                <strong id="ess-today-in-time" className="text-2xl md:text-3xl font-mono font-black block my-1">
+                <strong id="ess-today-in-time" className="text-xl sm:text-2xl md:text-3xl font-mono font-black block my-0.5 sm:my-1">
                   {displayInTime}
                 </strong>
-                <span id="ess-today-in-sub" className="text-xs text-white/70 font-mono block truncate">
+                <span id="ess-today-in-sub" className="text-[11px] sm:text-xs text-white/70 font-mono block truncate">
                   Scheduled {scheduledIn}
                 </span>
               </div>
 
-              <div className="p-5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xs text-center">
-                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-white/70 block mb-1.5">
+              <div className="p-3.5 sm:p-5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 text-white shadow-xs text-center">
+                <span className="text-[10.5px] sm:text-[11px] font-mono font-bold uppercase tracking-wider text-white/70 block mb-1">
                   PUNCH OUT
                 </span>
-                <strong id="ess-today-out-time" className="text-2xl md:text-3xl font-mono font-black block my-1">
+                <strong id="ess-today-out-time" className="text-xl sm:text-2xl md:text-3xl font-mono font-black block my-0.5 sm:my-1">
                   {displayOutTime}
                 </strong>
-                <span id="ess-today-out-sub" className="text-xs text-white/70 font-mono block truncate">
+                <span id="ess-today-out-sub" className="text-[11px] sm:text-xs text-white/70 font-mono block truncate">
                   Scheduled {scheduledOut}
                 </span>
               </div>
@@ -823,7 +828,7 @@ export default function EmployeePortalPage() {
         <div
           id="ess-view-report"
           style={{ maxWidth: '880px' }}
-          className="flex-1 flex flex-col p-4 md:p-6 space-y-4 mx-auto w-full"
+          className="flex-1 flex flex-col p-3 sm:p-4 md:p-6 space-y-3 sm:space-y-4 mx-auto w-full"
         >
           {/* Report Header with Back Button, Big Bold Heading, Month Dropdown, and View Switcher */}
           <div
@@ -952,7 +957,7 @@ export default function EmployeePortalPage() {
           </div>
 
           {/* Monthly Summary KPI Bento (White Cards, Preserving Semantic Status Colors) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" id="ess-kpi-grid">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3" id="ess-kpi-grid">
             <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }} className="p-3.5 rounded-2xl shadow-2xs">
               <span style={{ color: '#64748B' }} className="text-[10px] font-mono uppercase font-bold block">Present (P)</span>
               <div className="text-xl font-mono font-black text-emerald-600 mt-1">{monthStats.p}</div>
@@ -973,7 +978,7 @@ export default function EmployeePortalPage() {
               <div className="text-xl font-mono font-black text-indigo-600 mt-1">{monthStats.wo}</div>
               <span style={{ color: '#94A3B8' }} className="text-[10px]">Rest days</span>
             </div>
-            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }} className="p-3.5 rounded-2xl shadow-2xs col-span-1 sm:col-span-2">
+            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }} className="p-3.5 rounded-2xl shadow-2xs col-span-2">
               <span style={{ color: '#64748B' }} className="text-[10px] font-mono uppercase font-bold block">Late Marks</span>
               <div className="text-xl font-mono font-black text-amber-500 mt-1">{monthStats.lt}</div>
               <span style={{ color: '#94A3B8' }} className="text-[10px]">Grace exceeded</span>

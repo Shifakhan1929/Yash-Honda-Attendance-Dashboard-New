@@ -996,12 +996,12 @@ export default function WhatsAppTab() {
   }, [bridgeStatus]);
 
   return (
-    <div id="admin-pane-whatsapp" className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative p-4 md:p-6 pb-20" style={{ background: '#FFFBFB' }}>
-      <div className="max-w-7xl mx-auto w-full space-y-5">
+    <div id="admin-pane-whatsapp" className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative p-3 sm:p-4 md:p-6 pb-20" style={{ background: '#FFFBFB' }}>
+      <div className="max-w-7xl mx-auto w-full space-y-4 sm:space-y-5">
 
         {/* TOP HEADER BANNER */}
         <div
-          className="p-5 md:p-6 pr-12 rounded-3xl space-y-4"
+          className="p-4 sm:p-5 md:p-6 rounded-3xl space-y-4"
           style={{
             background: '#FFFFFF',
             border: '1.5px solid #FECACA',
@@ -1031,7 +1031,7 @@ export default function WhatsAppTab() {
                 </div>
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                Configure automatic WhatsApp attendance rules, trigger schedule, quiet hours &amp; broadcasts via the Render Baileys Bridge (15–25s anti-ban pacing).
+                Configure automatic WhatsApp attendance rules, end-of-day schedule &amp; broadcasts via the Baileys Bridge with random anti-ban pacing.
               </p>
             </div>
 

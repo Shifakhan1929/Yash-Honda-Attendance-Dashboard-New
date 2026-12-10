@@ -205,12 +205,12 @@ export default function MasterAttendanceTab() {
   return (
     <div id="master-attendance-tab" className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#FFFBFB]">
       {/* Main Scrollable Content */}
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 md:p-6 space-y-4">
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
         {/* Filter & View Mode Toolbar */}
-        <div className="bg-white rounded-2xl border border-red-200/70 p-3.5 shadow-2xs space-y-3">
+        <div className="bg-white rounded-2xl border border-red-200/70 p-3 sm:p-3.5 shadow-2xs space-y-2.5 sm:space-y-3">
           {/* Row 1: View Switcher + Date Presets + Custom Dates */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+            <div className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 gap-1">
               <button
                 type="button"
                 id="btn-master-att-daily"
@@ -218,7 +218,7 @@ export default function MasterAttendanceTab() {
                 style={viewMode === 'daily'
                   ? { background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)', color: '#FFFFFF' }
                   : { backgroundColor: 'transparent', color: '#475569' }}
-                className="px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                className="px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap"
               >
                 <i className="fa-solid fa-arrows-left-right text-[10px]"></i>
                 <span>Daily In / Out History</span>
@@ -230,14 +230,14 @@ export default function MasterAttendanceTab() {
                 style={viewMode === 'raw'
                   ? { background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)', color: '#FFFFFF' }
                   : { backgroundColor: 'transparent', color: '#475569' }}
-                className="px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                className="px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap"
               >
                 <i className="fa-solid fa-list-ul text-[10px]"></i>
                 <span>All Raw Punches</span>
               </button>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap w-full sm:w-auto">
               {[
                 { key: 'today', label: 'Today' },
                 { key: 'yesterday', label: 'Yesterday' },
@@ -248,7 +248,7 @@ export default function MasterAttendanceTab() {
                   key={p.key}
                   type="button"
                   onClick={() => applyPreset(p.key)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${datePreset === p.key
+                  className={`compact-chip px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${datePreset === p.key
                     ? 'bg-red-50 text-red-700 border-red-300'
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}
                 >
@@ -256,7 +256,7 @@ export default function MasterAttendanceTab() {
                 </button>
               ))}
 
-              <div className="flex items-center gap-1.5 text-xs">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:flex items-center gap-1.5 text-xs w-full sm:w-auto">
                 <input
                   type="date"
                   value={startDate}
@@ -266,9 +266,9 @@ export default function MasterAttendanceTab() {
                     setStartDate(e.target.value);
                     setPage(1);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs font-mono font-semibold focus:outline-none focus:border-red-400"
+                  className="w-full min-w-0 px-2 sm:px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs font-mono font-semibold focus:outline-none focus:border-red-400"
                 />
-                <span className="text-slate-400 font-bold">to</span>
+                <span className="text-slate-400 font-bold text-center">to</span>
                 <input
                   type="date"
                   value={endDate}
@@ -278,15 +278,15 @@ export default function MasterAttendanceTab() {
                     setEndDate(e.target.value);
                     setPage(1);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs font-mono font-semibold focus:outline-none focus:border-red-400"
+                  className="w-full min-w-0 px-2 sm:px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs font-mono font-semibold focus:outline-none focus:border-red-400"
                 />
               </div>
             </div>
           </div>
 
           {/* Row 2: Search & Dropdown Filters */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
-            <div className="relative sm:col-span-2 lg:col-span-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 sm:gap-2.5">
+            <div className="relative sm:col-span-2 lg:col-span-2 min-w-0">
               <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"></i>
               <input
                 type="text"
@@ -302,7 +302,7 @@ export default function MasterAttendanceTab() {
               value={selectedEmpKey}
               aria-label="Filter by Employee"
               onChange={(e) => { setSelectedEmpKey(e.target.value); setPage(1); }}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-red-400"
+              className="w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-red-400"
             >
               <option value="ALL">All Employees ({sortedRosterOptions.length})</option>
               {sortedRosterOptions.map((e) => {
@@ -319,7 +319,7 @@ export default function MasterAttendanceTab() {
               value={selectedDept}
               aria-label="Filter by Department"
               onChange={(e) => { setSelectedDept(e.target.value); setPage(1); }}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-red-400"
+              className="w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-red-400"
             >
               <option value="ALL">All Departments</option>
               {(filterOptions.departments || []).map((d) => (
@@ -327,12 +327,12 @@ export default function MasterAttendanceTab() {
               ))}
             </select>
 
-            <div className="flex items-center gap-1.5 sm:col-span-2 lg:col-span-2">
+            <div className="flex items-center gap-1.5 sm:col-span-2 lg:col-span-2 min-w-0">
               <select
                 value={selectedPunchRole}
                 aria-label="Filter by Punch Type"
                 onChange={(e) => { setSelectedPunchRole(e.target.value); setPage(1); }}
-                className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-red-400"
+                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-red-400"
               >
                 <option value="all">All Punch Status</option>
                 {viewMode === 'raw' && <option value="in">Punch IN Only</option>}

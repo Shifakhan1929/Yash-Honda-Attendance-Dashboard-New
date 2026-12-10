@@ -141,10 +141,13 @@ function extractEmpShiftTimings(emp, dayDetail, orgShifts = []) {
 }
 
 const CELL_STYLE = { minWidth: '54px' };
+const CELL_MOBILE_STYLE = { minWidth: '44px' };
 const ROW_STYLE = {};
 const COL_SL_STYLE = { left: '0px', width: '36px' };
 const COL_ID_STYLE = { left: '36px', width: '52px' };
+const COL_ID_MOBILE_STYLE = { left: '0px', width: '46px' };
 const COL_NAME_STYLE = { left: '88px', width: '150px' };
+const COL_NAME_MOBILE_STYLE = { left: '46px', width: '134px' };
 const COL_DESIG_STYLE = { left: '238px', width: '120px' };
 
 const MusterDayCell = React.memo(function MusterDayCell({
@@ -160,6 +163,7 @@ const MusterDayCell = React.memo(function MusterDayCell({
   isLocked,
   canInlineEdit,
   cellTitle,
+  isMobileView,
   onSelect
 }) {
   const handleClick = () => {
@@ -170,7 +174,7 @@ const MusterDayCell = React.memo(function MusterDayCell({
     <td
       onClick={handleClick}
       title={cellTitle}
-      style={CELL_STYLE}
+      style={isMobileView ? CELL_MOBILE_STYLE : CELL_STYLE}
       className={`muster-cell p-0 text-center border-r border-slate-200/80 dark:border-white/5 transition-colors relative box-border align-middle ${isFuture || isPreDoj || isPostExit
         ? 'bg-slate-50/30 dark:bg-white/[0.01] cursor-not-allowed select-none'
         : isLocked || !canInlineEdit
@@ -203,6 +207,7 @@ const MusterDayCell = React.memo(function MusterDayCell({
   prev.isLocked === next.isLocked &&
   prev.canInlineEdit === next.canInlineEdit &&
   prev.cellTitle === next.cellTitle &&
+  prev.isMobileView === next.isMobileView &&
   prev.onSelect === next.onSelect
 ));
 
@@ -220,6 +225,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
   canInlineEdit,
   isCellLockedForEdit,
   formatCellHoverTitle,
+  isMobileView,
   onSelectCell,
   onEditEmployee
 }) {
@@ -232,19 +238,21 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
         : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.02]'
         }`}
     >
-      <td style={COL_SL_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1 py-0 text-center font-mono text-[11px] text-slate-400 dark:text-slate-500 border-r border-slate-200 dark:border-white/5 box-border align-middle">
-        {isFlat ? empIdx + 1 : (emp.sl || empIdx + 1)}
-      </td>
-      <td style={COL_ID_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1 py-0 text-center font-mono text-[11px] font-semibold text-slate-700 dark:text-red-400 border-r border-slate-200 dark:border-white/5 box-border align-middle truncate">
+      {!isMobileView && (
+        <td style={COL_SL_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1 py-0 text-center font-mono text-[11px] text-slate-400 dark:text-slate-500 border-r border-slate-200 dark:border-white/5 box-border align-middle">
+          {isFlat ? empIdx + 1 : (emp.sl || empIdx + 1)}
+        </td>
+      )}
+      <td style={isMobileView ? COL_ID_MOBILE_STYLE : COL_ID_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-1 py-0 text-center font-mono text-[11px] font-semibold text-slate-700 dark:text-red-400 border-r border-slate-200 dark:border-white/5 box-border align-middle truncate">
         {emp.punc || '—'}
       </td>
-      <td style={COL_NAME_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-2 py-0 font-bold text-slate-900 dark:text-white border-r border-slate-200 dark:border-white/5 box-border align-middle">
+      <td style={isMobileView ? COL_NAME_MOBILE_STYLE : COL_NAME_STYLE} className={`sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-2 py-0 font-bold text-slate-900 dark:text-white ${isMobileView ? 'border-r-2 border-slate-300 shadow-[3px_0_8px_-2px_rgba(15,23,42,0.12)]' : 'border-r border-slate-200 dark:border-white/5'} box-border align-middle`}>
         <div className="flex items-center gap-1.5 truncate">
           <button
             type="button"
             onClick={() => onEditEmployee && onEditEmployee(emp)}
             className="text-left font-bold text-slate-900 dark:text-white hover:text-red-600 dark:hover:text-red-400 hover:underline cursor-pointer truncate transition"
-            title="Edit Employee Details"
+            title={emp.desig ? `${emp.name} (${emp.desig}) — Edit Details` : 'Edit Employee Details'}
           >
             {emp.name}
           </button>
@@ -258,9 +266,11 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
           )}
         </div>
       </td>
-      <td style={COL_DESIG_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-2 py-0 text-left text-slate-500 dark:text-slate-400 text-xs truncate border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.06)] box-border align-middle">
-        {emp.desig || 'Staff'}
-      </td>
+      {!isMobileView && (
+        <td style={COL_DESIG_STYLE} className="sticky z-20 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800/60 px-2 py-0 text-left text-slate-500 dark:text-slate-400 text-xs truncate border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.06)] box-border align-middle">
+          {emp.desig || 'Staff'}
+        </td>
+      )}
 
       {dayMetaList.map(({ day, isToday, isFuture }) => {
         const isPreDoj = isPreJoiningDate(emp.doj, yearToUse, selectedMonthIdx, day);
@@ -311,6 +321,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
             isLocked={isLocked}
             canInlineEdit={canInlineEdit}
             cellTitle={cellTitle}
+            isMobileView={isMobileView}
             onSelect={onSelectCell}
           />
         );
@@ -344,6 +355,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
   prev.dayMetaList === next.dayMetaList &&
   prev.hidePStatus === next.hidePStatus &&
   prev.canInlineEdit === next.canInlineEdit &&
+  prev.isMobileView === next.isMobileView &&
   prev.onSelectCell === next.onSelectCell &&
   prev.formatCellHoverTitle === next.formatCellHoverTitle
 ));
@@ -415,6 +427,22 @@ export default function MusterMatrixPage() {
   const [highlightedEmpId, setHighlightedEmpId] = useState(null);
   const [kpiDropdownOpen, setKpiDropdownOpen] = useState(false);
   const kpiDropdownRef = useRef(null);
+  const [isMobileView, setIsMobileView] = useState(() =>
+    (typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches)
+  );
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (e) => setIsMobileView(e.matches);
+    setIsMobileView(mq.matches);
+    if (mq.addEventListener) {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
 
   React.useEffect(() => {
     if (!kpiDropdownOpen) return undefined;
@@ -472,7 +500,7 @@ export default function MusterMatrixPage() {
         const todayTh = document.getElementById('muster-today-col-header');
 
         if (container) {
-          const stickyLeftOffset = window.innerWidth >= 768 ? 445 : 100;
+          const stickyLeftOffset = isMobileView ? 180 : 358;
           const targetTop = rowEl
             ? Math.max(0, rowEl.offsetTop - Math.round(container.clientHeight / 2) + 20)
             : container.scrollTop;
@@ -778,11 +806,11 @@ export default function MusterMatrixPage() {
   return (
     <div id="module-operational" className="flex-1 min-h-0 w-full flex flex-col overflow-hidden relative z-10">
       {/* ================= DEDICATED CONTROL & ACTION TOOLBAR ================= */}
-      <div className="px-4 md:px-6 py-2.5 bg-red-50/35 dark:bg-white/[0.02] border-b border-red-200/70 dark:border-white/10 shrink-0 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="px-3 md:px-6 py-2 bg-red-50/35 dark:bg-white/[0.02] border-b border-red-200/70 dark:border-white/10 shrink-0 flex flex-wrap items-center justify-between gap-2 text-xs">
         {/* Left: Search & Department Controls */}
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
           {/* Search input */}
-          <div className="relative w-64 sm:w-72">
+          <div className="relative w-full sm:w-72">
             <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-red-400 text-xs pointer-events-none"></i>
             <input
               type="text"
@@ -973,13 +1001,13 @@ export default function MusterMatrixPage() {
       >
         {/* Crimson Banner Header matching Day wise page */}
         <div
-          className="sticky left-0 z-30 px-4 py-2 flex items-center justify-between"
+          className="sticky left-0 z-30 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-1.5"
           style={{
             background: 'linear-gradient(90deg, #991B1B 0%, #DC2626 48%, #B91C1C 100%)',
             borderBottom: '1px solid #991B1B'
           }}
         >
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xs font-black uppercase tracking-wider text-white">
               {selectedDeptFilter === 'ALL' ? 'MASTER ATTENDANCE MUSTER' : `${selectedDeptFilter} · ATTENDANCE MUSTER`}
             </h2>
@@ -994,40 +1022,46 @@ export default function MusterMatrixPage() {
         <table
           style={{
             tableLayout: 'fixed',
-            width: `${36 + 52 + 150 + 120 + totalDays * 54 + 62 + 72 + 72 + 64 + 66 + 84}px`
+            width: isMobileView
+              ? `${46 + 134 + totalDays * 44 + 54 + 64 + 64 + 56 + 58 + 74}px`
+              : `${36 + 52 + 150 + 120 + totalDays * 54 + 62 + 72 + 72 + 64 + 66 + 84}px`
           }}
           className="border-collapse text-left text-xs box-border"
         >
           <colgroup>
-            <col style={{ width: '36px' }} />
-            <col style={{ width: '52px' }} />
-            <col style={{ width: '150px' }} />
-            <col style={{ width: '120px' }} />
+            {!isMobileView && <col style={{ width: '36px' }} />}
+            <col style={{ width: isMobileView ? '46px' : '52px' }} />
+            <col style={{ width: isMobileView ? '134px' : '150px' }} />
+            {!isMobileView && <col style={{ width: '120px' }} />}
             {Array.from({ length: totalDays }, (_, i) => (
-              <col key={i + 1} style={{ width: '54px' }} />
+              <col key={i + 1} style={{ width: isMobileView ? '44px' : '54px' }} />
             ))}
-            <col style={{ width: '62px' }} />
-            <col style={{ width: '72px' }} />
-            <col style={{ width: '72px' }} />
-            <col style={{ width: '64px' }} />
-            <col style={{ width: '66px' }} />
-            <col style={{ width: '84px' }} />
+            <col style={{ width: isMobileView ? '54px' : '62px' }} />
+            <col style={{ width: isMobileView ? '64px' : '72px' }} />
+            <col style={{ width: isMobileView ? '64px' : '72px' }} />
+            <col style={{ width: isMobileView ? '56px' : '64px' }} />
+            <col style={{ width: isMobileView ? '58px' : '66px' }} />
+            <col style={{ width: isMobileView ? '74px' : '84px' }} />
           </colgroup>
           {/* Table Header */}
           <thead className="sticky top-0 z-30 bg-white dark:bg-slate-800 font-mono text-[11px]" style={{ borderBottom: '2px solid #B91C1C' }}>
             <tr className="h-[50px]">
-              <th style={{ width: '36px', left: '0px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-extrabold box-border">
-                NO.
-              </th>
-              <th style={{ width: '52px', left: '36px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-extrabold box-border leading-tight">
+              {!isMobileView && (
+                <th style={{ width: '36px', left: '0px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-extrabold box-border">
+                  NO.
+                </th>
+              )}
+              <th style={{ width: isMobileView ? '46px' : '52px', left: isMobileView ? '0px' : '36px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-extrabold box-border leading-tight">
                 ID
               </th>
-              <th style={{ width: '150px', left: '88px', backgroundColor: '#FFFFFF', color: '#0F172A', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-2 py-2 text-left border-r border-slate-200 dark:border-white/10 font-extrabold box-border">
-                EMPLOYEE NAME
+              <th style={{ width: isMobileView ? '134px' : '150px', left: isMobileView ? '46px' : '88px', backgroundColor: '#FFFFFF', color: '#0F172A', borderBottom: '2px solid #B91C1C' }} className={`sticky z-40 dark:bg-slate-800 px-2 py-2 text-left ${isMobileView ? 'border-r-2 border-slate-300 shadow-[3px_0_8px_-2px_rgba(15,23,42,0.12)]' : 'border-r border-slate-200 dark:border-white/10'} font-extrabold box-border`}>
+                {isMobileView ? 'EMPLOYEE' : 'EMPLOYEE NAME'}
               </th>
-              <th style={{ width: '120px', left: '238px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-2 py-2 text-left border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.08)] font-extrabold box-border">
-                DESIGNATION
-              </th>
+              {!isMobileView && (
+                <th style={{ width: '120px', left: '238px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-2 py-2 text-left border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.08)] font-extrabold box-border">
+                  DESIGNATION
+                </th>
+              )}
 
               {/* Day Headers 1 to 31 */}
               {Array.from({ length: totalDays }, (_, i) => i + 1).map(day => {
@@ -1062,7 +1096,7 @@ export default function MusterMatrixPage() {
                     key={day}
                     id={isToday ? 'muster-today-col-header' : undefined}
                     style={{
-                      width: '54px',
+                      width: isMobileView ? '44px' : '54px',
                       backgroundColor: bg,
                       color: numColor,
                       borderBottom: bBottom
@@ -1140,6 +1174,7 @@ export default function MusterMatrixPage() {
                     canInlineEdit={canInlineEdit}
                     isCellLockedForEdit={isCellLockedForEdit}
                     formatCellHoverTitle={formatCellHoverTitle}
+                    isMobileView={isMobileView}
                     onSelectCell={handleCellClick}
                     onEditEmployee={(targetEmp) => openModal('staffOverrideEditModal', { employee: targetEmp })}
                   />
@@ -1156,7 +1191,7 @@ export default function MusterMatrixPage() {
                       className="bg-red-50/85 hover:bg-red-100/75 dark:bg-slate-800/90 dark:hover:bg-slate-700/90 cursor-pointer border-y border-red-200/80 dark:border-white/10 transition group"
                     >
                       <td
-                        colSpan={totalDays + 10}
+                        colSpan={totalDays + (isMobileView ? 8 : 10)}
                         className="px-4 py-2.5 font-bold text-red-950 dark:text-slate-100 text-xs select-none"
                       >
                         <div className="sticky left-4 inline-flex items-center gap-3">

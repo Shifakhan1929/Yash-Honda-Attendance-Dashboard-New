@@ -597,7 +597,7 @@ export default function DeviceStatusTab() {
     <div id="admin-pane-devices" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {/* Header Banner */}
           <div
-            className="rounded-2xl bg-white dark:bg-slate-900 px-5 py-4 flex items-center gap-3 shadow-xs pr-12"
+            className="rounded-2xl bg-white dark:bg-slate-900 px-4 sm:px-5 py-4 flex items-center gap-3 shadow-xs"
             style={{ border: '1.5px solid #FECACA', borderTop: '4px solid #DC2626' }}
           >
             <div
