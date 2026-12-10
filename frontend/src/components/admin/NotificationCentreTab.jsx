@@ -275,17 +275,6 @@ export default function NotificationCentreTab() {
     }));
   };
 
-  const toggleAdminAlert = (key) => {
-    if (key === 'whatsappDisconnected') return;
-    setSettings((prev) => ({
-      ...prev,
-      adminAlerts: {
-        ...prev.adminAlerts,
-        [key]: !prev.adminAlerts[key]
-      }
-    }));
-  };
-
   const handleSaveRules = async () => {
     setSavingRules(true);
     try {
@@ -298,16 +287,11 @@ export default function NotificationCentreTab() {
       };
       const res = await saveNotificationCentre({
         orgKey,
-        criteria: cleanCriteria,
-        adminAlerts: {
-          whatsappDisconnected: false,
-          attendanceUploaded: Boolean(settings.adminAlerts.attendanceUploaded),
-          lockWarning: Boolean(settings.adminAlerts.lockWarning)
-        }
+        criteria: cleanCriteria
       });
       if (res && res.ok) {
         if (res.settings) setSettings(res.settings);
-        toast('Notification criteria & admin alerts saved.', 'success');
+        toast('Notification criteria rules saved.', 'success');
       } else {
         toast((res && (res.error || res.message)) || 'Failed to save rules.', 'error');
       }
@@ -527,24 +511,6 @@ export default function NotificationCentreTab() {
           justify-content: flex-end;
           gap: 10px;
           flex-shrink: 0;
-        }
-        .nc-admin-box {
-          margin-top: 14px;
-          background: #fef2f2;
-          border: 1px solid #fecaca;
-          border-radius: 14px;
-          padding: 13px 14px;
-        }
-        .nc-admin-grid {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr);
-          gap: 10px;
-          margin-top: 10px;
-        }
-        @media (min-width: 700px) {
-          .nc-admin-grid {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-          }
         }
         .nc-tap-row {
           display: grid;
@@ -940,7 +906,7 @@ export default function NotificationCentreTab() {
                     Predefined Notification Criteria
                   </h3>
                   <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0' }}>
-                    Separate controls for Late Arrival, Late Streak, Absent, Early Logout, Half Day &amp; Admin-only System Alerts
+                    Separate controls for Late Arrival, Late Streak, Absent, Early Logout &amp; Half Day
                   </p>
                 </div>
                 <button
@@ -1024,103 +990,6 @@ export default function NotificationCentreTab() {
                     </div>
                   );
                 })}
-              </div>
-
-              {/* ADMIN SYSTEM ALERTS */}
-              <div className="nc-admin-box">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '12px', fontWeight: 700, color: '#0f172a' }}>
-                    <i className="fa-solid fa-shield-halved" style={{ color: '#DC2626' }}></i>
-                    <span>Admin System Alerts (Sent to Admins Only — Not HR)</span>
-                  </div>
-                  <span style={{
-                    background: '#DC2626',
-                    color: '#ffffff',
-                    padding: '2px 8px',
-                    borderRadius: '6px',
-                    fontSize: '10px',
-                    fontWeight: 700,
-                    letterSpacing: '0.04em'
-                  }}>
-                    ROLE : ADMIN
-                  </span>
-                </div>
-
-                <div className="nc-admin-grid">
-                  <label
-                    title="WhatsApp feature is currently paused and will be enabled later"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '6px',
-                      padding: '9px 10px',
-                      borderRadius: '10px',
-                      background: 'rgba(255,255,255,0.8)',
-                      border: '1px solid #FECACA',
-                      fontSize: '11.5px',
-                      fontWeight: 600,
-                      color: '#64748b',
-                      cursor: 'not-allowed'
-                    }}
-                  >
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
-                      <input type="checkbox" checked={false} disabled readOnly style={{ width: '14px', height: '14px' }} />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>WhatsApp Disconnected</span>
-                    </span>
-                    <span style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA', padding: '1px 5px', borderRadius: '4px', flexShrink: 0 }}>
-                      Paused
-                    </span>
-                  </label>
-
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '7px',
-                      padding: '9px 10px',
-                      borderRadius: '10px',
-                      background: '#ffffff',
-                      border: '1px solid #FECACA',
-                      fontSize: '11.5px',
-                      fontWeight: 600,
-                      color: '#1e293b',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={Boolean(settings.adminAlerts.attendanceUploaded)}
-                      onChange={() => toggleAdminAlert('attendanceUploaded')}
-                      className="nc-checkbox"
-                    />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Attendance Uploaded</span>
-                  </label>
-
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '7px',
-                      padding: '9px 10px',
-                      borderRadius: '10px',
-                      background: '#ffffff',
-                      border: '1px solid #FECACA',
-                      fontSize: '11.5px',
-                      fontWeight: 600,
-                      color: '#1e293b',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={Boolean(settings.adminAlerts.lockWarning)}
-                      onChange={() => toggleAdminAlert('lockWarning')}
-                      className="nc-checkbox"
-                    />
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>14-Day Lock Warning</span>
-                  </label>
-                </div>
               </div>
             </div>
           </div>
