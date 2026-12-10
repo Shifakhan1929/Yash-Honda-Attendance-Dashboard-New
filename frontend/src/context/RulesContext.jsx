@@ -11,6 +11,17 @@ function getCacheKey(orgKey) {
   return orgKey ? `${ATTENDANCE_RULES_KEY}.${String(orgKey).toLowerCase()}` : ATTENDANCE_RULES_KEY;
 }
 
+function normalizeMergedRules(raw) {
+  const merged = { ...DEFAULT_ATTENDANCE_RULES, ...(raw || {}) };
+  const rawCount = Number(merged.absentToWoCount ?? DEFAULT_ATTENDANCE_RULES.absentToWoCount);
+  const safeCount = Number.isFinite(rawCount) && rawCount > 0 ? Math.min(12, Math.floor(rawCount)) : 0;
+  return {
+    ...merged,
+    absentToWoCount: safeCount,
+    enableAbsentToWo: safeCount > 0
+  };
+}
+
 export function RulesProvider({ children }) {
   const { isAuth, mustChangePassword, currentUser } = useAuth();
   const [activeOrgKey, setActiveOrgKey] = useState(() => (currentUser?.orgKey || 'yashhonda'));
@@ -21,12 +32,12 @@ export function RulesProvider({ children }) {
     try {
       const stored = localStorage.getItem(getCacheKey(currentUser?.orgKey || 'yashhonda')) || localStorage.getItem(ATTENDANCE_RULES_KEY);
       if (stored) {
-        return { ...DEFAULT_ATTENDANCE_RULES, ...JSON.parse(stored) };
+        return normalizeMergedRules(JSON.parse(stored));
       }
     } catch (e) {
       console.warn('Failed to parse attendance rules from localStorage', e);
     }
-    return DEFAULT_ATTENDANCE_RULES;
+    return normalizeMergedRules(DEFAULT_ATTENDANCE_RULES);
   });
 
   const loadOrgRules = useCallback(async (orgKey) => {
@@ -38,7 +49,7 @@ export function RulesProvider({ children }) {
     try {
       const res = await fetchAttendanceRules(targetOrg);
       if (res && res.ok && res.rules) {
-        const merged = { ...DEFAULT_ATTENDANCE_RULES, ...res.rules };
+        const merged = normalizeMergedRules(res.rules);
         setRules(merged);
         try {
           localStorage.setItem(getCacheKey(targetOrg), JSON.stringify(merged));
@@ -62,7 +73,7 @@ export function RulesProvider({ children }) {
 
   const saveRules = useCallback(async (newRules, orgKey) => {
     const targetOrg = String(orgKey || activeOrgKey || currentUser?.orgKey || 'yashhonda').toLowerCase().trim();
-    const merged = { ...DEFAULT_ATTENDANCE_RULES, ...newRules };
+    const merged = normalizeMergedRules(newRules);
 
     if (!isAuth) {
       setRules(merged);
@@ -80,7 +91,7 @@ export function RulesProvider({ children }) {
           error: res?.message || res?.error || 'Failed to save attendance rules.'
         };
       }
-      const savedMerged = { ...DEFAULT_ATTENDANCE_RULES, ...(res.rules || merged) };
+      const savedMerged = normalizeMergedRules(res.rules || merged);
       setRules(savedMerged);
       try {
         localStorage.setItem(getCacheKey(targetOrg), JSON.stringify(savedMerged));

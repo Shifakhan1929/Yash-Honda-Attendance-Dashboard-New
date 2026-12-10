@@ -28,19 +28,29 @@ export default function RulesTab() {
   const canEditRules = isSovereign || (hasRbacPermission ? hasRbacPermission(userRole, 'rules_edit') : true);
 
   // Form state for rules
-  const [form, setForm] = useState(() => ({
-    ...DEFAULT_ATTENDANCE_RULES,
-    ...rules,
-    departmentShifts: { ...(DEFAULT_ATTENDANCE_RULES.departmentShifts || {}), ...(rules?.departmentShifts || {}) },
-    shiftHourThresholds: { ...(DEFAULT_ATTENDANCE_RULES.shiftHourThresholds || {}), ...(rules?.shiftHourThresholds || {}) }
-  }));
+  const [form, setForm] = useState(() => {
+    const initCount = Number(rules?.absentToWoCount ?? DEFAULT_ATTENDANCE_RULES.absentToWoCount ?? 4);
+    const safeWoCount = Number.isFinite(initCount) && initCount > 0 ? Math.floor(initCount) : 0;
+    return {
+      ...DEFAULT_ATTENDANCE_RULES,
+      ...rules,
+      absentToWoCount: safeWoCount,
+      enableAbsentToWo: safeWoCount > 0,
+      departmentShifts: { ...(DEFAULT_ATTENDANCE_RULES.departmentShifts || {}), ...(rules?.departmentShifts || {}) },
+      shiftHourThresholds: { ...(DEFAULT_ATTENDANCE_RULES.shiftHourThresholds || {}), ...(rules?.shiftHourThresholds || {}) }
+    };
+  });
 
   // Sync when external rules change
   useEffect(() => {
     if (rules) {
+      const nextCount = Number(rules.absentToWoCount ?? DEFAULT_ATTENDANCE_RULES.absentToWoCount ?? 4);
+      const safeWoCount = Number.isFinite(nextCount) && nextCount > 0 ? Math.floor(nextCount) : 0;
       setForm(prev => ({
         ...prev,
         ...rules,
+        absentToWoCount: safeWoCount,
+        enableAbsentToWo: safeWoCount > 0,
         departmentShifts: { ...(prev.departmentShifts || {}), ...(rules.departmentShifts || {}) },
         shiftHourThresholds: { ...(rules.shiftHourThresholds || {}) }
       }));
@@ -97,18 +107,19 @@ export default function RulesTab() {
   }, [allRosterEmployees, form.newJoinerDays]);
 
   const { benefitedStaffCount, recoveredDaysCount } = useMemo(() => {
-    if (!form.enableAbsentToWo || !allRosterEmployees) return { benefitedStaffCount: 0, recoveredDaysCount: 0 };
+    const cap = Number(form.absentToWoCount || 0);
+    if (cap <= 0 || !allRosterEmployees) return { benefitedStaffCount: 0, recoveredDaysCount: 0 };
     let staffCount = 0;
     let daysCount = 0;
     allRosterEmployees.forEach(emp => {
-      const aCount = emp.attendanceSummary?.absentCount || 0;
-      if (aCount > 0 && aCount <= (form.absentToWoCount || 4)) {
+      const rawAbsentCount = (Number(emp.ab) || 0) + (Number(emp.convertedWo) || 0);
+      if (rawAbsentCount > 0) {
         staffCount++;
-        daysCount += aCount;
+        daysCount += Math.min(rawAbsentCount, cap);
       }
     });
     return { benefitedStaffCount: staffCount, recoveredDaysCount: daysCount };
-  }, [allRosterEmployees, form.enableAbsentToWo, form.absentToWoCount]);
+  }, [allRosterEmployees, form.absentToWoCount]);
 
   // -------------------------------------------------------------
   // COUTURE ANALOG CLOCK MODEL & TIME PICKER MODAL STATE
@@ -1655,7 +1666,7 @@ export default function RulesTab() {
                   >
                     <i className="fa-solid fa-circle-check text-[9px]"></i>
                     <span id="rule-acc-sum-5-txt">
-                      {form.enableAbsentToWo ? 'Auto-Convert Active' : 'Disabled'}
+                      {Number(form.absentToWoCount || 0) > 0 ? 'Auto-Convert Active' : 'Disabled'}
                     </span>
                   </span>
                   <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-400">
@@ -1687,7 +1698,7 @@ export default function RulesTab() {
                           key={d}
                           type="button"
                           id={`btn-awo-preset-${d}`}
-                          onClick={() => setForm(prev => ({ ...prev, absentToWoCount: d }))}
+                          onClick={() => setForm(prev => ({ ...prev, absentToWoCount: d, enableAbsentToWo: true }))}
                           className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${form.absentToWoCount === d
                             ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
                             : 'bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:bg-slate-100'
@@ -1700,11 +1711,14 @@ export default function RulesTab() {
                         <input
                           type="number"
                           id="rule-absent-to-wo-count"
-                          min="1"
+                          min="0"
                           max="12"
                           placeholder="0"
                           value={form.absentToWoCount === 0 || form.absentToWoCount === '' || form.absentToWoCount == null ? '' : form.absentToWoCount}
-                          onChange={(e) => setForm(prev => ({ ...prev, absentToWoCount: e.target.value === '' ? '' : (parseInt(e.target.value, 10) || 0) }))}
+                          onChange={(e) => {
+                            const val = e.target.value === '' ? '' : Math.max(0, Math.min(12, parseInt(e.target.value, 10) || 0));
+                            setForm(prev => ({ ...prev, absentToWoCount: val, enableAbsentToWo: Number(val || 0) > 0 }));
+                          }}
                           className="w-16 bg-white dark:bg-black/30 border border-slate-200 dark:border-white/10 rounded-lg px-2 py-1 text-xs font-mono font-bold text-center text-slate-800 dark:text-slate-200"
                         />
                         <span className="text-xs text-slate-400">Days</span>

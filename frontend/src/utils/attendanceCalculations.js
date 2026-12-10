@@ -160,6 +160,7 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
       otMin: otM,
       isLateWaived,
       isEarlyWaived,
+      autoWoConverted: Boolean(detail.autoWoConverted),
       isSynthesized: false,
       shiftInfo: detail.shiftInfo || {
         name: emp?.shift || 'General Shift',
@@ -720,8 +721,11 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
     emp._rawDays = JSON.parse(JSON.stringify(emp.days || {}));
   }
 
-  const enableAtoWo = (rules && rules.enableAbsentToWo === true);
-  const maxAtoWo = (rules && typeof rules.absentToWoCount === 'number') ? Math.max(0, rules.absentToWoCount) : 0;
+  const rawAtoWoCount = (rules && rules.absentToWoCount !== undefined && rules.absentToWoCount !== null && rules.absentToWoCount !== '')
+    ? Number(rules.absentToWoCount)
+    : 0;
+  const maxAtoWo = Number.isFinite(rawAtoWoCount) && rawAtoWoCount > 0 ? Math.floor(rawAtoWoCount) : 0;
+  const enableAtoWo = Boolean(rules && rules.enableAbsentToWo !== false && maxAtoWo > 0);
 
   let effectiveLateCount = 0;
   let effectiveLateMin = 0;
@@ -950,10 +954,23 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
     }
 
     const isRawAbsent = /(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP|ABSENT)/i.test(curCode);
-    if (enableAtoWo && isRawAbsent && convertedAbsentCount < maxAtoWo) {
+    const istTodayForWo = getIstCurrentDate();
+    const isTodayAutoAbsent = Boolean(
+      detail?.autoAbsentShiftMissed &&
+      yr === Number(istTodayForWo.year) &&
+      selectedMonthIdx === Number(istTodayForWo.monthIdx) &&
+      d === Number(istTodayForWo.day)
+    );
+    if (enableAtoWo && isRawAbsent && !isTodayAutoAbsent && convertedAbsentCount < maxAtoWo) {
       convertedAbsentCount++;
       curCode = 'WO';
       emp.autoWoDays[dStr] = true;
+      if (!emp.dayDetails) emp.dayDetails = {};
+      emp.dayDetails[dStr] = {
+        ...(detail && typeof detail === 'object' ? detail : {}),
+        status: 'WO',
+        autoWoConverted: true
+      };
     }
 
     if (lateM > 0) {

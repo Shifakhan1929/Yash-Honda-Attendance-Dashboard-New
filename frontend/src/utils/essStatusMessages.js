@@ -160,17 +160,24 @@ export function buildTodayStatusContent({
   // 4. Weekly Off (WO / SWO)
   if (/^WO\b|SWO/.test(uStatus)) {
     const isSpecialWo = uStatus === 'SWO';
+    const isAutoWo = Boolean(dayDetail?.autoWoConverted || todayBio?.autoWoConverted);
     return {
       style: {
         background: 'radial-gradient(ellipse at 30% 20%, #6366f1 0%, #4f46e5 45%, #312e81 100%)'
       },
       badgeColorHex: '#3730a3',
-      statusText: isSpecialWo ? 'SPECIAL WEEKLY OFF' : 'WEEKLY OFF',
-      titleText: isSpecialWo ? 'Special Weekly Off Granted' : 'Scheduled Rest Day / Weekly Off',
+      statusText: isSpecialWo ? 'SPECIAL WEEKLY OFF' : 'WEEKLY OFF (WO)',
+      titleText: isSpecialWo
+        ? 'Special Weekly Off Granted'
+        : (isAutoWo ? 'Weekly Off (Auto-WO Relief Applied)' : 'Scheduled Rest Day / Weekly Off'),
       subtitleText: isSpecialWo
         ? 'Today is credited as a Special Weekly Off (SWO) on your attendance muster.'
-        : 'Today is your scheduled Weekly Off — no shift work or biometric check-in is required.',
-      statusNote: 'Weekly rest days are automatically counted in your paid monthly muster. Enjoy your time off.'
+        : (isAutoWo
+          ? 'An Absent day was converted into Weekly Off (WO) under your organization\'s Auto-WO rule.'
+          : 'Today is your scheduled Weekly Off — no shift work or biometric check-in is required.'),
+      statusNote: isAutoWo
+        ? 'This day is marked as Weekly Off (WO) rather than Present (P) or Absent (A) under the Absent-to-Weekly-Off conversion policy.'
+        : 'Weekly rest days are automatically counted in your paid monthly muster. Enjoy your time off.'
     };
   }
 
@@ -288,7 +295,7 @@ export function getLedgerStatusExplanation(row = {}, rules = {}) {
     return { shortLabel: 'Present (1.0d)', detail: 'Full shift completed and verified' };
   }
   if (/^WO\b|SWO/.test(code)) {
-    return { shortLabel: code === 'SWO' ? 'Special Weekly Off' : 'Weekly Off', detail: 'Scheduled rest day — no punch needed' };
+    return { shortLabel: code === 'SWO' ? 'Special Weekly Off' : 'Weekly Off (WO)', detail: 'Marked Weekly Off (WO) — not Present (P) or Absent (A)' };
   }
   if (/^H\b|HOLIDAY/.test(code)) {
     return { shortLabel: 'Public Holiday', detail: 'Official dealership holiday — paid' };
