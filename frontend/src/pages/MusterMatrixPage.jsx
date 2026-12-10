@@ -280,12 +280,9 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
         } else if (isFuture) {
           displayStatus = '';
           isCellBlank = true;
-        } else if (!rawPunch) {
+        } else if (!rawPunch || /^WO\b|^SWO\b/i.test(rawPunch)) {
           displayStatus = '';
           isCellBlank = true;
-        } else if (/^WO\b|^SWO\b/i.test(rawPunch)) {
-          displayStatus = rawPunch.toUpperCase();
-          isCellBlank = false;
         } else {
           const isExactP = rawPunch.toUpperCase() === 'P';
           if (hidePStatus && isExactP) {
@@ -762,9 +759,7 @@ export default function MusterMatrixPage() {
       ? (hidePStatus && rawPunch.toUpperCase() === 'P' ? 'Present (P hidden)' : 'No attendance marked')
       : displayStatus;
     let title = `${emp.name} • Day ${day} (${day} ${curMonth.short} ${yearToUse}) • Status: ${statusText}`;
-    if ((emp.autoWoDays && emp.autoWoDays[String(day)]) || dayDetail?.autoWoConverted) {
-      title += ' (Auto-WO Rule: Absent converted to Weekly Off)';
-    } else if (dayDetail?.autoAbsentShiftMissed) {
+    if (dayDetail?.autoAbsentShiftMissed) {
       title += ` (Auto-Absent: No punch within ${dayDetail.cutoffMinutes || 60}m of shift${dayDetail.shiftStart ? ` ${dayDetail.shiftStart}` : ''})`;
     }
     if (dayDetail && (dayDetail.inTime || dayDetail.outTime || dayDetail.duration || dayDetail.totDuration)) {
@@ -1349,16 +1344,6 @@ export default function MusterMatrixPage() {
                 <i className="fa-regular fa-clock text-rose-600 shrink-0"></i>
                 <span className="truncate">
                   <strong className="font-extrabold">Auto-Marked Absent</strong> (no punch within {editingCell.dayDetail.cutoffMinutes || 60}m of shift{editingCell.dayDetail.shiftStart ? ` ${editingCell.dayDetail.shiftStart}` : ''})
-                </span>
-              </div>
-            )}
-
-            {/* Auto-WO Conversion Notice */}
-            {/^(WO|SWO)\b/i.test(editingCell.rawVal || '') && (editingCell.dayDetail?.autoWoConverted || editingCell.emp?.autoWoDays?.[String(editingCell.day)]) && (
-              <div className="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 flex items-center gap-1.5 text-[10px] text-indigo-800 dark:text-indigo-200 leading-tight">
-                <i className="fa-solid fa-calendar-check text-indigo-600 shrink-0"></i>
-                <span className="truncate">
-                  <strong className="font-extrabold">Auto-WO Applied</strong> (Absent converted to Weekly Off)
                 </span>
               </div>
             )}

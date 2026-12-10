@@ -308,11 +308,8 @@ export default function CeoDrilldownDrawer({
 
           const tileStyleFor = (st) => {
             const up = String(st || '').toUpperCase().trim();
-            if (!up || up === '—' || up === '-') {
+            if (!up || up === '—' || up === '-' || up === 'WO' || up === 'SWO') {
               return { bg: '#F8FAFC', border: '#E2E8F0', text: '#94A3B8', dayColor: '#94A3B8' };
-            }
-            if (up === 'WO' || up === 'SWO') {
-              return { bg: '#EEF2FF', border: '#C7D2FE', text: '#4338CA', dayColor: '#4F46E5' };
             }
             if (/^A\b|LOP|ABSENT/.test(up)) {
               return { bg: '#FFF1F2', border: '#FECDD3', text: '#DC2626', dayColor: '#E11D48' };
@@ -513,10 +510,6 @@ export default function CeoDrilldownDrawer({
                   <span>H = Holiday</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded bg-indigo-600 inline-block"></span>
-                  <span>WO = Weekly Off</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded bg-red-600 inline-block"></span>
                   <span>T = Left / Terminated</span>
                 </span>
@@ -537,31 +530,27 @@ export default function CeoDrilldownDrawer({
           const graceMin = shiftInfo.graceMinutes ?? rules?.lateGraceMinutes ?? 15;
           const shiftStart = shiftInfo.startTime || rules?.shiftStartTime || '09:30 AM';
           const shiftEnd = shiftInfo.endTime || rules?.shiftEndTime || '07:00 PM';
-          const displayCode = selectedDayRow.status || '—';
+          const displayCode = /^(WO|SWO)\b/i.test(selectedDayRow.status) ? '—' : (selectedDayRow.status || '—');
 
-          const badgeText = /^(WO|SWO)\b/i.test(displayCode)
-            ? (b.autoWoConverted ? 'WEEKLY OFF (AUTO-WO)' : 'WEEKLY OFF (WO)')
-            : lateMin > 0
-              ? `LATE BY ${lateMin}M`
-              : earlyMin > 0
-                ? `EARLY OUT ${earlyMin}M`
-                : /^A\b|LOP/i.test(displayCode)
-                  ? 'ABSENT'
-                  : /^H\b/i.test(displayCode)
-                    ? 'HOLIDAY'
-                    : /MP|MISS/i.test(displayCode)
-                      ? 'MISSING PUNCH'
-                      : 'ON TIME / PRESENT';
+          const badgeText = lateMin > 0
+            ? `LATE BY ${lateMin}M`
+            : earlyMin > 0
+              ? `EARLY OUT ${earlyMin}M`
+              : /^A\b|LOP/i.test(displayCode)
+                ? 'ABSENT'
+                : /^H\b/i.test(displayCode)
+                  ? 'HOLIDAY'
+                  : /MP|MISS/i.test(displayCode)
+                    ? 'MISSING PUNCH'
+                    : 'ON TIME / PRESENT';
 
-          const badgeColors = /^(WO|SWO)\b/i.test(displayCode)
-            ? { bg: '#EEF2FF', color: '#4338CA' }
-            : lateMin > 0
-              ? { bg: '#FEF3C7', color: '#B45309' }
-              : earlyMin > 0
-                ? { bg: '#F3E8FF', color: '#6D28D9' }
-                : /^A\b|LOP/i.test(displayCode)
-                  ? { bg: '#FEE2E2', color: '#DC2626' }
-                  : { bg: '#DCFCE7', color: '#15803D' };
+          const badgeColors = lateMin > 0
+            ? { bg: '#FEF3C7', color: '#B45309' }
+            : earlyMin > 0
+              ? { bg: '#F3E8FF', color: '#6D28D9' }
+              : /^A\b|LOP/i.test(displayCode)
+                ? { bg: '#FEE2E2', color: '#DC2626' }
+                : { bg: '#DCFCE7', color: '#15803D' };
 
           const prevDayRow = selectedDayRow.day > 1
             ? ledgerRows.find(r => r.day === selectedDayRow.day - 1)

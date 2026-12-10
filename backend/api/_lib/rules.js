@@ -31,7 +31,7 @@ const DEFAULT_ATTENDANCE_RULES = {
   tier1DeductionDays: 0.5,
   tier2LateCount: 6,
   tier2DeductionDays: 1.0,
-  enableAbsentToWo: true,
+  enableAbsentToWo: false,
   absentToWoCount: 4,
   newJoinerDays: 60,
   singlePunchPolicy: 'MP', // 'P' | 'HD' | 'A' | 'MP'
@@ -62,16 +62,6 @@ function sanitizeShiftHourThresholds(raw) {
   return cleaned;
 }
 
-function normalizeAutoWoFields(rulesObj = {}) {
-  const count = Number(rulesObj.absentToWoCount ?? DEFAULT_ATTENDANCE_RULES.absentToWoCount);
-  const safeCount = Number.isFinite(count) && count > 0 ? Math.min(12, Math.floor(count)) : 0;
-  return {
-    ...rulesObj,
-    absentToWoCount: safeCount,
-    enableAbsentToWo: safeCount > 0
-  };
-}
-
 /**
  * Fetch the authoritative attendance rules for an organization.
  * Reads from organizations.company_profile.attendance_rules in PostgreSQL.
@@ -90,16 +80,16 @@ async function getOrgAttendanceRules(orgKey) {
     );
 
     if (row && row.company_profile && typeof row.company_profile.attendance_rules === 'object') {
-      return normalizeAutoWoFields({
+      return {
         ...DEFAULT_ATTENDANCE_RULES,
         ...row.company_profile.attendance_rules
-      });
+      };
     }
   } catch (err) {
     console.error(`[rules] Failed to fetch organization rules for "${normalizedOrg}":`, err.message);
   }
 
-  return normalizeAutoWoFields({ ...DEFAULT_ATTENDANCE_RULES });
+  return { ...DEFAULT_ATTENDANCE_RULES };
 }
 
 /**
@@ -117,7 +107,7 @@ async function saveOrgAttendanceRules(orgKey, updatedRules, actor = 'Admin') {
   if (Object.prototype.hasOwnProperty.call(sanitizedPayload, 'shiftHourThresholds')) {
     sanitizedPayload.shiftHourThresholds = sanitizeShiftHourThresholds(sanitizedPayload.shiftHourThresholds);
   }
-  const mergedRules = normalizeAutoWoFields({ ...currentRules, ...sanitizedPayload });
+  const mergedRules = { ...currentRules, ...sanitizedPayload };
 
   // Fetch current profile to preserve non-rules metadata
   const row = await pgQueryOne(

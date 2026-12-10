@@ -320,17 +320,17 @@ export default function EmployeePortalPage() {
   const resolveEssDayStatus = (bio, rawCode) => {
     const cleanRaw = String(rawCode || '').trim().toUpperCase();
     const bioSt = String(bio?.status || '').trim().toUpperCase();
-    if (cleanRaw === 'WO' || cleanRaw === 'SWO' || cleanRaw === 'H') return cleanRaw;
-    if (bioSt === 'WO' || bioSt === 'SWO' || bioSt === 'H') return bioSt;
     const hasIn = Boolean(bio?.inTime);
     const hasOut = Boolean(bio?.outTime);
     if ((hasIn && !hasOut) || (!hasIn && hasOut)) {
+      if (cleanRaw === 'WO' || cleanRaw === 'SWO' || cleanRaw === 'H') return cleanRaw;
       return 'MP';
     }
     if (hasIn && hasOut) {
       const effectiveRaw = (bioSt && bioSt !== '-' && bioSt !== 'MP') ? bioSt : cleanRaw;
       if (effectiveRaw === 'HD' || effectiveRaw === 'HALF') return 'HD';
       if (effectiveRaw === 'A' || effectiveRaw === 'LOP' || effectiveRaw === 'ABSENT') return 'A';
+      if (effectiveRaw === 'WO' || effectiveRaw === 'SWO' || effectiveRaw === 'H') return effectiveRaw;
       let mins = Number(bio?.durationMin || 0);
       if (mins <= 0 && bio?.duration && String(bio.duration).includes(':')) {
         const dp = String(bio.duration).split(':').map(Number);
