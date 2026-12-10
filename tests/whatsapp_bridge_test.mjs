@@ -567,6 +567,148 @@ try {
     assert.strictEqual(deleteRes.config.savedTriggers[0].id, 'trig_2');
   });
 
+  await runTest('Dynamic delaySeconds/minIntervalMs syncs to bridge and triggerActive gates automation', async () => {
+    // 1. Fresh org has triggerActive=false -> auto reconcile skips until Admin saves trigger
+    waLib.resetMockWhatsAppStore();
+    const inactiveRes = await waLib.triggerWhatsAppAutoCriteriaAfterReconcile({
+      orgKey: 'fresh_org',
+      nowDate: new Date()
+    });
+    assert.strictEqual(inactiveRes.ok, true);
+    assert.strictEqual(inactiveRes.skipped, true);
+    assert.strictEqual(inactiveRes.reason, 'trigger_inactive');
+
+    // 2. Saving a dynamic Scheduled Daily Time trigger with delaySeconds=12 activates and syncs minIntervalMs=12000 to bridge
+    const putSched = await (await fetch(`${backendBaseUrl}/api/whatsapp/config`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orgKey: 'yashhonda',
+        schedule: {
+          triggerMode: 'scheduled_time',
+          triggerActive: true,
+          delaySeconds: 12,
+          scheduledTimeIst: '21:15'
+        },
+        savedTriggers: [
+          { id: 'dyn_1', triggerMode: 'scheduled_time', delaySeconds: 12, scheduledTimeIst: '21:15', savedAt: '2026-12-10T06:30:00Z' }
+        ]
+      })
+    })).json();
+    assert.strictEqual(putSched.ok, true);
+    assert.strictEqual(putSched.bridgeSynced, true);
+    assert.strictEqual(putSched.config.schedule.triggerActive, true);
+    assert.strictEqual(putSched.config.schedule.delaySeconds, 12);
+    assert.strictEqual(putSched.config.schedule.scheduledTimeIst, '21:15');
+
+    const bridgeSched = await (await fetch(`http://127.0.0.1:${portA}/schedule/config`, {
+      headers: { Authorization: `Bearer ${process.env.WHATSAPP_BRIDGE_SECRET}` }
+    })).json();
+    assert.strictEqual(bridgeSched.scheduleConfig.enabled, true);
+    assert.strictEqual(bridgeSched.scheduleConfig.triggerActive, true);
+    assert.strictEqual(bridgeSched.scheduleConfig.timeIST, '21:15');
+    assert.strictEqual(bridgeSched.scheduleConfig.delaySeconds, 12);
+    assert.strictEqual(bridgeSched.scheduleConfig.minIntervalMs, 12000);
+
+    // 3. Reconcile under after_update_delay (0s -> executes immediately when triggerActive=true, skips when deleted/inactive)
+    const todayIst = waLib.getIstClock().dateIso;
+    const dayKey = String(Number(todayIst.slice(8, 10)));
+    const year = Number(todayIst.slice(0, 4));
+    const monthIdx = Number(todayIst.slice(5, 7)) - 1;
+    waLib.mockStore.employeesByOrg.set('yashhonda', [
+      { empKey: 'e_dyn', name: 'Dynamic User', phone: '9899999991', dept: 'Sales', loc: 'HQ', doj: '2024-01-01', extraMeta: {} }
+    ]);
+    const attMap = new Map();
+    attMap.set('e_dyn', { days: { [dayKey]: 'LT' }, dayDetails: { [dayKey]: { inTime: '10:30' } } });
+    waLib.mockStore.attendanceByOrg.set(`yashhonda::${year}::${monthIdx}`, attMap);
+
+    await fetch(`${backendBaseUrl}/api/whatsapp/config`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orgKey: 'yashhonda',
+        criteria: { lateArrival: { enabled: true }, lateStreak: { enabled: false }, halfDay: { enabled: false } },
+        schedule: {
+          triggerMode: 'after_update_delay',
+          triggerActive: true,
+          delaySeconds: 0,
+          scheduledTimeIst: '',
+          skipSundaysHolidays: false,
+          quietHoursEnabled: false
+        }
+      })
+    });
+    const afterDelayRes = await waLib.triggerWhatsAppAutoCriteriaAfterReconcile({
+      orgKey: 'yashhonda',
+      nowDate: new Date()
+    });
+    assert(afterDelayRes.lateArrival && afterDelayRes.lateArrival.queued === 1, 'after_update_delay with 0s runs immediately when active');
+
+    // 4. Delete all triggers (triggerActive=false) -> auto reconcile pauses
+    await fetch(`${backendBaseUrl}/api/whatsapp/config`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orgKey: 'yashhonda',
+        savedTriggers: [],
+        schedule: { triggerActive: false }
+      })
+    });
+    const pausedRes = await waLib.triggerWhatsAppAutoCriteriaAfterReconcile({
+      orgKey: 'yashhonda',
+      nowDate: new Date()
+    });
+    assert.strictEqual(pausedRes.reason, 'trigger_inactive');
+
+    // 5. Bridge service with allowDynamicInterval updates queue interval cleanly via /schedule/config and /queue/enqueue
+    const tempDirDyn = fs.mkdtempSync(path.join(os.tmpdir(), 'yh-wa-dyn-'));
+    const dynSent = [];
+    const dynBridge = createBridgeService({
+      port: 0,
+      bridgeSecret: process.env.WHATSAPP_BRIDGE_SECRET,
+      sessionKey: 'dyn-test',
+      minIntervalMs: 5000,
+      maxJitterMs: 0,
+      typingSimulationMs: 0,
+      allowDynamicInterval: true,
+      authDir: path.join(tempDirDyn, 'auth'),
+      dataDir: path.join(tempDirDyn, 'data'),
+      enableScheduler: false,
+      socketFactory: async ({ onOpen }) => {
+        onOpen('919800000099');
+        return {
+          user: { id: '919800000099@s.whatsapp.net' },
+          sendMessage: async (jid, content) => {
+            dynSent.push({ jid, text: content.text, at: Date.now() });
+            return { key: { id: `DYN-${dynSent.length}` } };
+          }
+        };
+      }
+    });
+    try {
+      const dynPort = await dynBridge.start({ autoConnect: true });
+      await new Promise((r) => setTimeout(r, 50));
+      await fetch(`http://127.0.0.1:${dynPort}/queue/enqueue`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${process.env.WHATSAPP_BRIDGE_SECRET}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          minIntervalMs: 120,
+          messages: [
+            { phone: '9876543211', text: 'Msg 1' },
+            { phone: '9876543212', text: 'Msg 2' }
+          ]
+        })
+      });
+      await new Promise((r) => setTimeout(r, 280));
+      assert.strictEqual(dynSent.length, 2);
+      const elapsedMs = dynSent[1].at - dynSent[0].at;
+      assert(elapsedMs >= 100 && elapsedMs < 1500, `Expected dynamic ~120ms wait instead of 5000ms, got ${elapsedMs}ms`);
+    } finally {
+      await dynBridge.stop().catch(() => {});
+      fs.rmSync(tempDirDyn, { recursive: true, force: true });
+    }
+  });
+
   await runTest('Early deliveryUpdate callback arriving before insertDispatchLogs preserves Delivered status', async () => {
     const earlyRef = 'WA-EARLY1';
     await waLib.updateDispatchStatusByRef({ refId: earlyRef, status: 'Delivered' });

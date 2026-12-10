@@ -58,11 +58,14 @@ const DEFAULT_WHATSAPP_CONFIG = {
     lockWarning: true
   },
   schedule: {
-    triggerMode: 'after_update_delay',
+    triggerMode: 'scheduled_time',
+    triggerActive: false,
+    delaySeconds: 10,
     delayMinutes: 10,
-    scheduledTimeIst: '20:30',
+    delayUnit: 'seconds',
+    scheduledTimeIst: '',
     skipSundaysHolidays: false,
-    quietHoursEnabled: true,
+    quietHoursEnabled: false,
     quietStartIst: '21:00',
     quietEndIst: '08:00'
   },
@@ -75,7 +78,7 @@ const DEFAULT_WHATSAPP_CONFIG = {
   dailyLimit: 50,
   monthlyLimit: 1000,
   scheduleEnabled: false,
-  scheduleTimeIst: '20:30',
+  scheduleTimeIst: '',
   savedTriggers: []
 };
 
@@ -90,9 +93,15 @@ const mockStore = {
   earlyDeliveryUpdates: new Map()
 };
 
+const reconcileDelayTimersByOrg = new Map();
+
 let tablesEnsuredPromise = null;
 
 function resetMockWhatsAppStore() {
+  for (const timer of reconcileDelayTimersByOrg.values()) {
+    clearTimeout(timer);
+  }
+  reconcileDelayTimersByOrg.clear();
   mockStore.sessions.clear();
   mockStore.configsByOrg.clear();
   mockStore.logsByOrg.clear();
@@ -292,17 +301,20 @@ function normalizeSavedTriggers(rawList, fallbackList = []) {
   const seenIds = new Set();
   for (const item of source) {
     if (!item || typeof item !== 'object') continue;
-    const rawMode = String(item.triggerMode || 'after_update_delay').trim();
-    const triggerMode = TRIGGER_MODES.has(rawMode) ? rawMode : 'after_update_delay';
-    const rawDelay = Number(item.delayMinutes);
-    const delayMinutes = Number.isFinite(rawDelay) ? Math.max(0, Math.min(720, Math.round(rawDelay))) : 10;
-    const scheduledTimeIst = normalizeTimeHhmm(item.scheduledTimeIst, '20:30');
-    const id = String(item.id || `${triggerMode}_${delayMinutes}_${scheduledTimeIst}_${out.length + 1}`).trim().slice(0, 80);
+    const rawMode = String(item.triggerMode || 'scheduled_time').trim();
+    const triggerMode = TRIGGER_MODES.has(rawMode) ? rawMode : 'scheduled_time';
+    const rawSecs = item.delaySeconds !== undefined ? Number(item.delaySeconds) : Number(item.delayMinutes);
+    const delaySeconds = Number.isFinite(rawSecs) ? Math.max(0, Math.min(3600, Math.round(rawSecs))) : 10;
+    const rawMins = Number(item.delayMinutes);
+    const delayMinutes = Number.isFinite(rawMins) ? Math.max(0, Math.min(720, Math.round(rawMins))) : Math.min(720, delaySeconds);
+    const scheduledTimeIst = item.scheduledTimeIst === '' ? '' : normalizeTimeHhmm(item.scheduledTimeIst, '');
+    const id = String(item.id || `${triggerMode}_${delaySeconds}s_${scheduledTimeIst}_${out.length + 1}`).trim().slice(0, 80);
     if (!id || seenIds.has(id)) continue;
     seenIds.add(id);
     out.push({
       id,
       triggerMode,
+      delaySeconds,
       delayMinutes,
       scheduledTimeIst,
       savedAt: item.savedAt ? String(item.savedAt).slice(0, 64) : new Date().toISOString()
@@ -310,6 +322,23 @@ function normalizeSavedTriggers(rawList, fallbackList = []) {
     if (out.length >= 25) break;
   }
   return out;
+}
+
+function getAfterUpdateDelayWaitMs(schedule = {}) {
+  if (schedule.delayUnit === 'minutes') {
+    return Math.max(0, Number(schedule.delayMinutes || 0)) * 60 * 1000;
+  }
+  const secs = schedule.delaySeconds !== undefined ? Number(schedule.delaySeconds) : Number(schedule.delayMinutes || 0);
+  return Math.max(0, Number.isFinite(secs) ? secs : 10) * 1000;
+}
+
+function getBridgeQueueIntervalOptions(settings = {}) {
+  const rawSecs = Number(settings?.schedule?.delaySeconds);
+  const delaySeconds = Number.isFinite(rawSecs) && rawSecs >= 0 ? Math.min(3600, Math.round(rawSecs)) : 10;
+  return {
+    delaySeconds,
+    minIntervalMs: delaySeconds * 1000
+  };
 }
 
 function normalizeWhatsAppConfig(raw = {}, base = DEFAULT_WHATSAPP_CONFIG) {
@@ -356,16 +385,30 @@ function normalizeWhatsAppConfig(raw = {}, base = DEFAULT_WHATSAPP_CONFIG) {
       : Boolean(baseAlerts.lockWarning)
   };
 
-  const srcSched = src.schedule && typeof src.schedule === 'object' ? src.schedule : {};
+  const hasSchedulePatch = Boolean(src.schedule && typeof src.schedule === 'object');
+  const srcSched = hasSchedulePatch ? src.schedule : {};
   const baseSched = current.schedule || DEFAULT_WHATSAPP_CONFIG.schedule;
-  const candidateMode = String(srcSched.triggerMode || baseSched.triggerMode || 'after_update_delay').trim();
-  const triggerMode = TRIGGER_MODES.has(candidateMode) ? candidateMode : 'after_update_delay';
+  const candidateMode = String(srcSched.triggerMode || baseSched.triggerMode || 'scheduled_time').trim();
+  const triggerMode = TRIGGER_MODES.has(candidateMode) ? candidateMode : 'scheduled_time';
+  const triggerActive = typeof srcSched.triggerActive === 'boolean'
+    ? srcSched.triggerActive
+    : (hasSchedulePatch ? true : Boolean(baseSched.triggerActive));
+  const rawDelaySecs = srcSched.delaySeconds !== undefined ? Number(srcSched.delaySeconds) : Number(baseSched.delaySeconds);
+  const delaySeconds = Number.isFinite(rawDelaySecs) ? Math.max(0, Math.min(3600, Math.round(rawDelaySecs))) : 10;
   const rawDelay = srcSched.delayMinutes !== undefined ? Number(srcSched.delayMinutes) : Number(baseSched.delayMinutes);
   const delayMinutes = Number.isFinite(rawDelay) ? Math.max(0, Math.min(720, Math.round(rawDelay))) : 10;
-  const scheduledTimeIst = normalizeTimeHhmm(
-    srcSched.scheduledTimeIst || src.scheduleTimeIst,
-    baseSched.scheduledTimeIst || '20:30'
-  );
+  const delayUnit = srcSched.delaySeconds !== undefined || srcSched.delayUnit === 'seconds'
+    ? 'seconds'
+    : (srcSched.delayMinutes !== undefined && srcSched.delaySeconds === undefined
+      ? 'minutes'
+      : (baseSched.delayUnit === 'minutes' ? 'minutes' : 'seconds'));
+  const rawScheduledTime = srcSched.scheduledTimeIst !== undefined ? srcSched.scheduledTimeIst : src.scheduleTimeIst;
+  const scheduledTimeIst = rawScheduledTime === ''
+    ? ''
+    : normalizeTimeHhmm(
+      rawScheduledTime,
+      baseSched.scheduledTimeIst || ''
+    );
 
   const dailyRaw = src.dailyLimit !== undefined ? Number(src.dailyLimit) : Number(current.dailyLimit || 50);
   const monthlyRaw = src.monthlyLimit !== undefined ? Number(src.monthlyLimit) : Number(current.monthlyLimit || 1000);
@@ -375,7 +418,10 @@ function normalizeWhatsAppConfig(raw = {}, base = DEFAULT_WHATSAPP_CONFIG) {
     adminAlerts: normalizedAlerts,
     schedule: {
       triggerMode,
+      triggerActive,
+      delaySeconds,
       delayMinutes,
+      delayUnit,
       scheduledTimeIst,
       skipSundaysHolidays: typeof srcSched.skipSundaysHolidays === 'boolean'
         ? srcSched.skipSundaysHolidays
@@ -394,7 +440,7 @@ function normalizeWhatsAppConfig(raw = {}, base = DEFAULT_WHATSAPP_CONFIG) {
     },
     dailyLimit: Number.isFinite(dailyRaw) ? Math.max(1, Math.min(250, Math.round(dailyRaw))) : 50,
     monthlyLimit: Number.isFinite(monthlyRaw) ? Math.max(1, Math.min(5000, Math.round(monthlyRaw))) : 1000,
-    scheduleEnabled: triggerMode === 'scheduled_time',
+    scheduleEnabled: Boolean(triggerActive && triggerMode === 'scheduled_time' && scheduledTimeIst),
     scheduleTimeIst: scheduledTimeIst,
     savedTriggers: normalizeSavedTriggers(src.savedTriggers, current.savedTriggers)
   };
@@ -1400,7 +1446,10 @@ async function evaluateAndDispatchWhatsAppCriterion({
 
   const bridgeRes = await callBridge('/queue/enqueue', {
     method: 'POST',
-    body: { messages: messagesToQueue },
+    body: {
+      messages: messagesToQueue,
+      ...getBridgeQueueIntervalOptions(settings)
+    },
     timeoutMs: 20000
   });
 
@@ -1506,7 +1555,10 @@ async function dispatchWhatsAppAdminAlert({
 
   const bridgeRes = await callBridge('/queue/enqueue', {
     method: 'POST',
-    body: { messages },
+    body: {
+      messages,
+      ...getBridgeQueueIntervalOptions(settings)
+    },
     timeoutMs: 15000
   });
   const queuedCount = Number(bridgeRes.queued || 0);
@@ -1578,10 +1630,40 @@ async function triggerWhatsAppAutoCriteriaAfterReconcile({ orgKey = 'yashhonda',
       return { ok: true, skipped: true, reason: 'bridge_not_configured' };
     }
     const settings = await getWhatsAppConfig(normalizedOrg);
-    if (settings.schedule?.triggerMode !== 'immediate') {
-      return { ok: true, skipped: true, reason: `mode_${settings.schedule?.triggerMode || 'after_update_delay'}` };
+    if (!settings.schedule?.triggerActive) {
+      return { ok: true, skipped: true, reason: 'trigger_inactive' };
     }
-    return await runEnabledWhatsAppAutoCriteriaForOrg({ orgKey: normalizedOrg, settings, nowDate });
+    const mode = settings.schedule.triggerMode;
+    if (mode === 'immediate') {
+      return await runEnabledWhatsAppAutoCriteriaForOrg({ orgKey: normalizedOrg, settings, nowDate });
+    }
+    if (mode === 'after_update_delay') {
+      const waitMs = getAfterUpdateDelayWaitMs(settings.schedule);
+      if (waitMs === 0) {
+        return await runEnabledWhatsAppAutoCriteriaForOrg({ orgKey: normalizedOrg, settings, nowDate });
+      }
+      if (waitMs <= 120000) {
+        const existingTimer = reconcileDelayTimersByOrg.get(normalizedOrg);
+        if (existingTimer) clearTimeout(existingTimer);
+        const timer = setTimeout(() => {
+          reconcileDelayTimersByOrg.delete(normalizedOrg);
+          getWhatsAppConfig(normalizedOrg)
+            .then((latest) => {
+              if (!latest.schedule?.triggerActive || latest.schedule?.triggerMode !== 'after_update_delay') return;
+              return runEnabledWhatsAppAutoCriteriaForOrg({
+                orgKey: normalizedOrg,
+                settings: latest,
+                nowDate: new Date()
+              });
+            })
+            .catch(() => {});
+        }, waitMs);
+        if (typeof timer.unref === 'function') timer.unref();
+        reconcileDelayTimersByOrg.set(normalizedOrg, timer);
+        return { ok: true, scheduledAfterDelayMs: waitMs };
+      }
+    }
+    return { ok: true, skipped: true, reason: `mode_${mode || 'scheduled_time'}` };
   } catch (err) {
     console.error('[whatsapp-bridge] Immediate reconcile trigger error:', err.message);
     return { ok: false, error: err.message };
@@ -1606,6 +1688,7 @@ async function processScheduledWhatsAppAutoAlerts(nowDate = new Date()) {
       const orgKey = row.org_key;
       const profile = row.company_profile && typeof row.company_profile === 'object' ? row.company_profile : {};
       const settings = normalizeWhatsAppConfig(profile.whatsapp_settings || {});
+      if (!settings.schedule?.triggerActive) continue;
 
       const anyRuleEnabled = CRITERIA_KEYS.some((k) => settings.criteria?.[k]?.enabled === true);
       if (!anyRuleEnabled) continue;
@@ -1618,6 +1701,7 @@ async function processScheduledWhatsAppAutoAlerts(nowDate = new Date()) {
       if (mode === 'immediate') {
         shouldRun = true;
       } else if (mode === 'scheduled_time') {
+        if (!/^\d{2}:\d{2}$/.test(settings.schedule.scheduledTimeIst || '')) continue;
         const targetMin = parseTimeToMinutes(settings.schedule.scheduledTimeIst);
         if (ist.minutesOfDay >= targetMin) shouldRun = true;
       } else if (mode === 'after_update_delay') {
@@ -1627,7 +1711,7 @@ async function processScheduledWhatsAppAutoAlerts(nowDate = new Date()) {
           const updateMs = new Date(lastUpdateIso).getTime();
           if (Number.isFinite(updateMs)) {
             const updateIst = getIstClockNow(new Date(updateMs));
-            const delayMs = Number(settings.schedule.delayMinutes || 0) * 60 * 1000;
+            const delayMs = getAfterUpdateDelayWaitMs(settings.schedule);
             if (updateIst.dateIso === ist.dateIso && (nowMs - updateMs) >= delayMs) {
               shouldRun = true;
             }

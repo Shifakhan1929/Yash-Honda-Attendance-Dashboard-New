@@ -141,9 +141,16 @@ module.exports = async function handler(req, res) {
         });
       }
 
+      const delaySecs = Number.isFinite(Number(orgConfig?.schedule?.delaySeconds))
+        ? Math.max(0, Math.min(3600, Math.round(Number(orgConfig.schedule.delaySeconds))))
+        : 10;
       const bridgeRes = await callBridge('/queue/enqueue', {
         method: 'POST',
-        body: { messages: built.messages },
+        body: {
+          messages: built.messages,
+          delaySeconds: delaySecs,
+          minIntervalMs: delaySecs * 1000
+        },
         timeoutMs: 20000
       });
 
@@ -232,9 +239,16 @@ module.exports = async function handler(req, res) {
         });
       }
 
+      const delaySecs = Number.isFinite(Number(orgConfig?.schedule?.delaySeconds))
+        ? Math.max(0, Math.min(3600, Math.round(Number(orgConfig.schedule.delaySeconds))))
+        : 10;
       const bridgeRes = await callBridge('/queue/enqueue', {
         method: 'POST',
-        body: { messages: built.messages },
+        body: {
+          messages: built.messages,
+          delaySeconds: delaySecs,
+          minIntervalMs: delaySecs * 1000
+        },
         timeoutMs: 20000
       });
 

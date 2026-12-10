@@ -40,11 +40,18 @@ module.exports = async function handler(req, res) {
       let bridgeSynced = false;
       if (bridgeCfg.configured) {
         try {
+          const delaySeconds = Number.isFinite(Number(config.schedule?.delaySeconds))
+            ? Math.max(0, Math.min(3600, Math.round(Number(config.schedule.delaySeconds))))
+            : 10;
           await callBridge('/schedule/config', {
             method: 'POST',
             body: {
-              enabled: config.schedule?.triggerMode === 'scheduled_time',
-              timeIST: config.schedule?.scheduledTimeIst || config.scheduleTimeIst,
+              enabled: Boolean(config.schedule?.triggerActive && config.schedule?.triggerMode === 'scheduled_time' && config.schedule?.scheduledTimeIst),
+              triggerActive: Boolean(config.schedule?.triggerActive),
+              triggerMode: config.schedule?.triggerMode || 'scheduled_time',
+              timeIST: config.schedule?.scheduledTimeIst || '',
+              delaySeconds,
+              minIntervalMs: delaySeconds * 1000,
               triggers: config.triggers
             },
             timeoutMs: 8000

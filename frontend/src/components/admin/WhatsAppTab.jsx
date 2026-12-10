@@ -22,13 +22,16 @@ const DEFAULT_SETTINGS = {
     halfDay: { enabled: true }
   },
   adminAlerts: {
-    attendanceUploaded: true,
-    lockWarning: true
+    attendanceUploaded: false,
+    lockWarning: false
   },
   schedule: {
-    triggerMode: 'after_update_delay',
+    triggerMode: 'scheduled_time',
+    triggerActive: false,
+    delaySeconds: 10,
     delayMinutes: 10,
-    scheduledTimeIst: '20:30',
+    delayUnit: 'seconds',
+    scheduledTimeIst: '',
     skipSundaysHolidays: false,
     quietHoursEnabled: false,
     quietStartIst: '21:00',
@@ -48,40 +51,46 @@ function formatIstTime12h(hhmm) {
   return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`;
 }
 
-function getTriggerModeMeta(triggerMode, delayMinutes, scheduledTimeIst) {
-  const mode = String(triggerMode || 'after_update_delay').trim();
+function getTriggerDelaySeconds(trig) {
+  if (!trig || typeof trig !== 'object') return 10;
+  const raw = trig.delaySeconds !== undefined ? Number(trig.delaySeconds) : Number(trig.delayMinutes);
+  return Number.isFinite(raw) ? Math.max(0, Math.min(3600, Math.round(raw))) : 10;
+}
+
+function getTriggerModeMeta(triggerMode, delaySeconds, scheduledTimeIst) {
+  const mode = String(triggerMode || 'scheduled_time').trim();
+  const secs = Number.isFinite(Number(delaySeconds)) ? Math.max(0, Math.round(Number(delaySeconds))) : 10;
   if (mode === 'immediate') {
     return {
       label: 'Immediate (Real-Time)',
-      detail: 'Dispatches instantly when attendance updates'
+      detail: `${secs}s + random 0–10s wait between messages`
     };
   }
   if (mode === 'scheduled_time') {
+    const timeText = scheduledTimeIst ? `${formatIstTime12h(scheduledTimeIst)} IST` : 'Time not set';
     return {
       label: 'Scheduled Daily Time',
-      detail: `Daily at ${formatIstTime12h(scheduledTimeIst)} IST`
+      detail: `Daily at ${timeText} • ${secs}s + random 0–10s wait`
     };
   }
-  const mins = Number.isFinite(Number(delayMinutes)) ? Math.max(0, Math.round(Number(delayMinutes))) : 10;
   return {
     label: 'After Attendance Update (Delay)',
-    detail: `${mins} min${mins === 1 ? '' : 's'} delay • ${formatIstTime12h(scheduledTimeIst)} IST`
+    detail: `${secs}s after update • ${secs}s + random 0–10s wait`
   };
 }
 
 function isSameTriggerConfig(a, b) {
   if (!a || !b) return false;
-  const modeA = a.triggerMode || 'after_update_delay';
-  const modeB = b.triggerMode || 'after_update_delay';
+  const modeA = a.triggerMode || 'scheduled_time';
+  const modeB = b.triggerMode || 'scheduled_time';
   if (modeA !== modeB) return false;
-  if (modeA === 'immediate') return true;
+  const secsA = getTriggerDelaySeconds(a);
+  const secsB = getTriggerDelaySeconds(b);
+  if (secsA !== secsB) return false;
   if (modeA === 'scheduled_time') {
-    return (a.scheduledTimeIst || '20:30') === (b.scheduledTimeIst || '20:30');
+    return (a.scheduledTimeIst || '') === (b.scheduledTimeIst || '');
   }
-  return (
-    (Number(a.delayMinutes) || 0) === (Number(b.delayMinutes) || 0) &&
-    (a.scheduledTimeIst || '20:30') === (b.scheduledTimeIst || '20:30')
-  );
+  return (a.scheduledTimeIst || '') === (b.scheduledTimeIst || '');
 }
 
 function getSavedTriggersStorageKey(orgKey) {
@@ -515,7 +524,7 @@ export default function WhatsAppTab() {
             adminAlerts: res.config.adminAlerts || prev.adminAlerts
           }));
         }
-        toast('WhatsApp notification criteria & admin alerts saved.', 'success');
+        toast('WhatsApp notification criteria saved.', 'success');
       } else {
         toast((res && (res.error || res.message)) || 'Failed to save rules.', 'error');
       }
@@ -531,20 +540,34 @@ export default function WhatsAppTab() {
       toast('Permission denied.', 'error');
       return;
     }
+    const mode = settings.schedule.triggerMode || 'scheduled_time';
+    const cleanTimeIst = String(settings.schedule.scheduledTimeIst || '').trim();
+    if (mode === 'scheduled_time' && !cleanTimeIst) {
+      toast('Please choose Scheduled Time (IST) before saving.', 'warning');
+      return;
+    }
+
     setSavingTrigger(true);
     try {
-      const cleanDelay = Math.max(0, Math.min(720, Number(settings.schedule.delayMinutes) || 0));
+      const rawDelay = settings.schedule.delaySeconds === '' || settings.schedule.delaySeconds == null
+        ? 0
+        : Number(settings.schedule.delaySeconds);
+      const cleanDelaySecs = Number.isFinite(rawDelay) ? Math.max(0, Math.min(3600, Math.round(rawDelay))) : 10;
       const cleanSchedule = {
         ...settings.schedule,
-        delayMinutes: cleanDelay,
+        triggerMode: mode,
+        triggerActive: true,
+        delaySeconds: cleanDelaySecs,
+        delayUnit: 'seconds',
+        scheduledTimeIst: cleanTimeIst,
         skipSundaysHolidays: false,
         quietHoursEnabled: false
       };
       const newEntry = {
         id: `trig_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        triggerMode: cleanSchedule.triggerMode || 'after_update_delay',
-        delayMinutes: cleanDelay,
-        scheduledTimeIst: cleanSchedule.scheduledTimeIst || '20:30',
+        triggerMode: mode,
+        delaySeconds: cleanDelaySecs,
+        scheduledTimeIst: cleanTimeIst,
         savedAt: new Date().toISOString()
       };
       const nextSaved = [
@@ -564,7 +587,7 @@ export default function WhatsAppTab() {
         const persisted = Array.isArray(res.config?.savedTriggers) ? res.config.savedTriggers : nextSaved;
         setSavedTriggers(persisted);
         writeLocalSavedTriggers(orgKey, persisted);
-        toast('WhatsApp trigger saved.', 'success');
+        toast('WhatsApp trigger saved & activated.', 'success');
       } else {
         toast((res && (res.error || res.message)) || 'Failed to save trigger schedule.', 'error');
       }
@@ -577,11 +600,14 @@ export default function WhatsAppTab() {
 
   const handleApplySavedTrigger = async (trig) => {
     if (!canEditWhatsApp || !trig) return;
+    const cleanDelaySecs = getTriggerDelaySeconds(trig);
     const cleanSchedule = {
       ...settings.schedule,
-      triggerMode: trig.triggerMode || 'after_update_delay',
-      delayMinutes: Math.max(0, Math.min(720, Number(trig.delayMinutes) || 0)),
-      scheduledTimeIst: trig.scheduledTimeIst || '20:30',
+      triggerMode: trig.triggerMode || 'scheduled_time',
+      triggerActive: true,
+      delaySeconds: cleanDelaySecs,
+      delayUnit: 'seconds',
+      scheduledTimeIst: trig.scheduledTimeIst || '',
       skipSundaysHolidays: false,
       quietHoursEnabled: false
     };
@@ -596,7 +622,7 @@ export default function WhatsAppTab() {
         if (res.config?.schedule) {
           setSettings((prev) => ({ ...prev, schedule: res.config.schedule }));
         }
-        toast('Saved trigger applied.', 'success');
+        toast('Saved trigger applied & activated.', 'success');
       } else {
         toast((res && (res.error || res.message)) || 'Failed to apply trigger.', 'error');
       }
@@ -613,17 +639,46 @@ export default function WhatsAppTab() {
       return;
     }
     setDeletingTriggerId(triggerId);
+    const deletedItem = savedTriggers.find((item) => item && item.id === triggerId);
     const nextSaved = savedTriggers.filter((item) => item && item.id !== triggerId);
+    const deletedWasActive = Boolean(
+      settings.schedule.triggerActive &&
+      deletedItem &&
+      isSameTriggerConfig(deletedItem, settings.schedule)
+    );
+    const shouldDeactivate = nextSaved.length === 0 || deletedWasActive;
+    const payload = {
+      orgKey,
+      savedTriggers: nextSaved,
+      ...(shouldDeactivate
+        ? {
+            schedule: {
+              ...settings.schedule,
+              triggerActive: false
+            }
+          }
+        : {})
+    };
     try {
-      const res = await saveWhatsAppConfig({
-        orgKey,
-        savedTriggers: nextSaved
-      });
+      const res = await saveWhatsAppConfig(payload);
       if (res && res.ok) {
+        if (res.config?.schedule) {
+          setSettings((prev) => ({ ...prev, schedule: res.config.schedule }));
+        } else if (shouldDeactivate) {
+          setSettings((prev) => ({
+            ...prev,
+            schedule: { ...prev.schedule, triggerActive: false }
+          }));
+        }
         const persisted = Array.isArray(res.config?.savedTriggers) ? res.config.savedTriggers : nextSaved;
         setSavedTriggers(persisted);
         writeLocalSavedTriggers(orgKey, persisted);
-        toast('Saved trigger deleted.', 'success');
+        toast(
+          shouldDeactivate
+            ? 'Saved trigger deleted. Auto-dispatch paused until you save a trigger.'
+            : 'Saved trigger deleted.',
+          'success'
+        );
       } else {
         toast((res && (res.error || res.message)) || 'Failed to delete saved trigger.', 'error');
       }
@@ -1137,7 +1192,7 @@ export default function WhatsAppTab() {
                     Predefined Notification Criteria
                   </h3>
                   <p className="text-[11.5px] text-slate-500 mt-0.5">
-                    Separate controls for Late Arrival, Late Streak, Absent, Early Logout, Half Day &amp; Admin-only System Alerts
+                    Select which employee attendance statuses receive WhatsApp notifications and click Save Rules
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -1248,43 +1303,6 @@ export default function WhatsAppTab() {
                   );
                 })}
               </div>
-
-              {/* ADMIN SYSTEM ALERTS (Sent to Admins Only — Not HR) */}
-              <div className="p-3.5 rounded-2xl space-y-2.5" style={{ background: '#FEF2F2', border: '1px solid #FECACA' }}>
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-                    <i className="fa-solid fa-shield-halved text-red-600"></i>
-                    <span>Admin System Alerts (Sent to Admins Only — Not HR)</span>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-600 text-white tracking-wider">
-                    ROLE : ADMIN
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-red-200 text-xs font-semibold text-slate-800 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(settings.adminAlerts.attendanceUploaded)}
-                      disabled={!canEditWhatsApp}
-                      onChange={() => toggleAdminAlert('attendanceUploaded')}
-                      style={{ width: '15px', height: '15px', accentColor: '#DC2626' }}
-                    />
-                    <span>Attendance Uploaded</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-red-200 text-xs font-semibold text-slate-800 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(settings.adminAlerts.lockWarning)}
-                      disabled={!canEditWhatsApp}
-                      onChange={() => toggleAdminAlert('lockWarning')}
-                      style={{ width: '15px', height: '15px', accentColor: '#DC2626' }}
-                    />
-                    <span>14-Day Lock Warning</span>
-                  </label>
-                </div>
-              </div>
             </div>
 
             {/* CARD 2: TRIGGER TIMING & DELIVERY SCHEDULE */}
@@ -1299,11 +1317,23 @@ export default function WhatsAppTab() {
             >
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div>
-                  <h3 className="text-sm font-extrabold text-slate-900">
-                    Trigger Timing &amp; Delivery Schedule
-                  </h3>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm font-extrabold text-slate-900">
+                      Trigger Timing &amp; Delivery Schedule
+                    </h3>
+                    <span
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                      style={{
+                        background: settings.schedule.triggerActive ? '#DCFCE7' : '#F8FAFC',
+                        color: settings.schedule.triggerActive ? '#15803D' : '#64748B',
+                        border: settings.schedule.triggerActive ? '1px solid #86EFAC' : '1px solid #CBD5E1'
+                      }}
+                    >
+                      {settings.schedule.triggerActive ? 'Active' : 'Save Trigger to Activate'}
+                    </span>
+                  </div>
                   <p className="text-[11.5px] text-slate-500 mt-0.5">
-                    Configure when WhatsApp alerts trigger after attendance updates (e.g. 10-minute delay)
+                    Choose when attendance alerts trigger and the delay (seconds) + random wait between each message
                   </p>
                 </div>
                 <button
@@ -1328,28 +1358,28 @@ export default function WhatsAppTab() {
                     onChange={(e) => updateScheduleField('triggerMode', e.target.value)}
                     className="w-full rounded-xl px-2.5 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
                   >
+                    <option value="scheduled_time">Scheduled Daily Time</option>
                     <option value="after_update_delay">After Attendance Update (Delay)</option>
                     <option value="immediate">Immediate (Real-Time)</option>
-                    <option value="scheduled_time">Scheduled Daily Time</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Delay After Update (mins)
+                    Delay Between Messages (sec)
                   </label>
                   <input
                     type="number"
                     min={0}
-                    max={720}
-                    placeholder="0"
+                    max={3600}
+                    placeholder="10"
                     disabled={!canEditWhatsApp}
-                    value={settings.schedule.delayMinutes === 0 || settings.schedule.delayMinutes === '' || settings.schedule.delayMinutes == null ? '' : settings.schedule.delayMinutes}
-                    onChange={(e) => updateScheduleField('delayMinutes', e.target.value === '' ? '' : Number(e.target.value))}
+                    value={settings.schedule.delaySeconds === 0 ? '0' : (settings.schedule.delaySeconds ?? '')}
+                    onChange={(e) => updateScheduleField('delaySeconds', e.target.value === '' ? '' : Number(e.target.value))}
                     className="w-full rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
                   />
                   <div className="text-[10px] text-slate-400 mt-1">
-                    Default: 10 mins after Late/HD update
+                    Waits {getTriggerDelaySeconds(settings.schedule)}s + random 0–10s per message
                   </div>
                 </div>
 
@@ -1360,10 +1390,17 @@ export default function WhatsAppTab() {
                   <input
                     type="time"
                     disabled={!canEditWhatsApp}
-                    value={settings.schedule.scheduledTimeIst}
+                    value={settings.schedule.scheduledTimeIst || ''}
                     onChange={(e) => updateScheduleField('scheduledTimeIst', e.target.value)}
                     className="w-full rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
                   />
+                  <div className="text-[10px] text-slate-400 mt-1">
+                    {settings.schedule.triggerMode === 'scheduled_time'
+                      ? (settings.schedule.scheduledTimeIst
+                        ? `Starts daily from ${formatIstTime12h(settings.schedule.scheduledTimeIst)} IST`
+                        : 'Select start time (IST) & click Save Trigger')
+                      : 'Applies when Scheduled Daily Time is selected'}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1797,8 +1834,9 @@ export default function WhatsAppTab() {
               ) : (
                 <div className="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
                   {savedTriggers.map((trig) => {
-                    const meta = getTriggerModeMeta(trig.triggerMode, trig.delayMinutes, trig.scheduledTimeIst);
-                    const isActive = isSameTriggerConfig(trig, settings.schedule);
+                    const trigDelaySecs = getTriggerDelaySeconds(trig);
+                    const meta = getTriggerModeMeta(trig.triggerMode, trigDelaySecs, trig.scheduledTimeIst);
+                    const isActive = Boolean(settings.schedule.triggerActive && isSameTriggerConfig(trig, settings.schedule));
                     const isDeleting = deletingTriggerId === trig.id;
                     return (
                       <div

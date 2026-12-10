@@ -140,12 +140,13 @@ export function createBridgeService(options = {}) {
   ).trim();
 
   const sessionKey = String(options.sessionKey ?? process.env.WHATSAPP_SESSION_KEY ?? 'default').trim() || 'default';
-  const minIntervalMs = options.minIntervalMs !== undefined
+  const defaultMinIntervalMs = options.minIntervalMs !== undefined
     ? Math.max(0, Number(options.minIntervalMs))
     : Math.max(0, Number(process.env.MIN_INTERVAL_MS ?? 15000));
-  const maxJitterMs = options.maxJitterMs !== undefined
+  const defaultMaxJitterMs = options.maxJitterMs !== undefined
     ? Math.max(0, Number(options.maxJitterMs))
     : Math.max(0, Number(process.env.MAX_JITTER_MS ?? 10000));
+  const lockIntervalForTests = (options.minIntervalMs !== undefined || options.maxJitterMs !== undefined) && !options.allowDynamicInterval;
   const dailyMaxMessages = Math.max(1, Number(options.dailyMaxMessages ?? process.env.DAILY_MAX_MESSAGES ?? 50));
   const defaultCountryCode = String(options.defaultCountryCode ?? process.env.DEFAULT_COUNTRY_CODE ?? '91').replace(/\D/g, '');
   const saveNumberFooter = String(
@@ -187,12 +188,35 @@ export function createBridgeService(options = {}) {
       recentLogs: [],
       scheduleConfig: {
         enabled: false,
-        timeIST: '20:30',
+        triggerActive: false,
+        triggerMode: 'scheduled_time',
+        timeIST: '',
+        delaySeconds: Math.round(defaultMinIntervalMs / 1000),
+        minIntervalMs: defaultMinIntervalMs,
+        maxJitterMs: defaultMaxJitterMs,
         triggers: { late: true, early: false, absent: false, payslip: false },
         lastRunDate: ''
       },
       scheduledMessages: []
     };
+  }
+
+  function getConfiguredMinIntervalMs() {
+    const raw = Number(state?.scheduleConfig?.minIntervalMs);
+    return Number.isFinite(raw) && raw >= 0 ? Math.min(3600000, Math.round(raw)) : defaultMinIntervalMs;
+  }
+
+  function getConfiguredMaxJitterMs() {
+    const raw = Number(state?.scheduleConfig?.maxJitterMs);
+    return Number.isFinite(raw) && raw >= 0 ? Math.min(60000, Math.round(raw)) : defaultMaxJitterMs;
+  }
+
+  function getSleepMinIntervalMs() {
+    return lockIntervalForTests ? defaultMinIntervalMs : getConfiguredMinIntervalMs();
+  }
+
+  function getSleepMaxJitterMs() {
+    return lockIntervalForTests ? defaultMaxJitterMs : getConfiguredMaxJitterMs();
   }
 
   function loadStateFromDisk() {
@@ -474,8 +498,10 @@ export function createBridgeService(options = {}) {
         }
 
         if (state.queue.length > 0 && !shutDown) {
-          const jitter = maxJitterMs > 0 ? Math.floor(Math.random() * (maxJitterMs + 1)) : 0;
-          const waitMs = minIntervalMs + jitter;
+          const stepMinMs = getSleepMinIntervalMs();
+          const stepJitterMs = getSleepMaxJitterMs();
+          const jitter = stepJitterMs > 0 ? Math.floor(Math.random() * (stepJitterMs + 1)) : 0;
+          const waitMs = stepMinMs + jitter;
           if (waitMs > 0) {
             await sleep(waitMs);
           }
@@ -647,8 +673,20 @@ export function createBridgeService(options = {}) {
     );
   }
 
-  function enqueueMessages(items = [], { bypassDailyLimit = false } = {}) {
+  function enqueueMessages(items = [], { bypassDailyLimit = false, minIntervalMs: overrideMinMs, maxJitterMs: overrideJitterMs, delaySeconds } = {}) {
     resetDailyIfNeeded();
+    const resolvedMinMs = overrideMinMs !== undefined && Number.isFinite(Number(overrideMinMs))
+      ? Math.max(0, Math.min(3600000, Math.round(Number(overrideMinMs))))
+      : (delaySeconds !== undefined && Number.isFinite(Number(delaySeconds))
+        ? Math.max(0, Math.min(3600000, Math.round(Number(delaySeconds) * 1000)))
+        : null);
+    if (resolvedMinMs !== null) {
+      state.scheduleConfig.minIntervalMs = resolvedMinMs;
+      state.scheduleConfig.delaySeconds = Math.round(resolvedMinMs / 1000);
+    }
+    if (overrideJitterMs !== undefined && Number.isFinite(Number(overrideJitterMs))) {
+      state.scheduleConfig.maxJitterMs = Math.max(0, Math.min(60000, Math.round(Number(overrideJitterMs))));
+    }
     let queued = 0;
     let skippedDuplicate = 0;
     let skippedInvalid = 0;
@@ -697,7 +735,7 @@ export function createBridgeService(options = {}) {
       processQueueLoop().catch((err) => console.error('[whatsapp-bridge] Queue loop error:', err.message));
     }
 
-    const avgStepMs = minIntervalMs + maxJitterMs / 2;
+    const avgStepMs = getConfiguredMinIntervalMs() + getConfiguredMaxJitterMs() / 2;
     return {
       ok: true,
       queued,
@@ -705,6 +743,8 @@ export function createBridgeService(options = {}) {
       skippedInvalid,
       queuedItems,
       queueLength: state.queue.length,
+      minIntervalMs: getConfiguredMinIntervalMs(),
+      maxJitterMs: getConfiguredMaxJitterMs(),
       estimatedMinutes: state.queue.length > 0 ? Math.max(1, Math.ceil((state.queue.length * avgStepMs) / 60000)) : 0
     };
   }
@@ -754,8 +794,8 @@ export function createBridgeService(options = {}) {
           sentTodayDate: state.sentTodayDate,
           sentTodayCount: state.sentTodayCount,
           dailyMaxMessages,
-          minIntervalMs,
-          maxJitterMs,
+          minIntervalMs: getConfiguredMinIntervalMs(),
+          maxJitterMs: getConfiguredMaxJitterMs(),
           recentLogs: state.recentLogs.slice(0, 30),
           scheduleConfig: state.scheduleConfig,
           scheduledMessagesCount: state.scheduledMessages.length,
@@ -907,7 +947,12 @@ export function createBridgeService(options = {}) {
         if (items.length === 0) {
           return sendJson(res, 400, { ok: false, error: 'messages array is required.' });
         }
-        const enq = enqueueMessages(items, { bypassDailyLimit: Boolean(body.bypassDailyLimit) });
+        const enq = enqueueMessages(items, {
+          bypassDailyLimit: Boolean(body.bypassDailyLimit),
+          minIntervalMs: body.minIntervalMs,
+          maxJitterMs: body.maxJitterMs,
+          delaySeconds: body.delaySeconds
+        });
         return sendJson(res, 202, enq);
       }
 
@@ -921,11 +966,30 @@ export function createBridgeService(options = {}) {
 
       if (req.method === 'POST' && pathname === '/schedule/config') {
         const body = await parseJsonBody(req);
+        const rawMinMs = body.minIntervalMs !== undefined
+          ? Number(body.minIntervalMs)
+          : (body.delaySeconds !== undefined ? Number(body.delaySeconds) * 1000 : Number(state.scheduleConfig.minIntervalMs));
+        const nextMinMs = Number.isFinite(rawMinMs) && rawMinMs >= 0
+          ? Math.min(3600000, Math.round(rawMinMs))
+          : defaultMinIntervalMs;
+        const rawJitterMs = body.maxJitterMs !== undefined ? Number(body.maxJitterMs) : Number(state.scheduleConfig.maxJitterMs);
+        const nextJitterMs = Number.isFinite(rawJitterMs) && rawJitterMs >= 0
+          ? Math.min(60000, Math.round(rawJitterMs))
+          : defaultMaxJitterMs;
+        const nextTimeIst = body.timeIST === ''
+          ? ''
+          : (/^\d{2}:\d{2}$/.test(String(body.timeIST || ''))
+            ? String(body.timeIST)
+            : (state.scheduleConfig.timeIST || ''));
+
         state.scheduleConfig = {
           enabled: Boolean(body.enabled),
-          timeIST: /^\d{2}:\d{2}$/.test(String(body.timeIST || ''))
-            ? String(body.timeIST)
-            : (state.scheduleConfig.timeIST || '20:30'),
+          triggerActive: body.triggerActive !== undefined ? Boolean(body.triggerActive) : Boolean(body.enabled || state.scheduleConfig.triggerActive),
+          triggerMode: body.triggerMode ? String(body.triggerMode) : (state.scheduleConfig.triggerMode || 'scheduled_time'),
+          timeIST: nextTimeIst,
+          delaySeconds: Math.round(nextMinMs / 1000),
+          minIntervalMs: nextMinMs,
+          maxJitterMs: nextJitterMs,
           triggers: body.triggers && typeof body.triggers === 'object'
             ? body.triggers
             : state.scheduleConfig.triggers,

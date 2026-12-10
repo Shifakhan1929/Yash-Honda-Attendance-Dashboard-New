@@ -174,8 +174,10 @@ try {
     const tabSrc = fs.readFileSync(path.resolve(process.cwd(), 'frontend/src/components/admin/WhatsAppTab.jsx'), 'utf8');
     for (const expected of [
       'Predefined Notification Criteria',
-      'Admin System Alerts',
       'Trigger Timing &amp; Delivery Schedule',
+      'Delay Between Messages (sec)',
+      'delaySeconds',
+      'triggerActive',
       'Announcements / Broadcasts',
       'Live WhatsApp Dispatch Log',
       'Send Real Test to Your Mobile',
@@ -199,6 +201,7 @@ try {
     ]) {
       assert(tabSrc.includes(expected), `Missing expected UI feature/contract in WhatsAppTab.jsx: ${expected}`);
     }
+    assert(!tabSrc.includes('Admin System Alerts'), 'Admin System Alerts box must be removed from WhatsAppTab.jsx UI');
     assert(!tabSrc.includes('Skip Sundays / Holidays'), 'Skip Sundays / Holidays box must be removed from WhatsAppTab.jsx UI');
     assert(!tabSrc.includes('Quiet Hours (Do Not Disturb)'), 'Quiet Hours (Do Not Disturb) box must be removed from WhatsAppTab.jsx UI');
 
