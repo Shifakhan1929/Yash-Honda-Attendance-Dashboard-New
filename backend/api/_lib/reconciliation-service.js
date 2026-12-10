@@ -246,7 +246,7 @@ async function executeReconciliation(options = {}) {
 
     // 2. Pre-load employee metadata, authoritative organization shifts & multi-shift assignments
     // (Executed sequentially on tx to avoid concurrent client.query() deprecation in pg)
-    const empRowsRes = await tx.query('SELECT emp_key, dept_name, loc, shift, is_dynamic_shift, assigned_shift_id, doj, extra_meta FROM org_employees WHERE org_key = $1', [orgKey]);
+    const empRowsRes = await tx.query('SELECT emp_key, name, dept_name, loc, shift, is_dynamic_shift, assigned_shift_id, doj, extra_meta FROM org_employees WHERE org_key = $1', [orgKey]);
     const shiftsRes = await tx.query('SELECT * FROM org_shifts WHERE org_key = $1', [orgKey]);
     const empShiftsRes = await tx.query('SELECT emp_key, shift_id, slot_order, is_primary, applicable_days FROM employee_shifts WHERE org_key = $1 ORDER BY slot_order ASC', [orgKey]).catch(() => ({ rows: [] }));
     const holidaysRes = await tx.query("SELECT id, name, TO_CHAR(holiday_date, 'YYYY-MM-DD') AS holiday_date, branch, is_active FROM org_holidays WHERE org_key = $1 AND is_active = TRUE", [orgKey]).catch(() => ({ rows: [] }));
@@ -521,6 +521,7 @@ async function executeReconciliation(options = {}) {
             punchNotificationEvents.push({
               rawPunchId: firstPunch.id,
               empKey,
+              empName: empMeta.name || '',
               attendanceDate: dateStr,
               direction: 'in',
               punchTimeIso: firstPunch.punchTime,
@@ -540,6 +541,7 @@ async function executeReconciliation(options = {}) {
             punchNotificationEvents.push({
               rawPunchId: lastPunch.id,
               empKey,
+              empName: empMeta.name || '',
               attendanceDate: dateStr,
               direction: 'out',
               punchTimeIso: lastPunch.punchTime,

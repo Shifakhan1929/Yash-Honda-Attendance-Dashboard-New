@@ -190,7 +190,8 @@ await testAsync('Employee registers multiple devices & receives Punch IN + OUT n
   assert.strictEqual(resIn.processed, 1);
   assert.strictEqual(resIn.sent, 2);
   assert.strictEqual(sentTransportLog.length, 2);
-  assert(sentTransportLog[0].payload.body.includes('Attendance Marked – Your punch-in has been recorded successfully.'));
+  assert.strictEqual(sentTransportLog[0].payload.title, 'Attendance Marked');
+  assert(sentTransportLog[0].payload.body.includes('Good morning Rahul Sharma, your Punch IN is recorded at 09:30 AM'));
 
   // Duplicate prevention on identical punch ID + direction
   const resDup = await pushLib.notifyEmployeePunchEvents({
@@ -204,11 +205,12 @@ await testAsync('Employee registers multiple devices & receives Punch IN + OUT n
   // Punch OUT
   const resOut = await pushLib.notifyEmployeePunchEvents({
     orgKey: 'mock_org',
-    events: [{ rawPunchId: 1002, empKey: 'emp_1', direction: 'out', punchTimeIso: nowIso, timeStr: '18:30' }]
+    events: [{ rawPunchId: 1002, empKey: 'emp_1', direction: 'out', punchTimeIso: nowIso, timeStr: '18:30', location: 'Showroom' }]
   });
   assert.strictEqual(resOut.sent, 2);
   assert.strictEqual(sentTransportLog.length, 4);
-  assert(sentTransportLog[2].payload.body.includes('Punch OUT Successful – Your attendance has been updated.'));
+  assert.strictEqual(sentTransportLog[2].payload.title, 'Punch OUT Successful');
+  assert(sentTransportLog[2].payload.body.includes('Good evening Rahul Sharma, your Punch OUT has been recorded at 06:30 PM (Showroom)'));
 });
 
 await testAsync('Historical punches (>24h ago) are skipped silently without push delivery', async () => {
@@ -389,6 +391,77 @@ await testAsync('Total transient failure remains reclaimable on recovery without
     }
   });
   pushLib.setRetryDelaysMs([10, 15, 25]);
+});
+
+test('Personalized IST greeting, time formatting & Notification Centre Always-Active status card contract', () => {
+  assert.strictEqual(pushLib.getIstGreeting({ timeStr: '09:15' }), 'Good morning');
+  assert.strictEqual(pushLib.getIstGreeting({ timeStr: '14:30' }), 'Good afternoon');
+  assert.strictEqual(pushLib.getIstGreeting({ timeStr: '19:45' }), 'Good evening');
+  assert.strictEqual(pushLib.formatTimeDisplay12h('09:30'), '09:30 AM');
+  assert.strictEqual(pushLib.formatTimeDisplay12h('18:30'), '06:30 PM');
+
+  const personalized = pushLib.personalizeMessageForRecipient({
+    title: 'Shift Reminder',
+    body: 'Please submit your KYC documents.',
+    userName: 'Aman Sharma',
+    greeting: 'Good morning',
+    autoPrefix: true
+  });
+  assert.strictEqual(personalized.body, 'Good morning Aman Sharma, Please submit your KYC documents.');
+
+  const tokenSubst = pushLib.personalizeMessageForRecipient({
+    title: 'Hello {name}',
+    body: '{greeting} {name}, please check in before 10:00 AM.',
+    userName: 'Priya Verma',
+    greeting: 'Good morning',
+    autoPrefix: true
+  });
+  assert.strictEqual(tokenSubst.title, 'Hello Priya Verma');
+  assert.strictEqual(tokenSubst.body, 'Good morning Priya Verma, please check in before 10:00 AM.');
+
+  const ncTabSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'frontend', 'src', 'components', 'admin', 'NotificationCentreTab.jsx'),
+    'utf8'
+  );
+  assert(ncTabSrc.includes('nc-card-punch-alerts-always-active'), 'NotificationCentreTab renders Always-Active Punch IN/OUT card');
+  assert(ncTabSrc.includes('Real-Time Punch IN / OUT Alerts: Always Active'));
+  assert(ncTabSrc.includes('ALWAYS ACTIVE'));
+  assert(ncTabSrc.includes('PWA PUSH ONLY'));
+  assert(ncTabSrc.includes('nc-personalize-checkbox'));
+});
+
+await testAsync('Broadcast personalization delivers per-recipient greeting & name in mock mode', async () => {
+  pushLib.resetMockPushStore();
+  sentTransportLog.length = 0;
+
+  await pushLib.upsertPushSubscription({
+    orgKey: 'mock_pers_org',
+    userKey: 'u_p1',
+    empKey: 'emp_p1',
+    userName: 'Nainaz Fd',
+    role: 'Employee',
+    subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/pers-1', keys: { p256dh: 'k1', auth: 'a1' } }
+  });
+  await pushLib.upsertPushSubscription({
+    orgKey: 'mock_pers_org',
+    userKey: 'u_p2',
+    empKey: 'emp_p2',
+    userName: 'Atish Dudhal',
+    role: 'Employee',
+    subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/pers-2', keys: { p256dh: 'k2', auth: 'a2' } }
+  });
+
+  const res = await pushLib.sendPushToOrgAudience({
+    orgKey: 'mock_pers_org',
+    targetType: 'all',
+    respectSkipSundays: false,
+    personalize: true,
+    payload: { title: 'Shift Update', body: 'your Sunday roster is live.' }
+  });
+  assert.strictEqual(res.sent, 2);
+  assert.strictEqual(sentTransportLog.length, 2);
+  assert(sentTransportLog.some((x) => /Good (morning|afternoon|evening) Nainaz Fd, your Sunday roster is live\./.test(x.payload.body)));
+  assert(sentTransportLog.some((x) => /Good (morning|afternoon|evening) Atish Dudhal, your Sunday roster is live\./.test(x.payload.body)));
 });
 
 // =========================================================================
@@ -627,7 +700,8 @@ if (!isSafeLocalPg) {
       assert.strictEqual(deliveredIn, true, 'Punch IN should asynchronously notify both Mobile and Desktop devices');
       const endpointsIn = sentTransportLog.map((x) => x.endpoint).sort();
       assert.deepStrictEqual(endpointsIn, [empDesktopEp, empMobileEp].sort());
-      assert(sentTransportLog[0].payload.body.includes('Attendance Marked – Your punch-in has been recorded successfully.'));
+      assert.strictEqual(sentTransportLog[0].payload.title, 'Attendance Marked');
+      assert(sentTransportLog[0].payload.body.includes('your Punch IN is recorded'));
 
       // 2. Duplicate ADMS replay of identical Punch IN -> must NOT send duplicates
       sentTransportLog.length = 0;
@@ -661,7 +735,8 @@ if (!isSafeLocalPg) {
       assert.strictEqual(rOut.status, 200);
       const deliveredOut = await waitForCondition(() => sentTransportLog.length >= 2);
       assert.strictEqual(deliveredOut, true, 'Punch OUT should asynchronously notify both devices');
-      assert(sentTransportLog[0].payload.body.includes('Punch OUT Successful – Your attendance has been updated.'));
+      assert.strictEqual(sentTransportLog[0].payload.title, 'Punch OUT Successful');
+      assert(sentTransportLog[0].payload.body.includes('your Punch OUT has been recorded'));
 
       // 5. Rejected punches (unregistered terminal / invalid timestamp / pre-DOJ date) send 0 notifications
       sentTransportLog.length = 0;
@@ -789,8 +864,8 @@ if (!isSafeLocalPg) {
       await new Promise((r) => setTimeout(r, 120));
       const batchMsgs = sentTransportLog.filter((x) => x.endpoint === batchEp);
       assert.strictEqual(batchMsgs.length, 2, 'Intermediate 2nd/3rd punches in batch must be ignored');
-      assert(batchMsgs.some((m) => m.payload.body.includes('Attendance Marked')));
-      assert(batchMsgs.some((m) => m.payload.body.includes('Punch OUT Successful')));
+      assert(batchMsgs.some((m) => m.payload.title === 'Attendance Marked' && m.payload.body.includes('Batch Staff')));
+      assert(batchMsgs.some((m) => m.payload.title === 'Punch OUT Successful' && m.payload.body.includes('Batch Staff')));
 
       // Overnight shift test: yesterday 22:05 IST IN + today morning OUT (when local IST hour < 22)
       if (secToday < 21 * 3600 && secToday >= 30 * 60) {
@@ -809,8 +884,8 @@ if (!isSafeLocalPg) {
         await new Promise((r) => setTimeout(r, 120));
         const nightMsgs = sentTransportLog.filter((x) => x.endpoint === nightEp);
         assert.strictEqual(nightMsgs.length, 2);
-        assert(nightMsgs.some((m) => m.payload.body.includes('Attendance Marked')));
-        assert(nightMsgs.some((m) => m.payload.body.includes('Punch OUT Successful')));
+        assert(nightMsgs.some((m) => m.payload.title === 'Attendance Marked' && m.payload.body.includes('Night Staff')));
+        assert(nightMsgs.some((m) => m.payload.title === 'Punch OUT Successful' && m.payload.body.includes('Night Staff')));
       }
     });
 

@@ -144,6 +144,7 @@ export default function NotificationCentreTab() {
   const [broadcastBody, setBroadcastBody] = useState('');
   const [openPageUrl, setOpenPageUrl] = useState('/?view=home');
   const [highPriority, setHighPriority] = useState(false);
+  const [personalizeMessage, setPersonalizeMessage] = useState(true);
 
   // Support both Array (current OrgStoreContext) and function fallback
   const roster = useMemo(() => {
@@ -372,6 +373,7 @@ export default function NotificationCentreTab() {
         body,
         url: openPageUrl,
         requireInteraction: highPriority,
+        personalize: personalizeMessage,
         respectSkipSundays: Boolean(settings.schedule.skipSundaysHolidays)
       });
 
@@ -843,8 +845,92 @@ export default function NotificationCentreTab() {
         {/* MAIN 2-COLUMN WORKSPACE */}
         <div className="nc-main-grid">
 
-          {/* LEFT COLUMN: Predefined Criteria */}
+          {/* LEFT COLUMN: Real-Time Punch Alerts + Predefined Criteria */}
           <div className="nc-col-stack">
+
+            {/* DEDICATED CARD: REAL-TIME PUNCH IN / OUT ALERTS (ALWAYS ACTIVE) */}
+            <div id="nc-card-punch-alerts-always-active" className="nc-card nc-card-accent">
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                  <div style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '10px',
+                    background: '#ECFDF5',
+                    border: '1px solid #A7F3D0',
+                    color: '#059669',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}>
+                    <i className="fa-solid fa-fingerprint" style={{ fontSize: '15px' }}></i>
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
+                        Real-Time Punch IN / OUT Alerts: Always Active
+                      </h3>
+                      <span style={{
+                        padding: '2px 8px',
+                        borderRadius: '9999px',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        background: '#ECFDF5',
+                        border: '1px solid #6EE7B7',
+                        color: '#047857',
+                        letterSpacing: '0.04em'
+                      }}>
+                        ALWAYS ACTIVE
+                      </span>
+                      <span style={{
+                        padding: '2px 8px',
+                        borderRadius: '6px',
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        background: '#FEF2F2',
+                        border: '1px solid #FECACA',
+                        color: '#B91C1C'
+                      }}>
+                        PWA PUSH ONLY
+                      </span>
+                    </div>
+                    <p style={{ fontSize: '11.5px', color: '#64748b', margin: '3px 0 0' }}>
+                      Automatically sends a personalized PWA Web Push notification to subscribed employees on biometric Punch IN and Punch OUT (≥ 15m span). Never sends WhatsApp.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{
+                marginTop: '11px',
+                padding: '10px 12px',
+                borderRadius: '12px',
+                background: '#FFFBFB',
+                border: '1px solid #FEE2E2',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+                fontSize: '11.5px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '7px', flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 800, color: '#047857', fontSize: '10.5px', textTransform: 'uppercase', letterSpacing: '0.04em', flexShrink: 0 }}>
+                    Punch IN:
+                  </span>
+                  <span style={{ color: '#334155', fontStyle: 'italic' }}>
+                    &ldquo;Good morning &lt;Employee Name&gt;, your Punch IN is recorded at 09:30 AM (Branch). Have a productive day ahead!&rdquo;
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '7px', flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 800, color: '#4338CA', fontSize: '10.5px', textTransform: 'uppercase', letterSpacing: '0.04em', flexShrink: 0 }}>
+                    Punch OUT:
+                  </span>
+                  <span style={{ color: '#334155', fontStyle: 'italic' }}>
+                    &ldquo;Good evening &lt;Employee Name&gt;, your Punch OUT has been recorded at 06:30 PM (Branch). Thank you for your work today — your attendance has been updated.&rdquo;
+                  </span>
+                </div>
+              </div>
+            </div>
 
             {/* CARD 1: PREDEFINED NOTIFICATION CRITERIA */}
             <div className="nc-card nc-card-accent">
@@ -1167,18 +1253,42 @@ export default function NotificationCentreTab() {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
-                  Message
-                </label>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '5px' }}>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', margin: 0 }}>
+                    Message
+                  </label>
+                  <span style={{ fontSize: '10px', color: '#64748b' }}>
+                    Supports {'{greeting}'} &amp; {'{name}'}
+                  </span>
+                </div>
                 <textarea
                   rows={3}
                   maxLength={500}
                   value={broadcastBody}
                   onChange={(e) => setBroadcastBody(e.target.value)}
-                  placeholder="Enter notification message..."
+                  placeholder="Enter notification message (e.g. your biometric KYC update is pending...)"
                   className="nc-input"
                   style={{ resize: 'vertical' }}
                 />
+                <label style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  marginTop: '7px',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  color: '#334155',
+                  cursor: 'pointer'
+                }}>
+                  <input
+                    id="nc-personalize-checkbox"
+                    type="checkbox"
+                    checked={personalizeMessage}
+                    onChange={(e) => setPersonalizeMessage(e.target.checked)}
+                    className="nc-checkbox"
+                  />
+                  <span>Personalize with time greeting &amp; employee name (e.g. &ldquo;Good morning &lt;Name&gt;, ...&rdquo;)</span>
+                </label>
               </div>
 
               <div className="nc-tap-row">

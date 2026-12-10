@@ -554,6 +554,26 @@ async function fetchRawSubscriptionsForAudience({
   );
 }
 
+async function resolveEmployeeNameForEmpKey(orgKey, empKey, fallbackSubs = []) {
+  const fromSub = (Array.isArray(fallbackSubs) ? fallbackSubs : [])
+    .map((s) => String(s && s.user_name ? s.user_name : '').trim())
+    .find(Boolean);
+  if (fromSub) return fromSub;
+
+  if (getDatabaseMode() === 'postgres' && orgKey && empKey) {
+    try {
+      const row = await queryOne(
+        `SELECT name FROM org_employees WHERE org_key = $1 AND emp_key = $2 LIMIT 1`,
+        [String(orgKey).trim().toLowerCase(), String(empKey).trim()]
+      );
+      if (row && row.name && String(row.name).trim()) {
+        return String(row.name).trim();
+      }
+    } catch {}
+  }
+  return '';
+}
+
 async function sendPushToOrgAudience({
   orgKey,
   targetType = 'all',
@@ -563,7 +583,8 @@ async function sendPushToOrgAudience({
   targetLocation = null,
   targetUserKey = null,
   payload,
-  respectSkipSundays = true
+  respectSkipSundays = true,
+  personalize = false
 }) {
   const subscriptions = await fetchRawSubscriptionsForAudience({
     orgKey,
@@ -583,6 +604,84 @@ async function sendPushToOrgAudience({
       sent: 0,
       failed: 0,
       cleanedUp: 0
+    };
+  }
+
+  const rawTextBlob = `${payload?.title || ''} ${payload?.body || ''}`;
+  const needsPerRecipientPersonalization = Boolean(
+    personalize || /\{(?:name|greeting)\}|\{\{(?:name|greeting)\}\}/i.test(rawTextBlob)
+  );
+
+  if (needsPerRecipientPersonalization) {
+    const greeting = getIstGreeting();
+    const subsByRecipientName = new Map();
+    for (const sub of subscriptions) {
+      const recipientName = resolveRecipientDisplayName(sub.user_name);
+      if (!subsByRecipientName.has(recipientName)) {
+        subsByRecipientName.set(recipientName, []);
+      }
+      subsByRecipientName.get(recipientName).push(sub);
+    }
+
+    let ok = true;
+    let firstError = null;
+    let firstReason = null;
+    let attempted = 0;
+    let sent = 0;
+    let failed = 0;
+    let cleanedUp = 0;
+    const allTransientSubs = [];
+
+    for (const [recipientName, groupSubs] of subsByRecipientName.entries()) {
+      const personalized = personalizeMessageForRecipient({
+        title: payload?.title,
+        body: payload?.body,
+        userName: recipientName,
+        greeting,
+        autoPrefix: true
+      });
+      const groupPayload = {
+        ...payload,
+        title: personalized.title,
+        body: personalized.body
+      };
+      const res = await deliverPushToSubscriptions({
+        orgKey,
+        subscriptions: groupSubs,
+        payload: groupPayload
+      });
+      if (res.ok === false) {
+        ok = false;
+        if (!firstError && res.error) firstError = res.error;
+        if (!firstReason && res.reason) firstReason = res.reason;
+      }
+      attempted += res.attempted || 0;
+      sent += res.sent || 0;
+      failed += res.failed || 0;
+      cleanedUp += res.cleanedUp || 0;
+      if (res.transientFailedSubs && res.transientFailedSubs.length > 0 && activeRetryDelaysMs.length > 0) {
+        allTransientSubs.push({ subs: res.transientFailedSubs, payload: groupPayload, initialSent: res.sent || 0 });
+      }
+    }
+
+    for (const item of allTransientSubs) {
+      scheduleTransientRetry({
+        orgKey,
+        dedupKey: null,
+        transientSubs: item.subs,
+        payload: item.payload,
+        initialSent: item.initialSent
+      });
+    }
+
+    return {
+      ok,
+      error: firstError || undefined,
+      reason: firstReason || undefined,
+      attempted,
+      sent,
+      failed,
+      cleanedUp
     };
   }
 
@@ -679,13 +778,89 @@ async function finalizeDeliveryCounts(dedupKey, sentCount, failedCount) {
   ).catch(() => {});
 }
 
-function buildPunchNotificationPayload({ rawPunchId, direction, timeStr, location }) {
+function resolveRecipientDisplayName(rawName) {
+  const cleaned = String(rawName || '').trim();
+  if (!cleaned || cleaned.toLowerCase() === 'undefined' || cleaned.toLowerCase() === 'null') {
+    return 'Team Member';
+  }
+  return cleaned;
+}
+
+function getIstGreeting({ timeStr = '', punchTimeIso = '', nowDate = null } = {}) {
+  let hour = null;
+  const hhmmMatch = String(timeStr || '').trim().match(/^(\d{1,2}):(\d{2})/);
+  if (hhmmMatch) {
+    const parsedH = Number(hhmmMatch[1]);
+    if (Number.isInteger(parsedH) && parsedH >= 0 && parsedH <= 23) {
+      hour = parsedH;
+    }
+  }
+  if (hour === null && punchTimeIso) {
+    const parsed = new Date(punchTimeIso);
+    if (!Number.isNaN(parsed.getTime())) {
+      const ist = new Date(parsed.getTime() + 330 * 60 * 1000);
+      hour = ist.getUTCHours();
+    }
+  }
+  if (hour === null) {
+    const ref = nowDate instanceof Date && !Number.isNaN(nowDate.getTime()) ? nowDate : new Date();
+    const ist = new Date(ref.getTime() + 330 * 60 * 1000);
+    hour = ist.getUTCHours();
+  }
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function formatTimeDisplay12h(timeStr = '') {
+  const clean = String(timeStr || '').trim();
+  const m = clean.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (!m) return clean;
+  const h24 = Number(m[1]);
+  const mins = String(m[2]).padStart(2, '0');
+  if (!Number.isInteger(h24) || h24 < 0 || h24 > 23) return clean;
+  const period = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, '0')}:${mins} ${period}`;
+}
+
+function personalizeMessageForRecipient({ title = '', body = '', userName = '', greeting = null, autoPrefix = true } = {}) {
+  const nameLabel = resolveRecipientDisplayName(userName);
+  const greet = greeting || getIstGreeting();
+  const replaceTokens = (str) => String(str || '')
+    .replace(/\{\{\s*name\s*\}\}|\{\s*name\s*\}/gi, nameLabel)
+    .replace(/\{\{\s*greeting\s*\}\}|\{\s*greeting\s*\}/gi, greet);
+
+  const hadToken = /\{\{?\s*(?:name|greeting)\s*\}?\}/i.test(String(body || ''));
+  const resolvedTitle = replaceTokens(title).trim();
+  let resolvedBody = replaceTokens(body).trim();
+
+  if (autoPrefix && !hadToken && resolvedBody) {
+    const alreadyGreeted = /^(?:good\s+(?:morning|afternoon|evening)|hi\b|hello\b|dear\b)/i.test(resolvedBody);
+    if (!alreadyGreeted) {
+      resolvedBody = `${greet} ${nameLabel}, ${resolvedBody}`;
+    }
+  }
+
+  return {
+    title: resolvedTitle,
+    body: resolvedBody
+  };
+}
+
+function buildPunchNotificationPayload({ rawPunchId, direction, timeStr, location, empName, punchTimeIso }) {
   const isOut = direction === 'out';
-  const suffix = timeStr ? ` (${timeStr})` : '';
+  const greeting = getIstGreeting({ timeStr, punchTimeIso });
+  const nameLabel = resolveRecipientDisplayName(empName);
+  const timeDisplay = formatTimeDisplay12h(timeStr);
+  const atTime = timeDisplay ? ` at ${timeDisplay}` : '';
+  const cleanLoc = String(location || '').trim();
+  const locPhrase = cleanLoc ? ` (${cleanLoc})` : '';
+
   if (isOut) {
     return {
       title: 'Punch OUT Successful',
-      body: `Punch OUT Successful – Your attendance has been updated.${suffix}`,
+      body: `${greeting} ${nameLabel}, your Punch OUT has been recorded${atTime}${locPhrase}. Thank you for your work today — your attendance has been updated.`,
       tag: `punch-out-${rawPunchId}`,
       renotify: true,
       url: '/',
@@ -694,13 +869,14 @@ function buildPunchNotificationPayload({ rawPunchId, direction, timeStr, locatio
         rawPunchId: String(rawPunchId),
         timeStr: timeStr || '',
         location: location || '',
+        empName: nameLabel,
         url: '/'
       }
     };
   }
   return {
     title: 'Attendance Marked',
-    body: `Attendance Marked – Your punch-in has been recorded successfully.${suffix}`,
+    body: `${greeting} ${nameLabel}, your Punch IN is recorded${atTime}${locPhrase}. Have a productive day ahead!`,
     tag: `punch-in-${rawPunchId}`,
     renotify: true,
     url: '/',
@@ -709,6 +885,7 @@ function buildPunchNotificationPayload({ rawPunchId, direction, timeStr, locatio
       rawPunchId: String(rawPunchId),
       timeStr: timeStr || '',
       location: location || '',
+      empName: nameLabel,
       url: '/'
     }
   };
@@ -841,7 +1018,10 @@ async function notifyEmployeePunchEvents({ orgKey, events = [] }) {
     processed++;
 
     try {
-      const payload = buildPunchNotificationPayload(ev);
+      const resolvedEmpName = ev.empName && String(ev.empName).trim()
+        ? String(ev.empName).trim()
+        : await resolveEmployeeNameForEmpKey(orgKey, ev.empKey, subs);
+      const payload = buildPunchNotificationPayload({ ...ev, empName: resolvedEmpName });
       const delivery = await deliverPushToSubscriptions({
         orgKey,
         subscriptions: subs,
@@ -914,5 +1094,10 @@ module.exports = {
   finalizeDeliveryCounts,
   deliverPushToSubscriptions,
   sendPushToOrgAudience,
-  notifyEmployeePunchEvents
+  notifyEmployeePunchEvents,
+  getIstGreeting,
+  formatTimeDisplay12h,
+  resolveRecipientDisplayName,
+  personalizeMessageForRecipient,
+  buildPunchNotificationPayload
 };

@@ -1,8 +1,8 @@
 const crypto = require('crypto');
 const { sendJson, parseRequestBody } = require('../_lib/http');
-const { getDatabaseMode, query } = require('../_lib/db');
+const { getDatabaseMode, query, queryOne } = require('../_lib/db');
 const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES, hasPermission, loadOrgRbacConfig } = require('../_lib/auth');
-const { sendPushToOrgAudience } = require('../_lib/push-notifications');
+const { sendPushToOrgAudience, personalizeMessageForRecipient } = require('../_lib/push-notifications');
 const { recordEmployeeNotification } = require('../_lib/employee-notifications');
 
 async function canSendAdminPush(authUser, orgKey) {
@@ -81,6 +81,7 @@ module.exports = async function handler(req, res) {
 
     const targetUrl = (body && body.url) || '/';
     const requireInteraction = Boolean(body && body.requireInteraction);
+    const personalize = Boolean(body && body.personalize);
 
     const result = await sendPushToOrgAudience({
       orgKey,
@@ -91,6 +92,7 @@ module.exports = async function handler(req, res) {
       targetLocation,
       targetUserKey,
       respectSkipSundays: !isTest && body.respectSkipSundays !== false,
+      personalize: !isTest && personalize,
       payload: {
         title,
         body: messageBody,
@@ -109,6 +111,36 @@ module.exports = async function handler(req, res) {
     const actorName = String(authUser.name || authUser.userKey || 'Admin').slice(0, 100);
 
     if (targetType === 'employee' || targetType === 'user' || targetType === 'self') {
+      let histTitle = title;
+      let histBody = messageBody;
+      const shouldPersonalizeHistory = !isTest && (personalize || /\{(?:name|greeting)\}|\{\{(?:name|greeting)\}\}/i.test(`${title} ${messageBody}`));
+      if (shouldPersonalizeHistory) {
+        let recipientName = targetType === 'self' ? (authUser.name || '') : '';
+        if (!recipientName && getDatabaseMode() === 'postgres') {
+          if (targetType === 'employee' && targetEmpKey) {
+            const empRow = await queryOne(
+              'SELECT name FROM org_employees WHERE org_key = $1 AND emp_key = $2 LIMIT 1',
+              [orgKey.toLowerCase(), targetEmpKey]
+            ).catch(() => null);
+            if (empRow && empRow.name) recipientName = empRow.name;
+          } else if (targetUserKey) {
+            const uRow = await queryOne(
+              'SELECT name FROM provisioned_users WHERE org_key = $1 AND user_key = $2 LIMIT 1',
+              [orgKey.toLowerCase(), targetUserKey]
+            ).catch(() => null);
+            if (uRow && uRow.name) recipientName = uRow.name;
+          }
+        }
+        const resolved = personalizeMessageForRecipient({
+          title: histTitle,
+          body: histBody,
+          userName: recipientName || 'Team Member',
+          autoPrefix: true
+        });
+        histTitle = resolved.title;
+        histBody = resolved.body;
+      }
+
       await recordEmployeeNotification({
         orgKey,
         empKey: targetType === 'employee' ? targetEmpKey : '',
@@ -116,8 +148,8 @@ module.exports = async function handler(req, res) {
         channel: 'push',
         category: isTest ? 'test' : 'announcement',
         eventKey,
-        title: title.slice(0, 180),
-        body: messageBody.slice(0, 1000),
+        title: histTitle.slice(0, 180),
+        body: histBody.slice(0, 1000),
         actor: actorName,
         status: result.sent > 0 ? 'Delivered' : (result.attempted === 0 ? 'Logged' : 'Failed'),
         meta: { targetType, url: targetUrl }

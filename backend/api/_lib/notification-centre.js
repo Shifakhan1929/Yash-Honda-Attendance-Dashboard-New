@@ -19,7 +19,10 @@ const {
   fetchRawSubscriptionsForAudience,
   deliverPushToSubscriptions,
   reserveDeliveryIdempotency,
-  finalizeDeliveryCounts
+  finalizeDeliveryCounts,
+  getIstGreeting,
+  formatTimeDisplay12h,
+  resolveRecipientDisplayName
 } = require('./push-notifications');
 
 const CRITERIA_KEYS = ['lateArrival', 'lateStreak', 'absentToday', 'earlyLogout', 'halfDay'];
@@ -430,40 +433,43 @@ function countMonthlyLateDaysUpTo(days = {}, maxDayNum = 31, { dojIso, leftIso, 
 }
 
 function buildCriterionEmployeeMessage({ criterion, empName, dateIso, code, detail, lateCount, threshold }) {
-  const firstName = String(empName || 'Team Member').trim();
-  const inTime = detail && detail.inTime ? ` (IN: ${detail.inTime})` : '';
-  const outTime = detail && detail.outTime ? ` (OUT: ${detail.outTime})` : '';
+  const nameLabel = resolveRecipientDisplayName(empName);
+  const greeting = getIstGreeting();
+  const formattedIn = detail && detail.inTime ? formatTimeDisplay12h(detail.inTime) : '';
+  const formattedOut = detail && detail.outTime ? formatTimeDisplay12h(detail.outTime) : '';
+  const inTime = formattedIn ? ` (Punch IN: ${formattedIn})` : '';
+  const outTime = formattedOut ? ` (Punch OUT: ${formattedOut})` : '';
 
   switch (criterion) {
     case 'lateArrival':
       return {
         title: 'Late Arrival Alert',
-        body: `Hi ${firstName}, you were marked Late (${code}) on ${dateIso}${inTime}.`
+        body: `${greeting} ${nameLabel}, your attendance for ${dateIso} is marked Late (${code})${inTime}. Please ensure timely check-ins.`
       };
     case 'lateStreak':
       return {
         title: 'Late Arrival Streak Alert',
-        body: `Hi ${firstName}, you have reached ${lateCount} Late arrivals this month (threshold: ${threshold}).`
+        body: `${greeting} ${nameLabel}, you have reached ${lateCount} Late marks this month (threshold: ${threshold}).`
       };
     case 'absentToday':
       return {
         title: 'Marked Absent Today',
-        body: `Hi ${firstName}, your attendance for ${dateIso} is marked Absent (A).`
+        body: `${greeting} ${nameLabel}, no biometric punch was recorded for ${dateIso}, so your attendance is marked Absent (A).`
       };
     case 'earlyLogout':
       return {
         title: 'Early Logout Alert',
-        body: `Hi ${firstName}, an Early Go (${code}) was recorded on ${dateIso}${outTime}.`
+        body: `${greeting} ${nameLabel}, an Early Go (${code}) was recorded on ${dateIso}${outTime}.`
       };
     case 'halfDay':
       return {
         title: 'Half Day (HD) Alert',
-        body: `Hi ${firstName}, your attendance for ${dateIso} is marked Half Day (HD).`
+        body: `${greeting} ${nameLabel}, your attendance for ${dateIso} is marked Half Day (HD).`
       };
     default:
       return {
         title: 'Attendance Notification',
-        body: `Hi ${firstName}, please check your attendance update for ${dateIso}.`
+        body: `${greeting} ${nameLabel}, please check your attendance update for ${dateIso}.`
       };
   }
 }
