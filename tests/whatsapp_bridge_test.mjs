@@ -526,6 +526,47 @@ try {
     assert.strictEqual(streakRes.queued, 2); // 1 employee + 1 admin escalation
   });
 
+  await runTest('Saved Triggers list persists across partial config updates and supports deleting entries', async () => {
+    const saveRes = await (await fetch(`${backendBaseUrl}/api/whatsapp/config`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orgKey: 'yashhonda',
+        schedule: { triggerMode: 'scheduled_time', delayMinutes: 0, scheduledTimeIst: '21:15' },
+        savedTriggers: [
+          { id: 'trig_1', triggerMode: 'scheduled_time', delayMinutes: 0, scheduledTimeIst: '21:15', savedAt: '2026-12-10T06:00:00Z' },
+          { id: 'trig_2', triggerMode: 'after_update_delay', delayMinutes: 15, scheduledTimeIst: '20:30', savedAt: '2026-12-10T05:30:00Z' }
+        ]
+      })
+    })).json();
+    assert.strictEqual(saveRes.ok, true);
+    assert.strictEqual(saveRes.config.savedTriggers.length, 2);
+    assert.strictEqual(saveRes.config.savedTriggers[0].triggerMode, 'scheduled_time');
+    assert.strictEqual(saveRes.config.savedTriggers[0].scheduledTimeIst, '21:15');
+
+    // Partial save (criteria only) must preserve savedTriggers
+    const partialRes = await (await fetch(`${backendBaseUrl}/api/whatsapp/config`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orgKey: 'yashhonda', criteria: { earlyLogout: { enabled: true } } })
+    })).json();
+    assert.strictEqual(partialRes.ok, true);
+    assert.strictEqual(partialRes.config.savedTriggers.length, 2);
+
+    // Deleting a saved trigger removes it cleanly
+    const deleteRes = await (await fetch(`${backendBaseUrl}/api/whatsapp/config`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orgKey: 'yashhonda',
+        savedTriggers: [partialRes.config.savedTriggers[1]]
+      })
+    })).json();
+    assert.strictEqual(deleteRes.ok, true);
+    assert.strictEqual(deleteRes.config.savedTriggers.length, 1);
+    assert.strictEqual(deleteRes.config.savedTriggers[0].id, 'trig_2');
+  });
+
   await runTest('Early deliveryUpdate callback arriving before insertDispatchLogs preserves Delivered status', async () => {
     const earlyRef = 'WA-EARLY1';
     await waLib.updateDispatchStatusByRef({ refId: earlyRef, status: 'Delivered' });

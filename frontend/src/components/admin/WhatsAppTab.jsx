@@ -30,11 +30,87 @@ const DEFAULT_SETTINGS = {
     delayMinutes: 10,
     scheduledTimeIst: '20:30',
     skipSundaysHolidays: false,
-    quietHoursEnabled: true,
+    quietHoursEnabled: false,
     quietStartIst: '21:00',
     quietEndIst: '08:00'
   }
 };
+
+function formatIstTime12h(hhmm) {
+  const raw = String(hhmm || '').trim();
+  const match = raw.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return raw || '—';
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) return raw;
+  const period = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`;
+}
+
+function getTriggerModeMeta(triggerMode, delayMinutes, scheduledTimeIst) {
+  const mode = String(triggerMode || 'after_update_delay').trim();
+  if (mode === 'immediate') {
+    return {
+      label: 'Immediate (Real-Time)',
+      detail: 'Dispatches instantly when attendance updates'
+    };
+  }
+  if (mode === 'scheduled_time') {
+    return {
+      label: 'Scheduled Daily Time',
+      detail: `Daily at ${formatIstTime12h(scheduledTimeIst)} IST`
+    };
+  }
+  const mins = Number.isFinite(Number(delayMinutes)) ? Math.max(0, Math.round(Number(delayMinutes))) : 10;
+  return {
+    label: 'After Attendance Update (Delay)',
+    detail: `${mins} min${mins === 1 ? '' : 's'} delay • ${formatIstTime12h(scheduledTimeIst)} IST`
+  };
+}
+
+function isSameTriggerConfig(a, b) {
+  if (!a || !b) return false;
+  const modeA = a.triggerMode || 'after_update_delay';
+  const modeB = b.triggerMode || 'after_update_delay';
+  if (modeA !== modeB) return false;
+  if (modeA === 'immediate') return true;
+  if (modeA === 'scheduled_time') {
+    return (a.scheduledTimeIst || '20:30') === (b.scheduledTimeIst || '20:30');
+  }
+  return (
+    (Number(a.delayMinutes) || 0) === (Number(b.delayMinutes) || 0) &&
+    (a.scheduledTimeIst || '20:30') === (b.scheduledTimeIst || '20:30')
+  );
+}
+
+function getSavedTriggersStorageKey(orgKey) {
+  return `wa_saved_triggers_${String(orgKey || 'yashhonda').trim().toLowerCase()}`;
+}
+
+function readLocalSavedTriggers(orgKey) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(getSavedTriggersStorageKey(orgKey));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalSavedTriggers(orgKey, list) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(
+      getSavedTriggersStorageKey(orgKey),
+      JSON.stringify(Array.isArray(list) ? list : [])
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 function formatDispatchTimestamp(iso) {
   if (!iso) return '—';
@@ -100,6 +176,8 @@ export default function WhatsAppTab() {
   // Criteria & Schedule save states
   const [savingRules, setSavingRules] = useState(false);
   const [savingTrigger, setSavingTrigger] = useState(false);
+  const [savedTriggers, setSavedTriggers] = useState(() => readLocalSavedTriggers(orgKey));
+  const [deletingTriggerId, setDeletingTriggerId] = useState(null);
   const [sendingCritKey, setSendingCritKey] = useState(null);
 
   // Simulator & Test states
@@ -148,6 +226,12 @@ export default function WhatsAppTab() {
             adminAlerts: { ...DEFAULT_SETTINGS.adminAlerts, ...(res.config.adminAlerts || {}) },
             schedule: { ...DEFAULT_SETTINGS.schedule, ...(res.config.schedule || {}) }
           });
+          if (Array.isArray(res.config.savedTriggers)) {
+            setSavedTriggers(res.config.savedTriggers);
+            writeLocalSavedTriggers(orgKey, res.config.savedTriggers);
+          } else {
+            setSavedTriggers(readLocalSavedTriggers(orgKey));
+          }
           if (res.config.monthlyLimit) setMonthlyLimit(Number(res.config.monthlyLimit));
         }
         if (res.quota) {
@@ -449,18 +533,38 @@ export default function WhatsAppTab() {
     }
     setSavingTrigger(true);
     try {
+      const cleanDelay = Math.max(0, Math.min(720, Number(settings.schedule.delayMinutes) || 0));
+      const cleanSchedule = {
+        ...settings.schedule,
+        delayMinutes: cleanDelay,
+        skipSundaysHolidays: false,
+        quietHoursEnabled: false
+      };
+      const newEntry = {
+        id: `trig_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        triggerMode: cleanSchedule.triggerMode || 'after_update_delay',
+        delayMinutes: cleanDelay,
+        scheduledTimeIst: cleanSchedule.scheduledTimeIst || '20:30',
+        savedAt: new Date().toISOString()
+      };
+      const nextSaved = [
+        newEntry,
+        ...savedTriggers.filter((item) => !isSameTriggerConfig(item, newEntry))
+      ].slice(0, 20);
+
       const res = await saveWhatsAppConfig({
         orgKey,
-        schedule: {
-          ...settings.schedule,
-          delayMinutes: Math.max(0, Math.min(720, Number(settings.schedule.delayMinutes) || 0))
-        }
+        schedule: cleanSchedule,
+        savedTriggers: nextSaved
       });
       if (res && res.ok) {
         if (res.config?.schedule) {
           setSettings((prev) => ({ ...prev, schedule: res.config.schedule }));
         }
-        toast('WhatsApp trigger timing & delivery schedule saved.', 'success');
+        const persisted = Array.isArray(res.config?.savedTriggers) ? res.config.savedTriggers : nextSaved;
+        setSavedTriggers(persisted);
+        writeLocalSavedTriggers(orgKey, persisted);
+        toast('WhatsApp trigger saved.', 'success');
       } else {
         toast((res && (res.error || res.message)) || 'Failed to save trigger schedule.', 'error');
       }
@@ -468,6 +572,65 @@ export default function WhatsAppTab() {
       toast(err.message || 'Failed to save trigger schedule.', 'error');
     } finally {
       setSavingTrigger(false);
+    }
+  };
+
+  const handleApplySavedTrigger = async (trig) => {
+    if (!canEditWhatsApp || !trig) return;
+    const cleanSchedule = {
+      ...settings.schedule,
+      triggerMode: trig.triggerMode || 'after_update_delay',
+      delayMinutes: Math.max(0, Math.min(720, Number(trig.delayMinutes) || 0)),
+      scheduledTimeIst: trig.scheduledTimeIst || '20:30',
+      skipSundaysHolidays: false,
+      quietHoursEnabled: false
+    };
+    setSettings((prev) => ({ ...prev, schedule: cleanSchedule }));
+    setSavingTrigger(true);
+    try {
+      const res = await saveWhatsAppConfig({
+        orgKey,
+        schedule: cleanSchedule
+      });
+      if (res && res.ok) {
+        if (res.config?.schedule) {
+          setSettings((prev) => ({ ...prev, schedule: res.config.schedule }));
+        }
+        toast('Saved trigger applied.', 'success');
+      } else {
+        toast((res && (res.error || res.message)) || 'Failed to apply trigger.', 'error');
+      }
+    } catch (err) {
+      toast(err.message || 'Failed to apply trigger.', 'error');
+    } finally {
+      setSavingTrigger(false);
+    }
+  };
+
+  const handleDeleteTrigger = async (triggerId) => {
+    if (!canEditWhatsApp) {
+      toast('Permission denied.', 'error');
+      return;
+    }
+    setDeletingTriggerId(triggerId);
+    const nextSaved = savedTriggers.filter((item) => item && item.id !== triggerId);
+    try {
+      const res = await saveWhatsAppConfig({
+        orgKey,
+        savedTriggers: nextSaved
+      });
+      if (res && res.ok) {
+        const persisted = Array.isArray(res.config?.savedTriggers) ? res.config.savedTriggers : nextSaved;
+        setSavedTriggers(persisted);
+        writeLocalSavedTriggers(orgKey, persisted);
+        toast('Saved trigger deleted.', 'success');
+      } else {
+        toast((res && (res.error || res.message)) || 'Failed to delete saved trigger.', 'error');
+      }
+    } catch (err) {
+      toast(err.message || 'Failed to delete saved trigger.', 'error');
+    } finally {
+      setDeletingTriggerId(null);
     }
   };
 
@@ -1203,55 +1366,6 @@ export default function WhatsAppTab() {
                   />
                 </div>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    disabled={!canEditWhatsApp}
-                    checked={Boolean(settings.schedule.skipSundaysHolidays)}
-                    onChange={(e) => updateScheduleField('skipSundaysHolidays', e.target.checked)}
-                    style={{ width: '16px', height: '16px', accentColor: '#DC2626', marginTop: '2px' }}
-                  />
-                  <div className="text-[11.5px] leading-snug">
-                    <div className="font-bold text-slate-900">Skip Sundays / Holidays</div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Unchecked sends <strong>365 days/year</strong>. Enable to pause Sunday/holiday auto alerts.
-                    </p>
-                  </div>
-                </label>
-
-                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11.5px] font-bold text-slate-900">Quiet Hours (Do Not Disturb)</span>
-                    <input
-                      type="checkbox"
-                      aria-label="Enable Quiet Hours (Do Not Disturb)"
-                      disabled={!canEditWhatsApp}
-                      checked={Boolean(settings.schedule.quietHoursEnabled)}
-                      onChange={(e) => updateScheduleField('quietHoursEnabled', e.target.checked)}
-                      style={{ width: '16px', height: '16px', accentColor: '#DC2626' }}
-                    />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="time"
-                      disabled={!canEditWhatsApp}
-                      value={settings.schedule.quietStartIst}
-                      onChange={(e) => updateScheduleField('quietStartIst', e.target.value)}
-                      className="flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold bg-white border border-slate-200 text-slate-900"
-                    />
-                    <span className="text-[11px] text-slate-500 font-semibold">to</span>
-                    <input
-                      type="time"
-                      disabled={!canEditWhatsApp}
-                      value={settings.schedule.quietEndIst}
-                      onChange={(e) => updateScheduleField('quietEndIst', e.target.value)}
-                      className="flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold bg-white border border-slate-200 text-slate-900"
-                    />
-                  </div>
-                </div>
-              </div>
             </div>
 
             {/* CARD 5: LIVE WHATSAPP DISPATCH LOG */}
@@ -1638,6 +1752,125 @@ export default function WhatsAppTab() {
                   </button>
                 </div>
               </div>
+            </div>
+
+            {/* CARD 6: SAVED TRIGGERS */}
+            <div
+              id="wa-saved-triggers-card"
+              className="p-5 rounded-3xl space-y-3"
+              style={{
+                background: '#FFFFFF',
+                border: '1.5px solid #FECACA',
+                borderTop: '4px solid #DC2626',
+                boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
+              }}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <i className="fa-solid fa-clock-rotate-left text-xs" style={{ color: '#DC2626' }}></i>
+                    <span>Saved Triggers</span>
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Saved delivery timing schedules for WhatsApp alerts
+                  </p>
+                </div>
+                <span
+                  className="text-[10.5px] font-bold px-2.5 py-1 rounded-full shrink-0"
+                  style={{
+                    background: savedTriggers.length > 0 ? '#FEF2F2' : '#F8FAFC',
+                    color: savedTriggers.length > 0 ? '#B91C1C' : '#64748B',
+                    border: savedTriggers.length > 0 ? '1px solid #FECACA' : '1px solid #E2E8F0'
+                  }}
+                >
+                  {savedTriggers.length} Saved
+                </span>
+              </div>
+
+              {savedTriggers.length === 0 ? (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center">
+                  <div className="text-xs font-semibold text-slate-600">No saved triggers yet</div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Set trigger timing on the left and click Save Trigger to keep it here.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
+                  {savedTriggers.map((trig) => {
+                    const meta = getTriggerModeMeta(trig.triggerMode, trig.delayMinutes, trig.scheduledTimeIst);
+                    const isActive = isSameTriggerConfig(trig, settings.schedule);
+                    const isDeleting = deletingTriggerId === trig.id;
+                    return (
+                      <div
+                        key={trig.id}
+                        className="p-3 rounded-2xl flex items-start justify-between gap-2.5"
+                        style={{
+                          background: isActive ? '#FEF2F2' : '#F8FAFC',
+                          border: isActive ? '1px solid #FCA5A5' : '1px solid #E2E8F0'
+                        }}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs font-bold text-slate-900">
+                              {meta.label}
+                            </span>
+                            {isActive && (
+                              <span
+                                className="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full"
+                                style={{ background: '#DCFCE7', color: '#15803D', border: '1px solid #86EFAC' }}
+                              >
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-semibold text-slate-600 mt-0.5">
+                            {meta.detail}
+                          </div>
+                          {trig.savedAt && (
+                            <div className="text-[10px] text-slate-400 mt-0.5">
+                              Saved {formatDispatchTimestamp(trig.savedAt)}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {!isActive && (
+                            <button
+                              type="button"
+                              disabled={!canEditWhatsApp || savingTrigger}
+                              onClick={() => handleApplySavedTrigger(trig)}
+                              className="px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                              style={{
+                                background: '#FFFFFF',
+                                color: '#334155',
+                                border: '1px solid #CBD5E1'
+                              }}
+                              title="Use this trigger timing"
+                            >
+                              Apply
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={!canEditWhatsApp || isDeleting}
+                            onClick={() => handleDeleteTrigger(trig.id)}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer flex items-center gap-1 disabled:opacity-50"
+                            style={{
+                              background: '#FEF2F2',
+                              color: '#DC2626',
+                              border: '1px solid #FECACA'
+                            }}
+                            title="Delete saved trigger"
+                          >
+                            <i className={`fa-solid ${isDeleting ? 'fa-spinner fa-spin' : 'fa-trash-can'} text-[10px]`}></i>
+                            <span>{isDeleting ? 'Deleting...' : 'Delete'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
           </div>

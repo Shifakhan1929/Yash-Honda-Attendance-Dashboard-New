@@ -179,6 +179,9 @@ try {
       'Announcements / Broadcasts',
       'Live WhatsApp Dispatch Log',
       'Send Real Test to Your Mobile',
+      'Saved Triggers',
+      'wa-saved-triggers-card',
+      'handleDeleteTrigger',
       'lateArrival',
       'lateStreak',
       'absentToday',
@@ -196,6 +199,8 @@ try {
     ]) {
       assert(tabSrc.includes(expected), `Missing expected UI feature/contract in WhatsAppTab.jsx: ${expected}`);
     }
+    assert(!tabSrc.includes('Skip Sundays / Holidays'), 'Skip Sundays / Holidays box must be removed from WhatsAppTab.jsx UI');
+    assert(!tabSrc.includes('Quiet Hours (Do Not Disturb)'), 'Quiet Hours (Do Not Disturb) box must be removed from WhatsAppTab.jsx UI');
 
     const essSrc = fs.readFileSync(path.resolve(process.cwd(), 'frontend', 'src', 'pages', 'EmployeePortalPage.jsx'), 'utf8');
     assert(!essSrc.includes('<WhatsAppAlertsControlCard'), 'Employee Portal must not show WhatsApp toggle');

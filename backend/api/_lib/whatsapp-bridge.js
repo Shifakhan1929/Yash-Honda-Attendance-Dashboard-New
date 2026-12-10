@@ -75,7 +75,8 @@ const DEFAULT_WHATSAPP_CONFIG = {
   dailyLimit: 50,
   monthlyLimit: 1000,
   scheduleEnabled: false,
-  scheduleTimeIst: '20:30'
+  scheduleTimeIst: '20:30',
+  savedTriggers: []
 };
 
 const mockStore = {
@@ -285,6 +286,32 @@ function normalizePhoneDigits(rawPhone, defaultCountryCode = '91') {
   return digits;
 }
 
+function normalizeSavedTriggers(rawList, fallbackList = []) {
+  const source = Array.isArray(rawList) ? rawList : (Array.isArray(fallbackList) ? fallbackList : []);
+  const out = [];
+  const seenIds = new Set();
+  for (const item of source) {
+    if (!item || typeof item !== 'object') continue;
+    const rawMode = String(item.triggerMode || 'after_update_delay').trim();
+    const triggerMode = TRIGGER_MODES.has(rawMode) ? rawMode : 'after_update_delay';
+    const rawDelay = Number(item.delayMinutes);
+    const delayMinutes = Number.isFinite(rawDelay) ? Math.max(0, Math.min(720, Math.round(rawDelay))) : 10;
+    const scheduledTimeIst = normalizeTimeHhmm(item.scheduledTimeIst, '20:30');
+    const id = String(item.id || `${triggerMode}_${delayMinutes}_${scheduledTimeIst}_${out.length + 1}`).trim().slice(0, 80);
+    if (!id || seenIds.has(id)) continue;
+    seenIds.add(id);
+    out.push({
+      id,
+      triggerMode,
+      delayMinutes,
+      scheduledTimeIst,
+      savedAt: item.savedAt ? String(item.savedAt).slice(0, 64) : new Date().toISOString()
+    });
+    if (out.length >= 25) break;
+  }
+  return out;
+}
+
 function normalizeWhatsAppConfig(raw = {}, base = DEFAULT_WHATSAPP_CONFIG) {
   const current = base && typeof base === 'object' ? base : DEFAULT_WHATSAPP_CONFIG;
   const src = raw && typeof raw === 'object' ? raw : {};
@@ -368,7 +395,8 @@ function normalizeWhatsAppConfig(raw = {}, base = DEFAULT_WHATSAPP_CONFIG) {
     dailyLimit: Number.isFinite(dailyRaw) ? Math.max(1, Math.min(250, Math.round(dailyRaw))) : 50,
     monthlyLimit: Number.isFinite(monthlyRaw) ? Math.max(1, Math.min(5000, Math.round(monthlyRaw))) : 1000,
     scheduleEnabled: triggerMode === 'scheduled_time',
-    scheduleTimeIst: scheduledTimeIst
+    scheduleTimeIst: scheduledTimeIst,
+    savedTriggers: normalizeSavedTriggers(src.savedTriggers, current.savedTriggers)
   };
 }
 
