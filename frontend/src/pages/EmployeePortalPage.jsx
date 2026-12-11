@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useRules } from '../context/RulesContext';
 import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR } from '../utils/constants';
+import ModalPortal from '../components/common/ModalPortal';
 import { getEmployeeDayBiometric, resolveDurationThresholdsMin } from '../utils/attendanceCalculations';
 import { isEmployeeInactive } from '../utils/dateHelpers';
 import {
@@ -1280,16 +1281,18 @@ export default function EmployeePortalPage() {
 
       {/* ================= MODAL: EMPLOYEE DIRECTORY (GOOGLE-STYLE AUTO-SEARCH) ================= */}
       {isDirectoryOpen && (
+        <ModalPortal>
         <div
           id="ess-directory-modal"
-          className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-12 md:pt-20 bg-slate-950/65 backdrop-blur-sm"
+          style={{ zIndex: 9999 }}
+          className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm"
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsDirectoryOpen(false);
           }}
         >
           <div
-            style={{ backgroundColor: '#FFFFFF', maxWidth: '520px' }}
-            className="w-full rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
+            style={{ backgroundColor: '#FFFFFF', maxWidth: '520px', maxHeight: '90dvh' }}
+            className="w-full rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
           >
             {/* Header */}
             <div
@@ -1528,12 +1531,14 @@ export default function EmployeePortalPage() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* ================= MODAL: APPLY FOR LEAVE (HONDA RED & WHITE THEME) ================= */}
       {isLeaveModalOpen && (
+        <ModalPortal>
         <div
-          style={{ zIndex: 99999 }}
+          style={{ zIndex: 9999 }}
           className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm animate-fade-in"
         >
           <div
@@ -1543,9 +1548,10 @@ export default function EmployeePortalPage() {
               border: '1px solid #E2E8F0',
               borderTop: '4px solid #DC2626',
               boxShadow: '0 25px 60px -15px rgba(220, 38, 38, 0.22), 0 10px 30px -10px rgba(15, 23, 42, 0.15)',
-              color: '#0F172A'
+              color: '#0F172A',
+              maxHeight: '90dvh'
             }}
-            className="rounded-3xl max-w-lg w-full overflow-hidden flex flex-col max-h-[92vh] animate-scale-up"
+            className="rounded-3xl max-w-lg w-full overflow-hidden flex flex-col animate-scale-up"
           >
             {/* Modal Header */}
             <div
@@ -1900,17 +1906,20 @@ export default function EmployeePortalPage() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
       {/* ================= NOTIFICATION HISTORY MODAL ================= */}
       {isNotifModalOpen && (
+        <ModalPortal>
         <div
           id="ess-notif-history-modal"
-          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+          style={{ zIndex: 9999 }}
+          className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setIsNotifModalOpen(false)}
         >
           <div
-            style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }}
-            className="w-full max-w-lg max-h-[85vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col"
+            style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0', maxHeight: '88dvh' }}
+            className="w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -2103,6 +2112,7 @@ export default function EmployeePortalPage() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
     </div>

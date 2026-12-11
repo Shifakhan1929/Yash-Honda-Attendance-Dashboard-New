@@ -18,6 +18,7 @@ import {
 import DeviceNotesSection from './DeviceNotesSection';
 import HalfScreenNotepadDrawer from './HalfScreenNotepadDrawer';
 import { getIstCurrentDate } from '../../utils/dateHelpers';
+import ModalPortal from '../common/ModalPortal';
 
 export default function DeviceStatusTab() {
   const { currentOrgKey, orgBranches, reloadFromCloud } = useOrgStore();
@@ -906,6 +907,7 @@ export default function DeviceStatusTab() {
 
           {/* ADD MACHINE MODAL */}
           {isAddModalOpen && (
+            <ModalPortal>
             <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
               <div className="bg-white dark:bg-[#151D2A] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all animate-scale-up">
                 <div className="px-6 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-white/[0.02]">
@@ -1049,11 +1051,13 @@ export default function DeviceStatusTab() {
                 </form>
               </div>
             </div>
+            </ModalPortal>
           )}
 
           {/* EDIT MACHINE MODAL */}
           {isEditModalOpen && editingDevice && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
+            <ModalPortal>
+            <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
               <div className="bg-white dark:bg-[#151D2A] rounded-2xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-md overflow-hidden flex flex-col transform transition-all animate-scale-up">
                 <div className="px-6 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-white/[0.02]">
                   <div className="flex items-center gap-2.5">
@@ -1195,6 +1199,7 @@ export default function DeviceStatusTab() {
                 </form>
               </div>
             </div>
+            </ModalPortal>
           )}
           {/* Machine Employee Selection Popup Card (Selective Sync) */}
           {syncModalOpen && (() => {
@@ -1211,10 +1216,11 @@ export default function DeviceStatusTab() {
               filteredStaged.every((u) => selectedPins.includes(String(u.pin)));
 
             return (
-              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs overflow-y-auto">
+              <ModalPortal>
+              <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs overflow-y-auto">
                 <div
                   className="bg-white dark:bg-slate-900 rounded-2xl border border-red-200 border-t-4 border-t-red-600 shadow-2xl w-full max-w-2xl"
-                  style={{ maxHeight: '85vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+                  style={{ maxHeight: '88dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
                 >
                   {/* Header */}
                   <div className="px-5 py-4 border-b border-red-100 flex items-center justify-between gap-3 bg-red-50/40" style={{ flexShrink: 0 }}>
@@ -1398,6 +1404,7 @@ export default function DeviceStatusTab() {
                   </div>
                 </div>
               </div>
+              </ModalPortal>
             );
           })()}
 

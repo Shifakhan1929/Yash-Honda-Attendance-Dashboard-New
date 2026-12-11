@@ -81,11 +81,13 @@ export default function ApprovalQueueModal() {
     <div
       id="dept-matrix-approval-modal"
       onClick={closeModal}
-      className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto"
+      style={{ zIndex: 9999 }}
+      className="fixed inset-0 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-4xl bg-white dark:bg-[#0E131F] rounded-3xl shadow-2xl border border-red-200 border-t-4 border-t-red-600 dark:border-white/10 overflow-hidden flex flex-col max-h-[90vh] animate-popover"
+        style={{ maxHeight: '90dvh' }}
+        className="relative w-full max-w-4xl bg-white dark:bg-[#0E131F] rounded-3xl shadow-2xl border border-red-200 border-t-4 border-t-red-600 dark:border-white/10 overflow-hidden flex flex-col animate-popover"
       >
         {/* Top Header Bar */}
         <div className="px-6 py-4 border-b border-red-100 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 bg-white dark:bg-[#0E131F]">

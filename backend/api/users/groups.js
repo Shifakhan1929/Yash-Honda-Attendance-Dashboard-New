@@ -177,10 +177,14 @@ module.exports = async function handler(req, res) {
         }
       }
 
+      const seenUserKeys = new Set();
       const seenEmpKeys = new Set();
       const seenPhones = new Set();
 
       for (const row of (result.rows || [])) {
+        const uKey = String(row.user_key || '').trim();
+        if (uKey && seenUserKeys.has(uKey)) continue;
+        if (uKey) seenUserKeys.add(uKey);
         if (row.emp_key) seenEmpKeys.add(String(row.emp_key).trim());
         const cleanP = String(row.phone || '').replace(/\D/g, '');
         if (cleanP) seenPhones.add(cleanP);

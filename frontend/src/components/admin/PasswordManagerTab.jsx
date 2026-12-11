@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useOrgStore, useRealtimeTick } from '../../context/OrgStoreContext';
 import { useModal } from '../../context/ModalContext';
 import { resetUserPassword, fetchProvisionedUsersList } from '../../api/apiClient';
+import ModalPortal from '../common/ModalPortal';
 
 export default function PasswordManagerTab() {
   const { currentUser, changeUserPassword, provisionedUsers, setProvisionedUsers } = useAuth();
@@ -504,6 +505,7 @@ export default function PasswordManagerTab() {
         )}
 
         {passwordModalUser && (
+          <ModalPortal>
           <div
             style={{ zIndex: 9999 }}
             className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
@@ -587,6 +589,7 @@ export default function PasswordManagerTab() {
               </div>
             </div>
           </div>
+          </ModalPortal>
         )}
       </div>
     </div>

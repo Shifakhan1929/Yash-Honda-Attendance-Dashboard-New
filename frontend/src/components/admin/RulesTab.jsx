@@ -16,6 +16,7 @@ import { useOrgStore } from '../../context/OrgStoreContext';
 import { DEFAULT_ATTENDANCE_RULES } from '../../utils/constants';
 import { resolveDurationThresholdsMin, applyThresholdGrace } from '../../utils/attendanceCalculations';
 import DurationHmInput, { formatDurationHm } from '../common/DurationHmInput';
+import ModalPortal from '../common/ModalPortal';
 
 export default function RulesTab() {
   const { rules, saveRules, rulesSaving } = useRules();
@@ -2043,9 +2044,11 @@ export default function RulesTab() {
 
       {/* ================= COUTURE ANALOG CLOCK MODEL & TIME PICKER MODAL ================= */}
       {clockModalOpen && (
+        <ModalPortal>
         <div
           id="clockPickerModal"
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 animate-fade-in"
+          style={{ zIndex: 9999 }}
+          className="fixed inset-0 flex items-center justify-center p-4 animate-fade-in"
           onMouseUp={onDialMouseUp}
           onTouchEnd={onDialMouseUp}
         >
@@ -2376,6 +2379,7 @@ export default function RulesTab() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
     </div>

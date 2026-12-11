@@ -43,7 +43,7 @@ export default function ClockPickerModal() {
   };
 
   return (
-    <div id="clockPickerModal" className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+    <div id="clockPickerModal" style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4">
       <div onClick={closeModal} className="absolute inset-0 bg-slate-950/45 backdrop-blur-md"></div>
 
       <div className="relative w-full max-w-sm rounded-[28px] p-px bg-gradient-to-b from-white/80 to-white/20 dark:from-white/20 dark:to-white/5 shadow-2xl animate-popover">

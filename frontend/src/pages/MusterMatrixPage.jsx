@@ -24,6 +24,7 @@ import {
 import { exportDepartmentMatrixToExcel, canExportData } from '../utils/excelService';
 import { isSpecialShiftObj, parseShiftStringHours } from '../utils/shiftHelpers';
 import SpecialShiftTag from '../components/common/SpecialShiftTag';
+import ModalPortal from '../components/common/ModalPortal';
 
 function getStatusBg(code) {
   const c = String(code || '').toUpperCase().trim();
@@ -140,15 +141,15 @@ function extractEmpShiftTimings(emp, dayDetail, orgShifts = []) {
   return results.slice(0, 3);
 }
 
-const CELL_STYLE = { minWidth: '54px' };
-const CELL_MOBILE_STYLE = { minWidth: '44px' };
-const ROW_STYLE = {};
-const COL_SL_STYLE = { left: '0px', width: '36px' };
-const COL_ID_STYLE = { left: '36px', width: '52px' };
-const COL_ID_MOBILE_STYLE = { left: '0px', width: '46px' };
-const COL_NAME_STYLE = { left: '88px', width: '150px' };
-const COL_NAME_MOBILE_STYLE = { left: '46px', width: '134px' };
-const COL_DESIG_STYLE = { left: '238px', width: '120px' };
+const CELL_STYLE = { minWidth: '42px', width: '42px' };
+const CELL_MOBILE_STYLE = { minWidth: '36px', width: '36px' };
+const ROW_STYLE = { height: '24px' };
+const COL_SL_STYLE = { left: '0px', width: '32px' };
+const COL_ID_STYLE = { left: '32px', width: '46px' };
+const COL_ID_MOBILE_STYLE = { left: '0px', width: '40px' };
+const COL_NAME_STYLE = { left: '78px', width: '138px' };
+const COL_NAME_MOBILE_STYLE = { left: '40px', width: '122px' };
+const COL_DESIG_STYLE = { left: '216px', width: '104px' };
 
 const MusterDayCell = React.memo(function MusterDayCell({
   emp,
@@ -186,8 +187,14 @@ const MusterDayCell = React.memo(function MusterDayCell({
         }`}
     >
       {!isCellBlank && (
-        <div className="w-full min-h-[1.65rem] px-1.5 py-0.5 flex items-center justify-center">
-          <span className="text-xs font-bold leading-tight whitespace-nowrap">
+        <div
+          style={{ minHeight: '22px' }}
+          className="w-full px-0.5 py-0.5 flex items-center justify-center"
+        >
+          <span
+            style={{ fontSize: '11px', lineHeight: 1.15 }}
+            className="font-bold whitespace-nowrap"
+          >
             {displayStatus}
           </span>
         </div>
@@ -233,7 +240,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
     <tr
       data-emp-row={rowId}
       style={ROW_STYLE}
-      className={`border-b border-slate-200/80 dark:border-white/5 transition group h-[26px] ${isHighlighted
+      className={`border-b border-slate-200/80 dark:border-white/5 transition group ${isHighlighted
         ? 'bg-indigo-50/90 dark:bg-indigo-950/50 ring-2 ring-inset ring-indigo-500'
         : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.02]'
         }`}
@@ -327,22 +334,22 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
         );
       })}
 
-      <td className={`px-2 py-0.5 text-center font-mono font-bold text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/20 border-l-2 border-slate-200/90 dark:border-white/10 ${isFlat ? '' : 'w-14 min-w-[56px]'}`}>
+      <td className="px-1.5 py-0.5 text-center font-mono font-bold text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/20 border-l-2 border-slate-200/90 dark:border-white/10">
         {emp.late || 0}
       </td>
-      <td className={`px-2 py-0.5 text-center font-mono font-bold text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50/40 dark:bg-rose-950/20 border-r border-slate-200/90 dark:border-white/10 ${isFlat ? '' : 'w-16 min-w-[64px]'}`}>
+      <td className="px-1.5 py-0.5 text-center font-mono font-bold text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50/40 dark:bg-rose-950/20 border-r border-slate-200/90 dark:border-white/10">
         {emp.latCut || 0}
       </td>
-      <td className={`px-2 py-0.5 text-center font-mono text-[11px] text-slate-600 dark:text-slate-400 ${isFlat ? '' : 'w-12 min-w-[48px]'}`}>
+      <td className="px-1.5 py-0.5 text-center font-mono text-[11px] text-slate-600 dark:text-slate-400">
         {emp.se || 0}
       </td>
-      <td className={`px-2 py-0.5 text-center font-mono font-bold text-[11px] text-rose-700 dark:text-rose-300 ${isFlat ? '' : 'w-12 min-w-[48px]'}`}>
+      <td className="px-1.5 py-0.5 text-center font-mono font-bold text-[11px] text-rose-700 dark:text-rose-300">
         {emp.ab || 0}
       </td>
-      <td className={`px-2 py-0.5 text-center font-mono text-[11px] text-sky-700 dark:text-sky-300 ${isFlat ? '' : 'w-14 min-w-[56px]'}`}>
+      <td className="px-1.5 py-0.5 text-center font-mono text-[11px] text-sky-700 dark:text-sky-300">
         {emp.ot || 0}
       </td>
-      <td className={`px-3 py-0.5 text-center font-mono font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20 text-[11.5px] ${isFlat ? '' : 'w-20 min-w-[80px]'}`}>
+      <td className="px-2 py-0.5 text-center font-mono font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20 text-[11.5px]">
         {emp.tot || emp.tpd || 0}
       </td>
     </tr>
@@ -757,7 +764,7 @@ export default function MusterMatrixPage() {
       switchMonth(istToday.monthIdx, istToday.year);
     }
     if (tableContainerRef.current) {
-      const colWidth = 54;
+      const colWidth = isMobileView ? 36 : 42;
       const scrollPos = Math.max(0, (istToday.day - 2) * colWidth);
       tableContainerRef.current.scrollTo({ left: scrollPos, behavior: 'smooth' });
       toast(`Jumped to Day ${istToday.day} (${(MONTHS[istToday.monthIdx] && MONTHS[istToday.monthIdx].short) || 'Nov'})`, 'info');
@@ -1023,42 +1030,42 @@ export default function MusterMatrixPage() {
           style={{
             tableLayout: 'fixed',
             width: isMobileView
-              ? `${46 + 134 + totalDays * 44 + 54 + 64 + 64 + 56 + 58 + 74}px`
-              : `${36 + 52 + 150 + 120 + totalDays * 54 + 62 + 72 + 72 + 64 + 66 + 84}px`
+              ? `${40 + 122 + totalDays * 36 + 46 + 54 + 54 + 48 + 48 + 62}px`
+              : `${32 + 46 + 138 + 104 + totalDays * 42 + 52 + 60 + 60 + 52 + 54 + 70}px`
           }}
           className="border-collapse text-left text-xs box-border"
         >
           <colgroup>
-            {!isMobileView && <col style={{ width: '36px' }} />}
-            <col style={{ width: isMobileView ? '46px' : '52px' }} />
-            <col style={{ width: isMobileView ? '134px' : '150px' }} />
-            {!isMobileView && <col style={{ width: '120px' }} />}
+            {!isMobileView && <col style={{ width: '32px' }} />}
+            <col style={{ width: isMobileView ? '40px' : '46px' }} />
+            <col style={{ width: isMobileView ? '122px' : '138px' }} />
+            {!isMobileView && <col style={{ width: '104px' }} />}
             {Array.from({ length: totalDays }, (_, i) => (
-              <col key={i + 1} style={{ width: isMobileView ? '44px' : '54px' }} />
+              <col key={i + 1} style={{ width: isMobileView ? '36px' : '42px' }} />
             ))}
-            <col style={{ width: isMobileView ? '54px' : '62px' }} />
-            <col style={{ width: isMobileView ? '64px' : '72px' }} />
-            <col style={{ width: isMobileView ? '64px' : '72px' }} />
-            <col style={{ width: isMobileView ? '56px' : '64px' }} />
-            <col style={{ width: isMobileView ? '58px' : '66px' }} />
-            <col style={{ width: isMobileView ? '74px' : '84px' }} />
+            <col style={{ width: isMobileView ? '46px' : '52px' }} />
+            <col style={{ width: isMobileView ? '54px' : '60px' }} />
+            <col style={{ width: isMobileView ? '54px' : '60px' }} />
+            <col style={{ width: isMobileView ? '48px' : '52px' }} />
+            <col style={{ width: isMobileView ? '48px' : '54px' }} />
+            <col style={{ width: isMobileView ? '62px' : '70px' }} />
           </colgroup>
           {/* Table Header */}
           <thead className="sticky top-0 z-30 bg-white dark:bg-slate-800 font-mono text-[11px]" style={{ borderBottom: '2px solid #B91C1C' }}>
-            <tr className="h-[50px]">
+            <tr style={{ height: '44px' }}>
               {!isMobileView && (
-                <th style={{ width: '36px', left: '0px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-extrabold box-border">
+                <th style={{ width: '32px', left: '0px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-1 py-1.5 text-center border-r border-slate-200 dark:border-white/10 font-extrabold box-border">
                   NO.
                 </th>
               )}
-              <th style={{ width: isMobileView ? '46px' : '52px', left: isMobileView ? '0px' : '36px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-1 py-2 text-center border-r border-slate-200 dark:border-white/10 font-extrabold box-border leading-tight">
+              <th style={{ width: isMobileView ? '40px' : '46px', left: isMobileView ? '0px' : '32px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-1 py-1.5 text-center border-r border-slate-200 dark:border-white/10 font-extrabold box-border leading-tight">
                 ID
               </th>
-              <th style={{ width: isMobileView ? '134px' : '150px', left: isMobileView ? '46px' : '88px', backgroundColor: '#FFFFFF', color: '#0F172A', borderBottom: '2px solid #B91C1C' }} className={`sticky z-40 dark:bg-slate-800 px-2 py-2 text-left ${isMobileView ? 'border-r-2 border-slate-300 shadow-[3px_0_8px_-2px_rgba(15,23,42,0.12)]' : 'border-r border-slate-200 dark:border-white/10'} font-extrabold box-border`}>
+              <th style={{ width: isMobileView ? '122px' : '138px', left: isMobileView ? '40px' : '78px', backgroundColor: '#FFFFFF', color: '#0F172A', borderBottom: '2px solid #B91C1C' }} className={`sticky z-40 dark:bg-slate-800 px-2 py-1.5 text-left ${isMobileView ? 'border-r-2 border-slate-300 shadow-[3px_0_8px_-2px_rgba(15,23,42,0.12)]' : 'border-r border-slate-200 dark:border-white/10'} font-extrabold box-border`}>
                 {isMobileView ? 'EMPLOYEE' : 'EMPLOYEE NAME'}
               </th>
               {!isMobileView && (
-                <th style={{ width: '120px', left: '238px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-2 py-2 text-left border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.08)] font-extrabold box-border">
+                <th style={{ width: '104px', left: '216px', backgroundColor: '#FFFFFF', color: '#475569', borderBottom: '2px solid #B91C1C' }} className="sticky z-40 dark:bg-slate-800 px-2 py-1.5 text-left border-r-2 border-slate-300 dark:border-white/10 shadow-[4px_0_10px_-2px_rgba(15,23,42,0.08)] font-extrabold box-border">
                   DESIGNATION
                 </th>
               )}
@@ -1096,12 +1103,12 @@ export default function MusterMatrixPage() {
                     key={day}
                     id={isToday ? 'muster-today-col-header' : undefined}
                     style={{
-                      width: isMobileView ? '44px' : '54px',
+                      width: isMobileView ? '36px' : '42px',
                       backgroundColor: bg,
                       color: numColor,
                       borderBottom: bBottom
                     }}
-                    className="px-1 py-1.5 text-center border-r border-slate-100 dark:border-white/10 transition-colors select-none box-border"
+                    className="px-0.5 py-1 text-center border-r border-slate-100 dark:border-white/10 transition-colors select-none box-border"
                   >
                     <div className="flex flex-col items-center justify-center leading-tight gap-0.5">
                       <span
@@ -1131,22 +1138,22 @@ export default function MusterMatrixPage() {
               })}
 
               {/* Summary Stats Headers */}
-              <th style={{ width: '62px', backgroundColor: '#FFF5F5', color: '#991B1B', borderLeft: '2px solid #DC2626', borderBottom: '2px solid #B91C1C' }} className="px-1.5 py-2 text-center font-extrabold text-[10.5px] box-border">
+              <th style={{ width: isMobileView ? '46px' : '52px', backgroundColor: '#FFF5F5', color: '#991B1B', borderLeft: '2px solid #DC2626', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center font-extrabold text-[10px] box-border">
                 LATES
               </th>
-              <th style={{ width: '72px', backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1.5 py-2 text-center border-r border-red-100 dark:border-white/10 font-extrabold text-[10.5px] box-border">
+              <th style={{ width: isMobileView ? '54px' : '60px', backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center border-r border-red-100 dark:border-white/10 font-extrabold text-[10px] box-border">
                 LATE DED.
               </th>
-              <th style={{ width: '72px', backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1 py-2 text-center font-extrabold text-[10.5px] box-border">
+              <th style={{ width: isMobileView ? '54px' : '60px', backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center font-extrabold text-[10px] box-border">
                 HALF DAYS
               </th>
-              <th style={{ width: '64px', backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1 py-2 text-center font-extrabold text-[10.5px] box-border">
+              <th style={{ width: isMobileView ? '48px' : '52px', backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center font-extrabold text-[10px] box-border">
                 ABSENT
               </th>
-              <th style={{ width: '66px', backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1.5 py-2 text-center font-extrabold text-[10.5px] box-border">
+              <th style={{ width: isMobileView ? '48px' : '54px', backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center font-extrabold text-[10px] box-border">
                 OT HRS
               </th>
-              <th style={{ width: '84px', backgroundColor: '#FEE2E2', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-2 py-2 text-center font-black text-[10.5px] box-border">
+              <th style={{ width: isMobileView ? '62px' : '70px', backgroundColor: '#FEE2E2', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1.5 py-1.5 text-center font-black text-[10px] box-border">
                 NET DAYS
               </th>
             </tr>
@@ -1225,6 +1232,7 @@ export default function MusterMatrixPage() {
                           canInlineEdit={canInlineEdit}
                           isCellLockedForEdit={isCellLockedForEdit}
                           formatCellHoverTitle={formatCellHoverTitle}
+                          isMobileView={isMobileView}
                           onSelectCell={handleCellClick}
                           onEditEmployee={(targetEmp) => openModal('staffOverrideEditModal', { employee: targetEmp })}
                         />
@@ -1249,12 +1257,15 @@ export default function MusterMatrixPage() {
 
       {/* ================= ATTENDANCE STATUS CARD (RED & WHITE SQUARE REFERENCE UI) ================= */}
       {editingCell && (
+        <ModalPortal>
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/40 backdrop-blur-xs select-none"
+          style={{ zIndex: 9999 }}
+          className="fixed inset-0 flex items-center justify-center p-3 sm:p-5 bg-slate-950/45 backdrop-blur-xs select-none"
           onClick={() => setEditingCell(null)}
         >
           <div
-            className="bg-white dark:bg-slate-900 rounded-2xl border border-red-200/80 dark:border-red-900/50 shadow-2xl p-3 w-[340px] max-w-[92vw] space-y-1.5 animate-popover max-h-[92vh] overflow-y-auto"
+            style={{ width: 'min(460px, 94vw)', maxHeight: '90dvh' }}
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-red-200/80 dark:border-red-900/50 shadow-2xl p-3.5 space-y-2 animate-popover overflow-y-auto custom-scrollbar"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -1299,40 +1310,47 @@ export default function MusterMatrixPage() {
               </button>
             </div>
 
-            {/* Biometric Punch Summary Bar (when day_details has punch data) */}
-            {editingCell.dayDetail && (editingCell.dayDetail.inTime || editingCell.dayDetail.outTime || editingCell.dayDetail.duration || editingCell.dayDetail.totDuration || (Array.isArray(editingCell.dayDetail.punchLocations) && editingCell.dayDetail.punchLocations.length > 0)) && (
-              <div className="px-2.5 py-1.5 rounded-xl bg-red-50/70 dark:bg-red-950/25 border border-red-200/80 dark:border-red-800/40 space-y-1">
-                <div className="grid grid-cols-3 gap-1 text-center">
-                  <div className="bg-white dark:bg-slate-900/80 rounded-lg py-1 px-1 border border-red-100 dark:border-white/5">
-                    <div className="text-[8px] font-bold uppercase tracking-wider text-slate-400">Punch In</div>
-                    <div className="text-[11px] font-black font-mono text-slate-800 dark:text-slate-100">{editingCell.dayDetail.inTime || '--'}</div>
+            {/* Biometric Punch Summary Bar (always visible so Absent & unmarked cells share the exact same layout) */}
+            {(() => {
+              const dd = editingCell.dayDetail || {};
+              const punchLocs = Array.isArray(dd.punchLocations) && dd.punchLocations.length > 0
+                ? Array.from(new Set(dd.punchLocations.map(p => (p && typeof p === 'object') ? (p.loc || p.location || p.time || '') : String(p || '')).filter(Boolean))).join(', ')
+                : (dd.inLocation || dd.outLocation || editingCell.emp?.loc || '');
+              const hasMetrics = (dd.lateMin > 0) || (dd.earlyMin > 0);
+              return (
+                <div className="px-2.5 py-2 rounded-xl bg-red-50/70 dark:bg-red-950/25 border border-red-200/80 dark:border-red-800/40 space-y-1.5">
+                  <div className="grid grid-cols-3 gap-1.5 text-center">
+                    <div className="bg-white dark:bg-slate-900/80 rounded-lg py-1.5 px-1.5 border border-red-100 dark:border-white/5">
+                      <div className="text-[8px] font-bold uppercase tracking-wider text-slate-400">Punch In</div>
+                      <div className="text-[11px] font-black font-mono text-slate-800 dark:text-slate-100">{dd.inTime || '--'}</div>
+                    </div>
+                    <div className="bg-white dark:bg-slate-900/80 rounded-lg py-1.5 px-1.5 border border-red-100 dark:border-white/5">
+                      <div className="text-[8px] font-bold uppercase tracking-wider text-slate-400">Punch Out</div>
+                      <div className="text-[11px] font-black font-mono text-slate-800 dark:text-slate-100">{dd.outTime || '--'}</div>
+                    </div>
+                    <div className="bg-white dark:bg-slate-900/80 rounded-lg py-1.5 px-1.5 border border-red-100 dark:border-white/5">
+                      <div className="text-[8px] font-bold uppercase tracking-wider text-slate-400">Duration</div>
+                      <div className="text-[11px] font-black font-mono text-red-700 dark:text-red-300">{dd.duration || dd.totDuration || '--'}</div>
+                    </div>
                   </div>
-                  <div className="bg-white dark:bg-slate-900/80 rounded-lg py-1 px-1 border border-red-100 dark:border-white/5">
-                    <div className="text-[8px] font-bold uppercase tracking-wider text-slate-400">Punch Out</div>
-                    <div className="text-[11px] font-black font-mono text-slate-800 dark:text-slate-100">{editingCell.dayDetail.outTime || '--'}</div>
-                  </div>
-                  <div className="bg-white dark:bg-slate-900/80 rounded-lg py-1 px-1 border border-red-100 dark:border-white/5">
-                    <div className="text-[8px] font-bold uppercase tracking-wider text-slate-400">Duration</div>
-                    <div className="text-[11px] font-black font-mono text-red-700 dark:text-red-300">{editingCell.dayDetail.duration || editingCell.dayDetail.totDuration || '--'}</div>
-                  </div>
+                  {(punchLocs || hasMetrics) && (
+                    <div className="flex items-center justify-between gap-2 text-[9.5px] text-slate-600 dark:text-slate-300 px-0.5">
+                      <span className="truncate">
+                        <i className="fa-solid fa-location-dot text-red-500 mr-1"></i>
+                        {punchLocs || 'Biometric'}
+                      </span>
+                      {hasMetrics && (
+                        <span className="shrink-0 font-mono font-bold text-red-600 dark:text-red-400">
+                          {dd.lateMin > 0 ? `L:${dd.lateMin}m` : ''}
+                          {dd.lateMin > 0 && dd.earlyMin > 0 ? ' ' : ''}
+                          {dd.earlyMin > 0 ? `E:${dd.earlyMin}m` : ''}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
-                {((Array.isArray(editingCell.dayDetail.punchLocations) && editingCell.dayDetail.punchLocations.length > 0) || editingCell.dayDetail.inLocation || editingCell.dayDetail.outLocation || editingCell.dayDetail.lateMin > 0 || editingCell.dayDetail.earlyMin > 0) && (
-                  <div className="flex items-center justify-between gap-2 text-[9.5px] text-slate-600 dark:text-slate-300 px-0.5">
-                    <span className="truncate">
-                      <i className="fa-solid fa-location-dot text-red-500 mr-1"></i>
-                      {(Array.isArray(editingCell.dayDetail.punchLocations) && editingCell.dayDetail.punchLocations.length > 0)
-                        ? (Array.from(new Set(editingCell.dayDetail.punchLocations.map(p => (p && typeof p === 'object') ? (p.loc || p.location || p.time || '') : String(p || '')).filter(Boolean))).join(', ') || 'Biometric')
-                        : (editingCell.dayDetail.inLocation || editingCell.dayDetail.outLocation || 'Biometric')}
-                    </span>
-                    <span className="shrink-0 font-mono font-bold text-red-600 dark:text-red-400">
-                      {editingCell.dayDetail.lateMin > 0 ? `L:${editingCell.dayDetail.lateMin}m` : ''}
-                      {editingCell.dayDetail.lateMin > 0 && editingCell.dayDetail.earlyMin > 0 ? ' ' : ''}
-                      {editingCell.dayDetail.earlyMin > 0 ? `E:${editingCell.dayDetail.earlyMin}m` : ''}
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
+              );
+            })()}
 
             {/* Applied Shift Timings (up to 3 assigned shifts) */}
             {editingCell.shiftTimings && editingCell.shiftTimings.length > 0 && (
@@ -1362,7 +1380,7 @@ export default function MusterMatrixPage() {
             {/^(MP|MISS)/i.test(editingCell.rawVal || '') && (
               <div className="px-2 py-1 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 flex items-center gap-1.5 text-[10px] text-red-800 dark:text-red-200 leading-tight">
                 <i className="fa-solid fa-triangle-exclamation text-red-600 shrink-0"></i>
-                <span className="truncate">
+                <span>
                   <strong className="font-extrabold">MP = Missing Punch</strong> (1 punch recorded)
                   {(editingCell.dayDetail?.inTime || editingCell.dayDetail?.outTime) && (
                     <span className="ml-1 font-mono font-bold">
@@ -1377,7 +1395,7 @@ export default function MusterMatrixPage() {
             {editingCell.dayDetail?.autoAbsentShiftMissed && (editingCell.rawVal || '').toUpperCase() === 'A' && (
               <div className="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 flex items-center gap-1.5 text-[10px] text-rose-800 dark:text-rose-200 leading-tight">
                 <i className="fa-regular fa-clock text-rose-600 shrink-0"></i>
-                <span className="truncate">
+                <span>
                   <strong className="font-extrabold">Auto-Marked Absent</strong> (no punch within {editingCell.dayDetail.cutoffMinutes || 60}m of shift{editingCell.dayDetail.shiftStart ? ` ${editingCell.dayDetail.shiftStart}` : ''})
                 </span>
               </div>
@@ -1535,7 +1553,7 @@ export default function MusterMatrixPage() {
               >
                 <i className="fa-regular fa-hourglass-half text-red-500 text-[10px] shrink-0"></i>
                 <span className="font-bold text-slate-700 dark:text-slate-200 shrink-0">Grace:</span>
-                <span className="font-mono font-extrabold text-red-700 dark:text-red-300 truncate">
+                <span className="font-mono font-extrabold text-red-700 dark:text-red-300">
                   Late {Number.isFinite(Number(rules?.lateGraceMinutes)) ? Number(rules.lateGraceMinutes) : 0}m &bull; Early {Number.isFinite(Number(rules?.earlyGraceMinutes)) ? Number(rules.earlyGraceMinutes) : 0}m
                 </span>
               </div>
@@ -1570,6 +1588,7 @@ export default function MusterMatrixPage() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

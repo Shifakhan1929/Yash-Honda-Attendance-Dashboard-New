@@ -96,7 +96,7 @@ export default function StaffMasterModal() {
   };
 
   return (
-    <div id="staff-master-modal" className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div id="staff-master-modal" style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4">
       {/* Backdrop */}
       <div onClick={closeModal} className="absolute inset-0 bg-slate-950/60 backdrop-blur-md"></div>
 

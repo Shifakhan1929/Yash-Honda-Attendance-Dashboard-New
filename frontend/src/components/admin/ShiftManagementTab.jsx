@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { getShiftDurationHours, isSpecialShiftObj, getEmployeeShiftMeta } from '../../utils/shiftHelpers';
 import SpecialShiftTag from '../common/SpecialShiftTag';
+import ModalPortal from '../common/ModalPortal';
 
 function formatTime12h(hhmm) {
   if (!hhmm || !hhmm.includes(':')) return hhmm || '';
@@ -519,6 +520,7 @@ export default function ShiftManagementTab() {
 
       {/* UNIFIED CREATE / EDIT SHIFT MODAL */}
       {shiftModalMode && (
+        <ModalPortal>
         <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
           <div
             style={{ maxHeight: '90dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
@@ -680,6 +682,7 @@ export default function ShiftManagementTab() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* ASSIGN SHIFT TO EMPLOYEES MODAL */}
@@ -846,6 +849,7 @@ export default function ShiftManagementTab() {
 
       {/* VIEW ASSIGNED EMPLOYEES MODAL */}
       {viewingEmployeesShift && (
+        <ModalPortal>
         <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
           <div
             style={{ maxHeight: '80dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
@@ -909,6 +913,7 @@ export default function ShiftManagementTab() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

@@ -14,6 +14,7 @@ import { isSpecialShiftObj } from '../../utils/shiftHelpers';
 import SpecialShiftTag from './SpecialShiftTag';
 import YesNoPill from './YesNoPill';
 import AddressReportingRow from './AddressReportingRow';
+import ModalPortal from './ModalPortal';
 import { useManagerOptions } from '../../hooks/useManagerOptions';
 import { normalizeEmployeeAddress } from '../../utils/managerOptions';
 
@@ -1200,12 +1201,15 @@ export default function StaffOverrideEditModal() {
 
       {/* Document Preview Lightbox */}
       {previewDoc?.file && (
+        <ModalPortal>
         <div
-          className="fixed inset-0 z-[10000] bg-slate-950/70 flex items-center justify-center p-4"
+          style={{ zIndex: 10050 }}
+          className="fixed inset-0 bg-slate-950/70 flex items-center justify-center p-4"
           onClick={() => setPreviewDoc(null)}
         >
           <div
-            className="bg-white border border-red-200 border-t-4 border-t-red-600 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl"
+            style={{ maxHeight: '88dvh' }}
+            className="bg-white border border-red-200 border-t-4 border-t-red-600 rounded-2xl max-w-2xl w-full flex flex-col overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 py-2.5 border-b border-red-100 flex items-center justify-between">
@@ -1246,6 +1250,7 @@ export default function StaffOverrideEditModal() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

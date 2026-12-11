@@ -168,7 +168,7 @@ export default function ExportReportModal() {
   };
 
   return (
-    <div id="exportReportModal" className="fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-4">
+    <div id="exportReportModal" style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-3 sm:p-4">
       {/* Backdrop */}
       <div onClick={closeModal} className="absolute inset-0 bg-slate-950/60 backdrop-blur-md transition-opacity"></div>
 
@@ -178,7 +178,8 @@ export default function ExportReportModal() {
           backgroundColor: '#FFFFFF',
           border: '1.5px solid #FECACA',
           borderTop: '4px solid #DC2626',
-          boxShadow: '0 24px 56px -12px rgba(220, 38, 38, 0.24)'
+          boxShadow: '0 24px 56px -12px rgba(220, 38, 38, 0.24)',
+          maxHeight: '90dvh'
         }}
         className="relative w-full max-w-xl rounded-3xl overflow-hidden flex flex-col transform transition-all animate-popover"
       >

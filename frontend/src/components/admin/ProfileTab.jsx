@@ -13,6 +13,7 @@ import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { MONTHS } from '../../utils/constants';
 import DualBrandLogos from '../common/DualBrandLogos';
+import ModalPortal from '../common/ModalPortal';
 
 const COMPANY_PROFILES_KEY = 'yashAttSuite.companyProfiles_v1';
 
@@ -926,8 +927,9 @@ export default function ProfileTab({ mode }) {
 
       {/* ================= MODAL: EDIT COMPANY PROFILE & GST ================= */}
       {isCompanyModalOpen && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md animate-fade-in">
-          <div className="relative w-full max-w-2xl bg-white dark:bg-[#111827] rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col max-h-[90vh]">
+        <ModalPortal>
+        <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md animate-fade-in">
+          <div style={{ maxHeight: '90dvh' }} className="relative w-full max-w-2xl bg-white dark:bg-[#111827] rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col">
             <div className="p-5 border-b border-slate-100 dark:border-white/10 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center text-sm">
@@ -1105,12 +1107,14 @@ export default function ProfileTab({ mode }) {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* ================= MODAL: ADD / EDIT OPERATING FACILITY ================= */}
       {isFacilityModalOpen && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md animate-fade-in">
-          <div className="relative w-full max-w-lg bg-white dark:bg-[#111827] rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col">
+        <ModalPortal>
+        <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md animate-fade-in">
+          <div style={{ maxHeight: '90dvh' }} className="relative w-full max-w-lg bg-white dark:bg-[#111827] rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-y-auto flex flex-col">
             <div className="p-5 border-b border-slate-100 dark:border-white/10 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center text-sm">
@@ -1216,12 +1220,14 @@ export default function ProfileTab({ mode }) {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* ================= MODAL: ADD / EDIT EXECUTIVE CONTACT ================= */}
       {isExecutiveModalOpen && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md animate-fade-in">
-          <div className="relative w-full max-w-lg bg-white dark:bg-[#111827] rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col">
+        <ModalPortal>
+        <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md animate-fade-in">
+          <div style={{ maxHeight: '90dvh' }} className="relative w-full max-w-lg bg-white dark:bg-[#111827] rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-y-auto flex flex-col">
             <div className="p-5 border-b border-slate-100 dark:border-white/10 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-sm">
@@ -1324,6 +1330,7 @@ export default function ProfileTab({ mode }) {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
     </div>

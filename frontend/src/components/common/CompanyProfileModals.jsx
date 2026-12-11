@@ -42,8 +42,8 @@ export function EditCompanyProfileModal() {
   };
 
   return (
-    <div id="modal-company-profile-edit" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-hidden flex flex-col transform transition-all animate-popover">
+    <div id="modal-company-profile-edit" style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
+      <div style={{ maxHeight: '90dvh' }} className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col transform transition-all animate-popover">
         <div className="px-6 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-white/[0.02]">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center text-lg font-bold shadow-2xs">
@@ -257,8 +257,8 @@ export function FacilityModal() {
   };
 
   return (
-    <div id="modal-facility-edit" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col transform transition-all animate-popover">
+    <div id="modal-facility-edit" style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
+      <div style={{ maxHeight: '90dvh' }} className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col transform transition-all animate-popover">
         <div className="px-6 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-white/[0.02]">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
@@ -399,8 +399,8 @@ export function ExecutiveModal() {
   };
 
   return (
-    <div id="modal-executive-edit" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col transform transition-all animate-popover">
+    <div id="modal-executive-edit" style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center bg-slate-950/70 backdrop-blur-md p-4">
+      <div style={{ maxHeight: '90dvh' }} className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col transform transition-all animate-popover">
         <div className="px-6 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50 dark:bg-white/[0.02]">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">

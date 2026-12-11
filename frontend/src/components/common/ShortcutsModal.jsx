@@ -24,9 +24,10 @@ export default function ShortcutsModal() {
   return (
     <div
       id="shortcutsModal"
-      className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
+      style={{ zIndex: 9999 }}
+      className="fixed inset-0 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
     >
-      <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 p-6 space-y-4">
+      <div style={{ maxHeight: '90dvh' }} className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 p-6 space-y-4 overflow-y-auto">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/5 pb-3">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 flex items-center justify-center font-bold text-xs">

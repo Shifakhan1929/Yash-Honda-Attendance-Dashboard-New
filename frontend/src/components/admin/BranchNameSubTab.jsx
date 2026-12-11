@@ -8,6 +8,7 @@ import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { fetchBranches, createBranch, renameBranch, deleteBranch } from '../../api/apiClient';
+import ModalPortal from '../common/ModalPortal';
 
 export default function BranchNameSubTab() {
   const { currentOrgKey, orgBranches, allRosterEmployees, reloadFromCloud, reloadBranches } = useOrgStore();
@@ -379,8 +380,9 @@ export default function BranchNameSubTab() {
 
       {/* Add / Rename Branch Modal */}
       {modalState && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
-          <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden">
+        <ModalPortal>
+        <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
+          <div style={{ maxHeight: '90dvh' }} className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-y-auto">
             <div className="p-4 border-b border-red-100 dark:border-white/10 flex items-center justify-between bg-red-50/40 dark:bg-slate-900">
               <h3 className="font-display font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <i className={`fa-solid ${modalState.mode === 'add' ? 'fa-plus' : 'fa-pen-to-square'} text-red-600`}></i>
@@ -443,6 +445,7 @@ export default function BranchNameSubTab() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

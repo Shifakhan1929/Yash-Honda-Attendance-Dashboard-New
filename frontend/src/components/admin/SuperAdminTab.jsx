@@ -12,6 +12,7 @@ import {
   editSuperAdminOwner,
   createSuperAdminOrganization
 } from '../../api/apiClient';
+import ModalPortal from '../common/ModalPortal';
 
 export default function SuperAdminTab() {
   const { currentUser } = useAuth();
@@ -670,6 +671,7 @@ export default function SuperAdminTab() {
 
       {/* Factory Reset Confirmation Modal */}
       {showResetModal && (
+        <ModalPortal>
         <div
           style={{ zIndex: 9999 }}
           className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs"
@@ -744,6 +746,7 @@ export default function SuperAdminTab() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

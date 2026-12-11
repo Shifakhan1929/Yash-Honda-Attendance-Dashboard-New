@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { fetchUserGroups, updateUserGroup, createAdminUser, createUserGroup } from '../../api/apiClient';
 import { getSmartPermissionsForRole } from '../../utils/constants';
+import ModalPortal from '../common/ModalPortal';
 
 const CORE_GROUP_META = {
   owner: { label: 'Owner Group', badge: 'bg-amber-100 text-amber-900 border border-amber-200', icon: 'fa-solid fa-crown' },
@@ -31,9 +32,18 @@ export default function UserGroupTab() {
   const [activeGroup, setActiveGroup] = useState('admin');
   const [groups, setGroups] = useState({ owner: [], admin: [], manager: [], employee: [] });
   const [customGroups, setCustomGroups] = useState([]);
-  const [counts, setCounts] = useState({ owner: 0, admin: 0, manager: 0, employee: 0, total: 0 });
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const counts = useMemo(() => {
+    const out = { owner: 0, admin: 0, manager: 0, employee: 0, total: 0 };
+    Object.keys(groups || {}).forEach((k) => {
+      const len = Array.isArray(groups[k]) ? groups[k].length : 0;
+      out[k] = len;
+      out.total += len;
+    });
+    return out;
+  }, [groups]);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -81,18 +91,38 @@ export default function UserGroupTab() {
 
   const orderedGroupKeys = useMemo(() => ['admin', 'manager', 'employee'], []);
 
+  const normalizeGroupUsers = useCallback((list, grpKey) => {
+    const seen = new Set();
+    const clean = [];
+    (Array.isArray(list) ? list : []).forEach((u, idx) => {
+      if (!u || typeof u !== 'object') return;
+      const phoneDigits = String(u.phone || '').replace(/\D/g, '');
+      const fallbackKey = u.userKey || (u.empKey ? `emp:${u.empKey}` : '') || (phoneDigits ? `phone:${phoneDigits}` : `row:${grpKey}:${idx}`);
+      const dedupKey = String(fallbackKey).trim().toLowerCase();
+      if (seen.has(dedupKey)) return;
+      seen.add(dedupKey);
+      clean.push({
+        ...u,
+        userKey: String(fallbackKey).trim()
+      });
+    });
+    return clean;
+  }, []);
+
   const instantGroupsData = useMemo(() => {
     const grouped = { owner: [], admin: [], manager: [], employee: [] };
-    (provisionedUsers || []).forEach(u => {
-      const r = String(u.roleKey || u.role || 'Employee').trim().toLowerCase();
+    (provisionedUsers || []).forEach((u, idx) => {
+      const r = String(u.roleKey || u.role_key || u.role || 'Employee').trim().toLowerCase();
+      const phoneDigits = String(u.phone || '').replace(/\D/g, '');
+      const resolvedKey = String(u.userKey || u.user_key || (u.empKey ? `emp:${u.empKey}` : '') || (phoneDigits ? `phone:${phoneDigits}` : `inst:${idx}`)).trim();
       const item = {
-        userKey: u.userKey || u.phone || u.empKey,
+        userKey: resolvedKey,
         empKey: u.empKey || '',
         name: u.name || 'Staff',
         phone: u.phone || '',
         punch: u.punch || '',
         role: u.role || 'Employee',
-        roleKey: u.roleKey || u.role || 'Employee',
+        roleKey: u.roleKey || u.role_key || u.role || 'Employee',
         location: u.location || u.loc || 'HQ',
         dept: u.dept || '',
         desig: u.desig || ''
@@ -102,19 +132,25 @@ export default function UserGroupTab() {
       else if (r === 'manager') grouped.manager.push(item);
       else grouped.employee.push(item);
     });
+    const deduped = {
+      owner: normalizeGroupUsers(grouped.owner, 'owner'),
+      admin: normalizeGroupUsers(grouped.admin, 'admin'),
+      manager: normalizeGroupUsers(grouped.manager, 'manager'),
+      employee: normalizeGroupUsers(grouped.employee, 'employee')
+    };
     return {
       ok: true,
-      groups: grouped,
+      groups: deduped,
       customGroups: [],
       counts: {
-        owner: grouped.owner.length,
-        admin: grouped.admin.length,
-        manager: grouped.manager.length,
-        employee: grouped.employee.length,
-        total: (provisionedUsers || []).length
+        owner: deduped.owner.length,
+        admin: deduped.admin.length,
+        manager: deduped.manager.length,
+        employee: deduped.employee.length,
+        total: deduped.owner.length + deduped.admin.length + deduped.manager.length + deduped.employee.length
       }
     };
-  }, [provisionedUsers]);
+  }, [provisionedUsers, normalizeGroupUsers]);
 
   const queryClient = useQueryClient();
   const {
@@ -140,19 +176,13 @@ export default function UserGroupTab() {
     setLoading(queryGroupsLoading && !hasInstant && !userGroupsRes);
     if (queryGroupsError) {
       setErrorMsg(queryGroupsError.message || 'Failed to load user groups.');
-    } else if (userGroupsRes) {
+    } else if (userGroupsRes && userGroupsRes.groups) {
       setErrorMsg('');
-      setGroups(userGroupsRes.groups);
+      const normalizedGroups = {};
+      setGroups(normalizedGroups);
       setCustomGroups(Array.isArray(userGroupsRes.customGroups) ? userGroupsRes.customGroups : []);
-      setCounts(userGroupsRes.counts || {
-        owner: userGroupsRes.groups.owner?.length || 0,
-        admin: userGroupsRes.groups.admin?.length || 0,
-        manager: userGroupsRes.groups.manager?.length || 0,
-        employee: userGroupsRes.groups.employee?.length || 0,
-        total: Object.values(userGroupsRes.groups).reduce((sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0), 0)
-      });
     }
-  }, [userGroupsRes, queryGroupsLoading, queryGroupsError]);
+  }, [userGroupsRes, queryGroupsLoading, queryGroupsError, provisionedUsers, normalizeGroupUsers]);
 
   const loadGroups = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(currentOrgKey) });
@@ -529,14 +559,14 @@ export default function UserGroupTab() {
                 <th className="py-2.5 px-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-red-100/70 dark:divide-white/5">
+            <tbody key={activeGroup} className="divide-y divide-red-100/70 dark:divide-white/5">
               {loading ? (
                 <tr><td colSpan={7} className="py-10 text-center text-slate-400"><i className="fa-solid fa-spinner fa-spin mr-2 text-red-600"></i>Loading users...</td></tr>
               ) : currentList.length === 0 ? (
                 <tr><td colSpan={7} className="py-10 text-center text-slate-400">No users found in {groupMetaMap[activeGroup]?.label || activeGroup}.</td></tr>
               ) : (
-                currentList.map(u => (
-                  <tr key={u.userKey} className="hover:bg-red-50/35 dark:hover:bg-white/[0.02] transition">
+                currentList.map((u, idx) => (
+                  <tr key={`${activeGroup}::${u.userKey || u.empKey || u.phone || idx}`} className="hover:bg-red-50/35 dark:hover:bg-white/[0.02] transition">
                     <td className="py-2 px-3 font-mono text-[11px] font-bold text-red-700 dark:text-red-300 whitespace-nowrap">
                       {u.punch ? `#${u.punch}` : '—'}
                     </td>
@@ -625,6 +655,7 @@ export default function UserGroupTab() {
 
       {/* Group Change Confirmation Modal */}
       {confirmState && (
+        <ModalPortal>
         <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
           <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl p-5 space-y-4">
             <div className="flex items-start gap-3">
@@ -686,10 +717,12 @@ export default function UserGroupTab() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Create Admin Modal */}
       {showCreateAdmin && (
+        <ModalPortal>
         <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
           <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
@@ -860,13 +893,16 @@ export default function UserGroupTab() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Edit Admin / Unlinked User Account Modal */}
       {editingUser && (
+        <ModalPortal>
         <div
           onClick={() => setEditingUser(null)}
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
+          style={{ zIndex: 9999 }}
+          className="fixed inset-0 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -960,9 +996,11 @@ export default function UserGroupTab() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
       {/* Add New Group / Role Modal */}
       {isSovereign && showCreateGroup && (
+        <ModalPortal>
         <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
           <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
@@ -1047,6 +1085,7 @@ export default function UserGroupTab() {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

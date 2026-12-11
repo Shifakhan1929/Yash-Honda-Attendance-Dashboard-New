@@ -12,6 +12,7 @@ import {
   renameDefinedDeptOrDesig,
   deleteDefinedDeptOrDesig
 } from '../../api/apiClient';
+import ModalPortal from '../common/ModalPortal';
 
 function MasterListCard({
   title,
@@ -374,6 +375,7 @@ export default function DeptDesignationTab({ mode = 'all' }) {
       </div>
 
       {modalState && (
+        <ModalPortal>
         <div
           style={{ zIndex: 9999 }}
           className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
@@ -431,6 +433,7 @@ export default function DeptDesignationTab({ mode = 'all' }) {
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

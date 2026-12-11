@@ -315,7 +315,8 @@ export default function FacilityRosterModal() {
     <div
       id="facility-roster-modal"
       onClick={closeModal}
-      className="fixed inset-0 z-[90] flex items-center justify-center p-2 sm:p-5 bg-slate-950/60 backdrop-blur-sm overflow-hidden"
+      style={{ zIndex: 9999 }}
+      className="fixed inset-0 flex items-center justify-center p-2 sm:p-5 bg-slate-950/60 backdrop-blur-sm overflow-hidden"
     >
       <div
         onClick={(e) => e.stopPropagation()}

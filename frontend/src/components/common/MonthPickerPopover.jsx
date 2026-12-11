@@ -106,7 +106,8 @@ export default function MonthPickerPopover({ compact = false }) {
       {/* Backdrop overlay for mobile */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-[99] md:hidden"
+          style={{ zIndex: 9998 }}
+          className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs md:hidden"
           onClick={() => setIsOpen(false)}
           aria-hidden="true"
         />
@@ -121,9 +122,11 @@ export default function MonthPickerPopover({ compact = false }) {
           style={{
             backgroundColor: '#FFFFFF',
             border: '1.5px solid #FECACA',
-            boxShadow: '0 20px 42px -12px rgba(220, 38, 38, 0.22)'
+            boxShadow: '0 20px 42px -12px rgba(220, 38, 38, 0.22)',
+            zIndex: 9999,
+            width: 'min(320px, calc(100vw - 1rem))'
           }}
-          className="fixed md:absolute left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-0 top-24 md:top-full mt-2 w-[min(310px,calc(100vw-1rem))] md:w-[320px] rounded-2xl p-3.5 z-[120] animate-popover"
+          className="fixed md:absolute left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-0 top-24 md:top-full mt-2 rounded-2xl p-3.5 animate-popover"
         >
           {/* Header: Year navigation */}
           <div style={{ borderBottom: '1px solid #FEE2E2' }} className="flex items-center justify-between pb-3">

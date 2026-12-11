@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
+import ModalPortal from '../common/ModalPortal';
 
 export default function LeaveManagementTab() {
   const { leaves, leavesLoading, reloadLeaves, reviewLeave, currentOrgKey, allRosterEmployees, openEmployeeFromPortal } = useOrgStore();
@@ -372,8 +373,9 @@ export default function LeaveManagementTab() {
 
       {/* ================= REVIEW ACTION MODAL ================= */}
       {selectedLeave && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 rounded-3xl max-w-md w-full shadow-2xl overflow-hidden flex flex-col animate-scale-up text-left">
+        <ModalPortal>
+        <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in">
+          <div style={{ maxHeight: '90dvh' }} className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-white/10 rounded-3xl max-w-md w-full shadow-2xl overflow-y-auto flex flex-col animate-scale-up text-left">
             {/* Modal Header */}
             <div className={`px-6 py-4 border-b flex items-center justify-between ${reviewAction === 'APPROVE'
               ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-200/70 dark:border-emerald-800/40'
@@ -511,6 +513,7 @@ export default function LeaveManagementTab() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

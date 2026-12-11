@@ -95,6 +95,7 @@ async function toDbUserRow(u, defaultOrgKey = 'yashhonda') {
 function fromDbUserRow(row) {
   return {
     id: row.emp_key || row.user_key,
+    userKey: row.user_key || '',
     orgKey: row.org_key || 'yashhonda',
     empKey: row.emp_key || '',
     name: row.name,

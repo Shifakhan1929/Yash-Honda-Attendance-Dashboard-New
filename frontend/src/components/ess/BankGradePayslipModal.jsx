@@ -20,7 +20,8 @@ export default function BankGradePayslipModal() {
   return (
     <div
       id="modal-employee-payslip"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 overflow-y-auto"
+      style={{ zIndex: 9999 }}
+      className="fixed inset-0 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 overflow-y-auto"
     >
       <div className="relative w-full max-w-3xl my-auto bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col">
         {/* Modal Top Bar */}

@@ -4,6 +4,7 @@ import { useRules } from '../../context/RulesContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { MONTHS, friendlyLocName } from '../../utils/constants';
+import ModalPortal from '../common/ModalPortal';
 import {
   fetchWhatsAppStatus,
   fetchWhatsAppQr,
@@ -1917,9 +1918,10 @@ export default function WhatsAppTab() {
 
       {/* Live QR Code Pairing Modal */}
       {qrModalOpen && (
+        <ModalPortal>
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)' }}
+          className="fixed inset-0 flex items-center justify-center p-4"
+          style={{ background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', zIndex: 9999 }}
           onClick={() => setQrModalOpen(false)}
         >
           <div
@@ -1974,6 +1976,7 @@ export default function WhatsAppTab() {
             </p>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

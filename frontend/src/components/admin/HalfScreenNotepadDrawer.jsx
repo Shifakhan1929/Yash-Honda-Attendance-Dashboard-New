@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import ModalPortal from '../common/ModalPortal';
 
 export default function HalfScreenNotepadDrawer({
   isOpen,
@@ -33,6 +34,7 @@ export default function HalfScreenNotepadDrawer({
   const lineCount = content ? content.split('\n').length : 0;
 
   return (
+    <ModalPortal>
     <div
       style={{ zIndex: 9999 }}
       className="fixed inset-0 bg-slate-950/55 backdrop-blur-xs flex justify-end animate-fadeIn"
@@ -241,5 +243,6 @@ export default function HalfScreenNotepadDrawer({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }
