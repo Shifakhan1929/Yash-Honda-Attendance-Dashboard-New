@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import MultiLocationDropdown from './MultiLocationDropdown';
 import { isSpecialShiftObj } from '../../utils/shiftHelpers';
 import SpecialShiftTag from './SpecialShiftTag';
+import YesNoPill from './YesNoPill';
 
 const DEFAULT_DEPARTMENTS = [
   'Service Workshop',
@@ -83,39 +84,6 @@ function getDobMonthLabel(dobStr) {
   const d = new Date(dobStr);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleString('en-US', { month: 'long' });
-}
-
-function YesNoPill({ value, onChange, disabled = false }) {
-  return (
-    <div className="inline-flex rounded-md p-0.5 border border-slate-200 bg-slate-100 shrink-0" role="group">
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => onChange(true)}
-        style={
-          value
-            ? { backgroundColor: '#1E293B', color: '#FFFFFF', border: '1px solid #0F172A' }
-            : { backgroundColor: 'transparent', color: '#64748B', border: '1px solid transparent' }
-        }
-        className="px-2 py-0.5 text-[10.5px] font-semibold rounded transition cursor-pointer"
-      >
-        Yes
-      </button>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => onChange(false)}
-        style={
-          !value
-            ? { backgroundColor: '#FFFFFF', color: '#334155', border: '1px solid #CBD5E1' }
-            : { backgroundColor: 'transparent', color: '#64748B', border: '1px solid transparent' }
-        }
-        className="px-2 py-0.5 text-[10.5px] font-semibold rounded transition cursor-pointer"
-      >
-        No
-      </button>
-    </div>
-  );
 }
 
 function InlineCell({ label, required = false, error = '', fieldKey = '', className = '', children }) {
