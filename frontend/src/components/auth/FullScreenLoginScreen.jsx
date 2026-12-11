@@ -138,51 +138,11 @@ export default function FullScreenLoginScreen() {
           boxSizing: 'border-box'
         }}
       >
-        {/* Top Bar: Portal Badge Left + Dual Brand Logos (Yash Honda + Hairport) Right */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.75rem',
-            paddingBottom: '0.9rem',
-            marginBottom: '1.15rem',
-            borderBottom: '1px solid #F1F5F9'
-          }}
-        >
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.3rem 0.65rem',
-              borderRadius: '9999px',
-              backgroundColor: '#FEF2F2',
-              border: '1px solid #FECACA',
-              color: '#991B1B',
-              fontSize: '0.65rem',
-              fontWeight: 800,
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-              whiteSpace: 'nowrap'
-            }}
-          >
-            <span
-              style={{
-                width: '6px',
-                height: '6px',
-                borderRadius: '9999px',
-                backgroundColor: '#DC2626'
-              }}
-            />
-            Workforce Portal
-          </span>
-
-          <DualBrandLogos variant="login" style={{ marginLeft: 'auto' }} />
-        </div>
-
-        {/* Centered Title Block */}
+        {/* Brand Header with Centered Dual Logos (Yash Honda + Hairport) */}
         <div style={{ textAlign: 'center', marginBottom: '1.35rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.9rem' }}>
+            <DualBrandLogos variant="login" />
+          </div>
           <h1
             style={{
               fontSize: '1.26rem',

@@ -24,15 +24,15 @@ const VARIANT_STYLES = {
     shadow: '0 2px 6px rgba(220, 38, 38, 0.1)'
   },
   login: {
-    containerGap: '8px',
-    hondaBoxHeight: '46px',
-    hondaImgHeight: '34px',
-    hondaPadding: '5px 11px',
-    hondaRadius: '12px',
-    hairportSize: '46px',
-    hairportPadding: '3px',
+    containerGap: '10px',
+    hondaBoxHeight: '52px',
+    hondaImgHeight: '38px',
+    hondaPadding: '5px 12px',
+    hondaRadius: '13px',
+    hairportSize: '52px',
+    hairportPadding: '4px',
     borderWidth: '1.5px',
-    shadow: '0 8px 20px -6px rgba(220, 38, 38, 0.2), 0 3px 8px -2px rgba(0,0,0,0.05)'
+    shadow: '0 10px 24px -6px rgba(220, 38, 38, 0.2), 0 4px 8px -2px rgba(0,0,0,0.05)'
   },
   compact: {
     containerGap: '6px',
