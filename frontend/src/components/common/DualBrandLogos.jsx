@@ -8,6 +8,7 @@ const VARIANT_STYLES = {
     hondaPadding: '4px 10px',
     hondaRadius: '12px',
     hairportSize: '40px',
+    hairportPadding: '3px',
     borderWidth: '1.5px',
     shadow: '0 4px 12px -2px rgba(220, 38, 38, 0.14)'
   },
@@ -18,18 +19,20 @@ const VARIANT_STYLES = {
     hondaPadding: '2px 6px',
     hondaRadius: '9px',
     hairportSize: '30px',
+    hairportPadding: '2px',
     borderWidth: '1px',
     shadow: '0 2px 6px rgba(220, 38, 38, 0.1)'
   },
   login: {
     containerGap: '8px',
-    hondaBoxHeight: '52px',
-    hondaImgHeight: '38px',
-    hondaPadding: '5px 12px',
-    hondaRadius: '14px',
-    hairportSize: '52px',
+    hondaBoxHeight: '46px',
+    hondaImgHeight: '34px',
+    hondaPadding: '5px 11px',
+    hondaRadius: '12px',
+    hairportSize: '46px',
+    hairportPadding: '3px',
     borderWidth: '1.5px',
-    shadow: '0 10px 22px -6px rgba(220, 38, 38, 0.2), 0 4px 8px -2px rgba(0,0,0,0.05)'
+    shadow: '0 8px 20px -6px rgba(220, 38, 38, 0.2), 0 3px 8px -2px rgba(0,0,0,0.05)'
   },
   compact: {
     containerGap: '6px',
@@ -38,6 +41,7 @@ const VARIANT_STYLES = {
     hondaPadding: '3px 8px',
     hondaRadius: '10px',
     hairportSize: '38px',
+    hairportPadding: '3px',
     borderWidth: '1.5px',
     shadow: '0 2px 8px rgba(15, 23, 42, 0.08)'
   }
@@ -53,7 +57,7 @@ export default function DualBrandLogos({ variant = 'header', className = '', sty
     <div
       className={`inline-flex items-center shrink-0 ${className}`.trim()}
       style={{ gap: s.containerGap, ...style }}
-      aria-label="Yash Honda and Hairport by Reda logos"
+      aria-label="Yash Honda and Hairport logos"
     >
       <div
         style={{
@@ -80,22 +84,23 @@ export default function DualBrandLogos({ variant = 'header', className = '', sty
         style={{
           width: s.hairportSize,
           height: s.hairportSize,
-          borderRadius: '9999px',
+          padding: s.hairportPadding,
+          borderRadius: s.hondaRadius,
           overflow: 'hidden',
           backgroundColor: '#FFFFFF',
-          border: `${s.borderWidth} solid #D97706`,
+          border: `${s.borderWidth} solid #E5C158`,
           boxShadow: s.shadow,
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
           flexShrink: 0
         }}
-        title="Hairport by Reda"
+        title="Hairport"
       >
         <img
           src="/hairport-logo.png"
-          alt="Hairport by Reda Logo"
-          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+          alt="Hairport Logo"
+          style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
         />
       </div>
     </div>

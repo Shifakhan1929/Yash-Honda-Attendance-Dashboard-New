@@ -126,39 +126,87 @@ export default function FullScreenLoginScreen() {
         style={{
           position: 'relative',
           width: '100%',
-          maxWidth: '33rem',
+          maxWidth: '30rem',
           margin: 'auto',
           background: '#FFFFFF',
           border: '1px solid #E2E8F0',
           borderTop: '4px solid #DC2626',
           borderRadius: '1.5rem',
           boxShadow: '0 25px 60px -15px rgba(220,38,38,0.12), 0 10px 30px -10px rgba(15,23,42,0.06)',
-          padding: 'clamp(1.25rem, 4vw, 2rem) clamp(1rem, 4vw, 1.75rem)',
+          padding: 'clamp(1.25rem, 3.5vw, 1.85rem) clamp(1.1rem, 4vw, 1.85rem)',
           color: '#0F172A',
           boxSizing: 'border-box'
         }}
       >
-        {/* Brand Header with Right-Aligned Dual Logos (Yash Honda + Hairport) */}
+        {/* Top Bar: Portal Badge Left + Dual Brand Logos (Yash Honda + Hairport) Right */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '0.9rem',
-            flexWrap: 'wrap',
-            marginBottom: '1.5rem'
+            gap: '0.75rem',
+            paddingBottom: '0.9rem',
+            marginBottom: '1.15rem',
+            borderBottom: '1px solid #F1F5F9'
           }}
         >
-          <div style={{ flex: '1 1 13rem', textAlign: 'left', minWidth: 0 }}>
-            <h1 style={{ fontSize: '1.3rem', fontWeight: 900, letterSpacing: '-0.025em', color: '#0F172A', margin: 0 }}>
-              Yash Honda Attendance
-            </h1>
-            <p style={{ fontSize: '0.78rem', color: '#64748B', margin: '0.35rem 0 0 0', fontWeight: 500 }}>
-              Biometric Intelligence, Shift Management &amp; Workforce Portal
-            </p>
-          </div>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              padding: '0.3rem 0.65rem',
+              borderRadius: '9999px',
+              backgroundColor: '#FEF2F2',
+              border: '1px solid #FECACA',
+              color: '#991B1B',
+              fontSize: '0.65rem',
+              fontWeight: 800,
+              letterSpacing: '0.06em',
+              textTransform: 'uppercase',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            <span
+              style={{
+                width: '6px',
+                height: '6px',
+                borderRadius: '9999px',
+                backgroundColor: '#DC2626'
+              }}
+            />
+            Workforce Portal
+          </span>
 
           <DualBrandLogos variant="login" style={{ marginLeft: 'auto' }} />
+        </div>
+
+        {/* Centered Title Block */}
+        <div style={{ textAlign: 'center', marginBottom: '1.35rem' }}>
+          <h1
+            style={{
+              fontSize: '1.26rem',
+              fontWeight: 900,
+              lineHeight: 1.28,
+              letterSpacing: '-0.025em',
+              color: '#0F172A',
+              margin: '0 auto',
+              maxWidth: '22rem'
+            }}
+          >
+            Yash Honda and Hairport Attendance System
+          </h1>
+          <p
+            style={{
+              fontSize: '0.76rem',
+              color: '#64748B',
+              margin: '0.45rem auto 0 auto',
+              fontWeight: 500,
+              lineHeight: 1.4
+            }}
+          >
+            Biometric Intelligence, Shift Management &amp; Workforce Portal
+          </p>
         </div>
 
         {/* Error Alert Box */}
@@ -184,7 +232,7 @@ export default function FullScreenLoginScreen() {
         )}
 
         {/* Credentials Form */}
-        <div style={{ marginBottom: '1.5rem' }}>
+        <div style={{ marginBottom: import.meta.env.DEV ? '1.25rem' : 0 }}>
           {/* Mobile Phone Input */}
           <div style={{ marginBottom: '0.9rem' }}>
             <div style={{ marginBottom: '0.35rem' }}>
@@ -630,10 +678,10 @@ export default function FullScreenLoginScreen() {
         )}
 
         {/* Footer Security Badge */}
-        <div style={{ marginTop: '1.25rem', textAlign: 'center', borderTop: '1px solid #F1F5F9', paddingTop: '0.75rem' }}>
+        <div style={{ marginTop: '1.15rem', textAlign: 'center', borderTop: '1px solid #F1F5F9', paddingTop: '0.8rem' }}>
           <span style={{ fontSize: '10px', color: '#94A3B8', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
             <i className="fa-solid fa-shield-halved" style={{ color: '#DC2626' }}></i>
-            <span>Encrypted Session &bull; Yash Honda Attendance System &bull; 2026</span>
+            <span>Encrypted Session &bull; Yash Honda and Hairport Attendance System &bull; 2026</span>
           </span>
         </div>
       </div>

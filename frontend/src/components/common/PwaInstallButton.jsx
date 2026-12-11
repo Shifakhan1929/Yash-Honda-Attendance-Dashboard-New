@@ -45,7 +45,7 @@ export default function PwaInstallButton({ variant = 'header', onAfterClick }) {
         }}
       >
         <i className="fa-solid fa-mobile-screen-button"></i>
-        <span>{canNativePrompt ? 'Install Yash Honda App' : 'Install App on Device'}</span>
+        <span>{canNativePrompt ? 'Install Attendance App' : 'Install App on Device'}</span>
       </button>
     );
   } else if (variant === 'drawer') {
