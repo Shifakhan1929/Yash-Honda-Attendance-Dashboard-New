@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Yash Honda Attendance",
-  "short_name": "Yash Honda",
-  "description": "Enterprise Biometric Attendance, Shift Management & Workforce Portal for Yash Honda",
+  "name": "Yash Honda Hairport Attendance Management System",
+  "short_name": "Yash Honda Hairport Attendance",
+  "description": "Enterprise Biometric Attendance, Shift Management & Workforce Portal for Yash Honda and Hairport",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

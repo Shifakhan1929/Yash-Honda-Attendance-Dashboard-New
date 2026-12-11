@@ -72,7 +72,7 @@ export default function PwaInstallButton({ variant = 'header', onAfterClick }) {
           border: '1px solid #FECACA'
         }}
         className="px-2.5 py-1 rounded-xl hover:bg-red-100/80 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95"
-        title="Install Yash Honda Attendance as an app"
+        title="Install Yash Honda Hairport Attendance as an app"
       >
         <i className="fa-solid fa-download text-[10px]"></i>
         <span>Install App</span>
@@ -92,7 +92,7 @@ export default function PwaInstallButton({ variant = 'header', onAfterClick }) {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Install Yash Honda Attendance"
+            aria-label="Install Yash Honda Hairport Attendance"
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md bg-white dark:bg-slate-900 border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 rounded-2xl shadow-2xl p-5 space-y-4"
           >
@@ -100,7 +100,7 @@ export default function PwaInstallButton({ variant = 'header', onAfterClick }) {
               <div className="flex items-center gap-3">
                 <div className="shrink-0">
                   <h3 className="text-sm font-black text-slate-900 dark:text-white">
-                    Install Yash Honda Attendance
+                    Install Yash Honda Hairport Attendance
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Add to your home screen or desktop for standalone access
@@ -124,13 +124,13 @@ export default function PwaInstallButton({ variant = 'header', onAfterClick }) {
               <ol className="text-xs text-slate-700 dark:text-slate-300 space-y-2 list-decimal pl-5 leading-relaxed">
                 <li>Tap the <strong>Share</strong> icon in Safari&apos;s toolbar.</li>
                 <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
-                <li>Confirm <strong>Yash Honda</strong> and tap <strong>Add</strong>.</li>
+                <li>Confirm <strong>Yash Honda Hairport Attendance</strong> and tap <strong>Add</strong>.</li>
               </ol>
             ) : (
               <ol className="text-xs text-slate-700 dark:text-slate-300 space-y-2 list-decimal pl-5 leading-relaxed">
                 <li>Open your browser menu (<strong>⋮</strong> in Chrome/Edge on Android or Desktop).</li>
                 <li>Select <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
-                <li>Confirm installation to launch Yash Honda Attendance in standalone mode.</li>
+                <li>Confirm installation to launch Yash Honda Hairport Attendance in standalone mode.</li>
               </ol>
             )}
 

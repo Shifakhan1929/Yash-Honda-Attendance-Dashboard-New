@@ -18,8 +18,6 @@ export default function Header() {
     switchOrg,
     selectedMonthIdx,
     switchMonth,
-    currentSuiteView,
-    switchView,
     activeDepartments,
     allRosterEmployees
   } = useOrgStore();
@@ -67,46 +65,13 @@ export default function Header() {
         style={{ minHeight: '56px' }}
         className="py-1.5 px-4 md:px-5 flex items-center justify-between gap-3 flex-wrap"
       >
-        {/* Left: Couture Typography & Breadcrumb Navigation (Logos placed on top right) */}
+        {/* Left: Couture Typography (Logos placed on top right) */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             <span style={{ color: '#0F172A' }} className="font-display text-base sm:text-lg font-extrabold tracking-tight leading-none">
               Attendance Dashboard
             </span>
           </div>
-
-          <div style={{ backgroundColor: '#FECACA' }} className="h-4 w-px"></div>
-
-          {/* Active Dealership Brand Capsule */}
-          <div
-            style={{
-              backgroundColor: '#FEF2F2',
-              border: '1px solid #FECACA',
-              color: '#991B1B'
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold shadow-2xs"
-          >
-            <i style={{ color: '#DC2626' }} className="fa-solid fa-motorcycle text-[11px]"></i>
-            <span>Yash Honda</span>
-          </div>
-
-          {/* Back to Overview Button */}
-          {currentSuiteView !== 'executive-muster' && (
-            <button
-              id="nav-btn-home"
-              type="button"
-              onClick={() => switchView('executive-muster')}
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: '1px solid #FCA5A5',
-                color: '#B91C1C'
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold hover:bg-red-50 shadow-2xs transition-all duration-300 ease-spring cursor-pointer"
-            >
-              <i className="fa-solid fa-arrow-left text-[10px]"></i>
-              <span>Overview</span>
-            </button>
-          )}
         </div>
 
         {/* Right: Global Month Scrubber, Command Palette, Readability, Staff Master, Export & Brand Logos */}

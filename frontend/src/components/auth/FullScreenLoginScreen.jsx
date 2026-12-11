@@ -156,17 +156,6 @@ export default function FullScreenLoginScreen() {
           >
             Yash Honda and Hairport Attendance System
           </h1>
-          <p
-            style={{
-              fontSize: '0.76rem',
-              color: '#64748B',
-              margin: '0.45rem auto 0 auto',
-              fontWeight: 500,
-              lineHeight: 1.4
-            }}
-          >
-            Biometric Intelligence, Shift Management &amp; Workforce Portal
-          </p>
         </div>
 
         {/* Error Alert Box */}

@@ -1,5 +1,5 @@
 /**
- * Yash Honda Attendance — Progressive Web App Service Worker
+ * Yash Honda Hairport Attendance Management System — Progressive Web App Service Worker
  *
  * Security & Caching Policy:
  * - Cache ONLY static application shell assets (HTML shell, offline fallback, JS/CSS bundles, icons).
@@ -16,6 +16,8 @@ const PRECACHE_ASSETS = [
   '/offline.html',
   '/manifest.webmanifest',
   '/honda-logo.png',
+  '/hairport-logo.png',
+  '/icons/dual-favicon.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png'
 ];
