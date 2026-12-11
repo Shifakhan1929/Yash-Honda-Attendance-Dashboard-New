@@ -1119,12 +1119,33 @@ export function OrgStoreProvider({ children }) {
           const nextRole = res.employee?.role || updatedFields.role;
           setProvisionedUsers(prev => {
             const list = Array.isArray(prev) ? [...prev] : [];
+            const phoneDigits = String(updatedFields.phone || '').replace(/\D/g, '').slice(-10);
             const idx = list.findIndex(u =>
               (empKey && (u.empKey === empKey || u.emp_key === empKey)) ||
-              (updatedFields.phone && u.phone === updatedFields.phone)
+              (phoneDigits && String(u.phone || '').replace(/\D/g, '').slice(-10) === phoneDigits)
             );
             if (idx >= 0) {
-              list[idx] = { ...list[idx], role: nextRole, roleKey: nextRole, dept: updatedFields.deptName || list[idx].dept };
+              list[idx] = {
+                ...list[idx],
+                role: nextRole,
+                roleKey: nextRole,
+                name: updatedFields.name || list[idx].name,
+                dept: updatedFields.deptName || list[idx].dept
+              };
+            } else {
+              list.push({
+                userKey: empKey ? `emp:${empKey}` : `phone:${phoneDigits}`,
+                empKey: empKey || '',
+                orgKey,
+                name: updatedFields.name || 'Staff',
+                phone: updatedFields.phone || '',
+                punch: updatedFields.punch || updatedFields.punc || '',
+                role: nextRole,
+                roleKey: nextRole,
+                location: updatedFields.loc || 'HQ',
+                dept: updatedFields.deptName || '',
+                desig: updatedFields.desig || 'Staff'
+              });
             }
             return list;
           });
@@ -1219,6 +1240,7 @@ export function OrgStoreProvider({ children }) {
   const addEmployee = useCallback(async (newEmp, newUser) => {
     const orgKey = currentOrgKey || 'yashhonda';
 
+    let createdUserRecord = null;
     // 1. Persist directly to PostgreSQL database via API
     try {
       const apiRes = await createEmployee({
@@ -1249,6 +1271,7 @@ export function OrgStoreProvider({ children }) {
         return { ok: false, error: apiRes?.error || 'Database persistence rejected by backend.' };
       }
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(orgKey) }).catch(() => { });
+      createdUserRecord = apiRes.user || null;
     } catch (err) {
       console.error('Failed to persist employee to PostgreSQL:', err);
       return { ok: false, error: err.message };
@@ -1296,6 +1319,8 @@ export function OrgStoreProvider({ children }) {
         newJoiner: Boolean(newEmp.newJoiner),
         extraMeta: newEmp.extraMeta || newEmp.extra_meta || {},
         extra_meta: newEmp.extraMeta || newEmp.extra_meta || {},
+        role: newUser?.role || 'Employee',
+        role_key: newUser?.role || 'Employee',
         address: newEmp.extraMeta?.address || '',
         reportingManager: newEmp.extraMeta?.reportingManager || '',
         reportingManagerKey: newEmp.extraMeta?.reportingManagerKey || '',
@@ -1313,7 +1338,7 @@ export function OrgStoreProvider({ children }) {
 
     // 3. Reload authoritative data from cloud
     await reloadFromCloud();
-    return { ok: true };
+    return { ok: true, user: createdUserRecord };
   }, [currentOrgKey, reloadFromCloud]);
 
   const createNewShift = useCallback(async (shiftData) => {

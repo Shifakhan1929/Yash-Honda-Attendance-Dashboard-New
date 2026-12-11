@@ -557,7 +557,19 @@ export default function AddEmployeeModal() {
       }
 
       if (setProvisionedUsers) {
-        setProvisionedUsers(prev => [newUser, ...(prev || [])]);
+        const cleanPhoneTail = cleanPhone.slice(-10);
+        const dedupedUser = {
+          ...newUser,
+          userKey: newUser.userKey || `phone_${cleanPhone}`,
+          roleKey: newUser.role || 'Employee'
+        };
+        setProvisionedUsers(prev => {
+          const filtered = (prev || []).filter(u =>
+            u.empKey !== dedupedUser.empKey &&
+            String(u.phone || '').replace(/\D/g, '').slice(-10) !== cleanPhoneTail
+          );
+          return [dedupedUser, ...filtered];
+        });
       }
 
       setFormSuccess(`Employee "${cleanName}" registered successfully (Punch #${punchId}).`);

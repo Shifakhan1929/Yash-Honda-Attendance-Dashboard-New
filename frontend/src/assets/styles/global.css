@@ -290,13 +290,40 @@
       font-size: 0.78125rem;
     }
 
+    /* Muster matrix grid typography (scales smoothly with A / Aa / AA / AAA) */
+    .yh-muster-code {
+      font-size: 0.72rem;
+      line-height: 1.15;
+    }
+
+    html.readability-small .yh-muster-code {
+      font-size: 0.72rem;
+    }
+
+    html.readability-comfort .yh-muster-code {
+      font-size: 0.8125rem;
+    }
+
+    html.readability-large .yh-muster-code {
+      font-size: 0.875rem;
+    }
+
+    .yh-muster-daynum {
+      font-size: 0.875rem;
+      line-height: 1.1;
+    }
+
+    .yh-muster-daydow {
+      font-size: 0.65625rem;
+      line-height: 1.1;
+    }
+
     html.readability-small table td,
     html.readability-small table th {
       padding-top: 0.2rem !important;
       padding-bottom: 0.2rem !important;
     }
 
-    html.readability-small .muster-cell,
     html.readability-small .att-cell {
       min-width: 28px !important;
       min-height: 22px !important;
@@ -308,7 +335,6 @@
       padding-bottom: 0.35rem !important;
     }
 
-    html.readability-comfort .muster-cell,
     html.readability-comfort .att-cell {
       min-width: 36px !important;
       min-height: 28px !important;
@@ -320,10 +346,16 @@
       padding-bottom: 0.5rem !important;
     }
 
-    html.readability-large .muster-cell,
     html.readability-large .att-cell {
       min-width: 42px !important;
       min-height: 32px !important;
+    }
+
+    html.readability-small td.muster-cell,
+    html.readability-comfort td.muster-cell,
+    html.readability-large td.muster-cell {
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
     }
 
     /* ================= 3-LAYER IRIDESCENT ATMOSPHERIC STAGE ================= */

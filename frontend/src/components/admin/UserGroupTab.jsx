@@ -10,6 +10,11 @@ import { useModal } from '../../context/ModalContext';
 import { fetchUserGroups, updateUserGroup, createAdminUser, createUserGroup } from '../../api/apiClient';
 import { getSmartPermissionsForRole } from '../../utils/constants';
 import ModalPortal from '../common/ModalPortal';
+import {
+  normalizePhoneTail,
+  buildNormalizedGroupsMap,
+  buildInstantGroupsResponse
+} from '../../utils/userGroupUtils';
 
 const CORE_GROUP_META = {
   owner: { label: 'Owner Group', badge: 'bg-amber-100 text-amber-900 border border-amber-200', icon: 'fa-solid fa-crown' },
@@ -91,66 +96,10 @@ export default function UserGroupTab() {
 
   const orderedGroupKeys = useMemo(() => ['admin', 'manager', 'employee'], []);
 
-  const normalizeGroupUsers = useCallback((list, grpKey) => {
-    const seen = new Set();
-    const clean = [];
-    (Array.isArray(list) ? list : []).forEach((u, idx) => {
-      if (!u || typeof u !== 'object') return;
-      const phoneDigits = String(u.phone || '').replace(/\D/g, '');
-      const fallbackKey = u.userKey || (u.empKey ? `emp:${u.empKey}` : '') || (phoneDigits ? `phone:${phoneDigits}` : `row:${grpKey}:${idx}`);
-      const dedupKey = String(fallbackKey).trim().toLowerCase();
-      if (seen.has(dedupKey)) return;
-      seen.add(dedupKey);
-      clean.push({
-        ...u,
-        userKey: String(fallbackKey).trim()
-      });
-    });
-    return clean;
-  }, []);
-
-  const instantGroupsData = useMemo(() => {
-    const grouped = { owner: [], admin: [], manager: [], employee: [] };
-    (provisionedUsers || []).forEach((u, idx) => {
-      const r = String(u.roleKey || u.role_key || u.role || 'Employee').trim().toLowerCase();
-      const phoneDigits = String(u.phone || '').replace(/\D/g, '');
-      const resolvedKey = String(u.userKey || u.user_key || (u.empKey ? `emp:${u.empKey}` : '') || (phoneDigits ? `phone:${phoneDigits}` : `inst:${idx}`)).trim();
-      const item = {
-        userKey: resolvedKey,
-        empKey: u.empKey || '',
-        name: u.name || 'Staff',
-        phone: u.phone || '',
-        punch: u.punch || '',
-        role: u.role || 'Employee',
-        roleKey: u.roleKey || u.role_key || u.role || 'Employee',
-        location: u.location || u.loc || 'HQ',
-        dept: u.dept || '',
-        desig: u.desig || ''
-      };
-      if (r === 'owner' || r === 'ceo' || r === 'super_admin') grouped.owner.push(item);
-      else if (r === 'admin') grouped.admin.push(item);
-      else if (r === 'manager') grouped.manager.push(item);
-      else grouped.employee.push(item);
-    });
-    const deduped = {
-      owner: normalizeGroupUsers(grouped.owner, 'owner'),
-      admin: normalizeGroupUsers(grouped.admin, 'admin'),
-      manager: normalizeGroupUsers(grouped.manager, 'manager'),
-      employee: normalizeGroupUsers(grouped.employee, 'employee')
-    };
-    return {
-      ok: true,
-      groups: deduped,
-      customGroups: [],
-      counts: {
-        owner: deduped.owner.length,
-        admin: deduped.admin.length,
-        manager: deduped.manager.length,
-        employee: deduped.employee.length,
-        total: deduped.owner.length + deduped.admin.length + deduped.manager.length + deduped.employee.length
-      }
-    };
-  }, [provisionedUsers, normalizeGroupUsers]);
+  const instantGroupsData = useMemo(
+    () => buildInstantGroupsResponse({ provisionedUsers, allRosterEmployees, customGroups }),
+    [provisionedUsers, allRosterEmployees, customGroups]
+  );
 
   const queryClient = useQueryClient();
   const {
@@ -167,22 +116,26 @@ export default function UserGroupTab() {
       }
       return res;
     },
-    placeholderData: (provisionedUsers && provisionedUsers.length > 0) ? instantGroupsData : undefined,
+    placeholderData: ((provisionedUsers && provisionedUsers.length > 0) || (allRosterEmployees && allRosterEmployees.length > 0)) ? instantGroupsData : undefined,
     staleTime: 5 * 60 * 1000
   });
 
   useEffect(() => {
-    const hasInstant = (provisionedUsers && provisionedUsers.length > 0);
+    const hasInstant = (provisionedUsers && provisionedUsers.length > 0) || (allRosterEmployees && allRosterEmployees.length > 0);
     setLoading(queryGroupsLoading && !hasInstant && !userGroupsRes);
     if (queryGroupsError) {
       setErrorMsg(queryGroupsError.message || 'Failed to load user groups.');
+      if (hasInstant) {
+        setGroups(instantGroupsData.groups);
+      }
     } else if (userGroupsRes && userGroupsRes.groups) {
       setErrorMsg('');
-      const normalizedGroups = {};
+      const nextCustomGroups = Array.isArray(userGroupsRes.customGroups) ? userGroupsRes.customGroups : [];
+      const normalizedGroups = buildNormalizedGroupsMap(userGroupsRes.groups, nextCustomGroups);
       setGroups(normalizedGroups);
-      setCustomGroups(Array.isArray(userGroupsRes.customGroups) ? userGroupsRes.customGroups : []);
+      setCustomGroups(nextCustomGroups);
     }
-  }, [userGroupsRes, queryGroupsLoading, queryGroupsError, provisionedUsers, normalizeGroupUsers]);
+  }, [userGroupsRes, queryGroupsLoading, queryGroupsError, provisionedUsers, allRosterEmployees, instantGroupsData]);
 
   const loadGroups = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(currentOrgKey) });
@@ -366,11 +319,19 @@ export default function UserGroupTab() {
   const [userEditError, setUserEditError] = useState('');
 
   const handleEditEmployee = (u) => {
+    const uPhone10 = normalizePhoneTail(u.phone);
     const matched = (allRosterEmployees || []).find(
-      e => (u.empKey && e.empKey === u.empKey) || (u.phone && e.phone === u.phone)
+      e => (u.empKey && (e.empKey === u.empKey || e.emp_key === u.empKey)) ||
+        (uPhone10 && normalizePhoneTail(e.phone) === uPhone10)
     );
     if (matched) {
-      openModal('staffOverrideEditModal', { employee: matched });
+      openModal('staffOverrideEditModal', {
+        employee: {
+          ...matched,
+          role: u.roleKey || u.role || matched.role || 'Employee',
+          role_key: u.roleKey || u.role || matched.role_key || 'Employee'
+        }
+      });
     } else {
       setUserEditError('');
       setEditingUser({
@@ -559,7 +520,7 @@ export default function UserGroupTab() {
                 <th className="py-2.5 px-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody key={activeGroup} className="divide-y divide-red-100/70 dark:divide-white/5">
+            <tbody key={`${activeGroup}::${currentList.length}::${loading ? 'loading' : 'ready'}`} className="divide-y divide-red-100/70 dark:divide-white/5">
               {loading ? (
                 <tr><td colSpan={7} className="py-10 text-center text-slate-400"><i className="fa-solid fa-spinner fa-spin mr-2 text-red-600"></i>Loading users...</td></tr>
               ) : currentList.length === 0 ? (

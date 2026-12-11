@@ -211,14 +211,22 @@ module.exports = async function handler(req, res) {
 
         const userRoleByEmpKey = new Map();
         const userRoleByPhone = new Map();
+        const normPhone10 = (p) => {
+          const d = String(p || '').replace(/\D/g, '');
+          return d.length >= 10 ? d.slice(-10) : d;
+        };
         for (const u of (userRows || [])) {
           const r = u.role_key || u.role || 'Employee';
           if (u.emp_key) userRoleByEmpKey.set(String(u.emp_key), r);
-          if (u.phone) userRoleByPhone.set(String(u.phone), r);
+          const p10 = normPhone10(u.phone);
+          if (p10) userRoleByPhone.set(p10, r);
         }
         empRows = (empRows || []).map(e => ({
           ...e,
-          role: userRoleByEmpKey.get(String(e.emp_key || '')) || userRoleByPhone.get(String(e.phone || '')) || 'Employee'
+          role: userRoleByEmpKey.get(String(e.emp_key || '')) ||
+            userRoleByPhone.get(normPhone10(e.phone)) ||
+            (e.extra_meta && (e.extra_meta.role || e.extra_meta.roleKey || e.extra_meta.type)) ||
+            'Employee'
         }));
 
         const { orgStore, locksByOrg } = buildOrgStoreFromDbRows({ orgRows, empRows, attRows, lockRows, shiftRows, empShiftRows, shiftScheduleRows, holidayRows, exceptionRows });

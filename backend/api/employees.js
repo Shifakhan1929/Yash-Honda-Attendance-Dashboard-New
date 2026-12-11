@@ -263,6 +263,7 @@ async function handleCreateEmployee(req, res) {
   const roleInfo = ROLE_KEY_MAP[rawRole.toLowerCase()] || { role: 'Employee', roleKey: 'Employee' };
   const role = roleInfo.role;
   const roleKey = roleInfo.roleKey;
+  createExtraMeta.role = role;
   const actorRoleLower = String(authUser.role || '').trim().toLowerCase();
   if (roleKey === 'SUPER_ADMIN') {
     return sendJson(res, 403, { ok: false, error: 'Cannot create Super Admin accounts.' });
@@ -1009,6 +1010,13 @@ async function handleUpdateEmployee(req, res) {
       ? putRoleInfo.role
       : (updUsersRes.rows?.[0]?.role_key || updUsersRes.rows?.[0]?.role || linkedUser?.role_key || linkedUser?.role || 'Employee');
     updatedEmp.role_key = updatedEmp.role;
+
+    if (putRoleInfo && updatedEmp?.extra_meta) {
+      await pgQuery(
+        `UPDATE org_employees SET extra_meta = jsonb_set(COALESCE(extra_meta, '{}'::jsonb), '{role}', to_jsonb($1::text), true) WHERE org_key = $2 AND emp_key = $3`,
+        [putRoleInfo.role, orgKey, targetEmpKey]
+      ).catch(() => {});
+    }
 
     // 4. Audit Log
     const actor = authUser.name || authUser.phone || authUser.role || 'Admin';

@@ -83,6 +83,11 @@ function getSmartPermissionsForRole(roleName = '') {
   };
 }
 
+function normalizePhone10(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  return digits.length >= 10 ? digits.slice(-10) : digits;
+}
+
 function classifyGroup(role, customGroups = []) {
   const r = String(role || '').trim().toLowerCase();
   if (OWNER_ROLES.has(r)) return 'owner';
@@ -107,6 +112,104 @@ function groupToCanonicalRole(group, customGroups = []) {
       return custom ? custom.roleName : null;
     }
   }
+}
+
+/** Build deduplicated, sorted User Group buckets from provisioned_users + org_employees rows. */
+function buildGroupsFromDbRows({ provisionedRows = [], employeeRows = [], customGroups = [], canSeeOwner = false }) {
+  const groups = { owner: [], admin: [], manager: [], employee: [] };
+  for (const cg of customGroups || []) {
+    if (cg && cg.key && !groups[cg.key]) {
+      groups[cg.key] = [];
+    }
+  }
+
+  const seenUserKeys = new Set();
+  const seenEmpKeys = new Set();
+  const seenPhones10 = new Set();
+
+  for (const row of (provisionedRows || [])) {
+    const uKey = String(row.user_key || '').trim();
+    const eKey = String(row.emp_key || '').trim();
+    const phone10 = normalizePhone10(row.phone);
+
+    if (uKey && seenUserKeys.has(uKey.toLowerCase())) continue;
+    if (eKey && seenEmpKeys.has(eKey.toLowerCase())) continue;
+    if (phone10 && seenPhones10.has(phone10)) continue;
+
+    if (uKey) seenUserKeys.add(uKey.toLowerCase());
+    if (eKey) seenEmpKeys.add(eKey.toLowerCase());
+    if (phone10) seenPhones10.add(phone10);
+
+    const effectiveRole = row.role_key || row.role || 'Employee';
+    const grp = classifyGroup(effectiveRole, customGroups);
+    if (grp === 'owner' && !canSeeOwner) {
+      continue;
+    }
+    if (!groups[grp]) groups[grp] = [];
+    const meta = row.extra_meta || {};
+    const isInactive = Boolean(meta.terminated) || String(meta.status || '').toLowerCase() === 'inactive';
+
+    groups[grp].push({
+      userKey: row.user_key,
+      empKey: row.emp_key || '',
+      punch: row.punch || '',
+      name: row.name || 'User',
+      phone: row.phone || '',
+      email: row.email || '',
+      desig: row.desig || 'Staff',
+      dept: row.dept || 'General',
+      location: row.location || 'HQ',
+      role: effectiveRole,
+      roleKey: effectiveRole,
+      group: grp,
+      status: isInactive ? 'inactive' : 'active',
+      updatedAt: row.updated_at
+    });
+  }
+
+  for (const emp of (employeeRows || [])) {
+    const eKey = String(emp.emp_key || '').trim();
+    const ePhone10 = normalizePhone10(emp.phone);
+    if (eKey && seenEmpKeys.has(eKey.toLowerCase())) continue;
+    if (ePhone10 && seenPhones10.has(ePhone10)) continue;
+    if (eKey) seenEmpKeys.add(eKey.toLowerCase());
+    if (ePhone10) seenPhones10.add(ePhone10);
+
+    const meta = emp.extra_meta || {};
+    const fallbackRole = String(meta.role || meta.roleKey || meta.type || 'Employee').trim() || 'Employee';
+    const fallbackGrp = classifyGroup(fallbackRole, customGroups);
+    if (fallbackGrp === 'owner' && !canSeeOwner) {
+      continue;
+    }
+    if (!groups[fallbackGrp]) groups[fallbackGrp] = [];
+
+    const isInactive = Boolean(meta.terminated) || String(meta.status || '').toLowerCase() === 'inactive';
+    groups[fallbackGrp].push({
+      userKey: `emp:${eKey}`,
+      empKey: eKey,
+      punch: emp.punc || '',
+      name: emp.name || 'Employee',
+      phone: emp.phone || '',
+      email: emp.email || '',
+      desig: emp.desig || 'Staff',
+      dept: emp.dept_name || 'General',
+      location: emp.loc || 'HQ',
+      role: fallbackRole,
+      roleKey: fallbackRole,
+      group: fallbackGrp,
+      status: isInactive ? 'inactive' : 'active',
+      updatedAt: emp.updated_at
+    });
+  }
+
+  const counts = { total: 0 };
+  for (const k of Object.keys(groups)) {
+    groups[k].sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    counts[k] = groups[k].length;
+    counts.total += groups[k].length;
+  }
+
+  return { groups, counts };
 }
 
 module.exports = async function handler(req, res) {
@@ -167,55 +270,18 @@ module.exports = async function handler(req, res) {
         WHERE u.org_key = $1
           AND LOWER(COALESCE(u.role_key, u.role, '')) <> 'super_admin'
           AND COALESCE(u.is_platform_super_admin, FALSE) = FALSE
-        ORDER BY u.name ASC
+        ORDER BY
+          CASE LOWER(COALESCE(u.role_key, u.role, 'employee'))
+            WHEN 'owner' THEN 0
+            WHEN 'ceo' THEN 0
+            WHEN 'admin' THEN 1
+            WHEN 'manager' THEN 2
+            ELSE 3
+          END ASC,
+          u.updated_at DESC NULLS LAST,
+          u.name ASC
       `;
       const result = await pgQuery(sql, [orgKey]);
-      const groups = { owner: [], admin: [], manager: [], employee: [] };
-      for (const cg of customGroups) {
-        if (cg && cg.key && !groups[cg.key]) {
-          groups[cg.key] = [];
-        }
-      }
-
-      const seenUserKeys = new Set();
-      const seenEmpKeys = new Set();
-      const seenPhones = new Set();
-
-      for (const row of (result.rows || [])) {
-        const uKey = String(row.user_key || '').trim();
-        if (uKey && seenUserKeys.has(uKey)) continue;
-        if (uKey) seenUserKeys.add(uKey);
-        if (row.emp_key) seenEmpKeys.add(String(row.emp_key).trim());
-        const cleanP = String(row.phone || '').replace(/\D/g, '');
-        if (cleanP) seenPhones.add(cleanP);
-
-        const effectiveRole = row.role_key || row.role || 'Employee';
-        const grp = classifyGroup(effectiveRole, customGroups);
-        if (grp === 'owner' && requesterRoleLower !== 'super_admin' && requesterRoleLower !== 'owner' && requesterRoleLower !== 'ceo') {
-          continue; // Admin cannot view Owner profile details
-        }
-        if (!groups[grp]) groups[grp] = [];
-        const meta = row.extra_meta || {};
-        const isInactive = Boolean(meta.terminated) || String(meta.status || '').toLowerCase() === 'inactive';
-
-        groups[grp].push({
-          userKey: row.user_key,
-          empKey: row.emp_key || '',
-          punch: row.punch || '',
-          name: row.name || 'User',
-          phone: row.phone || '',
-          email: row.email || '',
-          desig: row.desig || 'Staff',
-          dept: row.dept || 'General',
-          location: row.location || 'HQ',
-          role: effectiveRole,
-          group: grp,
-          status: isInactive ? 'inactive' : 'active',
-          updatedAt: row.updated_at
-        });
-      }
-
-      // Include roster employees from org_employees who aren't yet in provisioned_users
       const empRowsRes = await pgQuery(
         `SELECT emp_key, name, phone, punc, email, desig, dept_name, loc, extra_meta, updated_at
          FROM org_employees
@@ -223,35 +289,13 @@ module.exports = async function handler(req, res) {
          ORDER BY name ASC`,
         [orgKey]
       );
-      for (const emp of (empRowsRes.rows || [])) {
-        const eKey = String(emp.emp_key || '').trim();
-        const ePhone = String(emp.phone || '').replace(/\D/g, '');
-        if (eKey && seenEmpKeys.has(eKey)) continue;
-        if (ePhone && seenPhones.has(ePhone)) continue;
-        const meta = emp.extra_meta || {};
-        const isInactive = Boolean(meta.terminated) || String(meta.status || '').toLowerCase() === 'inactive';
-        groups.employee.push({
-          userKey: `emp:${eKey}`,
-          empKey: eKey,
-          punch: emp.punc || '',
-          name: emp.name || 'Employee',
-          phone: emp.phone || '',
-          email: emp.email || '',
-          desig: emp.desig || 'Staff',
-          dept: emp.dept_name || 'General',
-          location: emp.loc || 'HQ',
-          role: 'Employee',
-          group: 'employee',
-          status: isInactive ? 'inactive' : 'active',
-          updatedAt: emp.updated_at
-        });
-      }
-
-      const counts = { total: 0 };
-      for (const k of Object.keys(groups)) {
-        counts[k] = groups[k].length;
-        counts.total += groups[k].length;
-      }
+      const canSeeOwner = requesterRoleLower === 'super_admin' || requesterRoleLower === 'owner' || requesterRoleLower === 'ceo';
+      const { groups, counts } = buildGroupsFromDbRows({
+        provisionedRows: result.rows || [],
+        employeeRows: empRowsRes.rows || [],
+        customGroups,
+        canSeeOwner
+      });
 
       return sendJson(res, 200, {
         ok: true,
@@ -748,3 +792,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('Allow', 'GET, POST, PUT');
   return sendJson(res, 405, { ok: false, error: 'Method not allowed.' });
 };
+
+module.exports._buildGroupsFromDbRows = buildGroupsFromDbRows;
+module.exports._classifyGroup = classifyGroup;
+module.exports._normalizePhone10 = normalizePhone10;
