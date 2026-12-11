@@ -10,6 +10,9 @@ import MultiLocationDropdown from './MultiLocationDropdown';
 import { isSpecialShiftObj } from '../../utils/shiftHelpers';
 import SpecialShiftTag from './SpecialShiftTag';
 import YesNoPill from './YesNoPill';
+import AddressReportingRow from './AddressReportingRow';
+import { useManagerOptions } from '../../hooks/useManagerOptions';
+import { normalizeEmployeeAddress } from '../../utils/managerOptions';
 
 const DEFAULT_DEPARTMENTS = [
   'Service Workshop',
@@ -170,8 +173,7 @@ export default function AddEmployeeModal() {
     definedDepartments,
     definedDesignations,
     reloadDefinedDeptsAndDesigs,
-    reloadShifts,
-    allRosterEmployees
+    reloadShifts
   } = useOrgStore();
   const { setProvisionedUsers } = useAuth();
 
@@ -194,16 +196,9 @@ export default function AddEmployeeModal() {
     return buildUniqueOptions(fromBranches, []);
   }, [orgBranches]);
 
-  const managerOptions = useMemo(() => {
-    return (allRosterEmployees || [])
-      .filter(e => e?.name)
-      .map(e => ({
-        empKey: e.empKey || e.emp_key || e.punc,
-        name: e.name,
-        desig: e.desig || 'Staff'
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [allRosterEmployees]);
+  const { managerOptions, isLoading: loadingManagers } = useManagerOptions(currentOrgKey, {
+    enabled: isOpen
+  });
 
   const activeShifts = useMemo(() => {
     return (shifts || []).filter(
@@ -231,7 +226,10 @@ export default function AddEmployeeModal() {
       desig: '',
       proofType: 'Aadhaar Card',
       proofFile: null,
+      address: '',
       reportingManager: '',
+      reportingManagerKey: '',
+      reportingManagerPhone: '',
       assignedShifts: firstShiftId ? [{ shiftId: firstShiftId, isPrimary: true, applicableDays: [0, 1, 2, 3, 4, 5, 6] }] : [],
       esicEnabled: false,
       esicNumber: '',
@@ -462,7 +460,10 @@ export default function AddEmployeeModal() {
 
       const extraMeta = {
         anniversaryDate: formData.anniversaryDate || '',
+        address: normalizeEmployeeAddress(formData.address),
         reportingManager: formData.reportingManager || '',
+        reportingManagerKey: formData.reportingManagerKey || '',
+        reportingManagerPhone: formData.reportingManagerPhone || '',
         documents: {
           proofType: formData.proofType || '',
           proofFile: formData.proofFile || null
@@ -796,6 +797,20 @@ export default function AddEmployeeModal() {
                 </select>
               </InlineCell>
             </div>
+
+            {/* ADDRESS & REPORTING MANAGER */}
+            <AddressReportingRow
+              CellComponent={InlineCell}
+              inputClassName={inlineInputCls}
+              address={formData.address}
+              reportingManager={formData.reportingManager}
+              reportingManagerKey={formData.reportingManagerKey}
+              managerOptions={managerOptions}
+              loadingManagers={loadingManagers}
+              onAddressChange={(val) => setField('address', val)}
+              onAddressBlur={(val) => setField('address', val)}
+              onManagerChangeMeta={(meta) => setFormData(prev => ({ ...prev, ...meta }))}
+            />
 
             {/* ROW 4: SHIFT, ESIC, PF */}
             <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '6px', alignItems: 'start' }}>

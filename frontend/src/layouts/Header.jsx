@@ -9,6 +9,7 @@ import { MONTHS } from '../../src/utils/constants';
 import { exportDepartmentMatrixToExcel, canExportData } from '../../src/utils/excelService';
 import NavigationBar from './NavigationBar';
 import MonthPickerPopover from '../components/common/MonthPickerPopover';
+import DualBrandLogos from '../components/common/DualBrandLogos';
 
 export default function Header() {
   const {
@@ -63,25 +64,15 @@ export default function Header() {
     >
       {/* ROW 1: BRAND, ORGANIZATION SELECTOR, MONTH & ENTERPRISE ACTIONS */}
       <div
-        className="h-13 px-4 md:px-5 flex items-center justify-between"
+        style={{ minHeight: '56px' }}
+        className="py-1.5 px-4 md:px-5 flex items-center justify-between gap-3 flex-wrap"
       >
-        {/* Left: Brand, Couture Typography & Breadcrumb Navigation */}
+        {/* Left: Couture Typography & Breadcrumb Navigation (Logos placed on top right) */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2.5">
-            <div
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: '1px solid #FECACA'
-              }}
-              className="h-8 px-2 py-0.5 rounded-xl flex items-center justify-center shadow-2xs shrink-0"
-            >
-              <img src="/honda-logo.png" alt="Honda Logo" className="h-6 w-auto object-contain" />
-            </div>
-            <div className="flex items-center gap-2">
-              <span style={{ color: '#0F172A' }} className="font-display text-base sm:text-lg font-extrabold tracking-tight leading-none">
-                Attendance Dashboard
-              </span>
-            </div>
+          <div className="flex items-center gap-2">
+            <span style={{ color: '#0F172A' }} className="font-display text-base sm:text-lg font-extrabold tracking-tight leading-none">
+              Attendance Dashboard
+            </span>
           </div>
 
           <div style={{ backgroundColor: '#FECACA' }} className="h-4 w-px"></div>
@@ -118,8 +109,8 @@ export default function Header() {
           )}
         </div>
 
-        {/* Right: Global Month Scrubber, Command Palette, Readability, Staff Master, Export */}
-        <div className="flex items-center gap-2 md:gap-2.5">
+        {/* Right: Global Month Scrubber, Command Palette, Readability, Staff Master, Export & Brand Logos */}
+        <div className="flex items-center gap-2 md:gap-2.5 flex-wrap justify-end ml-auto">
           {/* Global Month Scrubber Popover */}
           <MonthPickerPopover />
 
@@ -231,6 +222,9 @@ export default function Header() {
               <span>Export Report</span>
             </button>
           )}
+
+          {/* Top-Right Dual Brand Emblems: Yash Honda + Hairport */}
+          <DualBrandLogos variant="header" />
         </div>
       </div>
 

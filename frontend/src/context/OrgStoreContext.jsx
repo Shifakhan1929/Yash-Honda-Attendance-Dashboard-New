@@ -1080,6 +1080,9 @@ export function OrgStoreProvider({ children }) {
               const k = getEmployeeKey(emp);
               if (k === empKey || String(emp.punc) === String(empKey)) {
                 Object.assign(emp, updatedFields);
+                if (updatedFields.extraMeta) {
+                  emp.extra_meta = updatedFields.extraMeta;
+                }
                 if (res.employee?.role) {
                   emp.role = res.employee.role;
                   emp.role_key = res.employee.role;
@@ -1126,6 +1129,11 @@ export function OrgStoreProvider({ children }) {
             return list;
           });
         }
+        try {
+          sessionStorage.removeItem(`yash_state_cache_${orgKey}`);
+          if (stateCacheRef.current) delete stateCacheRef.current[orgKey];
+        } catch { }
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(orgKey) }).catch(() => { });
         await reloadFromCloud();
       }
       return res || { ok: false, error: 'Unable to update employee details.' };
@@ -1286,6 +1294,11 @@ export function OrgStoreProvider({ children }) {
         shift: newEmp.shift || '09:30 - 19:30',
         salary: Number(newEmp.salary || 24000),
         newJoiner: Boolean(newEmp.newJoiner),
+        extraMeta: newEmp.extraMeta || newEmp.extra_meta || {},
+        extra_meta: newEmp.extraMeta || newEmp.extra_meta || {},
+        address: newEmp.extraMeta?.address || '',
+        reportingManager: newEmp.extraMeta?.reportingManager || '',
+        reportingManagerKey: newEmp.extraMeta?.reportingManagerKey || '',
         days: newEmp.days || {},
         dayDetails: newEmp.dayDetails || {},
         monthlyDays: newEmp.monthlyDays || {},

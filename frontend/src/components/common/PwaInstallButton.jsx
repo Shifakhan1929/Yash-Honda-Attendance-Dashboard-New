@@ -1,5 +1,6 @@
 import React from 'react';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
+import DualBrandLogos from './DualBrandLogos';
 
 export default function PwaInstallButton({ variant = 'header', onAfterClick }) {
   const {
@@ -97,8 +98,7 @@ export default function PwaInstallButton({ variant = 'header', onAfterClick }) {
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <img src="/icons/icon-192.png" alt="Yash Honda" className="w-10 h-10 rounded-xl border border-red-100" />
-                <div>
+                <div className="shrink-0">
                   <h3 className="text-sm font-black text-slate-900 dark:text-white">
                     Install Yash Honda Attendance
                   </h3>
@@ -107,14 +107,17 @@ export default function PwaInstallButton({ variant = 'header', onAfterClick }) {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowInstructions(false)}
-                className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-500 flex items-center justify-center cursor-pointer"
-                aria-label="Close install guide"
-              >
-                <i className="fa-solid fa-xmark"></i>
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <DualBrandLogos variant="compact" />
+                <button
+                  type="button"
+                  onClick={() => setShowInstructions(false)}
+                  className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-500 flex items-center justify-center cursor-pointer"
+                  aria-label="Close install guide"
+                >
+                  <i className="fa-solid fa-xmark"></i>
+                </button>
+              </div>
             </div>
 
             {isIos ? (

@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useModal } from '../../context/ModalContext';
 import PwaInstallButton from '../common/PwaInstallButton';
+import DualBrandLogos from '../common/DualBrandLogos';
 
 export default function FullScreenLoginScreen() {
   const { isAuth, login } = useAuth();
@@ -125,7 +126,7 @@ export default function FullScreenLoginScreen() {
         style={{
           position: 'relative',
           width: '100%',
-          maxWidth: '30rem',
+          maxWidth: '33rem',
           margin: 'auto',
           background: '#FFFFFF',
           border: '1px solid #E2E8F0',
@@ -137,37 +138,27 @@ export default function FullScreenLoginScreen() {
           boxSizing: 'border-box'
         }}
       >
-        {/* Brand Header with Honda Logo */}
-        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-          {/* Logo Badge Container */}
-          <div
-            style={{
-              width: '4.5rem',
-              height: '4.5rem',
-              borderRadius: '1.15rem',
-              background: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 0.75rem auto',
-              border: '1.5px solid #FEE2E2',
-              boxShadow: '0 10px 25px -6px rgba(220,38,38,0.2), 0 4px 6px -2px rgba(0,0,0,0.04)',
-              padding: '0.45rem'
-            }}
-          >
-            <img
-              src="/honda-logo.png"
-              alt="Honda Logo"
-              style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
-            />
+        {/* Brand Header with Right-Aligned Dual Logos (Yash Honda + Hairport) */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.9rem',
+            flexWrap: 'wrap',
+            marginBottom: '1.5rem'
+          }}
+        >
+          <div style={{ flex: '1 1 13rem', textAlign: 'left', minWidth: 0 }}>
+            <h1 style={{ fontSize: '1.3rem', fontWeight: 900, letterSpacing: '-0.025em', color: '#0F172A', margin: 0 }}>
+              Yash Honda Attendance
+            </h1>
+            <p style={{ fontSize: '0.78rem', color: '#64748B', margin: '0.35rem 0 0 0', fontWeight: 500 }}>
+              Biometric Intelligence, Shift Management &amp; Workforce Portal
+            </p>
           </div>
 
-          <h1 style={{ fontSize: '1.35rem', fontWeight: 900, letterSpacing: '-0.025em', color: '#0F172A', margin: 0 }}>
-            Yash Honda Attendance
-          </h1>
-          <p style={{ fontSize: '0.78rem', color: '#64748B', margin: '0.35rem 0 0 0', fontWeight: 500 }}>
-            Biometric Intelligence, Shift Management &amp; Workforce Portal
-          </p>
+          <DualBrandLogos variant="login" style={{ marginLeft: 'auto' }} />
         </div>
 
         {/* Error Alert Box */}

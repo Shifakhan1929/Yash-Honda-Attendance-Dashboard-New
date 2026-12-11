@@ -12,6 +12,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { MONTHS } from '../../utils/constants';
+import DualBrandLogos from '../common/DualBrandLogos';
 
 const COMPANY_PROFILES_KEY = 'yashAttSuite.companyProfiles_v1';
 
@@ -703,13 +704,6 @@ export default function ProfileTab({ mode }) {
                 className="flex flex-row items-center justify-between flex-wrap border-b border-red-100 pb-6 mb-2 pr-10"
               >
                 <div className="flex items-center gap-3.5">
-                  <div id="company-avatar-container" className="w-11 h-11 rounded-xl overflow-hidden shrink-0 shadow flex items-center justify-center" style={{ background: '#FFFFFF', border: '2px solid #FECACA' }}>
-                    {activeCompany.logoImg ? (
-                      <img src={activeCompany.logoImg} alt="Brand Logo" className="w-full h-full object-cover" />
-                    ) : (
-                      <img src="/honda-logo.png" alt="Honda Logo" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '3px' }} />
-                    )}
-                  </div>
                   <div>
                     <h3
                       id="company-display-name"
@@ -724,8 +718,17 @@ export default function ProfileTab({ mode }) {
                   </div>
                 </div>
 
-                {/* Top Action Controls */}
-                <div className="flex items-center shrink-0">
+                {/* Top Action Controls + Right-Side Dual Brand Logos */}
+                <div className="flex items-center gap-3 shrink-0 flex-wrap justify-end ml-auto">
+                  {activeCompany.logoImg ? (
+                    <div id="company-avatar-container" className="w-11 h-11 rounded-xl overflow-hidden shrink-0 shadow flex items-center justify-center" style={{ background: '#FFFFFF', border: '2px solid #FECACA' }}>
+                      <img src={activeCompany.logoImg} alt="Brand Logo" className="w-full h-full object-cover" />
+                    </div>
+                  ) : (
+                    <div id="company-avatar-container" className="shrink-0">
+                      <DualBrandLogos variant="compact" />
+                    </div>
+                  )}
                   <button
                     type="button"
                     onClick={openCompanyEditModal}
@@ -784,6 +787,13 @@ export default function ProfileTab({ mode }) {
                     <span className="font-medium text-slate-800 dark:text-slate-200 leading-relaxed block">{activeCompany.regAddress}</span>
                   </div>
                 </div>
+                {compEditForm.logoImg ? (
+                  <div className="w-14 h-14 rounded-xl overflow-hidden shrink-0 shadow flex items-center justify-center" style={{ background: '#FFFFFF', border: '2px solid #FECACA' }}>
+                    <img src={compEditForm.logoImg} alt="Preview" className="w-full h-full object-cover" />
+                  </div>
+                ) : (
+                  <DualBrandLogos variant="compact" className="shrink-0" />
+                )}
               </div>
 
             </div>
@@ -936,14 +946,7 @@ export default function ProfileTab({ mode }) {
 
             <form onSubmit={handleSaveCompanyForm} className="p-6 space-y-4 overflow-y-auto custom-scrollbar text-xs">
               {/* Logo Selection Row */}
-              <div className="flex items-center gap-4 p-3 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10">
-                <div className="w-14 h-14 rounded-xl overflow-hidden shrink-0 shadow flex items-center justify-center" style={{ background: '#FFFFFF', border: '2px solid #FECACA' }}>
-                  {compEditForm.logoImg ? (
-                    <img src={compEditForm.logoImg} alt="Preview" className="w-full h-full object-cover" />
-                  ) : (
-                    <img src="/honda-logo.png" alt="Honda Logo" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '4px' }} />
-                  )}
-                </div>
+              <div className="flex items-center justify-between gap-4 p-3 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10">
                 <div className="space-y-1.5 flex-1">
                   <div className="font-bold text-slate-800 dark:text-slate-200">Company Logo &amp; Brand Icon</div>
                   <div className="flex items-center gap-2">
@@ -972,6 +975,13 @@ export default function ProfileTab({ mode }) {
                     )}
                   </div>
                 </div>
+                {compEditForm.logoImg ? (
+                  <div className="w-14 h-14 rounded-xl overflow-hidden shrink-0 shadow flex items-center justify-center" style={{ background: '#FFFFFF', border: '2px solid #FECACA' }}>
+                    <img src={compEditForm.logoImg} alt="Preview" className="w-full h-full object-cover" />
+                  </div>
+                ) : (
+                  <DualBrandLogos variant="compact" className="shrink-0" />
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

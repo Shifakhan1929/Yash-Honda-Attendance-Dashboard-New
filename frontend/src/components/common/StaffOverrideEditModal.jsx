@@ -13,6 +13,9 @@ import MultiLocationDropdown from './MultiLocationDropdown';
 import { isSpecialShiftObj } from '../../utils/shiftHelpers';
 import SpecialShiftTag from './SpecialShiftTag';
 import YesNoPill from './YesNoPill';
+import AddressReportingRow from './AddressReportingRow';
+import { useManagerOptions } from '../../hooks/useManagerOptions';
+import { normalizeEmployeeAddress } from '../../utils/managerOptions';
 
 const ROLE_OPTIONS = [
   { value: 'Employee', label: 'Employee' },
@@ -155,6 +158,11 @@ export default function StaffOverrideEditModal() {
     activeModal?.id === 'staffOverride'
   ) && Boolean(emp);
 
+  const { managerOptions, isLoading: loadingManagers } = useManagerOptions(currentOrgKey, {
+    enabled: isModalOpen,
+    excludeEmployee: emp
+  });
+
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -200,6 +208,10 @@ export default function StaffOverrideEditModal() {
       doj: normalizeDojIso(emp.doj) || '',
       phone: emp.phone || '',
       anniversaryDate: normalizeDojIso(meta.anniversaryDate) || '',
+      address: normalizeEmployeeAddress(meta.address ?? emp.address ?? ''),
+      reportingManager: String(meta.reportingManager ?? emp.reportingManager ?? '').trim(),
+      reportingManagerKey: String(meta.reportingManagerKey ?? emp.reportingManagerKey ?? '').trim(),
+      reportingManagerPhone: String(meta.reportingManagerPhone ?? emp.reportingManagerPhone ?? '').trim(),
       role: resolvedRole,
       emeContact: emp.emeContact || emp.eme_contact || '',
       emePerson: emp.emePerson || emp.eme_person || 'Spouse',
@@ -440,6 +452,10 @@ export default function StaffOverrideEditModal() {
     const extraMeta = {
       ...(emp.extra_meta || emp.extraMeta || {}),
       anniversaryDate: form.anniversaryDate || '',
+      address: normalizeEmployeeAddress(form.address),
+      reportingManager: String(form.reportingManager || '').trim(),
+      reportingManagerKey: String(form.reportingManagerKey || '').trim(),
+      reportingManagerPhone: String(form.reportingManagerPhone || '').trim(),
       documents: {
         proofType: form.proofType || '',
         proofFile: form.proofFile || null
@@ -795,6 +811,20 @@ export default function StaffOverrideEditModal() {
                 </select>
               </InlineCell>
             </div>
+
+            {/* ADDRESS & REPORTING MANAGER */}
+            <AddressReportingRow
+              CellComponent={InlineCell}
+              inputClassName={inlineInputCls}
+              address={form.address}
+              reportingManager={form.reportingManager}
+              reportingManagerKey={form.reportingManagerKey}
+              managerOptions={managerOptions}
+              loadingManagers={loadingManagers}
+              onAddressChange={(val) => setField('address', val)}
+              onAddressBlur={(val) => setField('address', val)}
+              onManagerChangeMeta={(meta) => setForm(prev => ({ ...prev, ...meta }))}
+            />
 
             {/* ROW 4: SHIFT, ESIC, PF */}
             <div style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr 1fr', gap: '6px', alignItems: 'start' }}>

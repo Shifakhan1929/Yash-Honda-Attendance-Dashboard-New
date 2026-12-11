@@ -9,6 +9,7 @@ import { usePreferences } from '../context/PreferencesContext';
 import MonthPickerPopover from '../components/common/MonthPickerPopover';
 import PwaInstallButton from '../components/common/PwaInstallButton';
 import AppRefreshButton from '../components/common/AppRefreshButton';
+import DualBrandLogos from '../components/common/DualBrandLogos';
 
 export default function MobileTopBar() {
   const { currentSuiteView, switchView } = useOrgStore();
@@ -56,32 +57,25 @@ export default function MobileTopBar() {
         }}
         className="sticky top-0 z-[100] flex flex-col gap-2 md:hidden w-full px-2.5 py-2 backdrop-blur-xl shadow-sm transition-all duration-300"
       >
-        {/* Row 1: Brand + Month Picker + Drawer Menu Toggle */}
-        <div className="flex items-center justify-between gap-2 w-full min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <div
-              style={{ backgroundColor: '#FFFFFF', border: '1px solid #FECACA' }}
-              className="h-7 px-1.5 py-0.5 rounded-lg flex items-center justify-center shadow-2xs shrink-0"
-            >
-              <img src="/honda-logo.png" alt="Honda Logo" className="h-5 w-auto object-contain" />
+        {/* Row 1: Brand Title Left + Actions & Dual Logos Right */}
+        <div className="flex items-center justify-between gap-1.5 w-full min-w-0">
+          <div className="min-w-0 flex-1">
+            <div style={{ color: '#0F172A' }} className="font-extrabold text-xs leading-tight truncate" id="mobile-bar-brand-title">
+              {brandTitle}
             </div>
-            <div className="min-w-0">
-              <div style={{ color: '#0F172A' }} className="font-extrabold text-xs leading-tight truncate" id="mobile-bar-brand-title">
-                {brandTitle}
-              </div>
-              <div
-                id="mobile-bar-subtitle"
-                style={{ color: '#DC2626' }}
-                className="text-[9.5px] font-bold uppercase tracking-wider truncate"
-              >
-                {viewSubtitle}
-              </div>
+            <div
+              id="mobile-bar-subtitle"
+              style={{ color: '#DC2626' }}
+              className="text-[9.5px] font-bold uppercase tracking-wider truncate"
+            >
+              {viewSubtitle}
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
             <MonthPickerPopover compact={true} />
             <AppRefreshButton variant="mobile-bar" />
+            <DualBrandLogos variant="mobile" />
             <button
               id="mobile-nav-drawer-toggle"
               type="button"
@@ -93,7 +87,7 @@ export default function MobileTopBar() {
                 color: drawerOpen ? '#FFFFFF' : '#B91C1C',
                 border: '1px solid #FECACA'
               }}
-              className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold transition cursor-pointer active:scale-95 shrink-0"
+              className="w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold transition cursor-pointer active:scale-95 shrink-0"
             >
               <i className={`fa-solid ${drawerOpen ? 'fa-xmark' : 'fa-bars'}`}></i>
             </button>
