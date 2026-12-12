@@ -2050,6 +2050,15 @@ export default function EmployeePortalPage() {
                       : 'unknown';
                     const cleanTitle = String(item.title || '').trim();
                     const cleanBodyRaw = String(item.body || '').replace(/\*/g, '').replace(/\s+/g, ' ').trim();
+                    const combinedCheck = `${cleanTitle} ${cleanBodyRaw}`.toLowerCase();
+                    if (
+                      combinedCheck.includes('late streak') ||
+                      combinedCheck.includes('late arrival streak') ||
+                      combinedCheck.includes('late arrivals this month') ||
+                      combinedCheck.includes('late marks this month')
+                    ) {
+                      continue;
+                    }
                     const sig = `${dayKey}|${item.channel || ''}|${cleanTitle}|${cleanBodyRaw}`;
                     if (seenKeys.has(sig)) continue;
                     seenKeys.add(sig);

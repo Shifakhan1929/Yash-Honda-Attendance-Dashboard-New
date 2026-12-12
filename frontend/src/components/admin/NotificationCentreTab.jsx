@@ -920,7 +920,7 @@ export default function NotificationCentreTab() {
                     Predefined Notification Criteria
                   </h3>
                   <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0' }}>
-                    Separate controls for Late Arrival, Late Streak, Absent, Early Logout &amp; Half Day
+                    Separate controls for Daily Punch IN/OUT, Late Arrival, Missing Punch, Absent, Early Logout &amp; Half Day
                   </p>
                 </div>
                 <button
