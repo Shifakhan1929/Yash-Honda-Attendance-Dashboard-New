@@ -61,9 +61,11 @@ export default function DualBrandLogos({ variant = 'header', className = '', sty
     >
       <div
         style={{
-          height: s.hondaBoxHeight,
-          padding: s.hondaPadding,
+          width: s.hairportSize,
+          height: s.hairportSize,
+          padding: s.hairportPadding,
           borderRadius: s.hondaRadius,
+          overflow: 'hidden',
           backgroundColor: '#FFFFFF',
           border: `${s.borderWidth} solid #FECACA`,
           boxShadow: s.shadow,
@@ -77,7 +79,7 @@ export default function DualBrandLogos({ variant = 'header', className = '', sty
         <img
           src="/honda-logo.png"
           alt="Yash Honda Logo"
-          style={{ height: s.hondaImgHeight, width: 'auto', objectFit: 'contain', display: 'block' }}
+          style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
         />
       </div>
       <div

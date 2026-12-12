@@ -18,18 +18,13 @@ export default function Header() {
     switchOrg,
     selectedMonthIdx,
     switchMonth,
-    activeDepartments,
-    allRosterEmployees
+    activeDepartments
   } = useOrgStore();
 
   const { currentUser, canSwitchOrganization } = useAuth();
   const isOrgSwitchAllowed = canSwitchOrganization ? canSwitchOrganization(currentUser?.role) : true;
   const { readabilityMode, setReadabilityMode } = usePreferences();
   const { openModal, toast } = useModal();
-
-  const overridesCount = allRosterEmployees.filter(
-    e => e.overridden || (e.masterOverrides && Object.keys(e.masterOverrides).length > 0)
-  ).length;
 
   const handleExportPayroll = async () => {
     try {
@@ -79,32 +74,6 @@ export default function Header() {
           {/* Global Month Scrubber Popover */}
           <MonthPickerPopover />
 
-          {/* Quick Command Palette Trigger (Cmd+K) */}
-          <button
-            id="btn-header-search"
-            type="button"
-            onClick={() => openModal('cmdPalette')}
-            style={{
-              backgroundColor: '#FEF2F2',
-              border: '1px solid #FECACA',
-              color: '#991B1B'
-            }}
-            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl hover:bg-red-100/70 text-xs font-semibold transition cursor-pointer"
-            title="Search actions and employees (Ctrl / ⌘ + K)"
-          >
-            <i style={{ color: '#DC2626' }} className="fa-solid fa-magnifying-glass text-[10px]"></i>
-            <kbd
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: '1px solid #FECACA',
-                color: '#B91C1C'
-              }}
-              className="px-1 py-0.2 rounded text-[8.5px] font-mono"
-            >
-              ⌘K
-            </kbd>
-          </button>
-
           {/* Readability / Font-Size Toggle (A, Aa, AA, AAA) */}
           <div
             style={{
@@ -142,32 +111,6 @@ export default function Header() {
               );
             })}
           </div>
-
-          {/* Staff Master & Persistent Field Overrides */}
-          <button
-            id="btn-staff-master"
-            type="button"
-            onClick={() => openModal('staffMasterModal')}
-            style={{
-              backgroundColor: '#FFFFFF',
-              border: '1px solid #FECACA',
-              color: '#991B1B'
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl hover:bg-red-50 text-xs font-bold transition cursor-pointer shadow-2xs"
-            title="Manual Master Field Overrides (DOJ, Department, Designation, Location)"
-          >
-            <i style={{ color: '#DC2626' }} className="fa-solid fa-user-pen text-[11px]"></i>
-            <span>Staff Master</span>
-            {overridesCount > 0 && (
-              <span
-                id="badge-master-overrides-count"
-                style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
-                className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold"
-              >
-                {overridesCount}
-              </span>
-            )}
-          </button>
 
           {/* Export Report Button (Owner, Admin, Super Admin only) */}
           {canExportData(currentUser?.role) && (
