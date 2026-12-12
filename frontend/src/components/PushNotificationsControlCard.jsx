@@ -324,44 +324,34 @@ export default function PushNotificationsControlCard({
 
   const isSubscribedHere = browserStatus.subscribed && browserStatus.permission === 'granted';
 
-  // Compact single-row pill button for the Employee Portal screen (replaces full card box)
+  // Compact single-row read-only status pill for the Employee Portal screen
   if (variant === 'compact' || variant === 'glass') {
-    const toggleDisabled = busy || (!isSubscribedHere && (!browserStatus.hasApis || browserStatus.needsIosInstall || !vapidConfigured));
     return (
       <div id="ess-push-notification-card" className="w-full space-y-2">
-        <button
-          type="button"
-          id={isSubscribedHere ? 'ess-btn-disable-push' : 'ess-btn-enable-push'}
-          onClick={isSubscribedHere ? handleDisable : handleEnable}
-          disabled={toggleDisabled}
+        <div
+          id="ess-push-status-pill"
           style={{
             backgroundColor: isSubscribedHere ? 'rgba(16, 185, 129, 0.16)' : 'rgba(255, 255, 255, 0.14)',
-            border: isSubscribedHere ? '1px solid rgba(110, 231, 183, 0.45)' : '1px solid rgba(255, 255, 255, 0.3)',
-            opacity: toggleDisabled ? 0.55 : 1
+            border: isSubscribedHere ? '1px solid rgba(110, 231, 183, 0.45)' : '1px solid rgba(255, 255, 255, 0.3)'
           }}
-          className="w-full py-3 px-5 rounded-2xl text-white text-sm font-bold tracking-wide backdrop-blur-md shadow-md transition-all flex items-center justify-between gap-3 cursor-pointer"
+          className="w-full py-3 px-5 rounded-2xl text-white text-sm font-bold tracking-wide backdrop-blur-md shadow-md flex items-center justify-between gap-3"
         >
           <span className="flex items-center gap-2.5 min-w-0">
-            <i className={`fa-solid ${isSubscribedHere ? 'fa-bell text-emerald-300' : 'fa-bell-slash text-white'} text-sm shrink-0`}></i>
-            <span className="truncate">
-              {busy
-                ? 'Updating Alerts...'
-                : (isSubscribedHere ? 'Punch Alerts Active' : 'Enable Punch Alerts')}
-            </span>
+            <i className={`fa-solid ${isSubscribedHere ? 'fa-bell text-emerald-300' : 'fa-bell-slash text-white/80'} text-sm shrink-0`}></i>
+            <span className="truncate">Web Notifications</span>
           </span>
 
           <span
             style={{
-              backgroundColor: isSubscribedHere ? 'rgba(255, 255, 255, 0.18)' : '#FFFFFF',
-              color: isSubscribedHere ? '#FFFFFF' : '#0F172A'
+              backgroundColor: isSubscribedHere ? 'rgba(16, 185, 129, 0.32)' : 'rgba(15, 23, 42, 0.35)',
+              color: '#FFFFFF',
+              border: isSubscribedHere ? '1px solid rgba(110, 231, 183, 0.5)' : '1px solid rgba(255, 255, 255, 0.2)'
             }}
             className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold uppercase tracking-wider shrink-0"
           >
-            {isSubscribedHere
-              ? 'Turn Off'
-              : (browserStatus.permission === 'denied' ? 'Blocked' : 'Turn On')}
+            {isSubscribedHere ? 'Enabled' : 'Disabled'}
           </span>
-        </button>
+        </div>
 
         {browserStatus.needsIosInstall && (
           <div
@@ -373,24 +363,6 @@ export default function PushNotificationsControlCard({
             className="text-[11px] leading-relaxed rounded-xl px-3 py-2 text-left"
           >
             On iPhone/iPad: tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong> and open the installed app to receive punch alerts.
-          </div>
-        )}
-
-        {feedback && (
-          <div
-            role="status"
-            style={{
-              backgroundColor: feedback.type === 'error'
-                ? 'rgba(127, 29, 29, 0.72)'
-                : feedback.type === 'success'
-                  ? 'rgba(6, 78, 59, 0.65)'
-                  : 'rgba(15, 23, 42, 0.55)',
-              border: '1px solid rgba(255, 255, 255, 0.28)',
-              color: '#FFFFFF'
-            }}
-            className="text-[11px] font-medium rounded-xl px-3 py-2 text-left"
-          >
-            {feedback.text}
           </div>
         )}
       </div>
@@ -454,44 +426,56 @@ export default function PushNotificationsControlCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isSubscribedHere ? (
-            <button
-              type="button"
-              id="admin-btn-disable-push"
-              onClick={handleDisable}
-              disabled={busy}
-              style={{ opacity: busy ? 0.5 : 1 }}
-              className="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-white/10 hover:bg-slate-300 text-slate-800 dark:text-white text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <i className="fa-solid fa-bell-slash text-[11px]"></i>
-              <span>{busy ? 'Disabling...' : 'Disable Notifications'}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              id="admin-btn-enable-push"
-              onClick={handleEnable}
-              disabled={busy || !browserStatus.hasApis || browserStatus.needsIosInstall || !vapidConfigured}
-              style={{ opacity: (busy || !browserStatus.hasApis || browserStatus.needsIosInstall || !vapidConfigured) ? 0.5 : 1 }}
-              className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold shadow-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <i className="fa-solid fa-bell text-[11px]"></i>
-              <span>{busy ? 'Enabling...' : 'Enable Notifications'}</span>
-            </button>
-          )}
+          {showAdminTools ? (
+            <>
+              {isSubscribedHere ? (
+                <button
+                  type="button"
+                  id="admin-btn-disable-push"
+                  onClick={handleDisable}
+                  disabled={busy}
+                  style={{ opacity: busy ? 0.5 : 1 }}
+                  className="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-white/10 hover:bg-slate-300 text-slate-800 dark:text-white text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <i className="fa-solid fa-bell-slash text-[11px]"></i>
+                  <span>{busy ? 'Disabling...' : 'Disable Notifications'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  id="admin-btn-enable-push"
+                  onClick={handleEnable}
+                  disabled={busy || !browserStatus.hasApis || browserStatus.needsIosInstall || !vapidConfigured}
+                  style={{ opacity: (busy || !browserStatus.hasApis || browserStatus.needsIosInstall || !vapidConfigured) ? 0.5 : 1 }}
+                  className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold shadow-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <i className="fa-solid fa-bell text-[11px]"></i>
+                  <span>{busy ? 'Enabling...' : 'Enable Notifications'}</span>
+                </button>
+              )}
 
-          {showAdminTools && (
-            <button
-              type="button"
-              id="admin-btn-test-push"
-              onClick={handleSendTest}
-              disabled={sendingPush || !vapidConfigured}
-              style={{ opacity: (sendingPush || !vapidConfigured) ? 0.5 : 1 }}
-              className="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              <button
+                type="button"
+                id="admin-btn-test-push"
+                onClick={handleSendTest}
+                disabled={sendingPush || !vapidConfigured}
+                style={{ opacity: (sendingPush || !vapidConfigured) ? 0.5 : 1 }}
+                className="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <i className="fa-solid fa-paper-plane text-[11px]"></i>
+                <span>Send Test Notification</span>
+              </button>
+            </>
+          ) : (
+            <span
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold uppercase tracking-wider border ${
+                isSubscribedHere
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-slate-100 text-slate-600 border-slate-200'
+              }`}
             >
-              <i className="fa-solid fa-paper-plane text-[11px]"></i>
-              <span>Send Test Notification</span>
-            </button>
+              {isSubscribedHere ? 'Enabled' : 'Disabled'}
+            </span>
           )}
         </div>
       </div>

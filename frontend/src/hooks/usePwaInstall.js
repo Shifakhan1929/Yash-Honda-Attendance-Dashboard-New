@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { ensureDefaultBrowserPushNotifications } from '../utils/pwaPushClient';
 
 let globalDeferredPrompt = null;
 
@@ -37,6 +38,8 @@ export function usePwaInstall() {
       setDeferredPrompt(null);
       setIsInstalled(true);
       setShowInstructions(false);
+      // Automatically request/enable web notifications when the PWA is installed
+      ensureDefaultBrowserPushNotifications().catch(() => {});
     };
 
     const onOnline = () => setIsOnline(true);
@@ -69,6 +72,15 @@ export function usePwaInstall() {
       if (choice?.outcome === 'accepted') {
         globalDeferredPrompt = null;
         setDeferredPrompt(null);
+        // Request notification permission right inside the user-initiated install gesture
+        if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+          try {
+            await Notification.requestPermission();
+          } catch {
+            // ignore
+          }
+        }
+        ensureDefaultBrowserPushNotifications().catch(() => {});
       }
       return choice;
     }

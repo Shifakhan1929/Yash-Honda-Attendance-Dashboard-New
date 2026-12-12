@@ -174,6 +174,7 @@ export function createBridgeService(options = {}) {
   let reconnectAttempts = 0;
   let connectingPromise = null;
   let isProcessingQueue = false;
+  let lastSentAtMs = 0;
   let syncTimeout = null;
   let schedulerInterval = null;
   let server = null;
@@ -436,11 +437,27 @@ export function createBridgeService(options = {}) {
           break;
         }
 
+        // Enforce anti-ban pacing even across separate /queue/enqueue batches
+        if (lastSentAtMs > 0 && !shutDown) {
+          const stepMinMs = getSleepMinIntervalMs();
+          const stepJitterMs = getSleepMaxJitterMs();
+          const jitter = stepJitterMs > 0 ? Math.floor(Math.random() * (stepJitterMs + 1)) : 0;
+          const targetWaitMs = stepMinMs + jitter;
+          const elapsedMs = Date.now() - lastSentAtMs;
+          if (targetWaitMs > elapsedMs) {
+            await sleep(targetWaitMs - elapsedMs);
+          }
+          if (shutDown || connectionState !== 'WORKING' || !sock) {
+            continue;
+          }
+        }
+
         state.queue.shift();
         saveStateLocal();
 
         try {
           const sent = await sendSingleMessage(job.jid, job.text, { includeFooter: job.includeFooter !== false });
+          lastSentAtMs = Date.now();
           state.sentTodayCount += 1;
           if (job.dedupKey && !state.dedupKeys.includes(job.dedupKey)) {
             state.dedupKeys.push(job.dedupKey);
@@ -471,6 +488,7 @@ export function createBridgeService(options = {}) {
             }).catch(() => {});
           }
         } catch (err) {
+          lastSentAtMs = Date.now();
           const failEntry = {
             id: job.refId || job.id,
             timestamp: new Date().toISOString(),

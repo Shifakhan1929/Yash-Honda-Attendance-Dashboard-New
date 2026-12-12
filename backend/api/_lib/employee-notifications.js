@@ -230,6 +230,8 @@ function mapLegacyPushDelivery(row) {
       };
     case 'crit_lateArrival':
       return { title: 'Late Arrival Alert', body: `A late arrival notification was triggered.${suffix}`, category: 'criterion', status };
+    case 'crit_missingPunch':
+      return { title: 'Missing Punch (MP) Alert', body: `A missing punch notification was triggered.${suffix}`, category: 'criterion', status };
     case 'crit_lateStreak':
       return { title: 'Late Arrival Streak Alert', body: `Late streak threshold alert was triggered.${suffix}`, category: 'criterion', status };
     case 'crit_absentToday':

@@ -28,7 +28,6 @@ const {
 } = require('./employee-status');
 
 const {
-  CRITERIA_KEYS,
   getIstClockNow,
   normalizeTimeHhmm,
   parseTimeToMinutes,
@@ -38,18 +37,24 @@ const {
   isHalfDayCode,
   isAbsentCode,
   fetchHolidayContext,
-  isDayBlockedForEmployee,
-  countMonthlyLateDaysUpTo
+  isDayBlockedForEmployee
 } = require('./notification-centre');
 const { resolveTodayAbsentCutoff } = require('./shift-resolver');
 
+const WA_CRITERIA_KEYS = ['lateArrival', 'missingPunch', 'absentToday', 'earlyLogout', 'halfDay'];
 const WA_ADMIN_ALERT_KEYS = ['attendanceUploaded', 'lockWarning'];
 const TRIGGER_MODES = new Set(['after_update_delay', 'immediate', 'scheduled_time']);
+
+function isMissingPunchCode(code, detail = null) {
+  const c = String(code || '').trim().toUpperCase();
+  if (c === 'MP' || c === 'MISSING' || c === 'MISSING PUNCH' || c === 'MISSED') return true;
+  return Boolean(detail && detail.singlePunch && !detail.cleared && !detail.is_manual && !detail.approved_cr);
+}
 
 const DEFAULT_WHATSAPP_CONFIG = {
   criteria: {
     lateArrival: { enabled: true },
-    lateStreak: { enabled: true, threshold: 3 },
+    missingPunch: { enabled: true },
     absentToday: { enabled: false },
     earlyLogout: { enabled: false },
     halfDay: { enabled: true }
@@ -352,7 +357,7 @@ function normalizeWhatsAppConfig(raw = {}, base = DEFAULT_WHATSAPP_CONFIG) {
   const baseTrig = current.triggers || DEFAULT_WHATSAPP_CONFIG.triggers;
 
   const normalizedCriteria = {};
-  for (const key of CRITERIA_KEYS) {
+  for (const key of WA_CRITERIA_KEYS) {
     const baseItem = baseCrit[key] || DEFAULT_WHATSAPP_CONFIG.criteria[key];
     const inItem = srcCrit[key] && typeof srcCrit[key] === 'object' ? srcCrit[key] : {};
     let enabled = typeof inItem.enabled === 'boolean' ? inItem.enabled : Boolean(baseItem.enabled);
@@ -364,15 +369,7 @@ function normalizeWhatsAppConfig(raw = {}, base = DEFAULT_WHATSAPP_CONFIG) {
       if (key === 'absentToday' && typeof srcTrig.absent === 'boolean') enabled = srcTrig.absent;
     }
 
-    if (key === 'lateStreak') {
-      const rawThresh = inItem.threshold !== undefined ? Number(inItem.threshold) : Number(baseItem.threshold || 3);
-      const threshold = Number.isFinite(rawThresh)
-        ? Math.max(2, Math.min(31, Math.round(rawThresh)))
-        : 3;
-      normalizedCriteria[key] = { enabled, threshold };
-    } else {
-      normalizedCriteria[key] = { enabled };
-    }
+    normalizedCriteria[key] = { enabled };
   }
 
   const srcAlerts = src.adminAlerts && typeof src.adminAlerts === 'object' ? src.adminAlerts : {};
@@ -680,6 +677,7 @@ async function updateDispatchStatusByRef({ refId, status, error = '' }) {
         if (row.refId === cleanRef) {
           row.status = cleanStatus;
           row.errorText = cleanErr;
+          row.updatedAt = new Date().toISOString();
           matched = true;
         }
       }
@@ -715,7 +713,7 @@ async function listDispatchLogs(orgKey = 'yashhonda', limit = 50) {
     return (mockStore.logsByOrg.get(normalizedOrg) || []).slice(0, safeLimit).map((r) => ({
       id: r.refId,
       refId: r.refId,
-      timestamp: r.createdAt,
+      timestamp: (r.status === 'Delivered' || r.status === 'Failed') ? (r.updatedAt || r.createdAt) : r.createdAt,
       recipient: r.recipientName ? `${r.recipientName} (${r.recipientPhone})` : r.recipientPhone,
       recipientName: r.recipientName,
       recipientPhone: r.recipientPhone,
@@ -729,10 +727,10 @@ async function listDispatchLogs(orgKey = 'yashhonda', limit = 50) {
 
   await ensureWhatsAppTables();
   const rows = await select(
-    `SELECT ref_id, recipient_name, recipient_phone, emp_key, trigger_type, status, error_text, actor, created_at
+    `SELECT ref_id, recipient_name, recipient_phone, emp_key, trigger_type, status, error_text, actor, created_at, updated_at
      FROM whatsapp_dispatch_logs
      WHERE org_key = $1
-     ORDER BY created_at DESC
+     ORDER BY COALESCE(updated_at, created_at) DESC
      LIMIT $2`,
     [normalizedOrg, safeLimit]
   ).catch(() => []);
@@ -740,7 +738,7 @@ async function listDispatchLogs(orgKey = 'yashhonda', limit = 50) {
   return rows.map((r) => ({
     id: r.ref_id,
     refId: r.ref_id,
-    timestamp: r.created_at,
+    timestamp: (r.status === 'Delivered' || r.status === 'Failed') ? (r.updated_at || r.created_at) : r.created_at,
     recipient: r.recipient_name ? `${r.recipient_name} (${r.recipient_phone})` : r.recipient_phone,
     recipientName: r.recipient_name,
     recipientPhone: r.recipient_phone,
@@ -997,6 +995,7 @@ async function listOrgWhatsAppSubscribers(orgKey = 'yashhonda') {
   const list = [];
   for (const emp of snapshot) {
     if (!filterActiveEmployee(emp, ist.dateIso)) continue;
+    if (String(emp.role || '').trim().toLowerCase() === 'super_admin') continue;
     const digits = normalizePhoneDigits(emp.phone);
     const opted = isOptedOut(optedOut, { empKey: emp.empKey, phone: digits || emp.phone });
     list.push({
@@ -1021,7 +1020,11 @@ async function fetchProvisionedRecipients(orgKey = 'yashhonda', { roles = null }
   if (getDatabaseMode() !== 'postgres') {
     const emps = mockStore.employeesByOrg.get(normalizedOrg) || [];
     return emps
-      .filter((e) => !roleSet || roleSet.has(String(e.role || e.extraMeta?.role || 'employee').toLowerCase()))
+      .filter((e) => {
+        const r = String(e.role || e.extraMeta?.role || 'employee').toLowerCase();
+        if (r === 'super_admin' || e.isPlatformSuperAdmin) return false;
+        return !roleSet || roleSet.has(r);
+      })
       .map((e) => ({
         userKey: e.userKey || e.empKey,
         empKey: e.empKey,
@@ -1034,7 +1037,9 @@ async function fetchProvisionedRecipients(orgKey = 'yashhonda', { roles = null }
   const rows = await select(
     `SELECT user_key, emp_key, name, phone, COALESCE(role_key, role, 'Employee') AS role_name
        FROM provisioned_users
-      WHERE org_key = $1`,
+      WHERE org_key = $1
+        AND COALESCE(is_platform_super_admin, FALSE) = FALSE
+        AND LOWER(COALESCE(role_key, role, '')) <> 'super_admin'`,
     [normalizedOrg]
   ).catch(() => []);
 
@@ -1103,7 +1108,7 @@ async function buildBroadcastMessages({
 
   if (targetType === 'admins' || targetType === 'role') {
     const targetRoles = targetType === 'admins'
-      ? ['super_admin', 'admin', 'owner', 'ceo']
+      ? ['admin', 'owner', 'ceo']
       : [String(targetRole || 'Employee').trim().toLowerCase()];
     const recipients = await fetchProvisionedRecipients(normalizedOrg, { roles: targetRoles });
     const seenPhones = new Set();
@@ -1180,7 +1185,7 @@ async function buildBroadcastMessages({
 function getWhatsAppCriterionLabel(criterion) {
   switch (criterion) {
     case 'lateArrival': return 'Late Arrival (Daily)';
-    case 'lateStreak': return 'Late Arrival Streak';
+    case 'missingPunch': return 'Missing Punch (MP)';
     case 'absentToday': return 'Marked Absent Today';
     case 'earlyLogout': return 'Early Logout';
     case 'halfDay': return 'Half Day (HD)';
@@ -1188,7 +1193,7 @@ function getWhatsAppCriterionLabel(criterion) {
   }
 }
 
-function buildWhatsAppCriterionText({ criterion, empName, displayDate, detail, lateCount, threshold, rules }) {
+function buildWhatsAppCriterionText({ criterion, empName, displayDate, detail, rules }) {
   const lateGrace = rules?.lateGraceMinutes ?? 5;
   const earlyGrace = rules?.earlyGraceMinutes ?? 5;
   const shiftStart = rules?.shiftStartTime || '09:30';
@@ -1200,8 +1205,8 @@ function buildWhatsAppCriterionText({ criterion, empName, displayDate, detail, l
   switch (criterion) {
     case 'lateArrival':
       return `Dear *${empName}*, your clock-in exceeded the shift grace limit (${lateGrace} mins) on *${displayDate}*${inNote}. Shift start: ${shiftStart}. Status logged as *LATE*.`;
-    case 'lateStreak':
-      return `Dear *${empName}*, you have reached *${lateCount} Late arrivals* this month (threshold: ${threshold}). Please ensure punctual check-ins.`;
+    case 'missingPunch':
+      return `Dear *${empName}*, only a single biometric punch was recorded on *${displayDate}*${inNote || outNote}. Status is logged as *MISSING PUNCH (MP)*. Please submit a regularization request in your Employee Portal if you completed your shift.`;
     case 'absentToday':
       return `Dear *${empName}*, your recorded work duration on *${displayDate}* was below the minimum shift threshold (< ${absentCeil} hrs). Status logged as *ABSENT*. Please submit a regularization request in Employee Portal if applicable.`;
     case 'earlyLogout':
@@ -1222,7 +1227,7 @@ async function evaluateAndDispatchWhatsAppCriterion({
   nowDate = new Date(),
   targetDateIso = null
 }) {
-  if (!CRITERIA_KEYS.includes(criterion)) {
+  if (!WA_CRITERIA_KEYS.includes(criterion)) {
     throw new Error(`Invalid WhatsApp criterion: ${criterion}`);
   }
 
@@ -1305,7 +1310,6 @@ async function evaluateAndDispatchWhatsAppCriterion({
     }
   }
 
-  const threshold = Number(settings.criteria?.lateStreak?.threshold || 3);
   const dayKey = String(evalDayNum);
   const matched = [];
 
@@ -1362,17 +1366,8 @@ async function evaluateAndDispatchWhatsAppCriterion({
       if (effectiveAbsent) {
         matched.push({ emp, code: code || 'A', detail });
       }
-    } else if (criterion === 'lateStreak') {
-      const empMeta = { ...emp.extraMeta, status: emp.extraMeta?.status, terminated: emp.extraMeta?.terminated };
-      const lateCount = countMonthlyLateDaysUpTo(emp.days, evalDayNum, {
-        dojIso: normalizeDateIso(emp.doj || emp.extraMeta?.doj),
-        leftIso: getEmployeeLeftDateIso(empMeta),
-        year: evalYear,
-        monthIdx: evalMonthIdx
-      });
-      if (lateCount >= threshold) {
-        matched.push({ emp, code, detail, lateCount });
-      }
+    } else if (criterion === 'missingPunch' && isMissingPunchCode(code, detail)) {
+      matched.push({ emp, code: code || 'MP', detail });
     }
   }
 
@@ -1397,11 +1392,8 @@ async function evaluateAndDispatchWhatsAppCriterion({
   let skippedNoPhone = 0;
   let skippedOptOut = 0;
   let skippedDuplicate = 0;
-  const streakAdminItems = [];
 
   for (const item of matched) {
-    if (criterion === 'lateStreak') streakAdminItems.push(item);
-
     if (isOptedOut(optedOut, { empKey: item.emp.empKey, phone: item.emp.phone })) {
       skippedOptOut += 1;
       continue;
@@ -1432,57 +1424,10 @@ async function evaluateAndDispatchWhatsAppCriterion({
         empName: item.emp.name,
         displayDate,
         detail: item.detail,
-        lateCount: item.lateCount,
-        threshold,
         rules
       }),
       dedupKey
     });
-  }
-
-  // Late Arrival Streak escalates to Admins (never HR/Staff)
-  if (criterion === 'lateStreak' && streakAdminItems.length > 0) {
-    const admins = await fetchProvisionedRecipients(normalizedOrg, {
-      roles: ['super_admin', 'admin', 'owner', 'ceo']
-    });
-    const seenAdminPhones = new Set();
-    for (const admin of admins) {
-      if (isOptedOut(optedOut, admin)) continue;
-      const adminDigits = normalizePhoneDigits(admin.phone);
-      if (!adminDigits || seenAdminPhones.has(adminDigits)) continue;
-      seenAdminPhones.add(adminDigits);
-
-      if (mode === 'auto') {
-        for (const item of streakAdminItems) {
-          const adminDedup = `auto_wa:lateStreakAdmin:${normalizedOrg}:${adminDigits}:${item.emp.empKey}:${evalDateIso}`;
-          if (await hasSentDedupKey(normalizedOrg, adminDedup)) {
-            skippedDuplicate += 1;
-            continue;
-          }
-          messagesToQueue.push({
-            refId: makeRefId(),
-            empKey: admin.empKey || '',
-            name: admin.name,
-            phone: adminDigits,
-            type: 'Admin Alert: Late Streak (Auto)',
-            text: `*Admin Alert (Late Streak)*: *${item.emp.name}* reached *${item.lateCount} Lates* this month (threshold: ${threshold}).`,
-            dedupKey: adminDedup
-          });
-        }
-      } else {
-        const preview = streakAdminItems.slice(0, 3).map((x) => `${x.emp.name} (${x.lateCount})`).join(', ');
-        const suffix = streakAdminItems.length > 3 ? ` +${streakAdminItems.length - 3} more` : '';
-        messagesToQueue.push({
-          refId: makeRefId(),
-          empKey: admin.empKey || '',
-          name: admin.name,
-          phone: adminDigits,
-          type: 'Admin Alert: Late Streak',
-          text: `*Admin Alert (Late Streak)*: ${streakAdminItems.length} employee(s) reached ${threshold}+ Lates this month: ${preview}${suffix}.`,
-          dedupKey: ''
-        });
-      }
-    }
   }
 
   if (messagesToQueue.length === 0) {
@@ -1587,7 +1532,7 @@ async function dispatchWhatsAppAdminAlert({
   }
 
   const [admins, optedOut, quota] = await Promise.all([
-    fetchProvisionedRecipients(normalizedOrg, { roles: ['super_admin', 'admin', 'owner', 'ceo'] }),
+    fetchProvisionedRecipients(normalizedOrg, { roles: ['admin', 'owner', 'ceo'] }),
     fetchOptedOutKeys(normalizedOrg),
     getQuotaSummary(normalizedOrg)
   ]);
@@ -1667,7 +1612,7 @@ async function recordWhatsAppAttendanceActivity(orgKey = 'yashhonda', atIso = ne
 
 async function runEnabledWhatsAppAutoCriteriaForOrg({ orgKey, settings, nowDate = new Date() }) {
   const results = {};
-  for (const criterion of CRITERIA_KEYS) {
+  for (const criterion of WA_CRITERIA_KEYS) {
     if (settings.criteria?.[criterion]?.enabled !== true) continue;
     try {
       results[criterion] = await evaluateAndDispatchWhatsAppCriterion({
@@ -1764,7 +1709,7 @@ async function processScheduledWhatsAppAutoAlerts(nowDate = new Date()) {
     for (const { orgKey, settings, runtime } of orgEntries) {
       if (!settings.schedule?.triggerActive) continue;
 
-      const anyRuleEnabled = CRITERIA_KEYS.some((k) => settings.criteria?.[k]?.enabled === true);
+      const anyRuleEnabled = WA_CRITERIA_KEYS.some((k) => settings.criteria?.[k]?.enabled === true);
       if (!anyRuleEnabled) continue;
 
       if (isWithinQuietHours(settings.schedule, nowDate)) continue;
@@ -1951,7 +1896,8 @@ async function authorizeWhatsAppRequest(req, res, { requireEdit = false, request
 }
 
 module.exports = {
-  CRITERIA_KEYS,
+  CRITERIA_KEYS: WA_CRITERIA_KEYS,
+  WA_CRITERIA_KEYS,
   WA_ADMIN_ALERT_KEYS,
   DEFAULT_WHATSAPP_CONFIG,
   mockStore,

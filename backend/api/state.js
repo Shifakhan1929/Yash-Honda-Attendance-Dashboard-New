@@ -213,16 +213,30 @@ module.exports = async function handler(req, res) {
 
         const userRoleByEmpKey = new Map();
         const userRoleByPhone = new Map();
+        const superAdminEmpKeys = new Set();
+        const superAdminPhones10 = new Set();
         const normPhone10 = (p) => {
           const d = String(p || '').replace(/\D/g, '');
           return d.length >= 10 ? d.slice(-10) : d;
         };
         for (const u of (userRows || [])) {
           const r = u.role_key || u.role || 'Employee';
-          if (u.emp_key) userRoleByEmpKey.set(String(u.emp_key), r);
+          const rUpper = String(r).trim().toUpperCase();
+          const isSuperRow = rUpper === 'SUPER_ADMIN' || Boolean(u.is_platform_super_admin);
+          if (u.emp_key) {
+            userRoleByEmpKey.set(String(u.emp_key), r);
+            if (isSuperRow) superAdminEmpKeys.add(String(u.emp_key));
+          }
           const p10 = normPhone10(u.phone);
-          if (p10) userRoleByPhone.set(p10, r);
+          if (p10) {
+            userRoleByPhone.set(p10, r);
+            if (isSuperRow) superAdminPhones10.add(p10);
+          }
         }
+        const requesterRoleUpper = String(authUser.role || '').trim().toUpperCase();
+        const isSuper = requesterRoleUpper === 'SUPER_ADMIN';
+        const isOwner = requesterRoleUpper === 'OWNER' || requesterRoleUpper === 'CEO';
+
         empRows = (empRows || []).map(e => ({
           ...e,
           role: userRoleByEmpKey.get(String(e.emp_key || '')) ||
@@ -230,11 +244,17 @@ module.exports = async function handler(req, res) {
             (e.extra_meta && (e.extra_meta.role || e.extra_meta.roleKey || e.extra_meta.type)) ||
             'Employee'
         }));
+        if (!isSuper) {
+          empRows = empRows.filter(e => {
+            if (e.emp_key && superAdminEmpKeys.has(String(e.emp_key))) return false;
+            const p10 = normPhone10(e.phone);
+            if (p10 && superAdminPhones10.has(p10)) return false;
+            if (String(e.role || '').trim().toUpperCase() === 'SUPER_ADMIN') return false;
+            return true;
+          });
+        }
 
         const { orgStore, locksByOrg } = buildOrgStoreFromDbRows({ orgRows, empRows, attRows, lockRows, shiftRows, empShiftRows, shiftScheduleRows, holidayRows, exceptionRows });
-        const requesterRoleUpper = String(authUser.role || '').trim().toUpperCase();
-        const isSuper = requesterRoleUpper === 'SUPER_ADMIN';
-        const isOwner = requesterRoleUpper === 'OWNER' || requesterRoleUpper === 'CEO';
         const visibleUsers = isSuper
           ? (userRows || [])
           : (userRows || []).filter(u => {

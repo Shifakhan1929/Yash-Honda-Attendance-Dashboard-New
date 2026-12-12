@@ -283,10 +283,16 @@ module.exports = async function handler(req, res) {
       `;
       const result = await pgQuery(sql, [orgKey]);
       const empRowsRes = await pgQuery(
-        `SELECT emp_key, name, phone, punc, email, desig, dept_name, loc, extra_meta, updated_at
-         FROM org_employees
-         WHERE org_key = $1
-         ORDER BY name ASC`,
+        `SELECT e.emp_key, e.name, e.phone, e.punc, e.email, e.desig, e.dept_name, e.loc, e.extra_meta, e.updated_at
+         FROM org_employees e
+         WHERE e.org_key = $1
+           AND NOT EXISTS (
+             SELECT 1 FROM provisioned_users su
+             WHERE su.org_key = e.org_key
+               AND (LOWER(COALESCE(su.role_key, su.role, '')) = 'super_admin' OR COALESCE(su.is_platform_super_admin, FALSE) = TRUE)
+               AND ((su.emp_key <> '' AND su.emp_key = e.emp_key) OR (su.phone <> '' AND su.phone = e.phone))
+           )
+         ORDER BY e.name ASC`,
         [orgKey]
       );
       const canSeeOwner = requesterRoleLower === 'super_admin' || requesterRoleLower === 'owner' || requesterRoleLower === 'ceo';

@@ -25,14 +25,20 @@ const {
   resolveRecipientDisplayName
 } = require('./push-notifications');
 
-const CRITERIA_KEYS = ['lateArrival', 'lateStreak', 'absentToday', 'earlyLogout', 'halfDay'];
+const CRITERIA_KEYS = ['lateArrival', 'missingPunch', 'absentToday', 'earlyLogout', 'halfDay'];
 const ADMIN_ALERT_KEYS = ['whatsappDisconnected', 'attendanceUploaded', 'lockWarning'];
 const TRIGGER_MODES = new Set(['after_update_delay', 'immediate', 'scheduled_time']);
+
+function isMissingPunchCode(code, detail = null) {
+  const c = String(code || '').trim().toUpperCase();
+  if (c === 'MP' || c === 'MISSING' || c === 'MISSING PUNCH' || c === 'MISSED') return true;
+  return Boolean(detail && detail.singlePunch && !detail.cleared && !detail.is_manual && !detail.approved_cr);
+}
 
 const DEFAULT_NOTIFICATION_SETTINGS = {
   criteria: {
     lateArrival: { enabled: true },
-    lateStreak: { enabled: true, threshold: 3 },
+    missingPunch: { enabled: true },
     absentToday: { enabled: false },
     earlyLogout: { enabled: false },
     halfDay: { enabled: true }
@@ -125,15 +131,7 @@ function normalizeNotificationSettings(raw = {}, base = DEFAULT_NOTIFICATION_SET
     const baseItem = baseCrit[key] || DEFAULT_NOTIFICATION_SETTINGS.criteria[key];
     const inItem = srcCrit[key] && typeof srcCrit[key] === 'object' ? srcCrit[key] : {};
     const enabled = typeof inItem.enabled === 'boolean' ? inItem.enabled : Boolean(baseItem.enabled);
-    if (key === 'lateStreak') {
-      const rawThresh = inItem.threshold !== undefined ? Number(inItem.threshold) : Number(baseItem.threshold || 3);
-      const threshold = Number.isFinite(rawThresh)
-        ? Math.max(2, Math.min(31, Math.round(rawThresh)))
-        : 3;
-      normalizedCriteria[key] = { enabled, threshold };
-    } else {
-      normalizedCriteria[key] = { enabled };
-    }
+    normalizedCriteria[key] = { enabled };
   }
 
   const srcAlerts = src.adminAlerts && typeof src.adminAlerts === 'object' ? src.adminAlerts : {};
@@ -337,8 +335,8 @@ function getCriterionMeta(criterion) {
   switch (criterion) {
     case 'lateArrival':
       return { label: 'Late Arrival (Daily)', audienceLabel: 'Employee', url: '/?view=emp' };
-    case 'lateStreak':
-      return { label: 'Late Arrival Streak', audienceLabel: 'Employee + Admins', url: '/?view=emp' };
+    case 'missingPunch':
+      return { label: 'Missing Punch (MP)', audienceLabel: 'Employee', url: '/?view=emp' };
     case 'absentToday':
       return { label: 'Marked Absent Today', audienceLabel: 'Employee', url: '/?view=emp' };
     case 'earlyLogout':
@@ -446,10 +444,10 @@ function buildCriterionEmployeeMessage({ criterion, empName, dateIso, code, deta
         title: 'Late Arrival Alert',
         body: `${greeting} ${nameLabel}, your attendance for ${dateIso} is marked Late (${code})${inTime}. Please ensure timely check-ins.`
       };
-    case 'lateStreak':
+    case 'missingPunch':
       return {
-        title: 'Late Arrival Streak Alert',
-        body: `${greeting} ${nameLabel}, you have reached ${lateCount} Late marks this month (threshold: ${threshold}).`
+        title: 'Missing Punch (MP) Alert',
+        body: `${greeting} ${nameLabel}, only a single biometric punch was recorded on ${dateIso}. Please submit a regularization request in your Employee Portal if you completed your shift.`
       };
     case 'absentToday':
       return {
@@ -551,7 +549,6 @@ async function evaluateAndDispatchCriterion({
     : { holidays: [], exceptions: [] };
 
   const snapshot = await fetchEmployeeAttendanceSnapshot(normalizedOrg, evalYear, evalMonthIdx);
-  const threshold = Number(settings.criteria.lateStreak?.threshold || 3);
   const dayKey = String(evalDayNum);
 
   const matched = [];
@@ -581,16 +578,8 @@ async function evaluateAndDispatchCriterion({
       matched.push({ emp, code: 'HD', detail });
     } else if (criterion === 'absentToday' && isAbsentCode(code)) {
       matched.push({ emp, code: String(code).trim().toUpperCase(), detail });
-    } else if (criterion === 'lateStreak') {
-      const lateCount = countMonthlyLateDaysUpTo(emp.days, evalDayNum, {
-        dojIso,
-        leftIso,
-        year: evalYear,
-        monthIdx: evalMonthIdx
-      });
-      if (lateCount >= threshold) {
-        matched.push({ emp, code: String(code || '').trim().toUpperCase(), detail, lateCount });
-      }
+    } else if (criterion === 'missingPunch' && isMissingPunchCode(code, detail)) {
+      matched.push({ emp, code: String(code || 'MP').trim().toUpperCase(), detail });
     }
   }
 
@@ -648,7 +637,7 @@ async function evaluateAndDispatchCriterion({
         url: meta.url,
         tag: `yash-honda-${criterion}-${evalDateIso}-${item.emp.empKey}`,
         renotify: mode === 'manual',
-        requireInteraction: criterion === 'lateStreak',
+        requireInteraction: false,
         data: { type: 'criterion', criterion, empKey: item.emp.empKey, dateIso: evalDateIso }
       }
     });
@@ -672,68 +661,6 @@ async function evaluateAndDispatchCriterion({
     totalSent += empRes.sent;
     totalFailed += empRes.failed;
     totalCleanedUp += empRes.cleanedUp;
-
-    if (criterion === 'lateStreak') {
-      adminStreakEmpNotices.push(item);
-    }
-  }
-
-  // Late Arrival Streak also escalates to Admins (never HR/Staff)
-  if (criterion === 'lateStreak' && adminStreakEmpNotices.length > 0) {
-    const adminSubs = await fetchRawSubscriptionsForAudience({
-      orgKey: normalizedOrg,
-      targetType: 'admins',
-      respectSkipSundays
-    });
-
-    if (adminSubs.length > 0) {
-      if (mode === 'auto') {
-        for (const item of adminStreakEmpNotices) {
-          const adminRes = await deliverWithOptionalDedup({
-            orgKey: normalizedOrg,
-            empKey: `ADMIN_${item.emp.empKey}`,
-            eventType: 'crit_lateStreak_admin',
-            dedupKey: `auto_crit:lateStreakAdmin:${normalizedOrg}:${item.emp.empKey}:${evalDateIso}`,
-            subscriptions: adminSubs,
-            payload: {
-              title: 'Admin Alert: Late Streak Threshold Reached',
-              body: `${item.emp.name} (${item.lateCount} Lates this month) reached the ${threshold}-late streak rule.`,
-              url: '/?view=attendance',
-              tag: `yash-honda-admin-streak-${evalDateIso}-${item.emp.empKey}`,
-              requireInteraction: true,
-              data: { type: 'criterion_admin', criterion: 'lateStreak', empKey: item.emp.empKey, dateIso: evalDateIso }
-            }
-          });
-          totalAttempted += adminRes.attempted;
-          totalSent += adminRes.sent;
-          totalFailed += adminRes.failed;
-          totalCleanedUp += adminRes.cleanedUp;
-        }
-      } else {
-        const preview = adminStreakEmpNotices.slice(0, 3).map(x => `${x.emp.name} (${x.lateCount})`).join(', ');
-        const suffix = adminStreakEmpNotices.length > 3 ? ` +${adminStreakEmpNotices.length - 3} more` : '';
-        const adminRes = await deliverWithOptionalDedup({
-          orgKey: normalizedOrg,
-          empKey: 'ADMIN_STREAK',
-          eventType: 'crit_lateStreak_admin',
-          dedupKey: null,
-          subscriptions: adminSubs,
-          payload: {
-            title: 'Admin Alert: Late Streak Summary',
-            body: `${adminStreakEmpNotices.length} employee(s) reached ${threshold}+ Lates this month: ${preview}${suffix}.`,
-            url: '/?view=attendance',
-            tag: `yash-honda-admin-streak-manual-${Date.now()}`,
-            renotify: true,
-            requireInteraction: true,
-            data: { type: 'criterion_admin', criterion: 'lateStreak', dateIso: evalDateIso }
-          }
-        });
-        totalAttempted += adminRes.attempted;
-        totalSent += adminRes.sent;
-        totalFailed += adminRes.failed;
-        totalCleanedUp += adminRes.cleanedUp;
-      }
-    }
   }
 
   if (mode === 'manual' || totalAttempted > 0) {
@@ -745,7 +672,7 @@ async function evaluateAndDispatchCriterion({
         title: `${meta.label}${mode === 'manual' ? ' (Manual)' : ' (Auto)'}`,
         criterion,
         dateIso: evalDateIso,
-        targetType: criterion === 'lateStreak' ? 'employee+admins' : 'employee',
+        targetType: 'employee',
         targetSummary: `${matched.length} matched (${meta.audienceLabel})`,
         matchedCount: matched.length,
         attempted: totalAttempted,

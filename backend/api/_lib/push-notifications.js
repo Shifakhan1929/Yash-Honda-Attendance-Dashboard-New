@@ -484,7 +484,7 @@ async function fetchRawSubscriptionsForAudience({
   respectSkipSundays = false
 }) {
   const skipSundayCheck = Boolean(respectSkipSundays && isIstSundayNow());
-  const adminRoleSet = ['admin', 'owner', 'ceo', 'super_admin'];
+  const adminRoleSet = ['admin', 'owner', 'ceo'];
   const locAliases = targetType === 'location' ? expandLocationAliases(targetLocation) : [];
 
   if (getDatabaseMode() !== 'postgres') {
@@ -531,7 +531,7 @@ async function fetchRawSubscriptionsForAudience({
     params.push(locAliases);
     conditions.push(`LOWER(COALESCE(loc, '')) = ANY($${params.length}::text[])`);
   } else if (targetType === 'admins') {
-    conditions.push(`LOWER(COALESCE(role, '')) IN ('admin', 'owner', 'ceo', 'super_admin')`);
+    conditions.push(`LOWER(COALESCE(role, '')) IN ('admin', 'owner', 'ceo')`);
   }
 
   if (targetType !== 'self') {
@@ -848,7 +848,23 @@ function personalizeMessageForRecipient({ title = '', body = '', userName = '', 
   };
 }
 
-function buildPunchNotificationPayload({ rawPunchId, direction, timeStr, location, empName, punchTimeIso }) {
+function formatAttendanceStatusLabel(dayStatus) {
+  const code = String(dayStatus || '').trim().toUpperCase();
+  switch (code) {
+    case 'P': return 'Present (P)';
+    case 'LT': return 'Present — Late In (LT)';
+    case 'EG': return 'Early Go (EG)';
+    case 'LT/EG': return 'Late In / Early Go (LT/EG)';
+    case 'HD': return 'Half Day (HD)';
+    case 'A': return 'Absent (A)';
+    case 'MP': return 'Missing Punch (MP)';
+    case 'WO': return 'Weekly Off (WO)';
+    case 'H': return 'Holiday (H)';
+    default: return code;
+  }
+}
+
+function buildPunchNotificationPayload({ rawPunchId, direction, timeStr, location, empName, punchTimeIso, dayStatus = '', duration = '' }) {
   const isOut = direction === 'out';
   const greeting = getIstGreeting({ timeStr, punchTimeIso });
   const nameLabel = resolveRecipientDisplayName(empName);
@@ -858,9 +874,15 @@ function buildPunchNotificationPayload({ rawPunchId, direction, timeStr, locatio
   const locPhrase = cleanLoc ? ` (${cleanLoc})` : '';
 
   if (isOut) {
+    const statusLabel = formatAttendanceStatusLabel(dayStatus);
+    const cleanDuration = String(duration || '').trim();
+    const durationNote = cleanDuration ? ` (Worked: ${cleanDuration})` : '';
+    const statusSentence = statusLabel
+      ? `Thank you for your work today — your attendance for today is marked as ${statusLabel}${durationNote}.`
+      : 'Thank you for your work today — your attendance has been updated.';
     return {
       title: 'Punch OUT Successful',
-      body: `${greeting} ${nameLabel}, your Punch OUT has been recorded${atTime}${locPhrase}. Thank you for your work today — your attendance has been updated.`,
+      body: `${greeting} ${nameLabel}, your Punch OUT has been recorded${atTime}${locPhrase}. ${statusSentence}`,
       tag: `punch-out-${rawPunchId}`,
       renotify: true,
       url: '/',
@@ -870,6 +892,8 @@ function buildPunchNotificationPayload({ rawPunchId, direction, timeStr, locatio
         timeStr: timeStr || '',
         location: location || '',
         empName: nameLabel,
+        dayStatus: String(dayStatus || ''),
+        duration: cleanDuration,
         url: '/'
       }
     };

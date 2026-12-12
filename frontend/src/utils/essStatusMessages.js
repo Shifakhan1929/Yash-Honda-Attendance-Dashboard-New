@@ -21,8 +21,9 @@ export function resolveEssDayStatus({
     const explicitStatus = (cleanRaw && cleanRaw !== '-')
       ? cleanRaw
       : ((bioSt && bioSt !== '-') ? bioSt : '');
-    if (explicitStatus) {
-      if (explicitStatus.startsWith('LT') || explicitStatus.startsWith('EG')) return 'P';
+    const isProtectedOrManual = Boolean(bio?.is_manual || bio?.approved_cr) ||
+      ['WO', 'SWO', 'H', 'SL', 'CL', 'PL', 'EL', 'L', 'LEAVE', 'HDL', 'FILD', 'FLEX', 'NJ', 'LEFT', 'LOP'].includes(explicitStatus);
+    if (explicitStatus && isProtectedOrManual) {
       return explicitStatus;
     }
     return resolveConfiguredSinglePunchStatus(emp, bio, rules);
@@ -99,6 +100,40 @@ export function buildTodayStatusContent({
   const effectiveAbsentMin = Math.max(halfDayMin, absentCeilingMin);
   const fullReqLabel = formatMinutesReadable(fullDayMin);
   const minHalfLabel = formatMinutesReadable(effectiveAbsentMin);
+
+  // 0. Single Punch In (during the day / awaiting Punch Out): show Admin's configured Single Punch Policy status + crisp guidance
+  if (inTime && !outTime && /^(?:MP|P|HD|A)\b/.test(uStatus) && !/^FILD\b|^FLEX\b|^NJ\b/.test(uStatus)) {
+    const singleThemeByCode = {
+      P: {
+        style: { background: 'radial-gradient(ellipse at 30% 20%, #10b981 0%, #059669 45%, #065f46 100%)' },
+        badgeColorHex: '#047857',
+        statusText: 'PRESENT'
+      },
+      HD: {
+        style: { background: 'radial-gradient(ellipse at 30% 20%, #f59e0b 0%, #d97706 45%, #b45309 100%)' },
+        badgeColorHex: '#92400e',
+        statusText: 'HALF DAY (HD)'
+      },
+      A: {
+        style: { background: 'radial-gradient(ellipse at 30% 20%, #f43f5e 0%, #e11d48 45%, #9f1239 100%)' },
+        badgeColorHex: '#9f1239',
+        statusText: 'ABSENT'
+      },
+      MP: {
+        style: { background: 'radial-gradient(ellipse at 30% 20%, #0284c7 0%, #0369a1 45%, #075985 100%)' },
+        badgeColorHex: '#0369a1',
+        statusText: 'MP (MISSING PUNCH)'
+      }
+    };
+    const codeKey = uStatus.startsWith('HD') ? 'HD' : uStatus.startsWith('P') ? 'P' : uStatus.startsWith('A') ? 'A' : 'MP';
+    const picked = singleThemeByCode[codeKey] || singleThemeByCode.MP;
+    return {
+      ...picked,
+      titleText: 'Punched In — Awaiting Punch Out',
+      subtitleText: `Punched In at ${inTime} (${shiftWindow} shift).`,
+      statusNote: 'You have punched in for the day. Your final status will be calculated from your punch-out time and total worked duration.'
+    };
+  }
 
   // 1. Missing Punch (MP)
   if (/^MP\b|MISSING/.test(uStatus)) {

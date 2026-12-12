@@ -11,6 +11,7 @@ import { useOrgStore } from '../context/OrgStoreContext';
 import { useModal } from '../context/ModalContext';
 import { useAuth } from '../context/AuthContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { ensureDefaultBrowserPushNotifications } from '../utils/pwaPushClient';
 import { prefetchAppChunks } from '../utils/prefetchChunks';
 
 // Lazy-loaded Primary Views (keeps initial login bundle fast on mobile networks)
@@ -86,9 +87,13 @@ export default function MainLayout() {
   const isEmployee = String(currentUser?.role || '').toLowerCase() === 'employee';
 
   // Warm lazy route/modal chunks while the browser is idle (after login only).
+  // Also ensure web push notifications are enabled/synced by default for authenticated users.
   useEffect(() => {
-    if (isAuth) prefetchAppChunks();
-  }, [isAuth]);
+    if (isAuth) {
+      prefetchAppChunks();
+      ensureDefaultBrowserPushNotifications({ orgKey: currentUser?.orgKey || 'yashhonda' }).catch(() => {});
+    }
+  }, [isAuth, currentUser?.orgKey]);
 
   // Automatically lock Employee role to Employee Self-Service Portal view only
   useEffect(() => {

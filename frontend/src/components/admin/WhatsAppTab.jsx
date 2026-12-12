@@ -17,7 +17,7 @@ import {
 const DEFAULT_SETTINGS = {
   criteria: {
     lateArrival: { enabled: true },
-    lateStreak: { enabled: true, threshold: 3 },
+    missingPunch: { enabled: true },
     absentToday: { enabled: false },
     earlyLogout: { enabled: false },
     halfDay: { enabled: true }
@@ -414,12 +414,12 @@ export default function WhatsAppTab() {
       desc: `Notifies employee when clock-in exceeds shift start (${shiftStart}) by > ${lateGrace}m grace.`
     },
     {
-      key: 'lateStreak',
+      key: 'missingPunch',
       number: '2',
-      title: 'Late Arrival Streak',
-      badge: 'Employee + Admins',
+      title: 'Missing Punch (MP)',
+      badge: 'Employee',
       badgeStyle: { background: '#FFE4E6', color: '#BE123C', border: '1px solid #FECDD3' },
-      isStreak: true
+      desc: 'Notifies employee when only a single biometric punch is recorded for the day (MP).'
     },
     {
       key: 'absentToday',
@@ -461,20 +461,6 @@ export default function WhatsAppTab() {
     }));
   };
 
-  const updateStreakThreshold = (val) => {
-    const num = val === '' ? '' : Math.max(2, Math.min(31, Number(val) || 3));
-    setSettings((prev) => ({
-      ...prev,
-      criteria: {
-        ...prev.criteria,
-        lateStreak: {
-          ...(prev.criteria.lateStreak || { enabled: true }),
-          threshold: num
-        }
-      }
-    }));
-  };
-
   const toggleAdminAlert = (key) => {
     setSettings((prev) => ({
       ...prev,
@@ -496,11 +482,11 @@ export default function WhatsAppTab() {
   };
 
   const buildCleanCriteriaPayload = (critState = {}) => ({
-    ...critState,
-    lateStreak: {
-      enabled: Boolean(critState?.lateStreak?.enabled),
-      threshold: Math.max(2, Math.min(31, Number(critState?.lateStreak?.threshold) || 3))
-    }
+    lateArrival: { enabled: Boolean(critState?.lateArrival?.enabled) },
+    missingPunch: { enabled: Boolean(critState?.missingPunch?.enabled) },
+    absentToday: { enabled: Boolean(critState?.absentToday?.enabled) },
+    earlyLogout: { enabled: Boolean(critState?.earlyLogout?.enabled) },
+    halfDay: { enabled: Boolean(critState?.halfDay?.enabled) }
   });
 
   const buildCleanAdminAlertsPayload = (alertsState = {}) => ({
@@ -837,12 +823,11 @@ export default function WhatsAppTab() {
   };
 
   const buildSimulatorPlainText = () => {
-    const streakThreshold = Number(settings.criteria.lateStreak?.threshold || 3);
     if (activeSimTrigger === 'lateArrival') {
       return `Dear ${previewEmpName}, your clock-in exceeded the shift grace limit (${lateGrace} mins) on ${currentActiveDay}-${curMon}. Shift start: ${shiftStart}. Status logged as LATE.`;
     }
-    if (activeSimTrigger === 'lateStreak') {
-      return `Dear ${previewEmpName}, you have reached ${streakThreshold} Late arrivals this month (threshold: ${streakThreshold}). Please ensure punctual check-ins.`;
+    if (activeSimTrigger === 'missingPunch') {
+      return `Dear ${previewEmpName}, only a single biometric punch was recorded on ${currentActiveDay}-${curMon}. Status is logged as MISSING PUNCH (MP). Please submit a regularization request in your Employee Portal if you completed your shift.`;
     }
     if (activeSimTrigger === 'earlyLogout') {
       return `Dear ${previewEmpName}, your punch-out was recorded before scheduled shift completion (${shiftEnd}) on ${currentActiveDay}-${curMon}. Early tolerance buffer: ${earlyGrace} mins.`;
@@ -875,7 +860,7 @@ export default function WhatsAppTab() {
 
     const typeMap = {
       lateArrival: 'Late Alert',
-      lateStreak: 'Late Streak Alert',
+      missingPunch: 'Missing Punch (MP)',
       earlyLogout: 'Early Logout',
       absentToday: 'Absent Alert',
       halfDay: 'Half Day (HD)',
@@ -925,7 +910,6 @@ export default function WhatsAppTab() {
 
   const simContent = useMemo(() => {
     const brandTitle = currentOrgKey === 'yash' ? 'Yash Honda' : 'Yash Honda';
-    const streakThreshold = Number(settings.criteria.lateStreak?.threshold || 3);
     if (activeSimTrigger === 'lateArrival') {
       return {
         category: 'ATTENDANCE TEMPLATE · LATE ALERT',
@@ -938,12 +922,12 @@ export default function WhatsAppTab() {
         time: 'Template Preview'
       };
     }
-    if (activeSimTrigger === 'lateStreak') {
+    if (activeSimTrigger === 'missingPunch') {
       return {
-        category: 'ATTENDANCE TEMPLATE · LATE STREAK',
+        category: 'ATTENDANCE TEMPLATE · MISSING PUNCH',
         body: (
           <span>
-            Dear <strong>{previewEmpName}</strong>, you have reached <strong>{streakThreshold} Late arrivals</strong> this month (threshold: {streakThreshold}). Please ensure punctual check-ins.
+            Dear <strong>{previewEmpName}</strong>, only a single biometric punch was recorded on <strong>{currentActiveDay}-{curMon}</strong>. Status is logged as <strong>MISSING PUNCH (MP)</strong>. Please submit a regularization request in your Employee Portal if you completed your shift.
           </span>
         ),
         footer: `${brandTitle} Attendance Alerts`,
@@ -998,7 +982,7 @@ export default function WhatsAppTab() {
       footer: `${brandTitle} Executive Management`,
       time: 'Just now'
     };
-  }, [activeSimTrigger, previewEmpName, lateGrace, earlyGrace, shiftStart, shiftEnd, absentCeil, currentActiveDay, curMon, currentOrgKey, broadcastTitle, broadcastBody, settings.criteria.lateStreak?.threshold]);
+  }, [activeSimTrigger, previewEmpName, lateGrace, earlyGrace, shiftStart, shiftEnd, absentCeil, currentActiveDay, curMon, currentOrgKey, broadcastTitle, broadcastBody]);
 
   const statusVisual = useMemo(() => {
     if (!bridgeStatus.configured) {
@@ -1270,24 +1254,7 @@ export default function WhatsAppTab() {
                           </span>
                         </div>
 
-                        {row.isStreak ? (
-                          <div className="text-[11px] text-slate-500 mt-1 flex flex-wrap items-center gap-1.5">
-                            <span>Fires when an employee hits</span>
-                            <input
-                              type="number"
-                              min={2}
-                              max={31}
-                              placeholder="3"
-                              disabled={!canEditWhatsApp}
-                              value={settings.criteria.lateStreak?.threshold === 0 || settings.criteria.lateStreak?.threshold === '' ? '' : (settings.criteria.lateStreak?.threshold ?? 3)}
-                              onChange={(e) => updateStreakThreshold(e.target.value)}
-                              className="w-11 py-0.5 px-1 text-center rounded-md border border-slate-300 bg-white text-slate-900 font-bold text-[11px]"
-                            />
-                            <span>or more Late marks this month.</span>
-                          </div>
-                        ) : (
-                          <p className="text-[11px] text-slate-500 mt-1">{row.desc}</p>
-                        )}
+                        <p className="text-[11px] text-slate-500 mt-1">{row.desc}</p>
                       </div>
 
                       <div className="flex items-center justify-end gap-2 shrink-0">
@@ -1340,8 +1307,8 @@ export default function WhatsAppTab() {
                 boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
               }}
             >
-              <div className="flex items-start justify-between gap-3 flex-wrap">
-                <div>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-sm font-extrabold text-slate-900">
                       Trigger Timing &amp; Delivery Schedule
@@ -1365,23 +1332,23 @@ export default function WhatsAppTab() {
                   type="button"
                   disabled={savingTrigger || !canEditWhatsApp}
                   onClick={handleSaveTrigger}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                  className="shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer disabled:opacity-50"
                   style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', border: '1px solid #B91C1C' }}
                 >
                   {savingTrigger ? 'Saving...' : 'Save Trigger'}
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1 whitespace-nowrap">
                     Trigger Mode
                   </label>
                   <select
                     value={settings.schedule.triggerMode}
                     disabled={!canEditWhatsApp}
                     onChange={(e) => updateScheduleField('triggerMode', e.target.value)}
-                    className="w-full rounded-xl px-2.5 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
+                    className="w-full h-9 rounded-xl px-2.5 text-xs text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
                   >
                     <option value="scheduled_time">Scheduled Daily Time</option>
                     <option value="after_update_delay">After Attendance Update (Delay)</option>
@@ -1390,8 +1357,8 @@ export default function WhatsAppTab() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Delay Between Messages (sec)
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1 whitespace-nowrap">
+                    Message Delay (sec)
                   </label>
                   <input
                     type="number"
@@ -1401,7 +1368,7 @@ export default function WhatsAppTab() {
                     disabled={!canEditWhatsApp}
                     value={settings.schedule.delaySeconds === 0 ? '0' : (settings.schedule.delaySeconds ?? '')}
                     onChange={(e) => updateScheduleField('delaySeconds', e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
+                    className="w-full h-9 rounded-xl px-2.5 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
                   />
                   <div className="text-[10px] text-slate-400 mt-1">
                     Waits {getTriggerDelaySeconds(settings.schedule)}s + random 0–10s per message
@@ -1409,7 +1376,7 @@ export default function WhatsAppTab() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1 whitespace-nowrap">
                     Scheduled Time (IST)
                   </label>
                   <input
@@ -1417,7 +1384,7 @@ export default function WhatsAppTab() {
                     disabled={!canEditWhatsApp}
                     value={settings.schedule.scheduledTimeIst || ''}
                     onChange={(e) => updateScheduleField('scheduledTimeIst', e.target.value)}
-                    className="w-full rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
+                    className="w-full h-9 rounded-xl px-2.5 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
                   />
                   <div className="text-[10px] text-slate-400 mt-1">
                     {settings.schedule.triggerMode === 'scheduled_time'

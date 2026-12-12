@@ -75,6 +75,7 @@ export default function EmployeePortalPage() {
     }
   }, [portalNavOrigin]);
   const [essDisplayMode, setEssDisplayMode] = useState('table'); // 'table' | 'leaves'
+  const [kpiFilter, setKpiFilter] = useState(null); // null | 'P' | 'A' | 'HD' | 'WO' | 'LT'
 
   // Notifications are mandatory / default-enabled for employees (no employee toggle controls).
   // Automatically register browser Web Push silently when permitted or on first portal interaction.
@@ -837,34 +838,15 @@ export default function EmployeePortalPage() {
               </button>
               <div>
                 <h2
-                  style={{ color: '#0F172A', fontSize: '1.35rem', fontWeight: 900, letterSpacing: '-0.02em' }}
+                  style={{ color: '#0F172A', fontSize: '1.25rem', fontWeight: 900, letterSpacing: '-0.02em' }}
                   className="leading-tight"
                 >
                   Monthly Attendance Report
                 </h2>
-                <p style={{ color: '#64748B' }} className="text-xs font-medium mt-0.5">
-                  Detailed punch register and day-wise attendance status
-                </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2.5 flex-wrap">
-              {canReturnToPortal && (
-                <button
-                  type="button"
-                  onClick={returnToEmployeePortal}
-                  style={{
-                    backgroundColor: '#FFFFFF',
-                    color: '#B91C1C',
-                    border: '1px solid #FECACA'
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold hover:bg-red-50 transition cursor-pointer shadow-2xs"
-                  title="Back to Employee Portal list"
-                >
-                  <i className="fa-solid fa-arrow-left text-xs"></i>
-                  <span>Back to Portal</span>
-                </button>
-              )}
 
               <button
                 type="button"
@@ -908,63 +890,62 @@ export default function EmployeePortalPage() {
                 <i style={{ color: '#DC2626' }} className="fa-solid fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] pointer-events-none"></i>
               </div>
 
-              {/* Top View Toggle: Table View vs My Leaves */}
-              <div
-                style={{
-                  backgroundColor: '#F1F5F9',
-                  border: '1px solid #E2E8F0'
-                }}
-                className="inline-flex items-center p-1 rounded-xl gap-1"
-              >
-                <button
-                  type="button"
-                  onClick={() => setEssDisplayMode('table')}
-                  id="ess-toggle-table-btn"
-                  style={essDisplayMode === 'table' ? {
-                    background: 'linear-gradient(135deg, #EA1828 0%, #DC2626 100%)',
-                    color: '#FFFFFF',
-                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.28)'
-                  } : {
-                    backgroundColor: 'transparent',
-                    color: '#475569'
-                  }}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-                >
-                  <i className="fa-solid fa-table-list text-[11px]"></i>
-                  <span>Table</span>
-                </button>
-              </div>
             </div>
           </div>
 
-          {/* Monthly Summary KPI Bento (White Cards, Preserving Semantic Status Colors) */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3" id="ess-kpi-grid">
-            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }} className="p-3.5 rounded-2xl shadow-2xs">
-              <span style={{ color: '#64748B' }} className="text-[10px] font-mono uppercase font-bold block">Present (P)</span>
-              <div className="text-xl font-mono font-black text-emerald-600 mt-1">{monthStats.p}</div>
-              <span style={{ color: '#94A3B8' }} className="text-[10px]">Days attended</span>
-            </div>
-            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }} className="p-3.5 rounded-2xl shadow-2xs">
-              <span style={{ color: '#64748B' }} className="text-[10px] font-mono uppercase font-bold block">Absent (A)</span>
-              <div className="text-xl font-mono font-black text-rose-600 mt-1">{monthStats.a}</div>
-              <span style={{ color: '#94A3B8' }} className="text-[10px]">Days absent</span>
-            </div>
-            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }} className="p-3.5 rounded-2xl shadow-2xs">
-              <span style={{ color: '#64748B' }} className="text-[10px] font-mono uppercase font-bold block">Half Day (HD)</span>
-              <div className="text-xl font-mono font-black text-amber-600 mt-1">{monthStats.hd}</div>
-              <span style={{ color: '#94A3B8' }} className="text-[10px]">Half day marks</span>
-            </div>
-            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }} className="p-3.5 rounded-2xl shadow-2xs">
-              <span style={{ color: '#64748B' }} className="text-[10px] font-mono uppercase font-bold block">Weekly Off (WO)</span>
-              <div className="text-xl font-mono font-black text-indigo-600 mt-1">{monthStats.wo}</div>
-              <span style={{ color: '#94A3B8' }} className="text-[10px]">Rest days</span>
-            </div>
-            <div style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }} className="p-3.5 rounded-2xl shadow-2xs col-span-2">
-              <span style={{ color: '#64748B' }} className="text-[10px] font-mono uppercase font-bold block">Late Marks</span>
-              <div className="text-xl font-mono font-black text-amber-500 mt-1">{monthStats.lt}</div>
-              <span style={{ color: '#94A3B8' }} className="text-[10px]">Grace exceeded</span>
-            </div>
+          {/* Monthly Summary KPI Ribbon (Unified Segmented Bar with Drill-Down Filter) */}
+          <div
+            id="ess-kpi-grid"
+            style={{ backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }}
+            className="rounded-2xl shadow-2xs grid grid-cols-5 divide-x divide-slate-100 overflow-hidden"
+          >
+            {[
+              { key: 'P', label: 'Present', val: monthStats.p, textCls: 'text-emerald-600', activeBg: '#ECFDF5', barColor: '#059669' },
+              { key: 'A', label: 'Absent', val: monthStats.a, textCls: 'text-rose-600', activeBg: '#FFF1F2', barColor: '#E11D48' },
+              { key: 'HD', label: 'Half Day', val: monthStats.hd, textCls: 'text-amber-600', activeBg: '#FFFBEB', barColor: '#D97706' },
+              { key: 'WO', label: 'Week Off', val: monthStats.wo, textCls: 'text-indigo-600', activeBg: '#EEF2FF', barColor: '#4F46E5' },
+              { key: 'LT', label: 'Late', val: monthStats.lt, textCls: 'text-orange-600', activeBg: '#FFF7ED', barColor: '#EA580C' }
+            ].map((seg) => {
+              const isActive = kpiFilter === seg.key;
+              return (
+                <button
+                  key={seg.key}
+                  type="button"
+                  onClick={() => setKpiFilter((prev) => (prev === seg.key ? null : seg.key))}
+                  style={{
+                    backgroundColor: isActive ? seg.activeBg : 'transparent',
+                    borderBottom: isActive ? `3px solid ${seg.barColor}` : '3px solid transparent'
+                  }}
+                  className="py-2.5 px-1.5 text-center transition cursor-pointer hover:bg-slate-50 focus:outline-none"
+                  title={`Click to filter ${seg.label} days`}
+                >
+                  <div className={`text-lg sm:text-xl font-mono font-black leading-none tabular-nums ${seg.textCls}`}>
+                    {seg.val}
+                  </div>
+                  <span style={{ color: isActive ? '#0F172A' : '#64748B' }} className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wide block mt-1">
+                    {seg.label}
+                  </span>
+                </button>
+              );
+            })}
           </div>
+
+          {kpiFilter && (
+            <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs">
+              <span className="font-bold text-slate-700">
+                Showing: <span className="text-red-600">{
+                  kpiFilter === 'P' ? 'Present' : kpiFilter === 'A' ? 'Absent' : kpiFilter === 'HD' ? 'Half Day' : kpiFilter === 'WO' ? 'Weekly Off' : 'Late Marks'
+                }</span> days
+              </span>
+              <button
+                type="button"
+                onClick={() => setKpiFilter(null)}
+                className="font-extrabold text-red-600 hover:underline cursor-pointer"
+              >
+                Show All
+              </button>
+            </div>
+          )}
 
           {/* TABLE VIEW */}
           {essDisplayMode === 'table' && (
@@ -997,7 +978,23 @@ export default function EmployeePortalPage() {
                     </tr>
                   </thead>
                   <tbody id="ess-daily-ledger-tbody" className="divide-y divide-slate-100 dark:divide-white/[0.05]">
-                    {ledgerRows.map(r => {
+                    {ledgerRows
+                      .filter((r) => {
+                        if (!kpiFilter) return true;
+                        const uSt = String(r.status || '').toUpperCase();
+                        const isLeaveOrHoliday = /\b(PL|CL|SL|EL|L|LEAVE|HDL|H|HOLIDAY)\b/i.test(uSt);
+                        if (kpiFilter === 'LT') return r.lateMin > 0 || /LT|LATE/.test(uSt);
+                        if (isLeaveOrHoliday) return false;
+                        if (kpiFilter === 'P') return /\b(P|PRESENT)\b/i.test(uSt);
+                        if (kpiFilter === 'HD') return /\b(HD|HALF)\b/i.test(uSt);
+                        if (kpiFilter === 'WO') return /\b(WO|SWO)\b/i.test(uSt);
+                        if (kpiFilter === 'A') {
+                          if (/\b(P|PRESENT|HD|HALF|WO|SWO)\b/i.test(uSt)) return false;
+                          return /\b(A|ABSENT|LOP)\b/i.test(uSt) || (!r.inTime && !r.outTime && uSt !== '-');
+                        }
+                        return true;
+                      })
+                      .map(r => {
                       let badgeCls = 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-300';
                       const uCode = String(r.status).toUpperCase();
                       if (/LT|LATE/.test(uCode)) {

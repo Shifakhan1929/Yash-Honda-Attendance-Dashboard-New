@@ -498,7 +498,9 @@ async function executeReconciliation(options = {}) {
               direction: 'out',
               punchTimeIso: lastPunch.punchTime,
               timeStr: lastPunch.timeStr || '',
-              location: lastPunch.location || ''
+              location: lastPunch.location || '',
+              dayStatus: result.dayCode || '',
+              duration: result.detail?.duration || ''
             });
           }
         }

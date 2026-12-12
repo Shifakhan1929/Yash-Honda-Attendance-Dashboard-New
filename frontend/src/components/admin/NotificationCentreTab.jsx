@@ -19,7 +19,7 @@ import {
 const DEFAULT_SETTINGS = {
   criteria: {
     lateArrival: { enabled: true },
-    lateStreak: { enabled: true, threshold: 3 },
+    missingPunch: { enabled: true },
     absentToday: { enabled: false },
     earlyLogout: { enabled: false },
     halfDay: { enabled: true }
@@ -50,12 +50,12 @@ const CRITERIA_ROWS = [
     desc: 'Notifies the employee immediately when marked Late (L) for the day.'
   },
   {
-    key: 'lateStreak',
+    key: 'missingPunch',
     number: '2',
-    title: 'Late Arrival Streak',
-    badge: 'Employee + Admins',
+    title: 'Missing Punch (MP)',
+    badge: 'Employee',
     badgeStyle: { background: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' },
-    isStreak: true
+    desc: 'Notifies employee when only a single biometric punch is recorded for the day (MP).'
   },
   {
     key: 'absentToday',
@@ -261,29 +261,15 @@ export default function NotificationCentreTab() {
     }));
   };
 
-  const updateStreakThreshold = (val) => {
-    const num = val === '' ? '' : Math.max(2, Math.min(31, Number(val) || 3));
-    setSettings((prev) => ({
-      ...prev,
-      criteria: {
-        ...prev.criteria,
-        lateStreak: {
-          ...(prev.criteria.lateStreak || { enabled: true }),
-          threshold: num
-        }
-      }
-    }));
-  };
-
   const handleSaveRules = async () => {
     setSavingRules(true);
     try {
       const cleanCriteria = {
-        ...settings.criteria,
-        lateStreak: {
-          enabled: Boolean(settings.criteria.lateStreak?.enabled),
-          threshold: Math.max(2, Math.min(31, Number(settings.criteria.lateStreak?.threshold) || 3))
-        }
+        lateArrival: { enabled: Boolean(settings.criteria?.lateArrival?.enabled) },
+        missingPunch: { enabled: Boolean(settings.criteria?.missingPunch?.enabled) },
+        absentToday: { enabled: Boolean(settings.criteria?.absentToday?.enabled) },
+        earlyLogout: { enabled: Boolean(settings.criteria?.earlyLogout?.enabled) },
+        halfDay: { enabled: Boolean(settings.criteria?.halfDay?.enabled) }
       };
       const res = await saveNotificationCentre({
         orgKey,
@@ -958,33 +944,7 @@ export default function NotificationCentreTab() {
                           </span>
                         </div>
 
-                        {row.isStreak ? (
-                          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px' }}>
-                            <span>Fires when an employee hits</span>
-                            <input
-                              type="number"
-                              min={2}
-                              max={31}
-                              placeholder="3"
-                              value={settings.criteria.lateStreak?.threshold === 0 || settings.criteria.lateStreak?.threshold === '' ? '' : (settings.criteria.lateStreak?.threshold ?? 3)}
-                              onChange={(e) => updateStreakThreshold(e.target.value)}
-                              style={{
-                                width: '44px',
-                                padding: '1px 4px',
-                                textAlign: 'center',
-                                borderRadius: '6px',
-                                border: '1px solid #fecaca',
-                                background: '#ffffff',
-                                color: '#0f172a',
-                                fontWeight: 700,
-                                fontSize: '11.5px'
-                              }}
-                            />
-                            <span>or more Late marks this month.</span>
-                          </div>
-                        ) : (
-                          <p style={{ fontSize: '11px', color: '#64748b', margin: '4px 0 0' }}>{row.desc}</p>
-                        )}
+                        <p style={{ fontSize: '11px', color: '#64748b', margin: '4px 0 0' }}>{row.desc}</p>
                       </div>
 
                       <div className="nc-rule-actions">
