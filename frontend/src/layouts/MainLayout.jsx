@@ -79,7 +79,7 @@ function ViewLoadingFallback() {
 }
 
 export default function MainLayout() {
-  const { currentSuiteView, switchView, portalNavOrigin, returnToEmployeePortal } = useOrgStore();
+  const { currentSuiteView, switchView, portalNavOrigin } = useOrgStore();
   const { openModal, closeModal } = useModal();
   const { currentUser, isAuth, mustChangePassword } = useAuth();
   const { isOnline } = usePwaInstall();
@@ -171,30 +171,18 @@ export default function MainLayout() {
             </>
           )}
 
-          {/* Admin Preview Return Pill (bottom-right on mobile so it never covers Portal header buttons) */}
-          {!isEmployee && currentSuiteView === 'employee-portal' && (
+          {/* Admin Preview Return Pill (hidden when EmployeePortalPage already shows its own Back button) */}
+          {!isEmployee && currentSuiteView === 'employee-portal' && portalNavOrigin?.source !== 'employee-portal' && (
             <div className="fixed bottom-4 right-4 sm:bottom-auto sm:top-4 z-[999999]">
-              {portalNavOrigin?.source === 'employee-portal' ? (
-                <button
-                  type="button"
-                  id="btn-back-to-employee-portal"
-                  onClick={() => returnToEmployeePortal()}
-                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-2xl border border-white/25 flex items-center gap-2 cursor-pointer transition active:scale-95"
-                >
-                  <i className="fa-solid fa-arrow-left"></i>
-                  <span>Back to Employee Portal</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  id="btn-back-to-admin-dashboard"
-                  onClick={() => switchView('executive-muster')}
-                  className="px-4 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-900 text-white text-xs font-bold backdrop-blur-md border border-white/20 shadow-2xl flex items-center gap-2 cursor-pointer transition active:scale-95"
-                >
-                  <i className="fa-solid fa-arrow-left"></i>
-                  <span>Back to Admin Dashboard</span>
-                </button>
-              )}
+              <button
+                type="button"
+                id="btn-back-to-admin-dashboard"
+                onClick={() => switchView('executive-muster')}
+                className="px-4 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-900 text-white text-xs font-bold backdrop-blur-md border border-white/20 shadow-2xl flex items-center gap-2 cursor-pointer transition active:scale-95"
+              >
+                <i className="fa-solid fa-arrow-left"></i>
+                <span>Back to Admin Dashboard</span>
+              </button>
             </div>
           )}
 
