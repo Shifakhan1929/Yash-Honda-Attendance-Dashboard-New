@@ -7,6 +7,8 @@
  * - Deterministically resolving which shift applies to an employee on a specific date
  */
 
+const { resolveHolidayAndExceptionForDate } = require('./holiday-resolver');
+
 const MAX_SHIFTS_PER_EMPLOYEE = 3;
 const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -306,11 +308,64 @@ function resolveEmployeeShiftForDate({
   return null;
 }
 
+/**
+ * Resolve today's shift start cutoff (+ graceMinutes) to determine if an
+ * active employee with no punch should be treated as Absent after shift grace.
+ */
+function resolveTodayAbsentCutoff({
+  dateStr,
+  dayOfWeek,
+  empMeta,
+  empShiftsList,
+  shiftsMap,
+  orgHolidays,
+  orgExceptions,
+  graceMinutes = 60
+}) {
+  const baseShift = resolveEmployeeShiftForDate({
+    dayOfWeek,
+    empMeta,
+    empShiftsList,
+    shiftsMap,
+    inMinutes: null
+  });
+  const holEx = resolveHolidayAndExceptionForDate({
+    dateStr,
+    empBranch: empMeta?.loc || '',
+    holidays: orgHolidays,
+    exceptions: orgExceptions,
+    baseShift
+  });
+  if (holEx.isHoliday) {
+    return { shouldCheckCutoff: false, isHoliday: true, shiftStart: '', absentAfterMin: null };
+  }
+  const eff = holEx.effectiveShift;
+  if (!eff) {
+    return { shouldCheckCutoff: false, isHoliday: false, shiftStart: '', absentAfterMin: null };
+  }
+  const isModifiedHours = Boolean(holEx.exception && holEx.exception.exception_type === 'modified_working_hours' && holEx.exception.custom_start_time);
+  const latestStartMin = (!isModifiedHours && eff._multiShiftWindow && typeof eff._multiShiftWindow.latestStartMin === 'number')
+    ? eff._multiShiftWindow.latestStartMin
+    : parseShiftTimeToMinutes(eff.start_time || eff.startTime || '');
+  if (latestStartMin === null || isNaN(latestStartMin)) {
+    return { shouldCheckCutoff: false, isHoliday: false, shiftStart: '', absentAfterMin: null };
+  }
+  const hh = String(Math.floor(latestStartMin / 60) % 24).padStart(2, '0');
+  const mm = String(latestStartMin % 60).padStart(2, '0');
+  return {
+    shouldCheckCutoff: true,
+    isHoliday: false,
+    shiftStart: `${hh}:${mm}`,
+    absentAfterMin: latestStartMin + graceMinutes
+  };
+}
+
 module.exports = {
   MAX_SHIFTS_PER_EMPLOYEE,
   ALL_WEEKDAYS,
   normalizeApplicableDays,
   validateShiftAssignments,
   syncEmployeeShifts,
-  resolveEmployeeShiftForDate
+  resolveEmployeeShiftForDate,
+  resolveTodayAbsentCutoff
 };

@@ -344,6 +344,19 @@ export function resolveShiftEndMinutes(emp, rules = {}, dateCtx = null) {
 }
 
 /**
+ * Resolve configured Single Punch policy ('MP' | 'A' | 'P' | 'HD') with
+ * Shift override > Branch override > Global rule priority.
+ */
+export function resolveConfiguredSinglePunchStatus(emp = null, detail = null, rules = {}) {
+  const shiftId = detail?.shiftInfo?.shiftId || emp?.assignedShiftId || '';
+  const loc = detail?.inLocation || detail?.outLocation || emp?.loc || '';
+  const byShift = rules?.singlePunchPolicyByShift && shiftId ? rules.singlePunchPolicyByShift[shiftId] : null;
+  const byBranch = rules?.singlePunchPolicyByBranch && loc ? rules.singlePunchPolicyByBranch[loc] : null;
+  const cfgPolicy = String(byShift || byBranch || rules?.singlePunchPolicy || 'MP').trim().toUpperCase();
+  return ['P', 'HD', 'A', 'MP'].includes(cfgPolicy) ? cfgPolicy : 'MP';
+}
+
+/**
  * Resolves the accurate attendance status for an employee on a given day.
  * Implements strict business rules:
  * - Rule 1 (No punch yet, shift ongoing today): Cell is BLANK ('').
@@ -399,7 +412,9 @@ export function resolveCellAttendanceStatus({
 
   // Also check if dayDetail has inTime or outTime even without cleanStatus
   if (dayDetail && (dayDetail.inTime || dayDetail.outTime)) {
-    const singlePunchStatus = (dayDetail.inTime && dayDetail.outTime) ? 'P' : 'MP';
+    const singlePunchStatus = (dayDetail.inTime && dayDetail.outTime)
+      ? 'P'
+      : resolveConfiguredSinglePunchStatus(emp, dayDetail, rules);
     return {
       status: singlePunchStatus,
       isBlank: false,

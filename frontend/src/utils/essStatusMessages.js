@@ -1,4 +1,56 @@
-import { resolveDurationThresholdsMin } from './attendanceCalculations.js';
+import { resolveDurationThresholdsMin, resolveConfiguredSinglePunchStatus } from './attendanceCalculations.js';
+
+/**
+ * Resolve the effective status displayed on the Employee Screen for a given day,
+ * staying consistent with Admin screen statuses (including MP / A / P / HD for
+ * Single Punch days from either rules or manual overrides).
+ */
+export function resolveEssDayStatus({
+  bio = {},
+  rawCode = '',
+  emp = null,
+  rules = {},
+  scheduledSpanMinutes = 540
+} = {}) {
+  const cleanRaw = String(rawCode || '').trim().toUpperCase();
+  const bioSt = String(bio?.status || '').trim().toUpperCase();
+  const hasIn = Boolean(bio?.inTime);
+  const hasOut = Boolean(bio?.outTime);
+
+  if ((hasIn && !hasOut) || (!hasIn && hasOut)) {
+    const explicitStatus = (cleanRaw && cleanRaw !== '-')
+      ? cleanRaw
+      : ((bioSt && bioSt !== '-') ? bioSt : '');
+    if (explicitStatus) {
+      if (explicitStatus.startsWith('LT') || explicitStatus.startsWith('EG')) return 'P';
+      return explicitStatus;
+    }
+    return resolveConfiguredSinglePunchStatus(emp, bio, rules);
+  }
+
+  if (hasIn && hasOut) {
+    const effectiveRaw = (bioSt && bioSt !== '-' && bioSt !== 'MP') ? bioSt : cleanRaw;
+    if (effectiveRaw === 'HD' || effectiveRaw === 'HALF') return 'HD';
+    if (effectiveRaw === 'A' || effectiveRaw === 'LOP' || effectiveRaw === 'ABSENT') return 'A';
+    if (effectiveRaw === 'WO' || effectiveRaw === 'SWO' || effectiveRaw === 'H') return effectiveRaw;
+    let mins = Number(bio?.durationMin || 0);
+    if (mins <= 0 && bio?.duration && String(bio.duration).includes(':')) {
+      const dp = String(bio.duration).split(':').map(Number);
+      if (!isNaN(dp[0]) && !isNaN(dp[1])) mins = dp[0] * 60 + dp[1];
+    }
+    if (mins > 0) {
+      const { absentCeilingMin, fullDayMin } = resolveDurationThresholdsMin(rules, bio?.requiredMinutes || scheduledSpanMinutes);
+      if (mins >= fullDayMin) return 'P';
+      if (mins >= absentCeilingMin) return 'HD';
+      return 'A';
+    }
+    return 'P';
+  }
+
+  if (bioSt.startsWith('LT') || bioSt.startsWith('EG')) return 'P';
+  if (cleanRaw.startsWith('LT') || cleanRaw.startsWith('EG')) return 'P';
+  return bio?.status || cleanRaw || '-';
+}
 
 export function formatMinutesReadable(totalMinutes) {
   const m = Math.max(0, Math.round(Number(totalMinutes) || 0));

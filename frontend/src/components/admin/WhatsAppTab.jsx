@@ -495,6 +495,19 @@ export default function WhatsAppTab() {
     }));
   };
 
+  const buildCleanCriteriaPayload = (critState = {}) => ({
+    ...critState,
+    lateStreak: {
+      enabled: Boolean(critState?.lateStreak?.enabled),
+      threshold: Math.max(2, Math.min(31, Number(critState?.lateStreak?.threshold) || 3))
+    }
+  });
+
+  const buildCleanAdminAlertsPayload = (alertsState = {}) => ({
+    attendanceUploaded: Boolean(alertsState?.attendanceUploaded),
+    lockWarning: Boolean(alertsState?.lockWarning)
+  });
+
   const handleSaveRules = async () => {
     if (!canEditWhatsApp) {
       toast('Permission denied.', 'error');
@@ -502,19 +515,15 @@ export default function WhatsAppTab() {
     }
     setSavingRules(true);
     try {
-      const cleanCriteria = {
-        ...settings.criteria,
-        lateStreak: {
-          enabled: Boolean(settings.criteria.lateStreak?.enabled),
-          threshold: Math.max(2, Math.min(31, Number(settings.criteria.lateStreak?.threshold) || 3))
-        }
-      };
+      const cleanCriteria = buildCleanCriteriaPayload(settings.criteria);
       const res = await saveWhatsAppConfig({
         orgKey,
         criteria: cleanCriteria,
-        adminAlerts: {
-          attendanceUploaded: Boolean(settings.adminAlerts.attendanceUploaded),
-          lockWarning: Boolean(settings.adminAlerts.lockWarning)
+        adminAlerts: buildCleanAdminAlertsPayload(settings.adminAlerts),
+        schedule: {
+          triggerActive: Boolean(settings.schedule.triggerActive),
+          skipSundaysHolidays: false,
+          quietHoursEnabled: false
         }
       });
       if (res && res.ok) {
@@ -522,7 +531,8 @@ export default function WhatsAppTab() {
           setSettings((prev) => ({
             ...prev,
             criteria: res.config.criteria || prev.criteria,
-            adminAlerts: res.config.adminAlerts || prev.adminAlerts
+            adminAlerts: res.config.adminAlerts || prev.adminAlerts,
+            schedule: res.config.schedule || prev.schedule
           }));
         }
         toast('WhatsApp notification criteria saved.', 'success');
@@ -578,12 +588,19 @@ export default function WhatsAppTab() {
 
       const res = await saveWhatsAppConfig({
         orgKey,
+        criteria: buildCleanCriteriaPayload(settings.criteria),
+        adminAlerts: buildCleanAdminAlertsPayload(settings.adminAlerts),
         schedule: cleanSchedule,
         savedTriggers: nextSaved
       });
       if (res && res.ok) {
-        if (res.config?.schedule) {
-          setSettings((prev) => ({ ...prev, schedule: res.config.schedule }));
+        if (res.config) {
+          setSettings((prev) => ({
+            ...prev,
+            criteria: res.config.criteria || prev.criteria,
+            adminAlerts: res.config.adminAlerts || prev.adminAlerts,
+            schedule: res.config.schedule || prev.schedule
+          }));
         }
         const persisted = Array.isArray(res.config?.savedTriggers) ? res.config.savedTriggers : nextSaved;
         setSavedTriggers(persisted);
@@ -617,11 +634,18 @@ export default function WhatsAppTab() {
     try {
       const res = await saveWhatsAppConfig({
         orgKey,
+        criteria: buildCleanCriteriaPayload(settings.criteria),
+        adminAlerts: buildCleanAdminAlertsPayload(settings.adminAlerts),
         schedule: cleanSchedule
       });
       if (res && res.ok) {
-        if (res.config?.schedule) {
-          setSettings((prev) => ({ ...prev, schedule: res.config.schedule }));
+        if (res.config) {
+          setSettings((prev) => ({
+            ...prev,
+            criteria: res.config.criteria || prev.criteria,
+            adminAlerts: res.config.adminAlerts || prev.adminAlerts,
+            schedule: res.config.schedule || prev.schedule
+          }));
         }
         toast('Saved trigger applied & activated.', 'success');
       } else {

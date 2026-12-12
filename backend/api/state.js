@@ -29,6 +29,8 @@ const {
   normalizeRoleName,
   SOVEREIGN_ROLES
 } = require('./_lib/auth');
+const { broadcastToOrg } = require('./_lib/ws-server');
+const { triggerWhatsAppAutoCriteriaAfterReconcile } = require('./_lib/whatsapp-bridge');
 
 const KNOWN_ROLES = new Set(['Admin', 'CEO', 'HR', 'Finance', 'Auditor', 'Manager', 'Employee']);
 
@@ -400,6 +402,21 @@ module.exports = async function handler(req, res) {
               );
             }
           });
+        }
+
+        const syncedOrgs = Object.keys(results);
+        for (const syncedOrgKey of syncedOrgs) {
+          broadcastToOrg(syncedOrgKey, {
+            type: 'ATTENDANCE_UPDATED',
+            resource: 'attendance',
+            reason: 'state_sync',
+            actor
+          });
+          if ((results[syncedOrgKey]?.attendanceRowsSaved || 0) > 0) {
+            setImmediate(() => {
+              triggerWhatsAppAutoCriteriaAfterReconcile({ orgKey: syncedOrgKey }).catch(() => {});
+            });
+          }
         }
 
         return sendJson(res, 200, {

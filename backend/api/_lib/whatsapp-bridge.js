@@ -41,6 +41,7 @@ const {
   isDayBlockedForEmployee,
   countMonthlyLateDaysUpTo
 } = require('./notification-centre');
+const { resolveTodayAbsentCutoff } = require('./shift-resolver');
 
 const WA_ADMIN_ALERT_KEYS = ['attendanceUploaded', 'lockWarning'];
 const TRIGGER_MODES = new Set(['after_update_delay', 'immediate', 'scheduled_time']);
@@ -815,7 +816,7 @@ async function fetchEmployeesWithAttendance(orgKey, year, monthIdx) {
   }
 
   const empRows = await select(
-    `SELECT emp_key, name, phone, dept_name, loc, doj, extra_meta
+    `SELECT emp_key, name, phone, dept_name, loc, assigned_shift_id, shift, is_dynamic_shift, doj, extra_meta
      FROM org_employees
      WHERE org_key = $1`,
     [orgKey]
@@ -841,6 +842,9 @@ async function fetchEmployeesWithAttendance(orgKey, year, monthIdx) {
       phone: emp.phone || '',
       dept: emp.dept_name || '',
       loc: emp.loc || '',
+      assignedShiftId: emp.assigned_shift_id || '',
+      shift: emp.shift || '',
+      isDynamicShift: Boolean(emp.is_dynamic_shift),
       role: (emp.extra_meta && emp.extra_meta.role) || 'Employee',
       doj: emp.doj || '',
       extraMeta: emp.extra_meta || {},
@@ -1263,8 +1267,14 @@ async function evaluateAndDispatchWhatsAppCriterion({
   }
   const displayDate = `${String(evalDayNum).padStart(2, '0')}-${monthNames[evalMonthIdx]}-${evalYear}`;
 
-  const [{ holidays, exceptions }, snapshot, rules, optedOut, quota] = await Promise.all([
-    settings.schedule?.skipSundaysHolidays
+  const needAbsentCutoffContext = Boolean(
+    criterion === 'absentToday' &&
+    evalDateIso === ist.dateIso &&
+    getDatabaseMode() === 'postgres'
+  );
+
+  const [holidayCtx, snapshot, rules, optedOut, quota, orgShiftsRows, empShiftsRows] = await Promise.all([
+    (settings.schedule?.skipSundaysHolidays || needAbsentCutoffContext)
       ? fetchHolidayContext(normalizedOrg)
       : Promise.resolve({ holidays: [], exceptions: [] }),
     fetchEmployeesWithAttendance(normalizedOrg, evalYear, evalMonthIdx),
@@ -1272,8 +1282,28 @@ async function evaluateAndDispatchWhatsAppCriterion({
       ? getOrgAttendanceRules(normalizedOrg)
       : Promise.resolve({ ...DEFAULT_ATTENDANCE_RULES }),
     fetchOptedOutKeys(normalizedOrg),
-    getQuotaSummary(normalizedOrg)
+    getQuotaSummary(normalizedOrg),
+    needAbsentCutoffContext
+      ? select('SELECT * FROM org_shifts WHERE org_key = $1', [normalizedOrg]).catch(() => [])
+      : Promise.resolve([]),
+    needAbsentCutoffContext
+      ? select('SELECT emp_key, shift_id, slot_order, is_primary, applicable_days FROM employee_shifts WHERE org_key = $1 ORDER BY slot_order ASC', [normalizedOrg]).catch(() => [])
+      : Promise.resolve([])
   ]);
+  const holidays = holidayCtx?.holidays || [];
+  const exceptions = holidayCtx?.exceptions || [];
+
+  const shiftsMap = new Map();
+  const empShiftsMap = new Map();
+  if (needAbsentCutoffContext) {
+    for (const s of (orgShiftsRows || [])) {
+      shiftsMap.set(s.shift_id, s);
+    }
+    for (const es of (empShiftsRows || [])) {
+      if (!empShiftsMap.has(es.emp_key)) empShiftsMap.set(es.emp_key, []);
+      empShiftsMap.get(es.emp_key).push(es);
+    }
+  }
 
   const threshold = Number(settings.criteria?.lateStreak?.threshold || 3);
   const dayKey = String(evalDayNum);
@@ -1295,8 +1325,43 @@ async function evaluateAndDispatchWhatsAppCriterion({
       matched.push({ emp, code, detail });
     } else if (criterion === 'halfDay' && isHalfDayCode(code)) {
       matched.push({ emp, code: 'HD', detail });
-    } else if (criterion === 'absentToday' && isAbsentCode(code)) {
-      matched.push({ emp, code, detail });
+    } else if (criterion === 'absentToday') {
+      let effectiveAbsent = isAbsentCode(code);
+      const hasBlankCode = !code || String(code).trim() === '' || String(code).trim() === '-';
+      const hasPunchOrOverride = Boolean(
+        detail && (
+          detail.is_manual ||
+          detail.approved_cr ||
+          detail.cleared ||
+          detail.inTime ||
+          detail.outTime ||
+          detail.singlePunch ||
+          Number(detail.punchCount || 0) > 0
+        )
+      );
+      if (!effectiveAbsent && needAbsentCutoffContext && hasBlankCode && !hasPunchOrOverride) {
+        const cutoff = resolveTodayAbsentCutoff({
+          dateStr: evalDateIso,
+          dayOfWeek: evalDayOfWeek,
+          empMeta: {
+            loc: emp.loc || '',
+            assigned_shift_id: emp.assignedShiftId || '',
+            shift: emp.shift || '',
+            is_dynamic_shift: Boolean(emp.isDynamicShift)
+          },
+          empShiftsList: empShiftsMap.get(emp.empKey) || [],
+          shiftsMap,
+          orgHolidays: holidays,
+          orgExceptions: exceptions,
+          graceMinutes: 60
+        });
+        if (cutoff.shouldCheckCutoff && ist.minutesOfDay >= cutoff.absentAfterMin) {
+          effectiveAbsent = true;
+        }
+      }
+      if (effectiveAbsent) {
+        matched.push({ emp, code: code || 'A', detail });
+      }
     } else if (criterion === 'lateStreak') {
       const empMeta = { ...emp.extraMeta, status: emp.extraMeta?.status, terminated: emp.extraMeta?.terminated };
       const lateCount = countMonthlyLateDaysUpTo(emp.days, evalDayNum, {
@@ -1674,20 +1739,29 @@ async function processScheduledWhatsAppAutoAlerts(nowDate = new Date()) {
   if (!getBridgeConfig().configured) {
     return { ok: true, skipped: true, reason: 'bridge_not_configured' };
   }
-  if (getDatabaseMode() !== 'postgres') {
-    return { ok: true, skipped: true, reason: 'non_postgres_mode' };
-  }
 
   try {
-    const orgRows = await select('SELECT org_key, company_profile FROM organizations');
+    const isPg = getDatabaseMode() === 'postgres';
+    const orgEntries = isPg
+      ? (await select('SELECT org_key, company_profile FROM organizations')).map((row) => {
+          const profile = row.company_profile && typeof row.company_profile === 'object' ? row.company_profile : {};
+          return {
+            orgKey: row.org_key,
+            settings: normalizeWhatsAppConfig(profile.whatsapp_settings || {}),
+            runtime: profile.whatsapp_runtime || {}
+          };
+        })
+      : Array.from(mockStore.configsByOrg.entries()).map(([orgKey, saved]) => ({
+          orgKey,
+          settings: normalizeWhatsAppConfig(saved || {}),
+          runtime: mockStore.runtimeByOrg.get(orgKey) || {}
+        }));
+
     const ist = getIstClockNow(nowDate);
     const nowMs = nowDate instanceof Date ? nowDate.getTime() : Date.now();
     const summary = {};
 
-    for (const row of orgRows) {
-      const orgKey = row.org_key;
-      const profile = row.company_profile && typeof row.company_profile === 'object' ? row.company_profile : {};
-      const settings = normalizeWhatsAppConfig(profile.whatsapp_settings || {});
+    for (const { orgKey, settings, runtime } of orgEntries) {
       if (!settings.schedule?.triggerActive) continue;
 
       const anyRuleEnabled = CRITERIA_KEYS.some((k) => settings.criteria?.[k]?.enabled === true);
@@ -1705,7 +1779,6 @@ async function processScheduledWhatsAppAutoAlerts(nowDate = new Date()) {
         const targetMin = parseTimeToMinutes(settings.schedule.scheduledTimeIst);
         if (ist.minutesOfDay >= targetMin) shouldRun = true;
       } else if (mode === 'after_update_delay') {
-        const runtime = profile.whatsapp_runtime || {};
         const lastUpdateIso = runtime.lastAttendanceUpdateAt;
         if (lastUpdateIso) {
           const updateMs = new Date(lastUpdateIso).getTime();

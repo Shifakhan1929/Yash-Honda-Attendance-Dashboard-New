@@ -20,7 +20,8 @@ const {
 } = require('./_lib/notification-centre');
 const {
   recordWhatsAppAttendanceActivity,
-  dispatchWhatsAppAdminAlert
+  dispatchWhatsAppAdminAlert,
+  triggerWhatsAppAutoCriteriaAfterReconcile
 } = require('./_lib/whatsapp-bridge');
 const {
   hashPassword,
@@ -276,6 +277,9 @@ module.exports = async function handler(req, res) {
 
       await recordAttendanceActivity(orgKey).catch(() => {});
       await recordWhatsAppAttendanceActivity(orgKey).catch(() => {});
+      setImmediate(() => {
+        triggerWhatsAppAutoCriteriaAfterReconcile({ orgKey }).catch(() => {});
+      });
       await dispatchAdminSystemAlert({
         orgKey,
         alertKey: 'attendanceUploaded',

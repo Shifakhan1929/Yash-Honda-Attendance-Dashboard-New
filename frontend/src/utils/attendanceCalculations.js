@@ -8,9 +8,10 @@ import {
   isPostExitDate,
   applyThresholdGrace,
   getIstCurrentDate,
-  getIstCurrentTime
+  getIstCurrentTime,
+  resolveConfiguredSinglePunchStatus
 } from './dateHelpers.js';
-export { applyThresholdGrace };
+export { applyThresholdGrace, resolveConfiguredSinglePunchStatus };
 import { CURRENT_YEAR } from './constants.js';
 
 /**
@@ -111,7 +112,7 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
     const otM = detail.otMin || 0;
     let isLateWaived = Boolean(detail.isLateWaived);
     let isEarlyWaived = Boolean(detail.isEarlyWaived);
-    let status = code || detail.status || (inT && outT ? 'P' : (inT || outT ? 'MP' : defaultStatus));
+    let status = code || detail.status || (inT && outT ? 'P' : (inT || outT ? resolveConfiguredSinglePunchStatus(emp, detail, rules) : defaultStatus));
 
     if (!alreadyReconciled && rules.waiveGraceUnderThreshold !== false) {
       if (lateM > 0) {
@@ -785,13 +786,8 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
     const inMin = detail?.inTime ? parseClockMinutes(detail.inTime) : null;
     const outMin = detail?.outTime ? parseClockMinutes(detail.outTime) : null;
 
-    if (detail && (detail.singlePunch || (inMin !== null && outMin === null)) && !isProtectedCode) {
-      const shiftId = detail.shiftInfo?.shiftId || emp.assignedShiftId || '';
-      const loc = detail.inLocation || emp.loc || '';
-      const byShift = rules?.singlePunchPolicyByShift && shiftId ? rules.singlePunchPolicyByShift[shiftId] : null;
-      const byBranch = rules?.singlePunchPolicyByBranch && loc ? rules.singlePunchPolicyByBranch[loc] : null;
-      const cfgPolicy = String(byShift || byBranch || rules?.singlePunchPolicy || 'MP').trim().toUpperCase();
-      curCode = ['P', 'HD', 'A', 'MP'].includes(cfgPolicy) ? cfgPolicy : 'MP';
+    if (detail && (detail.singlePunch || ((inMin !== null) !== (outMin !== null))) && !isProtectedCode) {
+      curCode = resolveConfiguredSinglePunchStatus(emp, detail, rules);
       detail.status = curCode;
     } else if (detail && inMin !== null && outMin !== null && !isProtectedCode) {
       // Dynamic Historical Recalculation (No Snapshots): always resolve current assigned shift(s)

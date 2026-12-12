@@ -523,8 +523,11 @@ try {
     });
     assert.strictEqual(sunAuto.matchedCount, 0);
 
-    // Normal weekday 11:00 IST = 05:30 UTC (today Tuesday 2026-12-08) -> Immediate reconcile runs + deduplicates second run!
-    const weekdayDate = new Date('2026-12-08T05:30:00Z');
+    // Normal weekday 11:00 IST on todayIso -> Immediate reconcile runs + deduplicates second run!
+    const weekdayDate = new Date(`${todayIso}T05:30:00Z`);
+    if (weekdayDate.getUTCDay() === 0) {
+      await api('/api/whatsapp/config', { method: 'PUT', body: { orgKey: 'yashhonda', schedule: { skipSundaysHolidays: false } } });
+    }
     const immRes = await waLib.triggerWhatsAppAutoCriteriaAfterReconcile({
       orgKey: 'yashhonda',
       nowDate: weekdayDate

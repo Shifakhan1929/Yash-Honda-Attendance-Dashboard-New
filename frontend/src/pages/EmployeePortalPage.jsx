@@ -7,7 +7,7 @@ import { useRules } from '../context/RulesContext';
 import { useModal } from '../context/ModalContext';
 import { MONTHS, CURRENT_YEAR } from '../utils/constants';
 import ModalPortal from '../components/common/ModalPortal';
-import { getEmployeeDayBiometric, resolveDurationThresholdsMin } from '../utils/attendanceCalculations';
+import { getEmployeeDayBiometric } from '../utils/attendanceCalculations';
 import { isEmployeeInactive } from '../utils/dateHelpers';
 import {
   fetchEmployeeDirectory,
@@ -16,7 +16,7 @@ import {
 } from '../api/apiClient';
 import { ensureDefaultBrowserPushNotifications } from '../utils/pwaPushClient';
 import SpecialShiftTag from '../components/common/SpecialShiftTag';
-import { buildTodayStatusContent, getLedgerStatusExplanation } from '../utils/essStatusMessages';
+import { buildTodayStatusContent, getLedgerStatusExplanation, resolveEssDayStatus } from '../utils/essStatusMessages';
 
 function formatNotifIstTime(isoValue) {
   if (!isoValue) return '';
@@ -318,40 +318,14 @@ export default function EmployeePortalPage() {
     return e > s ? (e - s) : ((1440 - s) + e);
   }, [todayBio?.requiredMinutes, scheduledIn, scheduledOut]);
 
-  const resolveEssDayStatus = (bio, rawCode) => {
-    const cleanRaw = String(rawCode || '').trim().toUpperCase();
-    const bioSt = String(bio?.status || '').trim().toUpperCase();
-    const hasIn = Boolean(bio?.inTime);
-    const hasOut = Boolean(bio?.outTime);
-    if ((hasIn && !hasOut) || (!hasIn && hasOut)) {
-      if (cleanRaw === 'WO' || cleanRaw === 'SWO' || cleanRaw === 'H') return cleanRaw;
-      return 'MP';
-    }
-    if (hasIn && hasOut) {
-      const effectiveRaw = (bioSt && bioSt !== '-' && bioSt !== 'MP') ? bioSt : cleanRaw;
-      if (effectiveRaw === 'HD' || effectiveRaw === 'HALF') return 'HD';
-      if (effectiveRaw === 'A' || effectiveRaw === 'LOP' || effectiveRaw === 'ABSENT') return 'A';
-      if (effectiveRaw === 'WO' || effectiveRaw === 'SWO' || effectiveRaw === 'H') return effectiveRaw;
-      let mins = Number(bio?.durationMin || 0);
-      if (mins <= 0 && bio?.duration && String(bio.duration).includes(':')) {
-        const dp = String(bio.duration).split(':').map(Number);
-        if (!isNaN(dp[0]) && !isNaN(dp[1])) mins = dp[0] * 60 + dp[1];
-      }
-      if (mins > 0) {
-        const { absentCeilingMin, fullDayMin } = resolveDurationThresholdsMin(rules, bio?.requiredMinutes || scheduledSpanMinutes);
-        if (mins >= fullDayMin) return 'P';
-        if (mins >= absentCeilingMin) return 'HD';
-        return 'A';
-      }
-      return 'P';
-    }
-    if (bioSt.startsWith('LT') || bioSt.startsWith('EG')) return 'P';
-    if (cleanRaw.startsWith('LT') || cleanRaw.startsWith('EG')) return 'P';
-    return bio?.status || cleanRaw || '-';
-  };
-
   const todayRaw = String((currentEmp?.days || {})[String(todayDayNum)] || (currentEmp?.days || {})[todayDayNum] || todayBio.status || '').trim();
-  const todayStatus = resolveEssDayStatus(todayBio, todayRaw).toUpperCase();
+  const todayStatus = resolveEssDayStatus({
+    bio: todayBio,
+    rawCode: todayRaw,
+    emp: currentEmp,
+    rules,
+    scheduledSpanMinutes
+  }).toUpperCase();
   const todayDayDetail = currentEmp?.dayDetails?.[String(todayDayNum)] || currentEmp?.dayDetails?.[todayDayNum] || null;
 
   // Dynamic status-based background, theme colors, and explanatory status guidance
@@ -385,7 +359,13 @@ export default function EmployeePortalPage() {
 
       const rawCode = String((currentEmp?.days || {})[String(d)] || (currentEmp?.days || {})[d] || '').trim();
       const bio = getEmployeeDayBiometric(currentEmp, d, rules, isSun);
-      const displayStatus = resolveEssDayStatus(bio, rawCode);
+      const displayStatus = resolveEssDayStatus({
+        bio,
+        rawCode,
+        emp: currentEmp,
+        rules,
+        scheduledSpanMinutes
+      });
       const uSt = displayStatus.toUpperCase();
 
       if (/\b(PL|CL|SL|EL|L|LEAVE|HDL)\b/i.test(uSt)) {
