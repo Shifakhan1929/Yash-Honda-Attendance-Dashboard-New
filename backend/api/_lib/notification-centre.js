@@ -480,15 +480,15 @@ function buildCriterionEmployeeMessage({ criterion, empName, dateIso, code, deta
 }
 
 async function deliverWithOptionalDedup({ orgKey, empKey, eventType, dedupKey, subscriptions, payload }) {
-  if (!subscriptions || subscriptions.length === 0) {
-    return { attempted: 0, sent: 0, failed: 0, cleanedUp: 0, dedupSkipped: false };
-  }
-
   if (dedupKey) {
     const acquired = await reserveDeliveryIdempotency(dedupKey, orgKey, empKey, eventType);
     if (!acquired) {
       return { attempted: 0, sent: 0, failed: 0, cleanedUp: 0, dedupSkipped: true };
     }
+  }
+
+  if (!subscriptions || subscriptions.length === 0) {
+    return { attempted: 0, sent: 0, failed: 0, cleanedUp: 0, dedupSkipped: false };
   }
 
   const res = await deliverPushToSubscriptions({ orgKey, subscriptions, payload });

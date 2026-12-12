@@ -136,6 +136,7 @@ export default function EmployeePortalPage() {
   const [notifLoading, setNotifLoading] = useState(false);
   const [notifError, setNotifError] = useState('');
   const [notifFilter, setNotifFilter] = useState('all'); // 'all' | 'push' | 'whatsapp'
+  const [expandedNotifId, setExpandedNotifId] = useState(null);
   const [leaveSubmitting, setLeaveSubmitting] = useState(false);
   const [leaveError, setLeaveError] = useState('');
   const [leaveSuccess, setLeaveSuccess] = useState('');
@@ -2039,85 +2040,143 @@ export default function EmployeePortalPage() {
                   </p>
                 </div>
               ) : (
-                filteredNotifications.map((item) => {
-                  const isWa = item.channel === 'whatsapp';
-                  const rawTitle = String(item.title || '').trim();
-                  const rawBody = String(item.body || '').trim();
-                  const combinedLower = `${rawTitle} ${rawBody}`.toLowerCase();
-
-                  let pillLabel = 'ALERT';
-                  let pillStyle = { bg: '#F1F5F9', color: '#475569' };
-                  if (/punch out|punch_out/.test(combinedLower)) {
-                    pillLabel = 'OUT';
-                    pillStyle = { bg: '#EFF6FF', color: '#2563EB' };
-                  } else if (/attendance marked|punch in|punch_in/.test(combinedLower)) {
-                    pillLabel = 'IN';
-                    pillStyle = { bg: '#ECFDF5', color: '#059669' };
-                  } else if (/late/.test(combinedLower)) {
-                    pillLabel = 'LATE';
-                    pillStyle = { bg: '#FFFBEB', color: '#D97706' };
-                  } else if (/early/.test(combinedLower)) {
-                    pillLabel = 'EARLY';
-                    pillStyle = { bg: '#FFF7ED', color: '#EA580C' };
-                  } else if (/half day|\bhd\b/.test(combinedLower)) {
-                    pillLabel = 'HD';
-                    pillStyle = { bg: '#FEF3C7', color: '#B45309' };
-                  } else if (/missing punch|\bmp\b/.test(combinedLower)) {
-                    pillLabel = 'MP';
-                    pillStyle = { bg: '#F0F9FF', color: '#0284C7' };
-                  } else if (/absent/.test(combinedLower)) {
-                    pillLabel = 'ABSENT';
-                    pillStyle = { bg: '#FFF1F2', color: '#E11D48' };
+                (() => {
+                  const seenKeys = new Set();
+                  const deduped = [];
+                  for (const item of filteredNotifications) {
+                    const dt = item.createdAt ? new Date(item.createdAt) : null;
+                    const dayKey = (dt && !isNaN(dt.getTime()))
+                      ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(dt)
+                      : 'unknown';
+                    const cleanTitle = String(item.title || '').trim();
+                    const cleanBodyRaw = String(item.body || '').replace(/\*/g, '').replace(/\s+/g, ' ').trim();
+                    const sig = `${dayKey}|${item.channel || ''}|${cleanTitle}|${cleanBodyRaw}`;
+                    if (seenKeys.has(sig)) continue;
+                    seenKeys.add(sig);
+                    deduped.push({ item, dt, dayKey, cleanTitle, cleanBodyRaw });
                   }
 
-                  const cleanBody = rawBody
-                    .replace(/^(?:good\s+(?:morning|afternoon|evening)|hi|hello|dear)\s+[^,]+,\s*/i, '')
-                    .replace(/\s+/g, ' ')
-                    .trim();
-                  const summaryText = cleanBody || rawTitle;
-
-                  let shortTime = '';
-                  if (item.createdAt) {
-                    const dt = new Date(item.createdAt);
-                    if (!isNaN(dt.getTime())) {
-                      shortTime = new Intl.DateTimeFormat('en-IN', {
+                  const groups = [];
+                  const groupMap = new Map();
+                  for (const entry of deduped) {
+                    const dayLabel = (entry.dt && !isNaN(entry.dt.getTime()))
+                      ? new Intl.DateTimeFormat('en-IN', {
                         timeZone: 'Asia/Kolkata',
                         day: '2-digit',
                         month: 'short',
-                        hour: 'numeric',
-                        minute: '2-digit',
-                        hour12: true
-                      }).format(dt).replace(/\s*(am|pm)$/i, (m, p) => p.toLowerCase()[0]);
+                        year: 'numeric'
+                      }).format(entry.dt)
+                      : 'Recent';
+                    if (!groupMap.has(entry.dayKey)) {
+                      const g = { dayKey: entry.dayKey, dayLabel, items: [] };
+                      groupMap.set(entry.dayKey, g);
+                      groups.push(g);
                     }
+                    groupMap.get(entry.dayKey).items.push(entry);
                   }
 
                   return (
-                    <div
-                      key={item.id}
-                      title={rawBody ? `${rawTitle}: ${rawBody}` : rawTitle}
-                      className={`px-3.5 py-2 flex items-center justify-between gap-2 transition-colors ${item.isUnread ? 'bg-red-50/40' : 'bg-white hover:bg-slate-50'}`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <span
-                          style={{ backgroundColor: pillStyle.bg, color: pillStyle.color }}
-                          className="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase tracking-wide shrink-0"
-                        >
-                          {pillLabel}
-                        </span>
-                        <span className="text-[11.5px] font-semibold text-slate-800 truncate">
-                          {summaryText}
-                        </span>
-                      </div>
+                    <div className="p-3 space-y-3 bg-slate-50/50">
+                      {groups.map((grp) => (
+                        <div key={grp.dayKey}>
+                          <div className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider px-1 mb-1">
+                            {grp.dayLabel}
+                          </div>
+                          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100 shadow-2xs">
+                            {grp.items.map(({ item, dt, cleanTitle, cleanBodyRaw }) => {
+                              const isWa = item.channel === 'whatsapp';
+                              const combinedLower = `${cleanTitle} ${cleanBodyRaw}`.toLowerCase();
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {isWa && <i className="fa-brands fa-whatsapp text-[10px] text-emerald-600" title="WhatsApp"></i>}
-                        <span className="text-[10px] font-mono text-slate-400 whitespace-nowrap">
-                          {shortTime || formatNotifIstTime(item.createdAt)}
-                        </span>
-                      </div>
+                              let pillLabel = 'ALERT';
+                              let pillStyle = { bg: '#F1F5F9', color: '#475569' };
+                              let shortLabel = cleanTitle || 'Attendance Update';
+                              if (/punch out|punch_out/.test(combinedLower)) {
+                                pillLabel = 'OUT';
+                                pillStyle = { bg: '#EFF6FF', color: '#2563EB' };
+                                const statusMatch = cleanBodyRaw.match(/marked as ([^.(]+(?:\([^)]+\))?)/i);
+                                shortLabel = statusMatch ? `Punch OUT · ${statusMatch[1].trim()}` : 'Punch OUT Successful';
+                              } else if (/attendance marked|punch in|punch_in/.test(combinedLower)) {
+                                pillLabel = 'IN';
+                                pillStyle = { bg: '#ECFDF5', color: '#059669' };
+                                shortLabel = 'Punch IN recorded';
+                              } else if (/late/.test(combinedLower)) {
+                                pillLabel = 'LATE';
+                                pillStyle = { bg: '#FFFBEB', color: '#D97706' };
+                                shortLabel = cleanTitle || 'Late Arrival';
+                              } else if (/early/.test(combinedLower)) {
+                                pillLabel = 'EARLY';
+                                pillStyle = { bg: '#FFF7ED', color: '#EA580C' };
+                                shortLabel = cleanTitle || 'Early Logout';
+                              } else if (/half day|\bhd\b/.test(combinedLower)) {
+                                pillLabel = 'HD';
+                                pillStyle = { bg: '#FEF3C7', color: '#B45309' };
+                                shortLabel = 'Half Day (HD)';
+                              } else if (/missing punch|\bmp\b/.test(combinedLower)) {
+                                pillLabel = 'MP';
+                                pillStyle = { bg: '#F0F9FF', color: '#0284C7' };
+                                shortLabel = 'Missing Punch (MP)';
+                              } else if (/absent/.test(combinedLower)) {
+                                pillLabel = 'ABSENT';
+                                pillStyle = { bg: '#FFF1F2', color: '#E11D48' };
+                                shortLabel = 'Marked Absent (A)';
+                              }
+
+                              const shortTime = (dt && !isNaN(dt.getTime()))
+                                ? new Intl.DateTimeFormat('en-IN', {
+                                  timeZone: 'Asia/Kolkata',
+                                  hour: 'numeric',
+                                  minute: '2-digit',
+                                  hour12: true
+                                }).format(dt).replace(/\s*(am|pm)$/i, (m, p) => p.toLowerCase()[0])
+                                : '';
+
+                              const isOpen = expandedNotifId === item.id;
+                              const detailText = cleanBodyRaw
+                                .replace(/^(?:good\s+(?:morning|afternoon|evening)|hi|hello|dear)\s+[^,]+,\s*/i, '')
+                                .trim();
+
+                              return (
+                                <div key={item.id} className={item.isUnread ? 'bg-red-50/30' : 'bg-white'}>
+                                  <button
+                                    type="button"
+                                    onClick={() => setExpandedNotifId((prev) => (prev === item.id ? null : item.id))}
+                                    className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-slate-50 transition-colors"
+                                  >
+                                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                                      <span
+                                        style={{ backgroundColor: pillStyle.bg, color: pillStyle.color }}
+                                        className="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase tracking-wide shrink-0"
+                                      >
+                                        {pillLabel}
+                                      </span>
+                                      <span className="text-[11.5px] font-bold text-slate-800 truncate">
+                                        {shortLabel}
+                                      </span>
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      {isWa && <i className="fa-brands fa-whatsapp text-[10px] text-emerald-600" title="WhatsApp"></i>}
+                                      <span className="text-[10px] font-mono text-slate-400 whitespace-nowrap">
+                                        {shortTime}
+                                      </span>
+                                      <i className={`fa-solid fa-chevron-down text-[9px] transition-transform ${isOpen ? 'rotate-180 text-red-600' : 'text-slate-400'}`}></i>
+                                    </div>
+                                  </button>
+
+                                  {isOpen && (
+                                    <div className="px-3 pb-2.5 pt-0.5 text-[11px] text-slate-600 leading-relaxed bg-rose-50/30 border-t border-slate-100">
+                                      {detailText || cleanTitle}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   );
-                })
+                })()
               )}
             </div>
           </div>
