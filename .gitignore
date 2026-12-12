@@ -50,14 +50,22 @@ backend/scripts/check_roster_locs.js
 # Android TWA Signing Secrets & Build Artifacts
 *.keystore
 *.jks
-android-twa/app/build/
+android-twa/app/
 android-twa/build/
-android-twa/app/release/
 android-twa/.gradle/
 android-twa/.idea/
+android-twa/gradle/
+android-twa/gradlew
+android-twa/gradlew.bat
+android-twa/build.gradle
+android-twa/settings.gradle
+android-twa/gradle.properties
 android-twa/local.properties
+android-twa/manifest-checksum.txt
+android-twa/store_icon.png
 android-twa/*.apk
 android-twa/*.aab
+android-twa/*.idsig
 android-twa/release-signing.properties
 
 # Bubblewrap-generated project is rebuilt from twa-manifest.json; only the manifest is source
