@@ -970,11 +970,11 @@ export default function EmployeePortalPage() {
                   >
                     <tr>
                       <th className="px-3 py-2">Date &amp; Day</th>
+                      <th className="px-3 py-2 text-left">Status</th>
                       <th className="px-2.5 py-2 text-center">In Time</th>
                       <th className="px-2.5 py-2 text-center">Out Time</th>
                       <th className="px-2.5 py-2 text-center">Duration</th>
                       <th className="px-2.5 py-2 text-center">Late / Early</th>
-                      <th className="px-3 py-2 text-center">Status</th>
                     </tr>
                   </thead>
                   <tbody id="ess-daily-ledger-tbody" className="divide-y divide-slate-100 dark:divide-white/[0.05]">
@@ -1058,6 +1058,18 @@ export default function EmployeePortalPage() {
                               ({r.dayName})
                             </span>
                           </td>
+                          <td className="px-3 py-1.5 text-left font-mono whitespace-nowrap" title={ledgerExplain.detail || undefined}>
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${badgeCls}`}>
+                                {r.status || '—'}
+                              </span>
+                              {statusWord && (
+                                <span className="text-[11px] font-sans font-semibold text-slate-700 dark:text-slate-200">
+                                  {statusWord}
+                                </span>
+                              )}
+                            </span>
+                          </td>
                           <td className={`px-2.5 py-1.5 text-center font-mono font-bold text-[11px] whitespace-nowrap ${r.inTime ? 'text-slate-900 dark:text-white' : 'text-slate-300 dark:text-slate-600'
                             }`}>
                             {r.inTime || '—'}
@@ -1077,18 +1089,6 @@ export default function EmployeePortalPage() {
                             ) : (
                               <span className="text-slate-300 dark:text-slate-600">—</span>
                             )}
-                          </td>
-                          <td className="px-3 py-1.5 text-center font-mono whitespace-nowrap" title={ledgerExplain.detail || undefined}>
-                            <span className="inline-flex items-center justify-center gap-1.5">
-                              <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${badgeCls}`}>
-                                {r.status || '—'}
-                              </span>
-                              {statusWord && (
-                                <span className="text-[11px] font-sans font-semibold text-slate-700 dark:text-slate-200">
-                                  {statusWord}
-                                </span>
-                              )}
-                            </span>
                           </td>
                         </tr>
                       );
