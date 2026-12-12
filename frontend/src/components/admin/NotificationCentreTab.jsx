@@ -18,6 +18,7 @@ import {
 
 const DEFAULT_SETTINGS = {
   criteria: {
+    punchInOut: { enabled: true },
     lateArrival: { enabled: true },
     missingPunch: { enabled: true },
     absentToday: { enabled: false },
@@ -41,6 +42,15 @@ const DEFAULT_SETTINGS = {
 };
 
 const CRITERIA_ROWS = [
+  {
+    key: 'punchInOut',
+    number: '0',
+    title: 'Daily Punch IN & Punch OUT (Default)',
+    badge: 'Employee · Default',
+    badgeStyle: { background: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0' },
+    desc: 'Automatically sends Punch IN and Punch OUT (with day status) alerts daily, excluding Missing Punch, Weekly Off, and Absent.',
+    noSendNow: true
+  },
   {
     key: 'lateArrival',
     number: '1',
@@ -265,6 +275,7 @@ export default function NotificationCentreTab() {
     setSavingRules(true);
     try {
       const cleanCriteria = {
+        punchInOut: { enabled: settings.criteria?.punchInOut?.enabled !== false },
         lateArrival: { enabled: Boolean(settings.criteria?.lateArrival?.enabled) },
         missingPunch: { enabled: Boolean(settings.criteria?.missingPunch?.enabled) },
         absentToday: { enabled: Boolean(settings.criteria?.absentToday?.enabled) },
@@ -948,14 +959,16 @@ export default function NotificationCentreTab() {
                       </div>
 
                       <div className="nc-rule-actions">
-                        <button
-                          type="button"
-                          disabled={Boolean(sendingCritKey)}
-                          onClick={() => handleSendCriterionNow(row.key)}
-                          className="nc-btn-sendnow"
-                        >
-                          {isBusy ? 'Sending...' : 'Send Now'}
-                        </button>
+                        {!row.noSendNow && (
+                          <button
+                            type="button"
+                            disabled={Boolean(sendingCritKey)}
+                            onClick={() => handleSendCriterionNow(row.key)}
+                            className="nc-btn-sendnow"
+                          >
+                            {isBusy ? 'Sending...' : 'Send Now'}
+                          </button>
+                        )}
                         <input
                           type="checkbox"
                           aria-label={`Allow automatic rule: ${row.title}`}

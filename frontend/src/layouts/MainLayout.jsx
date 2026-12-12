@@ -87,13 +87,16 @@ export default function MainLayout() {
   const isEmployee = String(currentUser?.role || '').toLowerCase() === 'employee';
 
   // Warm lazy route/modal chunks while the browser is idle (after login only).
-  // Also ensure web push notifications are enabled/synced by default for authenticated users.
+  // Also auto-enable daily web push notifications for all non-Owner / non-Super-Admin users.
   useEffect(() => {
     if (isAuth) {
       prefetchAppChunks();
-      ensureDefaultBrowserPushNotifications({ orgKey: currentUser?.orgKey || 'yashhonda' }).catch(() => {});
+      const roleLower = String(currentUser?.role || '').trim().toLowerCase();
+      if (!['super_admin', 'owner', 'ceo'].includes(roleLower)) {
+        ensureDefaultBrowserPushNotifications({ orgKey: currentUser?.orgKey || 'yashhonda' }).catch(() => {});
+      }
     }
-  }, [isAuth, currentUser?.orgKey]);
+  }, [isAuth, currentUser?.orgKey, currentUser?.role]);
 
   // Automatically lock Employee role to Employee Self-Service Portal view only
   useEffect(() => {

@@ -2041,62 +2041,78 @@ export default function EmployeePortalPage() {
               ) : (
                 filteredNotifications.map((item) => {
                   const isWa = item.channel === 'whatsapp';
-                  const statusLower = String(item.status || '').toLowerCase();
-                  const statusStyle = statusLower === 'delivered'
-                    ? { bg: '#ECFDF5', color: '#047857', border: '#A7F3D0' }
-                    : statusLower === 'failed'
-                      ? { bg: '#FFF1F2', color: '#BE123C', border: '#FECDD3' }
-                      : { bg: '#F1F5F9', color: '#475569', border: '#CBD5E1' };
+                  const rawTitle = String(item.title || '').trim();
+                  const rawBody = String(item.body || '').trim();
+                  const combinedLower = `${rawTitle} ${rawBody}`.toLowerCase();
+
+                  let pillLabel = 'ALERT';
+                  let pillStyle = { bg: '#F1F5F9', color: '#475569' };
+                  if (/punch out|punch_out/.test(combinedLower)) {
+                    pillLabel = 'OUT';
+                    pillStyle = { bg: '#EFF6FF', color: '#2563EB' };
+                  } else if (/attendance marked|punch in|punch_in/.test(combinedLower)) {
+                    pillLabel = 'IN';
+                    pillStyle = { bg: '#ECFDF5', color: '#059669' };
+                  } else if (/late/.test(combinedLower)) {
+                    pillLabel = 'LATE';
+                    pillStyle = { bg: '#FFFBEB', color: '#D97706' };
+                  } else if (/early/.test(combinedLower)) {
+                    pillLabel = 'EARLY';
+                    pillStyle = { bg: '#FFF7ED', color: '#EA580C' };
+                  } else if (/half day|\bhd\b/.test(combinedLower)) {
+                    pillLabel = 'HD';
+                    pillStyle = { bg: '#FEF3C7', color: '#B45309' };
+                  } else if (/missing punch|\bmp\b/.test(combinedLower)) {
+                    pillLabel = 'MP';
+                    pillStyle = { bg: '#F0F9FF', color: '#0284C7' };
+                  } else if (/absent/.test(combinedLower)) {
+                    pillLabel = 'ABSENT';
+                    pillStyle = { bg: '#FFF1F2', color: '#E11D48' };
+                  }
+
+                  const cleanBody = rawBody
+                    .replace(/^(?:good\s+(?:morning|afternoon|evening)|hi|hello|dear)\s+[^,]+,\s*/i, '')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                  const summaryText = cleanBody || rawTitle;
+
+                  let shortTime = '';
+                  if (item.createdAt) {
+                    const dt = new Date(item.createdAt);
+                    if (!isNaN(dt.getTime())) {
+                      shortTime = new Intl.DateTimeFormat('en-IN', {
+                        timeZone: 'Asia/Kolkata',
+                        day: '2-digit',
+                        month: 'short',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                        hour12: true
+                      }).format(dt).replace(/\s*(am|pm)$/i, (m, p) => p.toLowerCase()[0]);
+                    }
+                  }
 
                   return (
                     <div
                       key={item.id}
-                      className={`px-6 py-4 transition-colors ${item.isUnread ? 'bg-red-50/40' : 'bg-white hover:bg-slate-50/70'}`}
+                      title={rawBody ? `${rawTitle}: ${rawBody}` : rawTitle}
+                      className={`px-3.5 py-2 flex items-center justify-between gap-2 transition-colors ${item.isUnread ? 'bg-red-50/40' : 'bg-white hover:bg-slate-50'}`}
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider"
-                            style={isWa
-                              ? { backgroundColor: '#DCFCE7', color: '#15803D', border: '1px solid #BBF7D0' }
-                              : { backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
-                          >
-                            <i className={isWa ? 'fa-brands fa-whatsapp text-[10px]' : 'fa-solid fa-bell text-[9px]'}></i>
-                            <span>{isWa ? 'WhatsApp' : 'App Push'}</span>
-                          </span>
-                          {item.isUnread && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-red-600 text-white tracking-wider">
-                              NEW
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-[10.5px] font-mono text-slate-400 shrink-0">
-                          {formatNotifIstTime(item.createdAt)}
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <span
+                          style={{ backgroundColor: pillStyle.bg, color: pillStyle.color }}
+                          className="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase tracking-wide shrink-0"
+                        >
+                          {pillLabel}
+                        </span>
+                        <span className="text-[11.5px] font-semibold text-slate-800 truncate">
+                          {summaryText}
                         </span>
                       </div>
 
-                      <h4 className="text-xs font-extrabold text-slate-900 mt-1.5 leading-snug">
-                        {item.title}
-                      </h4>
-                      {item.body && (
-                        <p className="text-xs text-slate-600 mt-1 whitespace-pre-line leading-relaxed">
-                          {item.body}
-                        </p>
-                      )}
-
-                      <div className="flex items-center justify-between gap-2 mt-2.5 text-[10.5px]">
-                        <span className="text-slate-400 font-medium truncate">
-                          From: <strong className="text-slate-600 font-semibold">{item.actor || 'System'}</strong>
-                        </span>
-                        <span
-                          className="px-2 py-0.5 rounded-full font-bold text-[10px] shrink-0"
-                          style={{
-                            backgroundColor: statusStyle.bg,
-                            color: statusStyle.color,
-                            border: `1px solid ${statusStyle.border}`
-                          }}
-                        >
-                          {item.status || 'Delivered'}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isWa && <i className="fa-brands fa-whatsapp text-[10px] text-emerald-600" title="WhatsApp"></i>}
+                        <span className="text-[10px] font-mono text-slate-400 whitespace-nowrap">
+                          {shortTime || formatNotifIstTime(item.createdAt)}
                         </span>
                       </div>
                     </div>

@@ -37,6 +37,7 @@ function isMissingPunchCode(code, detail = null) {
 
 const DEFAULT_NOTIFICATION_SETTINGS = {
   criteria: {
+    punchInOut: { enabled: true },
     lateArrival: { enabled: true },
     missingPunch: { enabled: true },
     absentToday: { enabled: false },
@@ -126,6 +127,12 @@ function normalizeNotificationSettings(raw = {}, base = DEFAULT_NOTIFICATION_SET
   const srcCrit = src.criteria && typeof src.criteria === 'object' ? src.criteria : {};
   const baseCrit = current.criteria || DEFAULT_NOTIFICATION_SETTINGS.criteria;
   const normalizedCriteria = {};
+
+  const punchInObj = srcCrit.punchInOut && typeof srcCrit.punchInOut === 'object' ? srcCrit.punchInOut : {};
+  const basePunchIn = baseCrit.punchInOut || DEFAULT_NOTIFICATION_SETTINGS.criteria.punchInOut;
+  normalizedCriteria.punchInOut = {
+    enabled: typeof punchInObj.enabled === 'boolean' ? punchInObj.enabled : Boolean(basePunchIn.enabled)
+  };
 
   for (const key of CRITERIA_KEYS) {
     const baseItem = baseCrit[key] || DEFAULT_NOTIFICATION_SETTINGS.criteria[key];

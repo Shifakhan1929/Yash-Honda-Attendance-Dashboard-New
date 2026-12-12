@@ -24,7 +24,7 @@ const { toIstComponents, parseTimeToMinutes, reconcileDayPunches, recomputeMonth
 const { resolveEmployeeShiftForDate, resolveTodayAbsentCutoff } = require('./shift-resolver');
 const { resolveHolidayAndExceptionForDate } = require('./holiday-resolver');
 const { notifyEmployeePunchEvents } = require('./push-notifications');
-const { triggerAutoCriteriaAfterReconcile } = require('./notification-centre');
+const { triggerAutoCriteriaAfterReconcile, getNotificationSettings } = require('./notification-centre');
 const { triggerWhatsAppAutoCriteriaAfterReconcile } = require('./whatsapp-bridge');
 const { broadcastToOrg } = require('./ws-server');
 const {
@@ -469,7 +469,10 @@ async function executeReconciliation(options = {}) {
           const firstPunch = sortedPunches[0];
           const lastPunch = sortedPunches[sortedPunches.length - 1];
 
-          if (notifyPunchIdSet.has(String(firstPunch.id))) {
+          const dayCodeUpper = String(result?.dayCode || '').trim().toUpperCase();
+          const skipPunchNotifDay = ['WO', 'SWO', 'A', 'ABSENT', 'LOP'].includes(dayCodeUpper);
+
+          if (!skipPunchNotifDay && notifyPunchIdSet.has(String(firstPunch.id))) {
             punchNotificationEvents.push({
               rawPunchId: firstPunch.id,
               empKey,
@@ -486,6 +489,7 @@ async function executeReconciliation(options = {}) {
           // and only for the latest punch of the attendance day (ignoring intermediate 2nd/3rd punches in batches).
           const hasValidOut = Boolean(result && result.detail && !result.detail.singlePunch && result.detail.outTime);
           if (
+            !skipPunchNotifDay &&
             hasValidOut &&
             String(lastPunch.id) !== String(firstPunch.id) &&
             notifyPunchIdSet.has(String(lastPunch.id))
@@ -720,15 +724,19 @@ async function executeReconciliation(options = {}) {
     }
   }
 
-  // Asynchronous, isolated PWA Web Push punch notification (only when caller provided newly inserted push IDs)
+  // Asynchronous, isolated PWA Web Push punch notification (enabled by default, configurable in Notification Centre)
   if (!externalTx && result && result.ok && Array.isArray(result.punchNotificationEvents) && result.punchNotificationEvents.length > 0) {
-    setImmediate(() => {
-      notifyEmployeePunchEvents({
-        orgKey: result.orgKey,
-        events: result.punchNotificationEvents
-      }).catch((pushErr) => {
+    setImmediate(async () => {
+      try {
+        const ncSettings = await getNotificationSettings(result.orgKey).catch(() => null);
+        if (ncSettings?.criteria?.punchInOut?.enabled === false) return;
+        await notifyEmployeePunchEvents({
+          orgKey: result.orgKey,
+          events: result.punchNotificationEvents
+        });
+      } catch (pushErr) {
         console.error('[reconciliation-service] Async punch Web Push error:', pushErr);
-      });
+      }
     });
   }
 
