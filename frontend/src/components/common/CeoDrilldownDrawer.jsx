@@ -142,7 +142,7 @@ export default function CeoDrilldownDrawer({
                 ? drillState.title
                 : level === 2
                   ? (selectedEmp?.name || 'Employee')
-                  : `Day ${selectedDayRow.day} Punch Details`}
+                  : `${monthMeta.short} ${selectedDayRow.day} Punch Details`}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
               {level === 1
@@ -180,7 +180,7 @@ export default function CeoDrilldownDrawer({
                     </button>
                     <span className="text-slate-300">/</span>
                     <span className="text-slate-900 dark:text-white">
-                      Day {selectedDayRow.day} Details
+                      {monthMeta.short} {selectedDayRow.day} Details
                     </span>
                   </>
                 )}
@@ -255,7 +255,7 @@ export default function CeoDrilldownDrawer({
                     const timing = bio.inTime || bio.outTime
                       ? ` • ${bio.inTime || '--:--'} – ${bio.outTime || '--:--'}`
                       : '';
-                    metricLine = `Day ${String(dayNum).padStart(2, '0')}: ${st}${timing}`;
+                    metricLine = `${monthMeta.short} ${dayNum}: ${st}${timing}`;
                   } else {
                     metricLine = `Present: ${emp.tpd || 0}d • Absent: ${emp.ab || 0}d`;
                   }
@@ -471,7 +471,7 @@ export default function CeoDrilldownDrawer({
                         minHeight: '58px'
                       }}
                       className="rounded-xl p-1.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer hover:shadow-sm transition text-center"
-                      title={`Day ${row.padDay} ${monthMeta.short}: ${displayCode}`}
+                      title={`${monthMeta.short} ${row.day}: ${displayCode}`}
                     >
                       <span style={{ color: st.dayColor }} className="text-[10.5px] font-bold leading-none">
                         {row.day}

@@ -1053,7 +1053,7 @@ export default function EmployeePortalPage() {
                             }`}
                         >
                           <td className="px-3 py-1.5 font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                            <span>Day {r.padDay}</span>
+                            <span>{MONTHS[selectedMonthIdx]?.short || 'Day'} {r.day}</span>
                             <span className="ml-1 text-[10.5px] font-sans font-medium text-slate-400">
                               ({r.dayName})
                             </span>

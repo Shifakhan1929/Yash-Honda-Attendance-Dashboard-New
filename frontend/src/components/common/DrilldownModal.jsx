@@ -247,9 +247,9 @@ export default function DrilldownModal() {
     if (!explicitDayNum) return [{ id: 'mtd', label: 'Month-to-Date', list: dayList }];
     const dow = DOW_SHORT[new Date(year, selectedMonthIdx, explicitDayNum).getDay()];
     const mtdList = Array.isArray(payload.mtdEmployees) ? payload.mtdEmployees : [];
-    if (!mtdList.length) return [{ id: 'day', label: `Day ${explicitDayNum} (${dow})`, list: dayList }];
+    if (!mtdList.length) return [{ id: 'day', label: `${monthMeta.short} ${explicitDayNum} (${dow})`, list: dayList }];
     return [
-      { id: 'day', label: `Day ${explicitDayNum} (${dow})`, list: dayList },
+      { id: 'day', label: `${monthMeta.short} ${explicitDayNum} (${dow})`, list: dayList },
       { id: 'mtd', label: 'Month-to-Date', list: mtdList }
     ];
   }, [payload.employees, payload.mtdEmployees, explicitDayNum, year, selectedMonthIdx]);
@@ -517,7 +517,7 @@ export default function DrilldownModal() {
                     <>
                       <span style={{ color: '#CBD5E1' }}> / </span>
                       <span style={{ color: 'var(--brand-red)' }}>
-                        Day {String(selectedLedgerDay).padStart(2, '0')} {monthMeta.short}
+                        {monthMeta.short} {selectedLedgerDay}
                       </span>
                     </>
                   )}
@@ -621,11 +621,11 @@ export default function DrilldownModal() {
                         <th
                           className="yh-dd-groupband is-day"
                           colSpan={4}
-                          data-tip-label={`Day ${String(dayNum).padStart(2, '0')} ${monthMeta.short} (${dayDow})`}
+                          data-tip-label={`${monthMeta.short} ${dayNum} (${dayDow})`}
                           data-tip="That single day's biometric record — status, first punch, last punch and the variance against the rostered shift."
                         >
                           <span className="yh-dd-groupdot is-day" />
-                          Day {String(dayNum).padStart(2, '0')} {monthMeta.short} ({dayDow})
+                          {monthMeta.short} {dayNum} ({dayDow})
                         </th>
                       )}
                       <th
