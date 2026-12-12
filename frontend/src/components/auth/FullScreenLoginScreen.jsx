@@ -61,10 +61,7 @@ export default function FullScreenLoginScreen() {
         if (String(result.user.role || '').toLowerCase() === 'employee') {
           switchView('employee-portal');
         } else {
-          const isMobileViewport = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
-          const roleUpper = String(result.user.role || '').trim().toUpperCase();
-          const canLandOnCeo = ['ADMIN', 'OWNER', 'CEO', 'SUPER_ADMIN'].includes(roleUpper);
-          switchView(isMobileViewport && canLandOnCeo ? 'ceo-bento' : 'executive-muster');
+          switchView('executive-muster');
         }
       }
     } catch (err) {

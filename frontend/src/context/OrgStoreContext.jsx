@@ -173,10 +173,9 @@ export function OrgStoreProvider({ children }) {
         }
       }
     } catch { }
-    const isMobileViewport = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
     const roleUpper = String(currentUser?.role || '').trim().toUpperCase();
-    if (isMobileViewport && ['ADMIN', 'OWNER', 'CEO', 'SUPER_ADMIN'].includes(roleUpper)) {
-      return 'ceo-bento';
+    if (roleUpper === 'EMPLOYEE') {
+      return 'employee-portal';
     }
     return 'executive-muster'; // 'executive-muster' | 'muster-matrix' | 'ceo-bento' | 'admin-panel' | 'employee-portal'
   });
