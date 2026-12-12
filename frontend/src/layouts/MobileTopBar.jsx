@@ -10,6 +10,7 @@ import MonthPickerPopover from '../components/common/MonthPickerPopover';
 import PwaInstallButton from '../components/common/PwaInstallButton';
 import AppRefreshButton from '../components/common/AppRefreshButton';
 import DualBrandLogos from '../components/common/DualBrandLogos';
+import { SUITE_VIEWS } from '../utils/navigationRegistry';
 
 export default function MobileTopBar() {
   const { currentSuiteView, switchView } = useOrgStore();
@@ -19,27 +20,13 @@ export default function MobileTopBar() {
 
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const brandTitle = 'Yash Honda';
+  const brandTitle = 'Attendance Dashboard';
   const rawRole = currentUser?.role || 'Employee';
   const userRole = String(rawRole).trim().toLowerCase() === 'ceo' ? 'Owner' : rawRole;
   const userName = String(currentUser?.name || '').trim() === 'Dealership CEO' ? 'Yash Honda Owner' : (currentUser?.name || 'User');
   const normalizedRole = String(userRole).toUpperCase();
-  const canSeePunches = ['ADMIN', 'OWNER', 'CEO', 'HR', 'MANAGER', 'AUDITOR', 'SUPER_ADMIN'].includes(normalizedRole)
-    || Boolean(hasRbacPermission && hasRbacPermission(userRole, 'masterBiometric'));
-  const canSeeSetup = ['ADMIN', 'OWNER', 'CEO', 'HR', 'SUPER_ADMIN'].includes(normalizedRole);
   const canAddEmployee = ['ADMIN', 'OWNER', 'CEO', 'HR', 'SUPER_ADMIN'].includes(normalizedRole);
-
-  const viewSubtitle = currentSuiteView === 'admin-panel'
-    ? 'Enterprise Setup'
-    : currentSuiteView === 'punches'
-      ? 'Punches & Scan History'
-      : currentSuiteView === 'employee-portal'
-        ? 'My Employee Self-Service'
-        : currentSuiteView === 'muster-matrix'
-          ? 'Muster Matrix'
-          : currentSuiteView === 'ceo-bento'
-            ? 'Owner Executive View'
-            : 'Day-wise Attendance';
+  const visibleSuiteViews = SUITE_VIEWS.filter(v => v.checkVisible({ userRole, hasRbacPermission }));
 
   const handleNavigate = (viewId) => {
     switchView(viewId);
@@ -60,15 +47,8 @@ export default function MobileTopBar() {
         {/* Row 1: Brand Title Left + Actions & Dual Logos Right */}
         <div className="flex items-center justify-between gap-1.5 w-full min-w-0">
           <div className="min-w-0 flex-1">
-            <div style={{ color: '#0F172A' }} className="font-extrabold text-xs leading-tight truncate" id="mobile-bar-brand-title">
+            <div style={{ color: '#0F172A' }} className="font-extrabold text-sm leading-tight truncate" id="mobile-bar-brand-title">
               {brandTitle}
-            </div>
-            <div
-              id="mobile-bar-subtitle"
-              style={{ color: '#DC2626' }}
-              className="text-[9.5px] font-bold uppercase tracking-wider truncate"
-            >
-              {viewSubtitle}
             </div>
           </div>
 
@@ -94,97 +74,42 @@ export default function MobileTopBar() {
           </div>
         </div>
 
-        {/* Row 2: Full-Width Segmented Primary View Tabs (Zero Horizontal Overflow) */}
+        {/* Row 2: Full-Width Segmented Primary View Tabs (Same Order & Labels as Desktop) */}
         <div
           style={{
             backgroundColor: '#FEF2F2',
             border: '1px solid #FECACA',
-            gridTemplateColumns: `repeat(${3 + (canSeePunches ? 1 : 0) + (canSeeSetup ? 1 : 0)}, minmax(0, 1fr))`
+            gridTemplateColumns: `repeat(${Math.max(1, visibleSuiteViews.length)}, minmax(0, 1fr))`
           }}
           className="grid gap-1 p-0.5 rounded-xl shadow-2xs w-full"
         >
-          <button
-            id="mview-btn-ceo"
-            type="button"
-            onClick={() => handleNavigate('ceo-bento')}
-            style={
-              currentSuiteView === 'ceo-bento'
-                ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
-                : { backgroundColor: 'transparent', color: '#7F1D1D' }
-            }
-            className="min-h-[44px] py-1.5 px-1 rounded-lg text-[10px] sm:text-xs leading-tight font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-all cursor-pointer active:scale-95 truncate"
-            title="Open Owner View"
-          >
-            <i className="fa-solid fa-crown text-xs shrink-0"></i>
-            <span className="truncate sm:hidden">Owner</span>
-            <span className="truncate hidden sm:inline">Owner View</span>
-          </button>
-
-          <button
-            id="mview-btn-matrix"
-            type="button"
-            onClick={() => handleNavigate('muster-matrix')}
-            style={
-              currentSuiteView === 'muster-matrix'
-                ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
-                : { backgroundColor: 'transparent', color: '#7F1D1D' }
-            }
-            className="min-h-[44px] py-1.5 px-1 rounded-lg text-[10px] sm:text-xs leading-tight font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-all cursor-pointer active:scale-95 truncate"
-          >
-            <i className="fa-solid fa-table-list text-xs shrink-0"></i>
-            <span className="truncate">Muster</span>
-          </button>
-
-          <button
-            id="mview-btn-summary"
-            type="button"
-            onClick={() => handleNavigate('executive-muster')}
-            style={
-              currentSuiteView === 'executive-muster'
-                ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
-                : { backgroundColor: 'transparent', color: '#7F1D1D' }
-            }
-            className="min-h-[44px] py-1.5 px-1 rounded-lg text-[10px] sm:text-xs leading-tight font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-all cursor-pointer active:scale-95 truncate"
-          >
-            <i className="fa-solid fa-calendar-day text-xs shrink-0"></i>
-            <span className="truncate">Day wise</span>
-          </button>
-
-          {canSeePunches && (
-            <button
-              id="mview-btn-punches"
-              type="button"
-              onClick={() => handleNavigate('punches')}
-              style={
-                currentSuiteView === 'punches'
-                  ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
-                  : { backgroundColor: 'transparent', color: '#7F1D1D' }
-              }
-              className="min-h-[44px] py-1.5 px-1 rounded-lg text-[10px] sm:text-xs leading-tight font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-all cursor-pointer active:scale-95 truncate"
-              title="Open Punches"
-            >
-              <i className="fa-solid fa-fingerprint text-xs shrink-0"></i>
-              <span className="truncate">Punches</span>
-            </button>
-          )}
-
-          {canSeeSetup && (
-            <button
-              id="mview-btn-setup"
-              type="button"
-              onClick={() => handleNavigate('admin-panel')}
-              style={
-                currentSuiteView === 'admin-panel'
-                  ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
-                  : { backgroundColor: 'transparent', color: '#7F1D1D' }
-              }
-              className="min-h-[44px] py-1.5 px-1 rounded-lg text-[10px] sm:text-xs leading-tight font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-all cursor-pointer active:scale-95 truncate"
-              title="Open Setup & Admin"
-            >
-              <i className="fa-solid fa-sliders text-xs shrink-0"></i>
-              <span className="truncate">Setup</span>
-            </button>
-          )}
+          {visibleSuiteViews.map((view) => {
+            const isActive = currentSuiteView === view.id;
+            const btnId =
+              view.id === 'executive-muster' ? 'mview-btn-summary' :
+              view.id === 'ceo-bento' ? 'mview-btn-ceo' :
+              view.id === 'muster-matrix' ? 'mview-btn-matrix' :
+              view.id === 'punches' ? 'mview-btn-punches' :
+              view.id === 'admin-panel' ? 'mview-btn-setup' : `mview-btn-${view.id}`;
+            return (
+              <button
+                key={view.id}
+                id={btnId}
+                type="button"
+                onClick={() => handleNavigate(view.id)}
+                style={
+                  isActive
+                    ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
+                    : { backgroundColor: 'transparent', color: '#7F1D1D' }
+                }
+                className="min-h-[44px] py-1.5 px-1 rounded-lg text-[9.5px] sm:text-xs leading-tight font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-all cursor-pointer active:scale-95 truncate"
+                title={view.title}
+              >
+                <i className={`${view.icon} text-xs shrink-0`}></i>
+                <span className="truncate">{view.navLabel}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -235,19 +160,13 @@ export default function MobileTopBar() {
                 <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-1">
                   Dashboards
                 </div>
-                {[
-                  { id: 'ceo-bento', label: 'Owner View', icon: 'fa-crown' },
-                  { id: 'muster-matrix', label: 'Muster Matrix', icon: 'fa-table-cells' },
-                  { id: 'executive-muster', label: 'Executive Summary', icon: 'fa-chart-pie' },
-                  ...(canSeePunches ? [{ id: 'punches', label: 'Punches', icon: 'fa-fingerprint' }] : []),
-                  ...(canSeeSetup ? [{ id: 'admin-panel', label: 'Enterprise Setup', icon: 'fa-sliders' }] : [])
-                ].map((item) => {
-                  const active = currentSuiteView === item.id;
+                {visibleSuiteViews.map((view) => {
+                  const active = currentSuiteView === view.id;
                   return (
                     <button
-                      key={item.id}
+                      key={view.id}
                       type="button"
-                      onClick={() => handleNavigate(item.id)}
+                      onClick={() => handleNavigate(view.id)}
                       style={
                         active
                           ? { backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
@@ -255,8 +174,8 @@ export default function MobileTopBar() {
                       }
                       className="w-full min-h-[44px] px-3.5 py-3 rounded-xl text-xs font-bold flex items-center gap-3 transition cursor-pointer shadow-2xs active:scale-95"
                     >
-                      <i className={`fa-solid ${item.icon} w-5 text-center text-sm`}></i>
-                      <span>{item.label}</span>
+                      <i className={`${view.icon} w-5 text-center text-sm`}></i>
+                      <span>{view.navLabel}</span>
                     </button>
                   );
                 })}
