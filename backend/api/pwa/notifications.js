@@ -45,7 +45,7 @@ module.exports = async function handler(req, res) {
       if (!enforceOrgAccess(req, res, orgKey)) return;
 
       const settings = await getNotificationSettings(orgKey);
-      const logs = await listRecentPushLogs(orgKey, 20);
+      const logs = await listRecentPushLogs(orgKey, 50);
       return sendJson(res, 200, { ok: true, orgKey, settings, logs });
     } catch (err) {
       console.error('[api/pwa/notifications GET] Error:', err);
@@ -66,7 +66,7 @@ module.exports = async function handler(req, res) {
 
       const actor = String(authUser.name || authUser.userKey || 'Admin').slice(0, 100);
       const settings = await saveNotificationSettings(orgKey, patch, actor);
-      const logs = await listRecentPushLogs(orgKey, 20);
+      const logs = await listRecentPushLogs(orgKey, 50);
 
       return sendJson(res, 200, {
         ok: true,
@@ -102,7 +102,7 @@ module.exports = async function handler(req, res) {
           actor,
           targetDateIso: body && body.dateIso ? String(body.dateIso).trim() : null
         });
-        const logs = await listRecentPushLogs(orgKey, 20);
+        const logs = await listRecentPushLogs(orgKey, 50);
 
         return sendJson(res, 200, {
           ...result,

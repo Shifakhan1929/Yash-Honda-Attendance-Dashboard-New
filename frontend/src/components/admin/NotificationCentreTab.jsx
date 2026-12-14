@@ -155,6 +155,8 @@ export default function NotificationCentreTab() {
   const [openPageUrl, setOpenPageUrl] = useState('/?view=home');
   const [highPriority, setHighPriority] = useState(false);
   const [personalizeMessage, setPersonalizeMessage] = useState(true);
+  const [activeSimKey, setActiveSimKey] = useState('punchInOut');
+  const [previewBrandMode, setPreviewBrandMode] = useState('HP');
 
   // Support both Array (current OrgStoreContext) and function fallback
   const roster = useMemo(() => {
@@ -433,7 +435,7 @@ export default function NotificationCentreTab() {
           flex-direction: column;
           overflow-y: auto;
           background: #fffbfb;
-          padding: 18px 20px 64px;
+          padding: 12px 16px 56px;
           position: relative;
         }
         .nc-container {
@@ -442,44 +444,56 @@ export default function NotificationCentreTab() {
           margin: 0 auto;
           display: flex;
           flex-direction: column;
-          gap: 18px;
+          gap: 12px;
         }
         .nc-card {
           background: #ffffff;
-          border: 1.5px solid #fecaca;
-          border-radius: 20px;
-          box-shadow: 0 4px 16px rgba(220, 38, 38, 0.05);
-          padding: 18px 20px;
+          border: 1px solid #fecaca;
+          border-radius: 16px;
+          box-shadow: 0 4px 14px rgba(220, 38, 38, 0.05);
+          padding: 12px 14px;
           box-sizing: border-box;
         }
         .nc-card-accent {
-          border-top: 4px solid #dc2626;
+          border-top: 3px solid #dc2626;
         }
-        .nc-main-grid {
+        .nc-grid-65-35 {
           display: grid;
           grid-template-columns: minmax(0, 1fr);
-          gap: 18px;
-          align-items: start;
+          gap: 12px;
+          align-items: stretch;
         }
         @media (min-width: 1024px) {
-          .nc-main-grid {
-            grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+          .nc-grid-65-35 {
+            grid-template-columns: 65fr 35fr;
+          }
+        }
+        .nc-grid-broadcast {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 10px;
+          align-items: stretch;
+        }
+        @media (min-width: 640px) {
+          .nc-grid-broadcast {
+            grid-template-columns: 1fr 1.25fr;
           }
         }
         .nc-col-stack {
           display: flex;
           flex-direction: column;
-          gap: 18px;
+          gap: 12px;
           min-width: 0;
         }
         .nc-card-header {
           display: flex;
-          align-items: flex-start;
+          align-items: center;
           justify-content: space-between;
-          gap: 12px;
-          margin-bottom: 14px;
-          padding-bottom: 10px;
+          gap: 10px;
+          margin-bottom: 10px;
+          padding-bottom: 8px;
           border-bottom: 1px solid #fee2e2;
+          flex-wrap: wrap;
         }
         .nc-rule-list {
           display: flex;
@@ -822,89 +836,184 @@ export default function NotificationCentreTab() {
           )}
         </div>
 
-        {/* MAIN 2-COLUMN WORKSPACE */}
-        <div className="nc-main-grid">
+        {/* FULL-WIDTH: PREDEFINED NOTIFICATION CRITERIA (Matches WhatsApp Triggers Option 3) */}
+        <div className="nc-card nc-card-accent">
+          <div className="nc-card-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <h3 style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                Predefined Notification Criteria
+              </h3>
+              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '9999px', background: '#f1f5f9', color: '#475569', border: '1px solid #e2e8f0' }}>
+                Controls automatic Web Push alerts to subscribed employees
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={savingRules}
+              onClick={handleSaveRules}
+              className="nc-btn-emerald"
+              style={{ fontSize: '11px', padding: '5px 12px' }}
+            >
+              {savingRules ? 'Saving...' : 'Save Rules'}
+            </button>
+          </div>
 
-          {/* LEFT COLUMN: Real-Time Punch Alerts + Predefined Criteria */}
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid #f1f5f9', fontSize: '9.5px', fontFamily: 'monospace', textTransform: 'uppercase', color: '#64748b' }}>
+                  <th style={{ padding: '4px 8px', textAlign: 'left' }}>Rule</th>
+                  <th style={{ padding: '4px 8px', textAlign: 'left' }}>Condition / Description</th>
+                  <th style={{ padding: '4px 8px', textAlign: 'left' }}>Audience</th>
+                  <th style={{ padding: '4px 8px', textAlign: 'left' }}>Actions</th>
+                  <th style={{ padding: '4px 8px', textAlign: 'right' }}>On</th>
+                </tr>
+              </thead>
+              <tbody>
+                {CRITERIA_ROWS.map((row) => {
+                  const cfg = settings.criteria[row.key] || { enabled: false };
+                  const isBusy = sendingCritKey === row.key;
+                  const isEnabled = Boolean(cfg.enabled);
+                  const isPreviewing = activeSimKey === row.key;
+                  return (
+                    <tr
+                      key={row.key}
+                      style={{
+                        borderBottom: '1px solid #f8fafc',
+                        background: isPreviewing ? '#fef2f2' : '#ffffff'
+                      }}
+                    >
+                      <td style={{ padding: '6px 8px', fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                        {row.number}. {row.title}
+                      </td>
+                      <td style={{ padding: '6px 8px', color: '#64748b' }}>
+                        {row.desc}
+                      </td>
+                      <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>
+                        <span style={{ ...row.badgeStyle, padding: '2px 7px', borderRadius: '9999px', fontSize: '10px', fontWeight: 700 }}>
+                          {row.badge}
+                        </span>
+                      </td>
+                      <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <button
+                            type="button"
+                            onClick={() => setActiveSimKey(row.key)}
+                            style={{
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              fontSize: '10.5px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              background: isPreviewing ? '#DC2626' : '#FEF2F2',
+                              color: isPreviewing ? '#FFFFFF' : '#B91C1C',
+                              border: isPreviewing ? '1px solid #B91C1C' : '1px solid #FECACA'
+                            }}
+                          >
+                            Preview
+                          </button>
+                          {!row.noSendNow && (
+                            <button
+                              type="button"
+                              disabled={Boolean(sendingCritKey)}
+                              onClick={() => handleSendCriterionNow(row.key)}
+                              style={{
+                                padding: '3px 8px',
+                                borderRadius: '6px',
+                                fontSize: '10.5px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                background: '#FFFFFF',
+                                color: '#334155',
+                                border: '1px solid #CBD5E1'
+                              }}
+                            >
+                              {isBusy ? 'Sending...' : 'Send Now'}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                      <td style={{ padding: '6px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={isEnabled}
+                          aria-label={`Allow automatic rule: ${row.title}`}
+                          onClick={() => toggleCriterion(row.key)}
+                          style={{
+                            position: 'relative',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            width: '36px',
+                            height: '20px',
+                            borderRadius: '9999px',
+                            border: 'none',
+                            cursor: 'pointer',
+                            background: isEnabled ? '#10B981' : '#CBD5E1',
+                            transition: 'background 0.15s'
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: '14px',
+                              height: '14px',
+                              borderRadius: '9999px',
+                              background: '#FFFFFF',
+                              boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                              transform: isEnabled ? 'translateX(19px)' : 'translateX(3px)',
+                              transition: 'transform 0.15s'
+                            }}
+                          />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* 65 / 35 WORKSPACE: LEFT (Real-Time Punch Alerts + Broadcast) | RIGHT (Auto-Stretching PWA Push Preview) */}
+        <div className="nc-grid-65-35">
+
+          {/* LEFT COLUMN (65%): Real-Time Punch Alerts + Broadcast */}
           <div className="nc-col-stack">
 
             {/* DEDICATED CARD: REAL-TIME PUNCH IN / OUT ALERTS (ALWAYS ACTIVE) */}
             <div id="nc-card-punch-alerts-always-active" className="nc-card nc-card-accent">
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                  <div style={{
-                    width: '34px',
-                    height: '34px',
-                    borderRadius: '10px',
-                    background: '#ECFDF5',
-                    border: '1px solid #A7F3D0',
-                    color: '#059669',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0
-                  }}>
-                    <i className="fa-solid fa-fingerprint" style={{ fontSize: '15px' }}></i>
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <h3 style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-                        Real-Time Punch IN / OUT Alerts: Always Active
-                      </h3>
-                      <span style={{
-                        padding: '2px 8px',
-                        borderRadius: '9999px',
-                        fontSize: '10px',
-                        fontWeight: 800,
-                        background: '#ECFDF5',
-                        border: '1px solid #6EE7B7',
-                        color: '#047857',
-                        letterSpacing: '0.04em'
-                      }}>
-                        ALWAYS ACTIVE
-                      </span>
-                      <span style={{
-                        padding: '2px 8px',
-                        borderRadius: '6px',
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        background: '#FEF2F2',
-                        border: '1px solid #FECACA',
-                        color: '#B91C1C'
-                      }}>
-                        PWA PUSH ONLY
-                      </span>
-                    </div>
-                    <p style={{ fontSize: '11.5px', color: '#64748b', margin: '3px 0 0' }}>
-                      Automatically sends a personalized PWA Web Push notification to subscribed employees on biometric Punch IN and Punch OUT (≥ 15m span). Never sends WhatsApp.
-                    </p>
-                  </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <h3 style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                    Real-Time Punch IN / OUT Alerts
+                  </h3>
+                  <span style={{ padding: '2px 7px', borderRadius: '9999px', fontSize: '9.5px', fontWeight: 800, background: '#ECFDF5', border: '1px solid #6EE7B7', color: '#047857' }}>
+                    ALWAYS ACTIVE
+                  </span>
+                  <span style={{ padding: '2px 7px', borderRadius: '6px', fontSize: '9.5px', fontWeight: 700, background: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C' }}>
+                    PWA PUSH ONLY
+                  </span>
                 </div>
               </div>
-
               <div style={{
-                marginTop: '11px',
-                padding: '10px 12px',
-                borderRadius: '12px',
+                marginTop: '8px',
+                padding: '8px 10px',
+                borderRadius: '10px',
                 background: '#FFFBFB',
                 border: '1px solid #FEE2E2',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '6px',
-                fontSize: '11.5px'
+                gap: '4px',
+                fontSize: '10.5px'
               }}>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '7px', flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 800, color: '#047857', fontSize: '10.5px', textTransform: 'uppercase', letterSpacing: '0.04em', flexShrink: 0 }}>
-                    Punch IN:
-                  </span>
+                <div>
+                  <strong style={{ color: '#047857' }}>IN: </strong>
                   <span style={{ color: '#334155', fontStyle: 'italic' }}>
                     &ldquo;Good morning &lt;Employee Name&gt;, your Punch IN is recorded at 09:30 AM (Branch). Have a productive day ahead!&rdquo;
                   </span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '7px', flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 800, color: '#4338CA', fontSize: '10.5px', textTransform: 'uppercase', letterSpacing: '0.04em', flexShrink: 0 }}>
-                    Punch OUT:
-                  </span>
+                <div>
+                  <strong style={{ color: '#4338CA' }}>OUT: </strong>
                   <span style={{ color: '#334155', fontStyle: 'italic' }}>
                     &ldquo;Good evening &lt;Employee Name&gt;, your Punch OUT has been recorded at 06:30 PM (Branch). Thank you for your work today — your attendance has been updated.&rdquo;
                   </span>
@@ -912,367 +1021,316 @@ export default function NotificationCentreTab() {
               </div>
             </div>
 
-            {/* CARD 1: PREDEFINED NOTIFICATION CRITERIA */}
-            <div className="nc-card nc-card-accent">
-              <div className="nc-card-header">
-                <div style={{ minWidth: 0 }}>
-                  <h3 style={{ fontSize: '14.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-                    Predefined Notification Criteria
+            {/* CARD 3: BROADCAST MESSAGE (2-Column Compact Layout) */}
+            <form onSubmit={handleSendBroadcast} className="nc-card nc-card-accent" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', paddingBottom: '6px', borderBottom: '1px solid #fee2e2' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <h3 style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                    Broadcast Message
                   </h3>
-                  <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0' }}>
-                    Separate controls for Daily Punch IN/OUT, Late Arrival, Missing Punch, Absent, Early Logout &amp; Half Day
-                  </p>
+                  <span style={{ fontSize: '10px', color: '#64748b' }}>
+                    Instant Web Push to subscribed users
+                  </span>
                 </div>
                 <button
                   type="button"
-                  disabled={savingRules}
-                  onClick={handleSaveRules}
-                  className="nc-btn-emerald"
+                  onClick={() => setActiveSimKey('broadcast')}
+                  style={{
+                    padding: '3px 9px',
+                    borderRadius: '6px',
+                    fontSize: '10.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: activeSimKey === 'broadcast' ? '#DC2626' : '#FFFFFF',
+                    color: activeSimKey === 'broadcast' ? '#FFFFFF' : '#B91C1C',
+                    border: '1px solid #FECACA'
+                  }}
                 >
-                  {savingRules ? 'Saving...' : 'Save Rules'}
+                  Preview
                 </button>
               </div>
 
-              <div className="nc-rule-list">
-                {CRITERIA_ROWS.map((row) => {
-                  const cfg = settings.criteria[row.key] || { enabled: false };
-                  const isBusy = sendingCritKey === row.key;
-                  return (
-                    <div key={row.key} className="nc-rule-row">
-                      <div className="nc-rule-info">
-                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f172a' }}>
-                            {row.number}. {row.title}
-                          </span>
-                          <span style={{
-                            ...row.badgeStyle,
-                            padding: '2px 8px',
-                            borderRadius: '6px',
-                            fontSize: '10px',
-                            fontWeight: 700
-                          }}>
-                            {row.badge}
-                          </span>
-                        </div>
+              <div className="nc-grid-broadcast">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#334155', marginBottom: '3px' }}>
+                      Target Audience
+                    </label>
+                    <select
+                      value={targetType}
+                      onChange={(e) => setTargetType(e.target.value)}
+                      className="nc-input"
+                      style={{ fontSize: '10.5px', padding: '6px 9px', fontWeight: 500 }}
+                    >
+                      <option value="all">All Subscribed Users</option>
+                      <option value="admins">Admins Only</option>
+                      <option value="role">Specific Role</option>
+                      <option value="dept">Specific Department</option>
+                      <option value="location">Specific Location / Branch</option>
+                      <option value="employee">Specific Employee</option>
+                    </select>
+                  </div>
 
-                        <p style={{ fontSize: '11px', color: '#64748b', margin: '4px 0 0' }}>{row.desc}</p>
-                      </div>
+                  {targetType === 'role' && (
+                    <select value={targetRole} onChange={(e) => setTargetRole(e.target.value)} className="nc-input" style={{ fontSize: '10.5px', padding: '6px 9px' }}>
+                      <option value="Employee">Employee</option>
+                      <option value="HR">HR</option>
+                      <option value="Manager">Manager</option>
+                      <option value="Admin">Admin</option>
+                      <option value="Owner">Owner</option>
+                    </select>
+                  )}
 
-                      <div className="nc-rule-actions">
-                        {!row.noSendNow && (
-                          <button
-                            type="button"
-                            disabled={Boolean(sendingCritKey)}
-                            onClick={() => handleSendCriterionNow(row.key)}
-                            className="nc-btn-sendnow"
-                          >
-                            {isBusy ? 'Sending...' : 'Send Now'}
-                          </button>
-                        )}
-                        <input
-                          type="checkbox"
-                          aria-label={`Allow automatic rule: ${row.title}`}
-                          checked={Boolean(cfg.enabled)}
-                          onChange={() => toggleCriterion(row.key)}
-                          className="nc-checkbox"
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+                  {targetType === 'dept' && (
+                    <select value={targetDept} onChange={(e) => setTargetDept(e.target.value)} className="nc-input" style={{ fontSize: '10.5px', padding: '6px 9px' }}>
+                      <option value="">-- Choose Department ({departmentOptions.length}) --</option>
+                      {departmentOptions.map((dept) => <option key={dept} value={dept}>{dept}</option>)}
+                    </select>
+                  )}
+
+                  {targetType === 'location' && (
+                    <select value={targetLocation} onChange={(e) => setTargetLocation(e.target.value)} className="nc-input" style={{ fontSize: '10.5px', padding: '6px 9px' }}>
+                      <option value="">-- Choose Location ({locationOptions.length}) --</option>
+                      {locationOptions.map((loc) => {
+                        const friendly = friendlyLocName(loc);
+                        return <option key={loc} value={loc}>{friendly !== loc ? `${friendly} (${loc})` : loc}</option>;
+                      })}
+                    </select>
+                  )}
+
+                  {targetType === 'employee' && (
+                    <select value={targetEmpKey} onChange={(e) => setTargetEmpKey(e.target.value)} className="nc-input" style={{ fontSize: '10.5px', padding: '6px 9px' }}>
+                      <option value="">-- Choose Employee ({employeeSelectOptions.length}) --</option>
+                      {employeeSelectOptions.map((emp) => (
+                        <option key={emp.empKey} value={emp.empKey}>
+                          {emp.name}{emp.punch ? ` (${emp.punch})` : ''}{emp.dept ? ` - ${emp.dept}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#334155', marginBottom: '3px' }}>
+                      Notification Title
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={broadcastTitle}
+                      onChange={(e) => setBroadcastTitle(e.target.value)}
+                      placeholder="e.g. Shift Reminder"
+                      className="nc-input"
+                      style={{ fontSize: '10.5px', padding: '6px 9px' }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#334155', marginBottom: '3px' }}>
+                    Message <span style={{ fontWeight: 500, color: '#64748b' }}>(supports {'{greeting}'} &amp; {'{name}'})</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    maxLength={500}
+                    value={broadcastBody}
+                    onChange={(e) => setBroadcastBody(e.target.value)}
+                    placeholder="Enter Web Push notification message..."
+                    className="nc-input"
+                    style={{ resize: 'vertical', flex: 1, minHeight: '70px', fontSize: '11px', padding: '6px 9px' }}
+                  />
+                </div>
               </div>
-            </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10.5px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                    <input id="nc-personalize-checkbox" type="checkbox" checked={personalizeMessage} onChange={(e) => setPersonalizeMessage(e.target.checked)} className="nc-checkbox" />
+                    <span>Personalize greeting</span>
+                  </label>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10.5px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={highPriority} onChange={(e) => setHighPriority(e.target.checked)} className="nc-checkbox" />
+                    <span>High Priority</span>
+                  </label>
+                  <select value={openPageUrl} onChange={(e) => setOpenPageUrl(e.target.value)} className="nc-input" style={{ width: 'auto', fontSize: '10.5px', padding: '4px 8px' }}>
+                    {TAP_PAGE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>Tap: {opt.label}</option>)}
+                  </select>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={sendingBroadcast}
+                  className="nc-btn-broadcast"
+                  style={{ width: 'auto', padding: '7px 14px', fontSize: '11px', borderRadius: '9px' }}
+                >
+                  <i className="fa-solid fa-paper-plane"></i>
+                  <span>{sendingBroadcast ? 'Sending...' : 'Send Background Push Now'}</span>
+                </button>
+              </div>
+            </form>
           </div>
 
-          {/* RIGHT COLUMN: Announcements / Broadcasts + Recent Log */}
-          <div className="nc-col-stack">
-
-            {/* CARD 3: ANNOUNCEMENTS / BROADCASTS */}
-            <form onSubmit={handleSendBroadcast} className="nc-card nc-card-accent" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div>
-                <h3 style={{ fontSize: '14.5px', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-                  Announcements / Broadcasts
-                </h3>
-                <p style={{ fontSize: '11.5px', color: '#64748b', margin: '2px 0 0' }}>
-                  Deliver immediately to all or a filtered group of subscribed users
-                </p>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
-                  Target Audience
-                </label>
-                <select
-                  value={targetType}
-                  onChange={(e) => setTargetType(e.target.value)}
-                  className="nc-input"
-                  style={{ fontWeight: 500 }}
-                >
-                  <option value="all">All Subscribed Users</option>
-                  <option value="admins">Admins Only</option>
-                  <option value="role">Specific Role</option>
-                  <option value="dept">Specific Department</option>
-                  <option value="location">Specific Location / Branch</option>
-                  <option value="employee">Specific Employee</option>
-                </select>
-              </div>
-
-              {targetType === 'role' && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
-                    Select Role
-                  </label>
-                  <select
-                    value={targetRole}
-                    onChange={(e) => setTargetRole(e.target.value)}
-                    className="nc-input"
-                  >
-                    <option value="Employee">Employee</option>
-                    <option value="HR">HR</option>
-                    <option value="Manager">Manager</option>
-                    <option value="Admin">Admin</option>
-                    <option value="Owner">Owner</option>
-                  </select>
-                </div>
-              )}
-
-              {targetType === 'dept' && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
-                    Select Department
-                  </label>
-                  <select
-                    value={targetDept}
-                    onChange={(e) => setTargetDept(e.target.value)}
-                    className="nc-input"
-                  >
-                    <option value="">-- Choose Department ({departmentOptions.length}) --</option>
-                    {departmentOptions.map((dept) => (
-                      <option key={dept} value={dept}>{dept}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {targetType === 'location' && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
-                    Select Location / Branch
-                  </label>
-                  <select
-                    value={targetLocation}
-                    onChange={(e) => setTargetLocation(e.target.value)}
-                    className="nc-input"
-                  >
-                    <option value="">-- Choose Location ({locationOptions.length}) --</option>
-                    {locationOptions.map((loc) => {
-                      const friendly = friendlyLocName(loc);
-                      return (
-                        <option key={loc} value={loc}>
-                          {friendly !== loc ? `${friendly} (${loc})` : loc}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-              )}
-
-              {targetType === 'employee' && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
-                    Select Employee
-                  </label>
-                  <select
-                    value={targetEmpKey}
-                    onChange={(e) => setTargetEmpKey(e.target.value)}
-                    className="nc-input"
-                  >
-                    <option value="">-- Choose Employee ({employeeSelectOptions.length}) --</option>
-                    {employeeSelectOptions.map((emp) => (
-                      <option key={emp.empKey} value={emp.empKey}>
-                        {emp.name}{emp.punch ? ` (${emp.punch})` : ''}{emp.dept ? ` - ${emp.dept}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
-                  Notification Title
-                </label>
-                <input
-                  type="text"
-                  maxLength={120}
-                  value={broadcastTitle}
-                  onChange={(e) => setBroadcastTitle(e.target.value)}
-                  placeholder="e.g. Shift Reminder - Yash Honda"
-                  className="nc-input"
-                />
-              </div>
-
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '5px' }}>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', margin: 0 }}>
-                    Message
-                  </label>
-                  <span style={{ fontSize: '10px', color: '#64748b' }}>
-                    Supports {'{greeting}'} &amp; {'{name}'}
+          {/* RIGHT COLUMN (35%): Auto-Stretching Live PWA Push Preview */}
+          <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+            <div className="nc-card nc-card-accent" style={{ height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '10px' }}>
+              <div style={{ background: '#DC2626', color: '#FFFFFF', padding: '8px 10px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                  <span style={{ width: '26px', height: '26px', borderRadius: '9999px', background: '#FFFFFF', color: '#DC2626', fontWeight: 900, fontSize: '10px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    {previewBrandMode}
                   </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: '11px', fontWeight: 800 }}>
+                      {previewBrandMode === 'HP' ? 'Hairport' : 'Yash Honda'} App Push
+                    </div>
+                    <div style={{ fontSize: '9.5px', opacity: 0.85 }}>MyAtt PWA Notification</div>
+                  </div>
                 </div>
-                <textarea
-                  rows={3}
-                  maxLength={500}
-                  value={broadcastBody}
-                  onChange={(e) => setBroadcastBody(e.target.value)}
-                  placeholder="Enter notification message (e.g. your biometric KYC update is pending...)"
-                  className="nc-input"
-                  style={{ resize: 'vertical' }}
-                />
-                <label style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '7px',
-                  marginTop: '7px',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  color: '#334155',
-                  cursor: 'pointer'
-                }}>
-                  <input
-                    id="nc-personalize-checkbox"
-                    type="checkbox"
-                    checked={personalizeMessage}
-                    onChange={(e) => setPersonalizeMessage(e.target.checked)}
-                    className="nc-checkbox"
-                  />
-                  <span>Personalize with time greeting &amp; employee name (e.g. &ldquo;Good morning &lt;Name&gt;, ...&rdquo;)</span>
-                </label>
-              </div>
-
-              <div className="nc-tap-row">
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
-                    Open Page on Tap
-                  </label>
-                  <select
-                    value={openPageUrl}
-                    onChange={(e) => setOpenPageUrl(e.target.value)}
-                    className="nc-input"
-                    style={{ fontWeight: 500 }}
+                <div style={{ display: 'inline-flex', background: 'rgba(0,0,0,0.22)', borderRadius: '7px', padding: '2px', gap: '2px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewBrandMode('HP')}
+                    style={{
+                      border: 'none', borderRadius: '5px', padding: '2px 7px', fontSize: '9.5px', fontWeight: 800, cursor: 'pointer',
+                      background: previewBrandMode === 'HP' ? '#FFFFFF' : 'transparent',
+                      color: previewBrandMode === 'HP' ? '#DC2626' : '#FFFFFF'
+                    }}
                   >
-                    {TAP_PAGE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
+                    Hairport
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewBrandMode('YH')}
+                    style={{
+                      border: 'none', borderRadius: '5px', padding: '2px 7px', fontSize: '9.5px', fontWeight: 800, cursor: 'pointer',
+                      background: previewBrandMode === 'YH' ? '#FFFFFF' : 'transparent',
+                      color: previewBrandMode === 'YH' ? '#DC2626' : '#FFFFFF'
+                    }}
+                  >
+                    Yash Honda
+                  </button>
                 </div>
-
-                <label style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '7px',
-                  paddingBottom: '7px',
-                  fontSize: '11.5px',
-                  fontWeight: 600,
-                  color: '#334155',
-                  cursor: 'pointer'
-                }}>
-                  <input
-                    type="checkbox"
-                    checked={highPriority}
-                    onChange={(e) => setHighPriority(e.target.checked)}
-                    className="nc-checkbox"
-                  />
-                  <span>High Priority (Stay on Screen)</span>
-                </label>
               </div>
 
-              <button
-                type="submit"
-                disabled={sendingBroadcast}
-                className="nc-btn-broadcast"
-              >
-                <i className="fa-solid fa-paper-plane"></i>
-                <span>{sendingBroadcast ? 'Sending Background Push...' : 'Send Background Push Now'}</span>
-              </button>
-            </form>
+              <div style={{ background: '#FFF5F5', border: '1px solid #FECACA', borderRadius: '10px', padding: '12px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '6px' }}>
+                <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#DC2626', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  {activeSimKey === 'broadcast'
+                    ? (broadcastTitle.trim() || `${previewBrandMode === 'HP' ? 'Hairport' : 'Yash Honda'} Announcement`)
+                    : (CRITERIA_ROWS.find((r) => r.key === activeSimKey)?.title || 'PWA Push Preview')}
+                </div>
+                <div style={{ fontSize: '11px', color: '#0f172a', lineHeight: 1.5 }}>
+                  {activeSimKey === 'punchInOut' && 'Good morning Aman Sharma, your Punch IN is recorded at 09:30 AM. Have a productive day ahead!'}
+                  {activeSimKey === 'lateArrival' && 'Good morning Aman Sharma, your attendance for today is marked Late (LT-18). Please ensure timely check-ins.'}
+                  {activeSimKey === 'missingPunch' && 'Good evening Aman Sharma, only a single biometric punch was recorded today.'}
+                  {activeSimKey === 'absentToday' && 'Good evening Aman Sharma, no biometric punch was recorded today, so your attendance is marked Absent (A).'}
+                  {activeSimKey === 'earlyLogout' && 'Good evening Aman Sharma, your punch-out was recorded before shift end today.'}
+                  {activeSimKey === 'halfDay' && 'Good evening Aman Sharma, your attendance for today has been marked as Half Day (HD).'}
+                  {activeSimKey === 'broadcast' && (broadcastBody.trim() || 'Good morning Aman Sharma, please check your updated shift schedule in the MyAtt app.')}
+                </div>
+              </div>
 
-            {/* CARD 4: RECENT PWA PUSH LOG */}
-            <div className="nc-card nc-card-accent">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px', paddingBottom: '8px', borderBottom: '1px solid #FEE2E2' }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#0f172a' }}>
-                  <i className="fa-solid fa-clock-rotate-left" style={{ color: '#DC2626' }}></i>
-                  <span>RECENT PWA PUSH LOG</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', paddingTop: '4px' }}>
+                <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#334155' }}>
+                  Test Push on This Device
                 </span>
                 <button
                   type="button"
-                  disabled={refreshingSubs}
-                  onClick={() => loadAll(true)}
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    color: '#B91C1C',
-                    background: '#FEF2F2',
-                    border: '1px solid #FECACA',
-                    borderRadius: '8px',
-                    padding: '4px 10px',
-                    cursor: 'pointer'
-                  }}
+                  disabled={testingDevice}
+                  onClick={handleSendTestPing}
+                  className="nc-btn-emerald"
+                  style={{ fontSize: '10.5px', padding: '5px 11px' }}
                 >
-                  {refreshingSubs ? 'Refreshing...' : 'Refresh Subscribers'}
+                  {testingDevice ? 'Sending...' : 'Send Test Push'}
                 </button>
               </div>
-
-              {logs.length === 0 ? (
-                <div style={{ fontSize: '12px', color: '#94a3b8', padding: '10px 0' }}>
-                  No PWA notifications sent in this session yet.
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '280px', overflowY: 'auto' }}>
-                  {logs.map((entry) => (
-                    <div
-                      key={entry.id}
-                      style={{
-                        padding: '9px 11px',
-                        borderRadius: '10px',
-                        background: '#FFFBFB',
-                        border: '1px solid #FECACA',
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        justifyContent: 'space-between',
-                        gap: '8px',
-                        fontSize: '12px'
-                      }}
-                    >
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 700, color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {entry.title}
-                        </div>
-                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-                          {entry.targetSummary} • by {entry.actor} • {formatLogTimestamp(entry.createdAt)}
-                        </div>
-                      </div>
-                      <span
-                        style={{
-                          padding: '2px 8px',
-                          borderRadius: '9999px',
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          flexShrink: 0,
-                          background: entry.sent > 0 ? '#DC2626' : '#FEF2F2',
-                          border: entry.sent > 0 ? '1px solid #B91C1C' : '1px solid #FECACA',
-                          color: entry.sent > 0 ? '#FFFFFF' : '#991B1B'
-                        }}
-                      >
-                        {entry.sent}/{entry.attempted}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
-
           </div>
+        </div>
+
+        {/* FULL-WIDTH: LIVE PWA NOTIFICATION DISPATCH LOG */}
+        <div className="nc-card nc-card-accent">
+          <div className="nc-card-header" style={{ marginBottom: '8px', paddingBottom: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#0f172a' }}>
+                <i className="fa-solid fa-clock-rotate-left" style={{ color: '#DC2626' }}></i>
+                <span>Live PWA Notification Log</span>
+              </span>
+              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: '#f1f5f9', color: '#334155', border: '1px solid #e2e8f0' }}>
+                Recent Logs: {logs.length}
+              </span>
+              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }}>
+                Active Devices: {subscribers.length}
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={refreshingSubs}
+              onClick={() => loadAll(true)}
+              style={{
+                fontSize: '10.5px',
+                fontWeight: 700,
+                color: '#B91C1C',
+                background: '#FEF2F2',
+                border: '1px solid #FECACA',
+                borderRadius: '8px',
+                padding: '4px 10px',
+                cursor: 'pointer'
+              }}
+            >
+              {refreshingSubs ? 'Refreshing...' : 'Refresh'}
+            </button>
+          </div>
+
+          {logs.length === 0 ? (
+            <div style={{ fontSize: '11.5px', color: '#94a3b8', padding: '10px 0', textAlign: 'center' }}>
+              No PWA notifications logged yet.
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10.5px' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9', fontSize: '9.5px', fontFamily: 'monospace', textTransform: 'uppercase', color: '#64748b' }}>
+                    <th style={{ padding: '5px 8px', textAlign: 'left', whiteSpace: 'nowrap' }}>Timestamp</th>
+                    <th style={{ padding: '5px 8px', textAlign: 'left', whiteSpace: 'nowrap' }}>Notification Title</th>
+                    <th style={{ padding: '5px 8px', textAlign: 'left', whiteSpace: 'nowrap' }}>Target Audience</th>
+                    <th style={{ padding: '5px 8px', textAlign: 'left', whiteSpace: 'nowrap' }}>Sent By</th>
+                    <th style={{ padding: '5px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>Delivered</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {logs.map((entry) => (
+                    <tr key={entry.id} style={{ borderBottom: '1px solid #f8fafc' }}>
+                      <td style={{ padding: '5px 8px', color: '#64748b', fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
+                        {formatLogTimestamp(entry.createdAt)}
+                      </td>
+                      <td style={{ padding: '5px 8px', fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                        {entry.title}
+                      </td>
+                      <td style={{ padding: '5px 8px', color: '#475569', whiteSpace: 'nowrap' }}>
+                        {entry.targetSummary}
+                      </td>
+                      <td style={{ padding: '5px 8px', color: '#64748b', whiteSpace: 'nowrap' }}>
+                        {entry.actor}
+                      </td>
+                      <td style={{ padding: '5px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <span
+                          style={{
+                            padding: '1px 7px',
+                            borderRadius: '9999px',
+                            fontSize: '9.5px',
+                            fontWeight: 700,
+                            background: entry.sent > 0 ? '#ECFDF5' : '#FEF2F2',
+                            border: entry.sent > 0 ? '1px solid #A7F3D0' : '1px solid #FECACA',
+                            color: entry.sent > 0 ? '#047857' : '#B91C1C'
+                          }}
+                        >
+                          {entry.sent}/{entry.attempted}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
     </div>
