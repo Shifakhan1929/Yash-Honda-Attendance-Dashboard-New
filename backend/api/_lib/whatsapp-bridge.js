@@ -1176,8 +1176,8 @@ async function buildBroadcastMessages({
       name: emp.name,
       phone: digits,
       type: 'Broadcast',
-      text: `Dear *${emp.name}*,\n\n*[${heading}]*\n${cleanBody}\n\n— ${brandName} HR & Management`,
-      footerText: getEmployeeBrandFooter(emp.loc)
+      text: appendEmployeeBrandFooter(`Dear *${emp.name}*,\n\n*[${heading}]*\n${cleanBody}\n\n— ${brandName} HR & Management`, emp.loc),
+      includeFooter: false
     });
   }
 
@@ -1192,6 +1192,13 @@ function getEmployeeBrandFooter(loc) {
   return isHairportLocation(loc)
     ? 'Please save this official Hairport HR number in your contacts to ensure uninterrupted attendance alerts.'
     : 'Please save this official Yash Honda HR number in your contacts to ensure uninterrupted attendance alerts.';
+}
+
+function appendEmployeeBrandFooter(text, loc) {
+  const body = String(text || '').trim();
+  const footer = getEmployeeBrandFooter(loc);
+  if (!body || body.includes(footer)) return body;
+  return `${body}\n\n${footer}`;
 }
 
 function getWhatsAppCriterionLabel(criterion) {
@@ -1431,14 +1438,17 @@ async function evaluateAndDispatchWhatsAppCriterion({
       name: item.emp.name,
       phone: digits,
       type: `${label}${mode === 'auto' ? ' (Auto)' : ''}`,
-      text: buildWhatsAppCriterionText({
-        criterion,
-        empName: item.emp.name,
-        displayDate,
-        detail: item.detail,
-        rules
-      }),
-      footerText: getEmployeeBrandFooter(item.emp.loc),
+      text: appendEmployeeBrandFooter(
+        buildWhatsAppCriterionText({
+          criterion,
+          empName: item.emp.name,
+          displayDate,
+          detail: item.detail,
+          rules
+        }),
+        item.emp.loc
+      ),
+      includeFooter: false,
       dedupKey
     });
   }
@@ -1934,6 +1944,9 @@ module.exports = {
   updateDispatchStatusByRef,
   listDispatchLogs,
   clearDispatchLogs,
+  getEmployeeBrandFooter,
+  appendEmployeeBrandFooter,
+  isHairportLocation,
   getQuotaSummary,
   buildBroadcastMessages,
   buildTriggerMessages,

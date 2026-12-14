@@ -9,11 +9,13 @@ const {
   listDispatchLogs,
   getQuotaSummary,
   normalizePhoneDigits,
+  appendEmployeeBrandFooter,
   makeRefId,
   buildBroadcastMessages,
   buildTriggerMessages,
   evaluateAndDispatchWhatsAppCriterion
 } = require('../_lib/whatsapp-bridge');
+const { getDatabaseMode, select } = require('../_lib/db');
 
 module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') {
@@ -60,11 +62,24 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      const text = String(body.text || '').trim();
-      if (!text) {
+      const rawText = String(body.text || '').trim();
+      if (!rawText) {
         return sendJson(res, 400, { ok: false, error: 'Message text is required.' });
       }
 
+      let recipientLoc = String(body.loc || '').trim();
+      if (!recipientLoc && getDatabaseMode() === 'postgres') {
+        const p10 = digits.slice(-10);
+        const empMatches = await select(
+          `SELECT loc FROM org_employees WHERE org_key = $1 AND RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $2 LIMIT 1`,
+          [auth.orgKey, p10]
+        ).catch(() => []);
+        if (empMatches && empMatches[0] && empMatches[0].loc) {
+          recipientLoc = String(empMatches[0].loc);
+        }
+      }
+
+      const text = appendEmployeeBrandFooter(rawText, recipientLoc);
       const refId = makeRefId();
       const triggerType = String(body.type || 'Test Alert').slice(0, 60);
       const bridgeRes = await callBridge('/send-test', {
@@ -74,7 +89,8 @@ module.exports = async function handler(req, res) {
           phone: digits,
           name: body.name || 'Test Admin',
           type: triggerType,
-          text
+          text,
+          includeFooter: false
         },
         timeoutMs: 25000
       });
