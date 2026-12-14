@@ -807,6 +807,31 @@ export default function RulesTab() {
                       );
                     })}
                   </div>
+                  <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-extrabold text-slate-900">
+                        Duplicate / Repeat Punch Window (mins)
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        If an employee taps the biometric machine twice within this window, treat it as a single punch instead of IN &amp; OUT.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <input
+                        type="number"
+                        min={1}
+                        max={60}
+                        disabled={!canEditRules}
+                        value={form.duplicatePunchMinutes ?? 15}
+                        onChange={(e) => setForm(prev => ({
+                          ...prev,
+                          duplicatePunchMinutes: e.target.value === '' ? '' : Math.max(1, Math.min(60, parseInt(e.target.value, 10) || 1))
+                        }))}
+                        className="w-20 h-9 rounded-xl px-2.5 text-xs font-extrabold text-slate-900 bg-white border border-slate-300 text-center"
+                      />
+                      <span className="text-xs font-bold text-slate-500">mins</span>
+                    </div>
+                  </div>
                   {canEditRules && (
                     <div className="flex justify-end">
                       <button

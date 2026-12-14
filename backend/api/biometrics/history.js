@@ -17,6 +17,7 @@ const { sendJson } = require('../_lib/http');
 const { getDatabaseMode, select: pgSelect } = require('../_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES } = require('../_lib/auth');
 const { toIstComponents } = require('../_lib/biometric-reconciler');
+const { getOrgAttendanceRules } = require('../_lib/rules');
 
 const mockStore = {
   punches: [],
@@ -151,6 +152,7 @@ module.exports = async function handler(req, res) {
         monthParams.push(mp.year, mp.monthIdx);
       }
 
+      const orgRules = await getOrgAttendanceRules(orgKey).catch(() => ({ duplicatePunchMinutes: 15 }));
       [empRows, deviceRows, punchRows, attRows] = await Promise.all([
         pgSelect(
           `SELECT emp_key, sl, punc, name, dept_name, desig, loc, shift
@@ -306,13 +308,14 @@ module.exports = async function handler(req, res) {
     }
 
     // Annotate each scan's derived role inside its day group and build Daily IN / OUT records
+    const dupWindowMin = Math.max(1, Math.min(60, Number(orgRules?.duplicatePunchMinutes ?? 15) || 15));
     const dailyRecords = [];
     for (const grp of dailyGroups.values()) {
       const scans = grp.scans.sort((a, b) => a.punchMs - b.punchMs);
       const first = scans[0];
       const last = scans[scans.length - 1];
       const spanMin = scans.length > 1 ? Math.round((last.punchMs - first.punchMs) / 60000) : 0;
-      const isSinglePunch = scans.length === 1 || (first.timeStr === last.timeStr && spanMin < 15);
+      const isSinglePunch = scans.length === 1 || (first.timeStr === last.timeStr) || (spanMin < dupWindowMin);
 
       scans.forEach((sc, idx) => {
         if (isSinglePunch && idx === 0) {

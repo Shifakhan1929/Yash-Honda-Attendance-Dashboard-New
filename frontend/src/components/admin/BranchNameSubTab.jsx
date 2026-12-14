@@ -26,6 +26,8 @@ export default function BranchNameSubTab() {
   // Modal state: { mode: 'add' | 'rename', oldName?: string } | null
   const [modalState, setModalState] = useState(null);
   const [branchInput, setBranchInput] = useState('');
+  const [brandInput, setBrandInput] = useState('');
+  const [footerInput, setFooterInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState('');
   const [localError, setLocalError] = useState('');
@@ -100,12 +102,17 @@ export default function BranchNameSubTab() {
 
   const openAddModal = () => {
     setBranchInput('');
+    setBrandInput('Yash Honda');
+    setFooterInput('');
     setModalError('');
     setModalState({ mode: 'add' });
   };
 
   const openRenameModal = (branch) => {
+    const defBrand = /\bhairport\b/i.test(String(branch.name || '')) ? 'Hairport' : 'Yash Honda';
     setBranchInput(branch.name);
+    setBrandInput(branch.brandName || defBrand);
+    setFooterInput(branch.hrFooter || '');
     setModalError('');
     setModalState({ mode: 'rename', oldName: branch.name });
   };
@@ -113,16 +120,14 @@ export default function BranchNameSubTab() {
   const handleModalSubmit = async (e) => {
     e.preventDefault();
     const clean = branchInput.trim();
+    const cleanBrand = brandInput.trim() || (/\bhairport\b/i.test(clean) ? 'Hairport' : 'Yash Honda');
+    const cleanFooter = footerInput.trim() || `Please save this official ${cleanBrand} HR number in your contacts to ensure uninterrupted attendance alerts.`;
     if (!clean) {
       setModalError('Branch name is required.');
       return;
     }
 
-    if (modalState?.mode === 'rename') {
-      if (clean === modalState.oldName) {
-        setModalState(null);
-        return;
-      }
+    if (modalState?.mode === 'rename' && clean !== modalState.oldName) {
       if (!window.confirm(`Rename branch "${modalState.oldName}" to "${clean}"?\nAll assigned employees and biometric devices will be updated.`)) {
         return;
       }
@@ -132,8 +137,8 @@ export default function BranchNameSubTab() {
     setModalError('');
     try {
       const res = modalState?.mode === 'add'
-        ? await createBranch({ orgKey: currentOrgKey, name: clean })
-        : await renameBranch({ orgKey: currentOrgKey, oldName: modalState.oldName, newName: clean });
+        ? await createBranch({ orgKey: currentOrgKey, name: clean, brandName: cleanBrand, hrFooter: cleanFooter })
+        : await renameBranch({ orgKey: currentOrgKey, oldName: modalState.oldName, newName: clean, brandName: cleanBrand, hrFooter: cleanFooter });
 
       if (res && res.ok) {
         toast(res.message || 'Branch saved successfully.', 'success');
@@ -313,6 +318,9 @@ export default function BranchNameSubTab() {
                             <div className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
                               {branch.name}
                             </div>
+                            <div className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                              WhatsApp Brand: <span className="font-bold text-red-700 dark:text-red-400">{branch.brandName || (/\bhairport\b/i.test(branch.name) ? 'Hairport' : 'Yash Honda')}</span>
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -341,7 +349,7 @@ export default function BranchNameSubTab() {
                               title={`Rename ${branch.name}`}
                             >
                               <i className="fa-solid fa-pen-to-square text-[10px]"></i>
-                              <span>Rename</span>
+                              <span>Edit</span>
                             </button>
 
                             {['owner', 'ceo', 'super_admin'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
@@ -386,7 +394,7 @@ export default function BranchNameSubTab() {
             <div className="p-4 border-b border-red-100 dark:border-white/10 flex items-center justify-between bg-red-50/40 dark:bg-slate-900">
               <h3 className="font-display font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
                 <i className={`fa-solid ${modalState.mode === 'add' ? 'fa-plus' : 'fa-pen-to-square'} text-red-600`}></i>
-                <span>{modalState.mode === 'add' ? 'Add New Branch' : `Rename Branch: ${modalState.oldName}`}</span>
+                <span>{modalState.mode === 'add' ? 'Add New Branch' : `Edit Branch: ${modalState.oldName}`}</span>
               </h3>
               <button
                 type="button"
@@ -424,6 +432,32 @@ export default function BranchNameSubTab() {
                 )}
               </div>
 
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  WhatsApp Brand Name
+                </label>
+                <input
+                  type="text"
+                  value={brandInput}
+                  onChange={(e) => setBrandInput(e.target.value)}
+                  placeholder="e.g. Yash Honda or Hairport"
+                  className="w-full px-3.5 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-red-200/80 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/20 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  HR Contact Footer (WhatsApp)
+                </label>
+                <textarea
+                  rows={2}
+                  value={footerInput}
+                  onChange={(e) => setFooterInput(e.target.value)}
+                  placeholder={`Please save this official ${brandInput.trim() || 'Yash Honda'} HR number in your contacts to ensure uninterrupted attendance alerts.`}
+                  className="w-full px-3.5 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-red-200/80 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/20 text-slate-900 dark:text-white"
+                />
+              </div>
+
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -439,7 +473,7 @@ export default function BranchNameSubTab() {
                   className="px-5 py-2 text-xs font-bold rounded-xl transition disabled:opacity-50 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C' }}
                 >
-                  {submitting ? 'Saving...' : (modalState.mode === 'add' ? 'Add Branch' : 'Rename Branch')}
+                  {submitting ? 'Saving...' : (modalState.mode === 'add' ? 'Add Branch' : 'Save Branch')}
                 </button>
               </div>
             </form>

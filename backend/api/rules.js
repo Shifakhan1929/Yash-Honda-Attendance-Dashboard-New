@@ -80,6 +80,17 @@ module.exports = async function handler(req, res) {
       updatedRulesPayload.singlePunchPolicy = spp;
     }
 
+    if (updatedRulesPayload.duplicatePunchMinutes !== undefined) {
+      const dpm = Number(updatedRulesPayload.duplicatePunchMinutes);
+      if (!Number.isFinite(dpm) || dpm < 1 || dpm > 60) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Invalid duplicatePunchMinutes. Must be between 1 and 60 minutes.'
+        });
+      }
+      updatedRulesPayload.duplicatePunchMinutes = Math.round(dpm);
+    }
+
     const actor = String(authUser.name || authUser.phone || 'Admin').slice(0, 100);
     const savedRules = await saveOrgAttendanceRules(orgKey, updatedRulesPayload, actor);
 

@@ -1046,7 +1046,7 @@ async function fetchProvisionedRecipients(orgKey = 'yashhonda', { roles = null }
   }
 
   const rows = await select(
-    `SELECT user_key, emp_key, name, phone, COALESCE(role_key, role, 'Employee') AS role_name
+    `SELECT user_key, emp_key, name, phone, location, COALESCE(role_key, role, 'Employee') AS role_name
        FROM provisioned_users
       WHERE org_key = $1
         AND COALESCE(is_platform_super_admin, FALSE) = FALSE
@@ -1061,6 +1061,7 @@ async function fetchProvisionedRecipients(orgKey = 'yashhonda', { roles = null }
       empKey: r.emp_key || '',
       name: r.name || r.user_key,
       phone: r.phone || '',
+      loc: r.location || '',
       role: r.role_name || 'Employee'
     }));
 }
@@ -1106,15 +1107,21 @@ async function buildBroadcastMessages({
 }) {
   const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
   const ist = getIstClock();
-  const [snapshot, optedOut] = await Promise.all([
+  const [snapshot, optedOut, branchBrands] = await Promise.all([
     fetchEmployeesWithAttendance(normalizedOrg, ist.year, ist.monthIdx),
-    fetchOptedOutKeys(normalizedOrg)
+    fetchOptedOutKeys(normalizedOrg),
+    fetchOrgBranchBrands(normalizedOrg)
   ]);
+
+  const empLocByKey = new Map();
+  for (const e of snapshot) {
+    if (e.empKey && e.loc) empLocByKey.set(e.empKey, e.loc);
+  }
 
   const messages = [];
   let skippedNoPhone = 0;
   let skippedOptOut = 0;
-  const heading = String(title || '').trim() || 'Yash Honda Announcement';
+  const customTitle = String(title || '').trim();
   const cleanBody = String(text || '').trim();
 
   if (targetType === 'admins' || targetType === 'role') {
@@ -1129,7 +1136,7 @@ async function buildBroadcastMessages({
       ? recipients
       : snapshot
           .filter((emp) => filterActiveEmployee(emp, ist.dateIso) && targetRoles.includes(String(emp.role || 'Employee').toLowerCase()))
-          .map((emp) => ({ userKey: '', empKey: emp.empKey, name: emp.name, phone: emp.phone }));
+          .map((emp) => ({ userKey: '', empKey: emp.empKey, name: emp.name, phone: emp.phone, loc: emp.loc || '' }));
 
     for (const rec of candidates) {
       if (isOptedOut(optedOut, rec)) {
@@ -1144,13 +1151,22 @@ async function buildBroadcastMessages({
       if (seenPhones.has(digits)) continue;
       seenPhones.add(digits);
 
+      const recLoc = rec.loc || empLocByKey.get(rec.empKey) || '';
+      const brandCfg = resolveBrandForLocation(recLoc, branchBrands);
+      const heading = customTitle || `${brandCfg.brandName} Announcement`;
+
       messages.push({
         refId: makeRefId(),
         empKey: rec.empKey || '',
         name: rec.name,
         phone: digits,
         type: 'Broadcast',
-        text: `Dear *${rec.name}*,\n\n*[${heading}]*\n${cleanBody}\n\n— Yash Honda HR & Management`
+        text: appendEmployeeBrandFooter(
+          `Dear *${rec.name}*,\n\n*[${heading}]*\n${cleanBody}\n\n— ${brandCfg.brandName} HR & Management`,
+          recLoc,
+          branchBrands
+        ),
+        includeFooter: false
       });
     }
     return { messages, skippedNoPhone, skippedOptOut, dateIso: ist.dateIso };
@@ -1180,14 +1196,15 @@ async function buildBroadcastMessages({
       continue;
     }
 
-    const brandName = isHairportLocation(emp.loc) ? 'Hairport' : 'Yash Honda';
+    const brandCfg = resolveBrandForLocation(emp.loc, branchBrands);
+    const heading = customTitle || `${brandCfg.brandName} Announcement`;
     messages.push({
       refId: makeRefId(),
       empKey: emp.empKey,
       name: emp.name,
       phone: digits,
       type: 'Broadcast',
-      text: appendEmployeeBrandFooter(`Dear *${emp.name}*,\n\n*[${heading}]*\n${cleanBody}\n\n— ${brandName} HR & Management`, emp.loc),
+      text: appendEmployeeBrandFooter(`Dear *${emp.name}*,\n\n*[${heading}]*\n${cleanBody}\n\n— ${brandCfg.brandName} HR & Management`, emp.loc, branchBrands),
       includeFooter: false
     });
   }
@@ -1199,15 +1216,42 @@ function isHairportLocation(loc) {
   return /\bhairport\b/i.test(String(loc || '').trim());
 }
 
-function getEmployeeBrandFooter(loc) {
-  return isHairportLocation(loc)
-    ? 'Please save this official Hairport HR number in your contacts to ensure uninterrupted attendance alerts.'
-    : 'Please save this official Yash Honda HR number in your contacts to ensure uninterrupted attendance alerts.';
+async function fetchOrgBranchBrands(orgKey = 'yashhonda') {
+  if (getDatabaseMode() !== 'postgres') return {};
+  const normalizedOrg = String(orgKey || 'yashhonda').trim().toLowerCase();
+  const row = await queryOne(
+    'SELECT company_profile FROM organizations WHERE org_key = $1 LIMIT 1',
+    [normalizedOrg]
+  ).catch(() => null);
+  return (row?.company_profile && typeof row.company_profile.branchBrands === 'object')
+    ? row.company_profile.branchBrands
+    : {};
 }
 
-function appendEmployeeBrandFooter(text, loc) {
+function resolveBrandForLocation(loc, branchBrands = {}) {
+  const key = String(loc || '').trim().toLowerCase();
+  let stored = null;
+  if (key && branchBrands && typeof branchBrands === 'object') {
+    for (const [k, v] of Object.entries(branchBrands)) {
+      if (String(k || '').trim().toLowerCase() === key && v && typeof v === 'object') {
+        stored = v;
+        break;
+      }
+    }
+  }
+  const brandName = String(stored?.brandName || '').trim() || (isHairportLocation(loc) ? 'Hairport' : 'Yash Honda');
+  const hrFooter = String(stored?.hrFooter || '').trim()
+    || `Please save this official ${brandName} HR number in your contacts to ensure uninterrupted attendance alerts.`;
+  return { brandName, hrFooter };
+}
+
+function getEmployeeBrandFooter(loc, branchBrands = {}) {
+  return resolveBrandForLocation(loc, branchBrands).hrFooter;
+}
+
+function appendEmployeeBrandFooter(text, loc, branchBrands = {}) {
   const body = String(text || '').trim();
-  const footer = getEmployeeBrandFooter(loc);
+  const footer = getEmployeeBrandFooter(loc, branchBrands);
   if (!body || body.includes(footer)) return body;
   return `${body}\n\n_${footer}_`;
 }
@@ -1418,6 +1462,7 @@ async function evaluateAndDispatchWhatsAppCriterion({
     };
   }
 
+  const branchBrands = await fetchOrgBranchBrands(normalizedOrg);
   const messagesToQueue = [];
   let skippedNoPhone = 0;
   let skippedOptOut = 0;
@@ -1457,7 +1502,8 @@ async function evaluateAndDispatchWhatsAppCriterion({
           detail: item.detail,
           rules
         }),
-        item.emp.loc
+        item.emp.loc,
+        branchBrands
       ),
       includeFooter: false,
       dedupKey
@@ -1957,6 +2003,8 @@ module.exports = {
   clearDispatchLogs,
   getEmployeeBrandFooter,
   appendEmployeeBrandFooter,
+  fetchOrgBranchBrands,
+  resolveBrandForLocation,
   isHairportLocation,
   getQuotaSummary,
   buildBroadcastMessages,

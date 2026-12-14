@@ -75,6 +75,7 @@ export const DEFAULT_ATTENDANCE_RULES = {
   absentToWoCount: 4,
   newJoinerDays: 60,
   singlePunchPolicy: 'MP',
+  duplicatePunchMinutes: 15,
   singlePunchPolicyByBranch: {},
   singlePunchPolicyByShift: {},
   departmentShifts: {},

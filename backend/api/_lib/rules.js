@@ -35,6 +35,7 @@ const DEFAULT_ATTENDANCE_RULES = {
   absentToWoCount: 4,
   newJoinerDays: 60,
   singlePunchPolicy: 'MP', // 'P' | 'HD' | 'A' | 'MP'
+  duplicatePunchMinutes: 15,
   singlePunchPolicyByBranch: {},
   singlePunchPolicyByShift: {},
   departmentShifts: {},
@@ -106,6 +107,10 @@ async function saveOrgAttendanceRules(orgKey, updatedRules, actor = 'Admin') {
   const sanitizedPayload = { ...updatedRules };
   if (Object.prototype.hasOwnProperty.call(sanitizedPayload, 'shiftHourThresholds')) {
     sanitizedPayload.shiftHourThresholds = sanitizeShiftHourThresholds(sanitizedPayload.shiftHourThresholds);
+  }
+  if (Object.prototype.hasOwnProperty.call(sanitizedPayload, 'duplicatePunchMinutes')) {
+    const dpm = Number(sanitizedPayload.duplicatePunchMinutes);
+    sanitizedPayload.duplicatePunchMinutes = Number.isFinite(dpm) ? Math.max(1, Math.min(60, Math.round(dpm))) : 15;
   }
   const mergedRules = { ...currentRules, ...sanitizedPayload };
 

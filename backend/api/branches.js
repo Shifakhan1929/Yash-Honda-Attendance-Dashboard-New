@@ -57,6 +57,30 @@ function getAllAliasesForBranch(branchName) {
   return Array.from(aliases);
 }
 
+function resolveDefaultBrandForBranch(branchName) {
+  return /\bhairport\b/i.test(String(branchName || '').trim()) ? 'Hairport' : 'Yash Honda';
+}
+
+function buildDefaultHrFooter(brandName) {
+  return `Please save this official ${brandName} HR number in your contacts to ensure uninterrupted attendance alerts.`;
+}
+
+function getBranchBrandConfig(branchName, branchBrands = {}) {
+  const key = String(branchName || '').trim().toLowerCase();
+  let stored = null;
+  if (branchBrands && typeof branchBrands === 'object') {
+    for (const [k, v] of Object.entries(branchBrands)) {
+      if (String(k || '').trim().toLowerCase() === key && v && typeof v === 'object') {
+        stored = v;
+        break;
+      }
+    }
+  }
+  const brandName = String(stored?.brandName || '').trim() || resolveDefaultBrandForBranch(branchName);
+  const hrFooter = String(stored?.hrFooter || '').trim() || buildDefaultHrFooter(brandName);
+  return { brandName, hrFooter };
+}
+
 async function resolveOrgBranchesList(tx, orgKey) {
   const orgRow = await tx.query('SELECT locations FROM organizations WHERE org_key = $1 LIMIT 1', [orgKey]);
   const stored = orgRow.rows?.[0]?.locations;
@@ -86,11 +110,14 @@ async function handleListBranches(req, res, authUser) {
 
   try {
     const [orgRow, empRes, devRes] = await Promise.all([
-      pgQueryOne('SELECT locations FROM organizations WHERE org_key = $1 LIMIT 1', [orgKey]),
+      pgQueryOne('SELECT locations, company_profile FROM organizations WHERE org_key = $1 LIMIT 1', [orgKey]),
       pgQuery('SELECT emp_key, loc, extra_meta FROM org_employees WHERE org_key = $1', [orgKey]),
       pgQuery('SELECT device_id, location_name FROM biometric_devices WHERE org_key = $1', [orgKey]).catch(() => ({ rows: [] }))
     ]);
 
+    const branchBrands = (orgRow?.company_profile && typeof orgRow.company_profile.branchBrands === 'object')
+      ? orgRow.company_profile.branchBrands
+      : {};
     const hasExplicitLocations = Array.isArray(orgRow?.locations);
     const baseList = hasExplicitLocations
       ? orgRow.locations.map(x => String(x || '').trim()).filter(Boolean)
@@ -98,8 +125,11 @@ async function handleListBranches(req, res, authUser) {
 
     const branchMap = new Map();
     for (const b of baseList) {
+      const brandCfg = getBranchBrandConfig(b, branchBrands);
       branchMap.set(b.toLowerCase(), {
         name: b,
+        brandName: brandCfg.brandName,
+        hrFooter: brandCfg.hrFooter,
         totalEmployees: 0,
         activeEmployees: 0,
         inactiveEmployees: 0,
@@ -114,8 +144,11 @@ async function handleListBranches(req, res, authUser) {
       if (!branchMap.has(key)) {
         // Never resurrect deleted branches when organizations.locations is already explicitly managed
         if (hasExplicitLocations) continue;
+        const brandCfg = getBranchBrandConfig(norm, branchBrands);
         branchMap.set(key, {
           name: norm,
+          brandName: brandCfg.brandName,
+          hrFooter: brandCfg.hrFooter,
           totalEmployees: 0,
           activeEmployees: 0,
           inactiveEmployees: 0,
@@ -180,9 +213,16 @@ async function handleCreateBranch(req, res, authUser) {
       }
 
       const updatedList = [...currentList, branchName];
+      const brandName = String(body.brandName || '').trim() || resolveDefaultBrandForBranch(branchName);
+      const hrFooter = String(body.hrFooter || '').trim() || buildDefaultHrFooter(brandName);
+      const orgProfileRes = await tx.query('SELECT company_profile FROM organizations WHERE org_key = $1 LIMIT 1', [orgKey]);
+      const existingProfile = (orgProfileRes.rows?.[0]?.company_profile && typeof orgProfileRes.rows[0].company_profile === 'object')
+        ? orgProfileRes.rows[0].company_profile
+        : {};
+      const nextBrands = { ...(existingProfile.branchBrands || {}), [branchName]: { brandName, hrFooter } };
       await tx.query(
-        'UPDATE organizations SET locations = $1::jsonb, updated_at = NOW() WHERE org_key = $2',
-        [JSON.stringify(updatedList), orgKey]
+        'UPDATE organizations SET locations = $1::jsonb, company_profile = $2::jsonb, updated_at = NOW() WHERE org_key = $3',
+        [JSON.stringify(updatedList), JSON.stringify({ ...existingProfile, branchBrands: nextBrands }), orgKey]
       );
 
       const actor = authUser.name || authUser.phone || 'Admin';
@@ -223,30 +263,63 @@ async function handleRenameBranch(req, res, authUser) {
 
   const oldName = String(body.oldName || '').trim();
   const newName = String(body.newName || '').trim();
+  const hasBrandUpdate = body.brandName !== undefined || body.hrFooter !== undefined;
 
   if (!oldName || !newName) {
     return sendJson(res, 400, { ok: false, error: 'Both oldName and newName are required.' });
   }
-  if (oldName === newName) {
+  if (oldName === newName && !hasBrandUpdate) {
     return sendJson(res, 200, { ok: true, message: 'No changes made.', updatedEmployees: 0 });
   }
 
   try {
     return await pgTransaction(async (tx) => {
-      const currentList = await resolveOrgBranchesList(tx, orgKey);
+      const orgRes = await tx.query('SELECT locations, company_profile FROM organizations WHERE org_key = $1 LIMIT 1', [orgKey]);
+      const stored = orgRes.rows?.[0]?.locations;
+      const currentList = Array.isArray(stored)
+        ? stored.map(x => String(x || '').trim()).filter(Boolean)
+        : [...DEFAULT_BRANCHES];
       const oldIdx = currentList.findIndex(b => b.toLowerCase() === oldName.toLowerCase());
       if (oldIdx === -1) {
         return sendJson(res, 404, { ok: false, error: `Branch "${oldName}" not found.` });
       }
-      if (currentList.some((b, idx) => idx !== oldIdx && b.toLowerCase() === newName.toLowerCase())) {
+      if (oldName !== newName && currentList.some((b, idx) => idx !== oldIdx && b.toLowerCase() === newName.toLowerCase())) {
         return sendJson(res, 409, { ok: false, error: `Branch "${newName}" already exists.` });
       }
 
+      const existingProfile = (orgRes.rows?.[0]?.company_profile && typeof orgRes.rows[0].company_profile === 'object')
+        ? orgRes.rows[0].company_profile
+        : {};
+      const nextBrands = { ...(existingProfile.branchBrands || {}) };
+      const prevCfg = getBranchBrandConfig(oldName, nextBrands);
+      for (const k of Object.keys(nextBrands)) {
+        if (k.toLowerCase() === oldName.toLowerCase()) delete nextBrands[k];
+      }
+      const nextBrandName = body.brandName !== undefined
+        ? (String(body.brandName || '').trim() || resolveDefaultBrandForBranch(newName))
+        : prevCfg.brandName;
+      const nextHrFooter = body.hrFooter !== undefined
+        ? (String(body.hrFooter || '').trim() || buildDefaultHrFooter(nextBrandName))
+        : prevCfg.hrFooter;
+      nextBrands[newName] = { brandName: nextBrandName, hrFooter: nextHrFooter };
+
       const updatedList = currentList.map((b, idx) => (idx === oldIdx ? newName : b));
       await tx.query(
-        'UPDATE organizations SET locations = $1::jsonb, updated_at = NOW() WHERE org_key = $2',
-        [JSON.stringify(updatedList), orgKey]
+        'UPDATE organizations SET locations = $1::jsonb, company_profile = $2::jsonb, updated_at = NOW() WHERE org_key = $3',
+        [JSON.stringify(updatedList), JSON.stringify({ ...existingProfile, branchBrands: nextBrands }), orgKey]
       );
+
+      if (oldName === newName) {
+        broadcastToOrg(orgKey, { type: 'BRANCH_UPDATED', resource: 'branch', action: 'updated', branchName: newName });
+        return sendJson(res, 200, {
+          ok: true,
+          message: `Updated brand & HR footer for "${newName}".`,
+          oldName,
+          newName,
+          updatedEmployees: 0,
+          branches: updatedList
+        });
+      }
 
       const aliases = getAllAliasesForBranch(oldName);
 

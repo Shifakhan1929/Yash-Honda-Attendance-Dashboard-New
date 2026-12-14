@@ -10,6 +10,7 @@ const {
   getQuotaSummary,
   normalizePhoneDigits,
   appendEmployeeBrandFooter,
+  fetchOrgBranchBrands,
   makeRefId,
   buildBroadcastMessages,
   buildTriggerMessages,
@@ -95,7 +96,8 @@ module.exports = async function handler(req, res) {
         }
       }
 
-      const text = appendEmployeeBrandFooter(rawText, recipientLoc);
+      const branchBrands = await fetchOrgBranchBrands(auth.orgKey);
+      const text = appendEmployeeBrandFooter(rawText, recipientLoc, branchBrands);
       const refId = makeRefId();
       const triggerType = String(body.type || 'Test Alert').slice(0, 60);
       const bridgeRes = await callBridge('/send-test', {

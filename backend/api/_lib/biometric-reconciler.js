@@ -239,13 +239,14 @@ function reconcileDayPunches({
   const inLocation = firstPunch.location || firstPunch.locationName || 'HQ';
   const inDeviceSn = firstPunch.deviceSn || 'DEFAULT_DEVICE';
 
-  // 4. Single Punch Case (or repeated double-tap within 15 minutes with no separate OUT punch)
+  // 4. Single Punch Case (or repeated double-tap within configured duplicate window with no separate OUT punch)
+  const dupWindowMin = Math.max(1, Math.min(60, Number(rules?.duplicatePunchMinutes ?? 15) || 15));
   const firstMs = firstPunch.punchTime ? new Date(firstPunch.punchTime).getTime() : null;
   const lastMs = lastPunch.punchTime ? new Date(lastPunch.punchTime).getTime() : null;
   const punchSpanMin = (firstMs && lastMs && !isNaN(firstMs) && !isNaN(lastMs))
     ? Math.abs(lastMs - firstMs) / 60000
     : Math.abs(parseTimeToMinutes(lastPunch.timeStr) - inMinutes);
-  const isSinglePunch = punches.length === 1 || (firstPunch.timeStr === lastPunch.timeStr) || (punchSpanMin < 15);
+  const isSinglePunch = punches.length === 1 || (firstPunch.timeStr === lastPunch.timeStr) || (punchSpanMin < dupWindowMin);
 
   if (isSinglePunch) {
     // Priority for Single Punch Policy: Shift override > Branch override > Global rules.singlePunchPolicy > 'MP'
