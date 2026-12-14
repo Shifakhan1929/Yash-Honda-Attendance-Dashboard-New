@@ -1003,21 +1003,20 @@ export default function NotificationCentreTab() {
                 border: '1px solid #FEE2E2',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '4px',
-                fontSize: '0.625rem'
+                gap: '4px'
               }}>
-                <div>
+                <p style={{ margin: 0, fontSize: '0.72rem', color: '#334155' }}>
                   <strong style={{ color: '#047857' }}>IN: </strong>
-                  <span style={{ color: '#334155', fontStyle: 'italic' }}>
+                  <span style={{ fontStyle: 'italic' }}>
                     &ldquo;Good morning &lt;Employee Name&gt;, your Punch IN is recorded at 09:30 AM (Branch). Have a productive day ahead!&rdquo;
                   </span>
-                </div>
-                <div>
+                </p>
+                <p style={{ margin: 0, fontSize: '0.72rem', color: '#334155' }}>
                   <strong style={{ color: '#4338CA' }}>OUT: </strong>
-                  <span style={{ color: '#334155', fontStyle: 'italic' }}>
+                  <span style={{ fontStyle: 'italic' }}>
                     &ldquo;Good evening &lt;Employee Name&gt;, your Punch OUT has been recorded at 06:30 PM (Branch). Thank you for your work today — your attendance has been updated.&rdquo;
                   </span>
-                </div>
+                </p>
               </div>
             </div>
 
