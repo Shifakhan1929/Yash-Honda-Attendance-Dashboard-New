@@ -1015,16 +1015,17 @@ export default function WhatsAppTab() {
   }, [bridgeStatus]);
 
   return (
-    <div id="admin-pane-whatsapp" className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative p-3 sm:p-4 md:p-6 pb-20" style={{ background: '#FFFBFB' }}>
-      <div className="max-w-7xl mx-auto w-full space-y-4 sm:space-y-5">
+    <div id="admin-pane-whatsapp" className="flex-1 flex flex-col overflow-y-auto custom-scrollbar relative p-2.5 sm:p-4 pb-16" style={{ background: '#FFFBFB' }}>
+      <div className="max-w-7xl mx-auto w-full space-y-3">
 
         {/* TOP HEADER BANNER */}
         <div
-          className="p-4 sm:p-5 md:p-6 rounded-3xl space-y-4"
+          className="p-3 sm:px-4 sm:py-3 rounded-2xl space-y-2.5"
           style={{
             background: '#FFFFFF',
-            border: '1.5px solid #FECACA',
-            boxShadow: '0 4px 18px rgba(220, 38, 38, 0.06)'
+            border: '1px solid #FECACA',
+            borderTop: '3px solid #DC2626',
+            boxShadow: '0 4px 14px rgba(220, 38, 38, 0.05)'
           }}
         >
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -1231,14 +1232,14 @@ export default function WhatsAppTab() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-xs">
+            <table className="w-full border-collapse text-[11.5px]">
               <thead>
-                <tr className="border-b border-slate-100 text-[10.5px] font-mono uppercase text-slate-500">
-                  <th className="py-1.5 px-2 text-left">Rule</th>
-                  <th className="py-1.5 px-2 text-left">Condition / Threshold</th>
-                  <th className="py-1.5 px-2 text-left">Audience</th>
-                  <th className="py-1.5 px-2 text-left">Actions</th>
-                  <th className="py-1.5 px-2 text-right">On</th>
+                <tr className="border-b border-slate-100 text-[10px] font-mono uppercase text-slate-500">
+                  <th className="py-1 px-2 text-left">Rule</th>
+                  <th className="py-1 px-2 text-left">Condition / Threshold</th>
+                  <th className="py-1 px-2 text-left">Audience</th>
+                  <th className="py-1 px-2 text-left">Actions</th>
+                  <th className="py-1 px-2 text-right">On</th>
                 </tr>
               </thead>
               <tbody>
@@ -1256,23 +1257,23 @@ export default function WhatsAppTab() {
                         background: isPreviewing ? '#FEF2F2' : '#FFFFFF'
                       }}
                     >
-                      <td className="py-2 px-2 font-extrabold text-slate-900 whitespace-nowrap">
+                      <td className="py-1.5 px-2 font-extrabold text-slate-900 whitespace-nowrap">
                         {row.number}. {row.title}
                       </td>
-                      <td className="py-2 px-2 text-slate-500">
+                      <td className="py-1.5 px-2 text-slate-500">
                         {row.desc}
                       </td>
-                      <td className="py-2 px-2 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                      <td className="py-1.5 px-2 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
                           {row.badge || 'Employee'}
                         </span>
                       </td>
-                      <td className="py-2 px-2 whitespace-nowrap">
+                      <td className="py-1.5 px-2 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => setActiveSimTrigger(row.key)}
-                            className="px-2.5 py-1 rounded-lg text-[11.5px] font-bold cursor-pointer"
+                            className="px-2 py-0.5 rounded-md text-[11px] font-bold cursor-pointer"
                             style={
                               isPreviewing
                                 ? { background: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
@@ -1285,14 +1286,14 @@ export default function WhatsAppTab() {
                             type="button"
                             disabled={Boolean(sendingCritKey) || !canEditWhatsApp}
                             onClick={() => handleSendCriterionNow(row.key)}
-                            className="px-2.5 py-1 rounded-lg text-[11.5px] font-bold cursor-pointer disabled:opacity-50"
+                            className="px-2 py-0.5 rounded-md text-[11px] font-bold cursor-pointer disabled:opacity-50"
                             style={{ background: '#FFFFFF', color: '#334155', border: '1px solid #CBD5E1' }}
                           >
                             {isBusy ? 'Queuing...' : 'Send Now'}
                           </button>
                         </div>
                       </td>
-                      <td className="py-2 px-2 text-right whitespace-nowrap">
+                      <td className="py-1.5 px-2 text-right whitespace-nowrap">
                         <button
                           type="button"
                           role="switch"
@@ -1337,7 +1338,7 @@ export default function WhatsAppTab() {
 
             {/* CARD 2: TRIGGER TIMING & DELIVERY SCHEDULE (Compact Single-Row) */}
             <div
-              className="p-3.5 rounded-2xl space-y-2.5"
+              className="p-3 rounded-2xl space-y-2"
               style={{
                 background: '#FFFFFF',
                 border: '1px solid #FECACA',
@@ -1421,24 +1422,19 @@ export default function WhatsAppTab() {
             {/* CARD 6: SAVED TRIGGERS (Stacked below Trigger Timing) */}
             <div
               id="wa-saved-triggers-card"
-              className="p-5 rounded-3xl space-y-3"
+              className="p-3 rounded-2xl space-y-2"
               style={{
                 background: '#FFFFFF',
-                border: '1.5px solid #FECACA',
-                borderTop: '4px solid #DC2626',
-                boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
+                border: '1px solid #FECACA',
+                borderTop: '3px solid #DC2626',
+                boxShadow: '0 4px 14px rgba(220, 38, 38, 0.05)'
               }}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                    <i className="fa-solid fa-clock-rotate-left text-xs" style={{ color: '#DC2626' }}></i>
-                    <span>Saved Triggers</span>
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Saved delivery timing schedules for WhatsApp alerts
-                  </p>
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[13px] font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <i className="fa-solid fa-clock-rotate-left text-[11px]" style={{ color: '#DC2626' }}></i>
+                  <span>Saved Triggers</span>
+                </h3>
                 <span
                   className="text-[10.5px] font-bold px-2.5 py-1 rounded-full shrink-0"
                   style={{
@@ -1538,25 +1534,25 @@ export default function WhatsAppTab() {
               )}
             </div>
 
-            {/* CARD 3: ANNOUNCEMENTS / BROADCASTS (2-Row Compact Layout) */}
+            {/* CARD 3: ANNOUNCEMENTS / BROADCASTS (2-Col Compact Layout) */}
             <form
               onSubmit={handleSendBroadcast}
-              className="p-5 rounded-3xl space-y-3"
+              className="p-3 rounded-2xl space-y-2"
               style={{
                 background: '#FFFFFF',
-                border: '1.5px solid #FECACA',
-                borderTop: '4px solid #DC2626',
-                boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
+                border: '1px solid #FECACA',
+                borderTop: '3px solid #DC2626',
+                boxShadow: '0 4px 14px rgba(220, 38, 38, 0.05)'
               }}
             >
-              <div className="flex items-start justify-between gap-2 pb-2" style={{ borderBottom: '1px solid #FEE2E2' }}>
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900">
-                    Announcements / Broadcasts
+              <div className="flex items-center justify-between gap-2 pb-1.5" style={{ borderBottom: '1px solid #FEE2E2' }}>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-[13px] font-extrabold text-slate-900">
+                    Broadcast Message
                   </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Queue paced WhatsApp alerts (15–25s interval) to all or a filtered staff group
-                  </p>
+                  <span className="text-[10.5px] text-slate-500">
+                    Paced 15–25s interval
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -1687,30 +1683,29 @@ export default function WhatsAppTab() {
                     Message
                   </label>
                   <textarea
-                    rows={3}
+                    rows={2}
                     maxLength={800}
                     value={broadcastBody}
                     onChange={(e) => setBroadcastBody(e.target.value)}
                     placeholder="Enter WhatsApp announcement message..."
-                    className="w-full flex-1 min-h-[88px] rounded-xl px-3 py-2 text-[13px] text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
+                    className="w-full flex-1 min-h-[70px] rounded-lg px-2.5 py-1.5 text-xs text-slate-900 bg-slate-50 border border-slate-300 focus:outline-none"
                     style={{ resize: 'vertical' }}
                   />
                 </div>
               </div>
 
-              <div className="flex justify-end pt-1">
+              <div className="flex justify-end">
                 <button
                   type="submit"
                   disabled={isBroadcasting || !canEditWhatsApp}
-                  className="py-2.5 px-5 rounded-xl text-[13px] font-bold text-white transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="py-1.5 px-4 rounded-lg text-xs font-extrabold text-white transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                   style={{
-                    background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
-                    border: '1px solid #B91C1C',
-                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                    background: '#DC2626',
+                    border: '1px solid #B91C1C'
                   }}
                 >
-                  <i className={`fa-solid ${isBroadcasting ? 'fa-spinner fa-spin' : 'fa-paper-plane'}`}></i>
-                  <span>{isBroadcasting ? 'Queuing Broadcast...' : 'Send WhatsApp Broadcast Now'}</span>
+                  <i className={`fa-solid ${isBroadcasting ? 'fa-spinner fa-spin' : 'fa-paper-plane'} text-[11px]`}></i>
+                  <span>{isBroadcasting ? 'Queuing Broadcast...' : 'Send Broadcast Now'}</span>
                 </button>
               </div>
             </form>
