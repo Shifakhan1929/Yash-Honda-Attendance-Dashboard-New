@@ -541,7 +541,7 @@ export default function NotificationCentreTab() {
           border: 1px solid #fecaca;
           border-radius: 10px;
           padding: 8px 11px;
-          font-size: 12px;
+          font-size: 0.72rem;
           color: #0f172a;
           outline: none;
         }
@@ -556,7 +556,7 @@ export default function NotificationCentreTab() {
           border: 1px solid #b91c1c;
           border-radius: 9px;
           padding: 6px 14px;
-          font-size: 12px;
+          font-size: 0.72rem;
           font-weight: 700;
           cursor: pointer;
           white-space: nowrap;
@@ -570,7 +570,7 @@ export default function NotificationCentreTab() {
           border: 1px solid #fecaca;
           border-radius: 8px;
           padding: 5px 11px;
-          font-size: 11px;
+          font-size: 0.72rem;
           font-weight: 700;
           cursor: pointer;
           white-space: nowrap;
@@ -583,7 +583,7 @@ export default function NotificationCentreTab() {
           border: 1px solid #b91c1c;
           border-radius: 12px;
           padding: 10px 16px;
-          font-size: 12.5px;
+          font-size: 0.8125rem;
           font-weight: 700;
           cursor: pointer;
           display: flex;
@@ -640,19 +640,19 @@ export default function NotificationCentreTab() {
               color: '#DC2626',
               flexShrink: 0
             }}>
-              <i className="fa-solid fa-bell" style={{ fontSize: '18px' }}></i>
+              <i className="fa-solid fa-bell" style={{ fontSize: '0.875rem' }}></i>
             </div>
 
             <div style={{ flex: '1 1 auto', minWidth: 0 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
-                <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                <h2 style={{ fontSize: '0.875rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
                   PWA Background Push &amp; Notification Center
                 </h2>
                 {vapidConfigured ? (
                   <span style={{
                     padding: '3px 10px',
                     borderRadius: '9999px',
-                    fontSize: '10px',
+                    fontSize: '0.625rem',
                     fontWeight: 700,
                     letterSpacing: '0.05em',
                     background: '#FEF2F2',
@@ -666,7 +666,7 @@ export default function NotificationCentreTab() {
                   <span style={{
                     padding: '3px 10px',
                     borderRadius: '9999px',
-                    fontSize: '10px',
+                    fontSize: '0.625rem',
                     fontWeight: 700,
                     letterSpacing: '0.05em',
                     background: '#fef3c7',
@@ -679,7 +679,7 @@ export default function NotificationCentreTab() {
                 )}
               </div>
 
-              <p style={{ fontSize: '12px', color: '#64748b', margin: '4px 0 0' }}>
+              <p style={{ fontSize: '0.72rem', color: '#64748b', margin: '4px 0 0' }}>
                 Send background Web Push alerts (even when the app is closed) to all users, departments, locations, Admins, or specific employees.
               </p>
 
@@ -699,12 +699,12 @@ export default function NotificationCentreTab() {
                     textAlign: 'left'
                   }}
                 >
-                  <i className="fa-solid fa-mobile-screen-button" style={{ color: '#DC2626', fontSize: '12px' }}></i>
+                  <i className="fa-solid fa-mobile-screen-button" style={{ color: '#DC2626', fontSize: '0.72rem' }}></i>
                   <div style={{ lineHeight: 1.2 }}>
-                    <div style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.05em', color: '#991B1B', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: '0.625rem', fontWeight: 700, letterSpacing: '0.05em', color: '#991B1B', textTransform: 'uppercase' }}>
                       SUBSCRIBED DEVICES
                     </div>
-                    <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#0f172a' }}>
                       {loading ? '...' : subscribers.length}
                     </div>
                   </div>
@@ -719,7 +719,7 @@ export default function NotificationCentreTab() {
                   background: '#FFFFFF',
                   border: '1px solid #FECACA',
                   color: '#991B1B',
-                  fontSize: '12px',
+                  fontSize: '0.72rem',
                   fontWeight: 600
                 }}>
                   <i className="fa-solid fa-circle-check" style={{ color: '#DC2626' }}></i>
@@ -740,7 +740,7 @@ export default function NotificationCentreTab() {
                       background: '#DC2626',
                       border: '1px solid #B91C1C',
                       color: '#FFFFFF',
-                      fontSize: '12px',
+                      fontSize: '0.72rem',
                       fontWeight: 700,
                       cursor: 'pointer'
                     }}
@@ -764,12 +764,12 @@ export default function NotificationCentreTab() {
                       background: '#FFFFFF',
                       border: '1px solid #FECACA',
                       color: '#B91C1C',
-                      fontSize: '12px',
+                      fontSize: '0.72rem',
                       fontWeight: 700,
                       cursor: 'pointer'
                     }}
                   >
-                    <i className="fa-solid fa-paper-plane" style={{ fontSize: '11px', color: '#DC2626' }}></i>
+                    <i className="fa-solid fa-paper-plane" style={{ fontSize: '0.72rem', color: '#DC2626' }}></i>
                     <span>{testingDevice ? 'Testing...' : 'Send Test to This Device'}</span>
                   </button>
                 )}
@@ -780,19 +780,19 @@ export default function NotificationCentreTab() {
           {showDevicesDrawer && (
             <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid #FEE2E2' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#991B1B' }}>
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#991B1B' }}>
                   Active Registered PWA Subscriptions ({subscribers.length})
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowDevicesDrawer(false)}
-                  style={{ fontSize: '12px', fontWeight: 600, color: '#B91C1C', background: 'transparent', border: 'none', cursor: 'pointer' }}
+                  style={{ fontSize: '0.72rem', fontWeight: 600, color: '#B91C1C', background: 'transparent', border: 'none', cursor: 'pointer' }}
                 >
                   Close
                 </button>
               </div>
               {subscribers.length === 0 ? (
-                <div style={{ fontSize: '12px', color: '#64748b', padding: '6px 0' }}>
+                <div style={{ fontSize: '0.72rem', color: '#64748b', padding: '6px 0' }}>
                   No browsers or mobile devices have subscribed yet. Staff can click Enable Notifications in Employee Portal or Admin Panel.
                 </div>
               ) : (
@@ -809,14 +809,14 @@ export default function NotificationCentreTab() {
                         borderRadius: '10px',
                         background: '#FFFBFB',
                         border: '1px solid #FECACA',
-                        fontSize: '12px'
+                        fontSize: '0.72rem'
                       }}
                     >
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 600, color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {sub.userName || sub.userKey}
                         </div>
-                        <div style={{ fontSize: '11px', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <div style={{ fontSize: '0.72rem', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {[sub.role, sub.dept, sub.loc ? friendlyLocName(sub.loc) : null].filter(Boolean).join(' • ') || 'Subscriber'}
                         </div>
                       </div>
@@ -826,7 +826,7 @@ export default function NotificationCentreTab() {
                         title="Remove subscription"
                         style={{ padding: '4px 6px', borderRadius: '6px', background: 'transparent', border: 'none', color: '#DC2626', cursor: 'pointer', flexShrink: 0 }}
                       >
-                        <i className="fa-solid fa-trash-can" style={{ fontSize: '12px' }}></i>
+                        <i className="fa-solid fa-trash-can" style={{ fontSize: '0.72rem' }}></i>
                       </button>
                     </div>
                   ))}
@@ -840,10 +840,10 @@ export default function NotificationCentreTab() {
         <div className="nc-card nc-card-accent">
           <div className="nc-card-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <h3 style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+              <h3 style={{ fontSize: '0.8125rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
                 Predefined Notification Criteria
               </h3>
-              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '9999px', background: '#f1f5f9', color: '#475569', border: '1px solid #e2e8f0' }}>
+              <span style={{ fontSize: '0.625rem', fontWeight: 700, padding: '2px 8px', borderRadius: '9999px', background: '#f1f5f9', color: '#475569', border: '1px solid #e2e8f0' }}>
                 Controls automatic Web Push alerts to subscribed employees
               </span>
             </div>
@@ -852,16 +852,16 @@ export default function NotificationCentreTab() {
               disabled={savingRules}
               onClick={handleSaveRules}
               className="nc-btn-emerald"
-              style={{ fontSize: '11px', padding: '5px 12px' }}
+              style={{ fontSize: '0.72rem', padding: '5px 12px' }}
             >
               {savingRules ? 'Saving...' : 'Save Rules'}
             </button>
           </div>
 
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.72rem' }}>
               <thead>
-                <tr style={{ borderBottom: '1px solid #f1f5f9', fontSize: '9.5px', fontFamily: 'monospace', textTransform: 'uppercase', color: '#64748b' }}>
+                <tr style={{ borderBottom: '1px solid #f1f5f9', fontSize: '0.625rem', fontFamily: 'monospace', textTransform: 'uppercase', color: '#64748b' }}>
                   <th style={{ padding: '4px 8px', textAlign: 'left' }}>Rule</th>
                   <th style={{ padding: '4px 8px', textAlign: 'left' }}>Condition / Description</th>
                   <th style={{ padding: '4px 8px', textAlign: 'left' }}>Audience</th>
@@ -890,7 +890,7 @@ export default function NotificationCentreTab() {
                         {row.desc}
                       </td>
                       <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>
-                        <span style={{ ...row.badgeStyle, padding: '2px 7px', borderRadius: '9999px', fontSize: '10px', fontWeight: 700 }}>
+                        <span style={{ ...row.badgeStyle, padding: '2px 7px', borderRadius: '9999px', fontSize: '0.625rem', fontWeight: 700 }}>
                           {row.badge}
                         </span>
                       </td>
@@ -902,7 +902,7 @@ export default function NotificationCentreTab() {
                             style={{
                               padding: '3px 8px',
                               borderRadius: '6px',
-                              fontSize: '10.5px',
+                              fontSize: '0.625rem',
                               fontWeight: 700,
                               cursor: 'pointer',
                               background: isPreviewing ? '#DC2626' : '#FEF2F2',
@@ -920,7 +920,7 @@ export default function NotificationCentreTab() {
                               style={{
                                 padding: '3px 8px',
                                 borderRadius: '6px',
-                                fontSize: '10.5px',
+                                fontSize: '0.625rem',
                                 fontWeight: 700,
                                 cursor: 'pointer',
                                 background: '#FFFFFF',
@@ -984,13 +984,13 @@ export default function NotificationCentreTab() {
             <div id="nc-card-punch-alerts-always-active" className="nc-card nc-card-accent">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <h3 style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                  <h3 style={{ fontSize: '0.8125rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
                     Real-Time Punch IN / OUT Alerts
                   </h3>
-                  <span style={{ padding: '2px 7px', borderRadius: '9999px', fontSize: '9.5px', fontWeight: 800, background: '#ECFDF5', border: '1px solid #6EE7B7', color: '#047857' }}>
+                  <span style={{ padding: '2px 7px', borderRadius: '9999px', fontSize: '0.625rem', fontWeight: 800, background: '#ECFDF5', border: '1px solid #6EE7B7', color: '#047857' }}>
                     ALWAYS ACTIVE
                   </span>
-                  <span style={{ padding: '2px 7px', borderRadius: '6px', fontSize: '9.5px', fontWeight: 700, background: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C' }}>
+                  <span style={{ padding: '2px 7px', borderRadius: '6px', fontSize: '0.625rem', fontWeight: 700, background: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C' }}>
                     PWA PUSH ONLY
                   </span>
                 </div>
@@ -1004,7 +1004,7 @@ export default function NotificationCentreTab() {
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '4px',
-                fontSize: '10.5px'
+                fontSize: '0.625rem'
               }}>
                 <div>
                   <strong style={{ color: '#047857' }}>IN: </strong>
@@ -1025,10 +1025,10 @@ export default function NotificationCentreTab() {
             <form onSubmit={handleSendBroadcast} className="nc-card nc-card-accent" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', paddingBottom: '6px', borderBottom: '1px solid #fee2e2' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <h3 style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                  <h3 style={{ fontSize: '0.8125rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
                     Broadcast Message
                   </h3>
-                  <span style={{ fontSize: '10px', color: '#64748b' }}>
+                  <span style={{ fontSize: '0.625rem', color: '#64748b' }}>
                     Instant Web Push to subscribed users
                   </span>
                 </div>
@@ -1038,7 +1038,7 @@ export default function NotificationCentreTab() {
                   style={{
                     padding: '3px 9px',
                     borderRadius: '6px',
-                    fontSize: '10.5px',
+                    fontSize: '0.625rem',
                     fontWeight: 700,
                     cursor: 'pointer',
                     background: activeSimKey === 'broadcast' ? '#DC2626' : '#FFFFFF',
@@ -1053,14 +1053,14 @@ export default function NotificationCentreTab() {
               <div className="nc-grid-broadcast">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#334155', marginBottom: '3px' }}>
+                    <label style={{ display: 'block', fontSize: '0.625rem', fontWeight: 700, color: '#334155', marginBottom: '3px' }}>
                       Target Audience
                     </label>
                     <select
                       value={targetType}
                       onChange={(e) => setTargetType(e.target.value)}
                       className="nc-input"
-                      style={{ fontSize: '10.5px', padding: '6px 9px', fontWeight: 500 }}
+                      style={{ fontSize: '0.625rem', padding: '6px 9px', fontWeight: 500 }}
                     >
                       <option value="all">All Subscribed Users</option>
                       <option value="admins">Admins Only</option>
@@ -1072,7 +1072,7 @@ export default function NotificationCentreTab() {
                   </div>
 
                   {targetType === 'role' && (
-                    <select value={targetRole} onChange={(e) => setTargetRole(e.target.value)} className="nc-input" style={{ fontSize: '10.5px', padding: '6px 9px' }}>
+                    <select value={targetRole} onChange={(e) => setTargetRole(e.target.value)} className="nc-input" style={{ fontSize: '0.625rem', padding: '6px 9px' }}>
                       <option value="Employee">Employee</option>
                       <option value="HR">HR</option>
                       <option value="Manager">Manager</option>
@@ -1082,14 +1082,14 @@ export default function NotificationCentreTab() {
                   )}
 
                   {targetType === 'dept' && (
-                    <select value={targetDept} onChange={(e) => setTargetDept(e.target.value)} className="nc-input" style={{ fontSize: '10.5px', padding: '6px 9px' }}>
+                    <select value={targetDept} onChange={(e) => setTargetDept(e.target.value)} className="nc-input" style={{ fontSize: '0.625rem', padding: '6px 9px' }}>
                       <option value="">-- Choose Department ({departmentOptions.length}) --</option>
                       {departmentOptions.map((dept) => <option key={dept} value={dept}>{dept}</option>)}
                     </select>
                   )}
 
                   {targetType === 'location' && (
-                    <select value={targetLocation} onChange={(e) => setTargetLocation(e.target.value)} className="nc-input" style={{ fontSize: '10.5px', padding: '6px 9px' }}>
+                    <select value={targetLocation} onChange={(e) => setTargetLocation(e.target.value)} className="nc-input" style={{ fontSize: '0.625rem', padding: '6px 9px' }}>
                       <option value="">-- Choose Location ({locationOptions.length}) --</option>
                       {locationOptions.map((loc) => {
                         const friendly = friendlyLocName(loc);
@@ -1099,7 +1099,7 @@ export default function NotificationCentreTab() {
                   )}
 
                   {targetType === 'employee' && (
-                    <select value={targetEmpKey} onChange={(e) => setTargetEmpKey(e.target.value)} className="nc-input" style={{ fontSize: '10.5px', padding: '6px 9px' }}>
+                    <select value={targetEmpKey} onChange={(e) => setTargetEmpKey(e.target.value)} className="nc-input" style={{ fontSize: '0.625rem', padding: '6px 9px' }}>
                       <option value="">-- Choose Employee ({employeeSelectOptions.length}) --</option>
                       {employeeSelectOptions.map((emp) => (
                         <option key={emp.empKey} value={emp.empKey}>
@@ -1110,7 +1110,7 @@ export default function NotificationCentreTab() {
                   )}
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#334155', marginBottom: '3px' }}>
+                    <label style={{ display: 'block', fontSize: '0.625rem', fontWeight: 700, color: '#334155', marginBottom: '3px' }}>
                       Notification Title
                     </label>
                     <input
@@ -1120,13 +1120,13 @@ export default function NotificationCentreTab() {
                       onChange={(e) => setBroadcastTitle(e.target.value)}
                       placeholder="e.g. Shift Reminder"
                       className="nc-input"
-                      style={{ fontSize: '10.5px', padding: '6px 9px' }}
+                      style={{ fontSize: '0.625rem', padding: '6px 9px' }}
                     />
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                  <label style={{ display: 'block', fontSize: '10.5px', fontWeight: 700, color: '#334155', marginBottom: '3px' }}>
+                  <label style={{ display: 'block', fontSize: '0.625rem', fontWeight: 700, color: '#334155', marginBottom: '3px' }}>
                     Message <span style={{ fontWeight: 500, color: '#64748b' }}>(supports {'{greeting}'} &amp; {'{name}'})</span>
                   </label>
                   <textarea
@@ -1136,22 +1136,22 @@ export default function NotificationCentreTab() {
                     onChange={(e) => setBroadcastBody(e.target.value)}
                     placeholder="Enter Web Push notification message..."
                     className="nc-input"
-                    style={{ resize: 'vertical', flex: 1, minHeight: '70px', fontSize: '11px', padding: '6px 9px' }}
+                    style={{ resize: 'vertical', flex: 1, minHeight: '70px', fontSize: '0.72rem', padding: '6px 9px' }}
                   />
                 </div>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10.5px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.625rem', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
                     <input id="nc-personalize-checkbox" type="checkbox" checked={personalizeMessage} onChange={(e) => setPersonalizeMessage(e.target.checked)} className="nc-checkbox" />
                     <span>Personalize greeting</span>
                   </label>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10.5px', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.625rem', fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
                     <input type="checkbox" checked={highPriority} onChange={(e) => setHighPriority(e.target.checked)} className="nc-checkbox" />
                     <span>High Priority</span>
                   </label>
-                  <select value={openPageUrl} onChange={(e) => setOpenPageUrl(e.target.value)} className="nc-input" style={{ width: 'auto', fontSize: '10.5px', padding: '4px 8px' }}>
+                  <select value={openPageUrl} onChange={(e) => setOpenPageUrl(e.target.value)} className="nc-input" style={{ width: 'auto', fontSize: '0.625rem', padding: '4px 8px' }}>
                     {TAP_PAGE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>Tap: {opt.label}</option>)}
                   </select>
                 </div>
@@ -1160,7 +1160,7 @@ export default function NotificationCentreTab() {
                   type="submit"
                   disabled={sendingBroadcast}
                   className="nc-btn-broadcast"
-                  style={{ width: 'auto', padding: '7px 14px', fontSize: '11px', borderRadius: '9px' }}
+                  style={{ width: 'auto', padding: '7px 14px', fontSize: '0.72rem', borderRadius: '9px' }}
                 >
                   <i className="fa-solid fa-paper-plane"></i>
                   <span>{sendingBroadcast ? 'Sending...' : 'Send Background Push Now'}</span>
@@ -1174,14 +1174,14 @@ export default function NotificationCentreTab() {
             <div className="nc-card nc-card-accent" style={{ height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '10px' }}>
               <div style={{ background: '#DC2626', color: '#FFFFFF', padding: '8px 10px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                  <span style={{ width: '26px', height: '26px', borderRadius: '9999px', background: '#FFFFFF', color: '#DC2626', fontWeight: 900, fontSize: '10px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <span style={{ width: '26px', height: '26px', borderRadius: '9999px', background: '#FFFFFF', color: '#DC2626', fontWeight: 900, fontSize: '0.625rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     {previewBrandMode}
                   </span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: '11px', fontWeight: 800 }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 800 }}>
                       {previewBrandMode === 'HP' ? 'Hairport' : 'Yash Honda'} App Push
                     </div>
-                    <div style={{ fontSize: '9.5px', opacity: 0.85 }}>MyAtt PWA Notification</div>
+                    <div style={{ fontSize: '0.625rem', opacity: 0.85 }}>MyAtt PWA Notification</div>
                   </div>
                 </div>
                 <div style={{ display: 'inline-flex', background: 'rgba(0,0,0,0.22)', borderRadius: '7px', padding: '2px', gap: '2px' }}>
@@ -1189,7 +1189,7 @@ export default function NotificationCentreTab() {
                     type="button"
                     onClick={() => setPreviewBrandMode('HP')}
                     style={{
-                      border: 'none', borderRadius: '5px', padding: '2px 7px', fontSize: '9.5px', fontWeight: 800, cursor: 'pointer',
+                      border: 'none', borderRadius: '5px', padding: '2px 7px', fontSize: '0.625rem', fontWeight: 800, cursor: 'pointer',
                       background: previewBrandMode === 'HP' ? '#FFFFFF' : 'transparent',
                       color: previewBrandMode === 'HP' ? '#DC2626' : '#FFFFFF'
                     }}
@@ -1200,7 +1200,7 @@ export default function NotificationCentreTab() {
                     type="button"
                     onClick={() => setPreviewBrandMode('YH')}
                     style={{
-                      border: 'none', borderRadius: '5px', padding: '2px 7px', fontSize: '9.5px', fontWeight: 800, cursor: 'pointer',
+                      border: 'none', borderRadius: '5px', padding: '2px 7px', fontSize: '0.625rem', fontWeight: 800, cursor: 'pointer',
                       background: previewBrandMode === 'YH' ? '#FFFFFF' : 'transparent',
                       color: previewBrandMode === 'YH' ? '#DC2626' : '#FFFFFF'
                     }}
@@ -1211,12 +1211,12 @@ export default function NotificationCentreTab() {
               </div>
 
               <div style={{ background: '#FFF5F5', border: '1px solid #FECACA', borderRadius: '10px', padding: '12px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '6px' }}>
-                <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#DC2626', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                <div style={{ fontSize: '0.625rem', fontWeight: 800, color: '#DC2626', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                   {activeSimKey === 'broadcast'
                     ? (broadcastTitle.trim() || `${previewBrandMode === 'HP' ? 'Hairport' : 'Yash Honda'} Announcement`)
                     : (CRITERIA_ROWS.find((r) => r.key === activeSimKey)?.title || 'PWA Push Preview')}
                 </div>
-                <div style={{ fontSize: '11px', color: '#0f172a', lineHeight: 1.5 }}>
+                <div style={{ fontSize: '0.72rem', color: '#0f172a', lineHeight: 1.5 }}>
                   {activeSimKey === 'punchInOut' && 'Good morning Aman Sharma, your Punch IN is recorded at 09:30 AM. Have a productive day ahead!'}
                   {activeSimKey === 'lateArrival' && 'Good morning Aman Sharma, your attendance for today is marked Late (LT-18). Please ensure timely check-ins.'}
                   {activeSimKey === 'missingPunch' && 'Good evening Aman Sharma, only a single biometric punch was recorded today.'}
@@ -1228,7 +1228,7 @@ export default function NotificationCentreTab() {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', paddingTop: '4px' }}>
-                <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#334155' }}>
+                <span style={{ fontSize: '0.625rem', fontWeight: 700, color: '#334155' }}>
                   Test Push on This Device
                 </span>
                 <button
@@ -1236,7 +1236,7 @@ export default function NotificationCentreTab() {
                   disabled={testingDevice}
                   onClick={handleTestThisDevice}
                   className="nc-btn-emerald"
-                  style={{ fontSize: '10.5px', padding: '5px 11px' }}
+                  style={{ fontSize: '0.625rem', padding: '5px 11px' }}
                 >
                   {testingDevice ? 'Sending...' : 'Send Test Push'}
                 </button>
@@ -1249,14 +1249,14 @@ export default function NotificationCentreTab() {
         <div className="nc-card nc-card-accent">
           <div className="nc-card-header" style={{ marginBottom: '8px', paddingBottom: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#0f172a' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#0f172a' }}>
                 <i className="fa-solid fa-clock-rotate-left" style={{ color: '#DC2626' }}></i>
                 <span>Live PWA Notification Log</span>
               </span>
-              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: '#f1f5f9', color: '#334155', border: '1px solid #e2e8f0' }}>
+              <span style={{ fontSize: '0.625rem', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: '#f1f5f9', color: '#334155', border: '1px solid #e2e8f0' }}>
                 Recent Logs: {logs.length}
               </span>
-              <span style={{ fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }}>
+              <span style={{ fontSize: '0.625rem', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }}>
                 Active Devices: {subscribers.length}
               </span>
             </div>
@@ -1265,7 +1265,7 @@ export default function NotificationCentreTab() {
               disabled={refreshingSubs}
               onClick={() => loadAll(true)}
               style={{
-                fontSize: '10.5px',
+                fontSize: '0.625rem',
                 fontWeight: 700,
                 color: '#B91C1C',
                 background: '#FEF2F2',
@@ -1280,14 +1280,14 @@ export default function NotificationCentreTab() {
           </div>
 
           {logs.length === 0 ? (
-            <div style={{ fontSize: '11.5px', color: '#94a3b8', padding: '10px 0', textAlign: 'center' }}>
+            <div style={{ fontSize: '0.72rem', color: '#94a3b8', padding: '10px 0', textAlign: 'center' }}>
               No PWA notifications logged yet.
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10.5px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.625rem' }}>
                 <thead>
-                  <tr style={{ borderBottom: '1px solid #f1f5f9', fontSize: '9.5px', fontFamily: 'monospace', textTransform: 'uppercase', color: '#64748b' }}>
+                  <tr style={{ borderBottom: '1px solid #f1f5f9', fontSize: '0.625rem', fontFamily: 'monospace', textTransform: 'uppercase', color: '#64748b' }}>
                     <th style={{ padding: '5px 8px', textAlign: 'left', whiteSpace: 'nowrap' }}>Timestamp</th>
                     <th style={{ padding: '5px 8px', textAlign: 'left', whiteSpace: 'nowrap' }}>Notification Title</th>
                     <th style={{ padding: '5px 8px', textAlign: 'left', whiteSpace: 'nowrap' }}>Target Audience</th>
@@ -1315,7 +1315,7 @@ export default function NotificationCentreTab() {
                           style={{
                             padding: '1px 7px',
                             borderRadius: '9999px',
-                            fontSize: '9.5px',
+                            fontSize: '0.625rem',
                             fontWeight: 700,
                             background: entry.sent > 0 ? '#ECFDF5' : '#FEF2F2',
                             border: entry.sent > 0 ? '1px solid #A7F3D0' : '1px solid #FECACA',
