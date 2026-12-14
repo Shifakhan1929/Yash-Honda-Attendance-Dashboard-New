@@ -192,6 +192,7 @@ export default function WhatsAppTab() {
 
   // Simulator & Test states
   const [activeSimTrigger, setActiveSimTrigger] = useState('lateArrival');
+  const [previewBrandMode, setPreviewBrandMode] = useState('auto'); // 'auto' | 'HP' | 'YH'
   const [testPhone, setTestPhone] = useState('');
   const [isSendingTest, setIsSendingTest] = useState(false);
 
@@ -404,8 +405,14 @@ export default function WhatsAppTab() {
 
   const previewEmpName = activeStaff.length > 0 && activeStaff[0].name ? activeStaff[0].name : 'Aman Sharma';
   const previewEmpLoc = activeStaff.length > 0 && activeStaff[0].loc ? String(activeStaff[0].loc) : '';
-  const previewBrandTitle = /\bhairport\b/i.test(previewEmpLoc) ? 'Hairport' : 'Yash Honda';
+  const autoPreviewBrandTitle = /\bhairport\b/i.test(previewEmpLoc) ? 'Hairport' : 'Yash Honda';
+  const previewBrandTitle = previewBrandMode === 'HP'
+    ? 'Hairport'
+    : previewBrandMode === 'YH'
+      ? 'Yash Honda'
+      : autoPreviewBrandTitle;
   const previewBrandInitials = previewBrandTitle === 'Hairport' ? 'HP' : 'YH';
+  const previewHrContactLine = `Please save this official ${previewBrandTitle} HR number in your contacts to ensure uninterrupted attendance alerts.`;
 
   const criteriaRows = useMemo(() => ([
     {
@@ -1182,123 +1189,134 @@ export default function WhatsAppTab() {
           )}
         </div>
 
-        {/* MAIN 2-COLUMN WORKSPACE (Mirrors NotificationCentreTab) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* FULL-WIDTH: PREDEFINED NOTIFICATION CRITERIA */}
+        <div
+          className="p-4 sm:p-5 rounded-3xl space-y-3"
+          style={{
+            background: '#FFFFFF',
+            border: '1.5px solid #FECACA',
+            borderTop: '4px solid #DC2626',
+            boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
+          }}
+        >
+          <div className="flex items-center justify-between gap-3 flex-wrap pb-2.5" style={{ borderBottom: '1px solid #FEE2E2' }}>
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900">
+                Predefined Notification Criteria
+              </h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Select which employee attendance statuses receive WhatsApp notifications and click Save Rules
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => switchAdminTab('rules')}
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition flex items-center gap-1 cursor-pointer"
+                style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+              >
+                <span>Rules</span>
+                <i className="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+              </button>
+              <button
+                type="button"
+                disabled={savingRules || !canEditWhatsApp}
+                onClick={handleSaveRules}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                style={{ background: '#059669', border: '1px solid #047857' }}
+              >
+                {savingRules ? 'Saving...' : 'Save Rules'}
+              </button>
+            </div>
+          </div>
 
-          {/* LEFT COLUMN (7 Cols): Predefined Criteria + Trigger Timing & Delivery Schedule */}
-          <div className="lg:col-span-7 space-y-5">
+          <div className="space-y-1.5">
+            {criteriaRows.map((row) => {
+              const cfg = settings.criteria[row.key] || { enabled: false };
+              const isBusy = sendingCritKey === row.key;
+              const isPreviewing = activeSimTrigger === row.key;
+              const isEnabled = Boolean(cfg.enabled);
 
-            {/* CARD 1: PREDEFINED NOTIFICATION CRITERIA */}
-            <div
-              className="p-5 rounded-3xl space-y-4"
-              style={{
-                background: '#FFFFFF',
-                border: '1.5px solid #FECACA',
-                borderTop: '4px solid #DC2626',
-                boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
-              }}
-            >
-              <div className="flex items-start justify-between gap-3 flex-wrap pb-3" style={{ borderBottom: '1px solid #FEE2E2' }}>
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900">
-                    Predefined Notification Criteria
-                  </h3>
-                  <p className="text-[11.5px] text-slate-500 mt-0.5">
-                    Select which employee attendance statuses receive WhatsApp notifications and click Save Rules
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => switchAdminTab('rules')}
-                    className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition flex items-center gap-1 cursor-pointer"
-                    style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
-                  >
-                    <span>Rules</span>
-                    <i className="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingRules || !canEditWhatsApp}
-                    onClick={handleSaveRules}
-                    className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer disabled:opacity-50"
-                    style={{ background: '#059669', border: '1px solid #047857' }}
-                  >
-                    {savingRules ? 'Saving...' : 'Save Rules'}
-                  </button>
-                </div>
-              </div>
+              return (
+                <div
+                  key={row.key}
+                  className="px-3 py-2 rounded-xl flex items-center justify-between gap-2.5 transition"
+                  style={{
+                    background: isPreviewing ? '#FEF2F2' : '#FFFBFB',
+                    border: isPreviewing ? '1.5px solid #DC2626' : '1px solid #FECACA'
+                  }}
+                >
+                  <div className="min-w-0 flex-1 flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+                    <span className="text-xs font-extrabold text-slate-900 whitespace-nowrap">
+                      {row.number}. {row.title}
+                    </span>
+                    <span
+                      className="px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap shrink-0"
+                      style={row.badgeStyle}
+                    >
+                      {row.badge}
+                    </span>
+                    <span className="hidden lg:inline text-[11px] text-slate-500 truncate">
+                      {row.desc}
+                    </span>
+                  </div>
 
-              <div className="space-y-2.5">
-                {criteriaRows.map((row) => {
-                  const cfg = settings.criteria[row.key] || { enabled: false };
-                  const isBusy = sendingCritKey === row.key;
-                  const isPreviewing = activeSimTrigger === row.key;
+                  <div className="flex items-center justify-end gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setActiveSimTrigger(row.key)}
+                      className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold cursor-pointer flex items-center gap-1"
+                      style={
+                        isPreviewing
+                          ? { background: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
+                          : { background: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }
+                      }
+                    >
+                      <i className="fa-solid fa-eye text-[9px]"></i>
+                      <span>Preview</span>
+                    </button>
 
-                  return (
-                    <div
-                      key={row.key}
-                      className="p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition"
+                    <button
+                      type="button"
+                      disabled={Boolean(sendingCritKey) || !canEditWhatsApp}
+                      onClick={() => handleSendCriterionNow(row.key)}
+                      className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                      style={{ background: '#F1F5F9', color: '#1E293B', border: '1px solid #CBD5E1' }}
+                    >
+                      {isBusy ? 'Queuing...' : 'Send Now'}
+                    </button>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isEnabled}
+                      aria-label={`Allow automatic rule: ${row.title}`}
+                      disabled={!canEditWhatsApp}
+                      onClick={() => toggleCriterion(row.key)}
+                      className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50"
                       style={{
-                        background: isPreviewing ? '#FEF2F2' : '#FFFBFB',
-                        border: isPreviewing ? '1.5px solid #DC2626' : '1px solid #FECACA'
+                        background: isEnabled ? '#10B981' : '#CBD5E1'
                       }}
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-extrabold text-slate-900">
-                            {row.number}. {row.title}
-                          </span>
-                          <span
-                            className="px-2 py-0.5 rounded-md text-[10px] font-bold"
-                            style={row.badgeStyle}
-                          >
-                            {row.badge}
-                          </span>
-                        </div>
+                      <span
+                        className="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform"
+                        style={{
+                          transform: isEnabled ? 'translateX(18px)' : 'translateX(3px)'
+                        }}
+                      />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
-                        <p className="text-[11px] text-slate-500 mt-1">{row.desc}</p>
-                      </div>
+        {/* 60 / 40 WORKSPACE: LEFT (Trigger Timing + Saved Triggers + Broadcast) | RIGHT (Phone Preview) */}
+        <div className="grid grid-cols-1 lg:grid-cols-10 gap-5 items-start">
 
-                      <div className="flex items-center justify-end gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setActiveSimTrigger(row.key)}
-                          className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold cursor-pointer flex items-center gap-1"
-                          style={
-                            isPreviewing
-                              ? { background: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
-                              : { background: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }
-                          }
-                        >
-                          <i className="fa-solid fa-eye text-[9px]"></i>
-                          <span>Preview</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={Boolean(sendingCritKey) || !canEditWhatsApp}
-                          onClick={() => handleSendCriterionNow(row.key)}
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer disabled:opacity-50"
-                          style={{ background: '#F1F5F9', color: '#1E293B', border: '1px solid #CBD5E1' }}
-                        >
-                          {isBusy ? 'Queuing...' : 'Send Now'}
-                        </button>
-
-                        <input
-                          type="checkbox"
-                          aria-label={`Allow automatic rule: ${row.title}`}
-                          checked={Boolean(cfg.enabled)}
-                          disabled={!canEditWhatsApp}
-                          onChange={() => toggleCriterion(row.key)}
-                          style={{ width: '16px', height: '16px', accentColor: '#DC2626', cursor: 'pointer' }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+          {/* LEFT COLUMN (60% / 6 Cols): Trigger Timing + Saved Triggers (Stacked) + Broadcast */}
+          <div className="lg:col-span-6 space-y-5">
 
             {/* CARD 2: TRIGGER TIMING & DELIVERY SCHEDULE */}
             <div
@@ -1400,14 +1418,9 @@ export default function WhatsAppTab() {
               </div>
             </div>
 
-          </div>
-
-          {/* RIGHT COLUMN (5 Cols): Announcements / Broadcasts + Interactive Smartphone Preview */}
-          <div className="lg:col-span-5 space-y-5">
-
-            {/* CARD 3: ANNOUNCEMENTS / BROADCASTS (Mirrors NotificationCentreTab) */}
-            <form
-              onSubmit={handleSendBroadcast}
+            {/* CARD 6: SAVED TRIGGERS (Stacked below Trigger Timing) */}
+            <div
+              id="wa-saved-triggers-card"
               className="p-5 rounded-3xl space-y-3"
               style={{
                 background: '#FFFFFF',
@@ -1418,10 +1431,130 @@ export default function WhatsAppTab() {
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
+                  <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <i className="fa-solid fa-clock-rotate-left text-xs" style={{ color: '#DC2626' }}></i>
+                    <span>Saved Triggers</span>
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Saved delivery timing schedules for WhatsApp alerts
+                  </p>
+                </div>
+                <span
+                  className="text-[10.5px] font-bold px-2.5 py-1 rounded-full shrink-0"
+                  style={{
+                    background: savedTriggers.length > 0 ? '#FEF2F2' : '#F8FAFC',
+                    color: savedTriggers.length > 0 ? '#B91C1C' : '#64748B',
+                    border: savedTriggers.length > 0 ? '1px solid #FECACA' : '1px solid #E2E8F0'
+                  }}
+                >
+                  {savedTriggers.length} Saved
+                </span>
+              </div>
+
+              {savedTriggers.length === 0 ? (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center">
+                  <div className="text-xs font-semibold text-slate-600">No saved triggers yet</div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Set trigger timing above and click Save Trigger to keep it here.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                  {savedTriggers.map((trig) => {
+                    const trigDelaySecs = getTriggerDelaySeconds(trig);
+                    const meta = getTriggerModeMeta(trig.triggerMode, trigDelaySecs, trig.scheduledTimeIst);
+                    const isActive = Boolean(settings.schedule.triggerActive && isSameTriggerConfig(trig, settings.schedule));
+                    const isDeleting = deletingTriggerId === trig.id;
+                    return (
+                      <div
+                        key={trig.id}
+                        className="px-3 py-2 rounded-2xl flex items-center justify-between gap-2.5"
+                        style={{
+                          background: isActive ? '#FEF2F2' : '#F8FAFC',
+                          border: isActive ? '1px solid #FCA5A5' : '1px solid #E2E8F0'
+                        }}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs font-bold text-slate-900">
+                              {meta.label}
+                            </span>
+                            {isActive && (
+                              <span
+                                className="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full"
+                                style={{ background: '#DCFCE7', color: '#15803D', border: '1px solid #86EFAC' }}
+                              >
+                                Active
+                              </span>
+                            )}
+                            <span className="text-[11px] font-semibold text-slate-600">
+                              • {meta.detail}
+                            </span>
+                          </div>
+                          {trig.savedAt && (
+                            <div className="text-[10px] text-slate-400 mt-0.5">
+                              Saved {formatDispatchTimestamp(trig.savedAt)}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {!isActive && (
+                            <button
+                              type="button"
+                              disabled={!canEditWhatsApp || savingTrigger}
+                              onClick={() => handleApplySavedTrigger(trig)}
+                              className="px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                              style={{
+                                background: '#FFFFFF',
+                                color: '#334155',
+                                border: '1px solid #CBD5E1'
+                              }}
+                              title="Use this trigger timing"
+                            >
+                              Apply
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={!canEditWhatsApp || isDeleting}
+                            onClick={() => handleDeleteTrigger(trig.id)}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer flex items-center gap-1 disabled:opacity-50"
+                            style={{
+                              background: '#FEF2F2',
+                              color: '#DC2626',
+                              border: '1px solid #FECACA'
+                            }}
+                            title="Delete saved trigger"
+                          >
+                            <i className={`fa-solid ${isDeleting ? 'fa-spinner fa-spin' : 'fa-trash-can'} text-[10px]`}></i>
+                            <span>{isDeleting ? 'Deleting...' : 'Delete'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* CARD 3: ANNOUNCEMENTS / BROADCASTS (2-Row Compact Layout) */}
+            <form
+              onSubmit={handleSendBroadcast}
+              className="p-5 rounded-3xl space-y-3"
+              style={{
+                background: '#FFFFFF',
+                border: '1.5px solid #FECACA',
+                borderTop: '4px solid #DC2626',
+                boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
+              }}
+            >
+              <div className="flex items-start justify-between gap-2 pb-2" style={{ borderBottom: '1px solid #FEE2E2' }}>
+                <div>
                   <h3 className="text-sm font-extrabold text-slate-900">
                     Announcements / Broadcasts
                   </h3>
-                  <p className="text-[11.5px] text-slate-500 mt-0.5">
+                  <p className="text-[11px] text-slate-500 mt-0.5">
                     Queue paced WhatsApp alerts (15–25s interval) to all or a filtered staff group
                   </p>
                 </div>
@@ -1440,139 +1573,150 @@ export default function WhatsAppTab() {
                 </button>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Target Audience
-                </label>
-                <select
-                  value={targetType}
-                  onChange={(e) => setTargetType(e.target.value)}
-                  className="w-full rounded-xl px-3 py-2 text-xs font-medium text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
-                >
-                  <option value="all">All Active Staff ({subscriberStats.total > 0 ? subscriberStats.active : activeStaff.length})</option>
-                  <option value="admins">Admins Only</option>
-                  <option value="role">Specific Role</option>
-                  <option value="dept">Specific Department</option>
-                  <option value="location">Specific Location / Branch</option>
-                  <option value="employee">Specific Employee</option>
-                </select>
-              </div>
-
-              {targetType === 'role' && (
+              {/* Row 1: Stacked Target Audience + Announcement Heading */}
+              <div className="space-y-2.5">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Role</label>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Target Audience
+                  </label>
                   <select
-                    value={targetRole}
-                    onChange={(e) => setTargetRole(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200"
+                    value={targetType}
+                    onChange={(e) => setTargetType(e.target.value)}
+                    className="w-full rounded-xl px-3 py-2 text-xs font-medium text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
                   >
-                    <option value="Employee">Employee</option>
-                    <option value="HR">HR</option>
-                    <option value="Manager">Manager</option>
-                    <option value="Admin">Admin</option>
-                    <option value="Owner">Owner</option>
+                    <option value="all">All Active Staff ({subscriberStats.total > 0 ? subscriberStats.active : activeStaff.length})</option>
+                    <option value="admins">Admins Only</option>
+                    <option value="role">Specific Role</option>
+                    <option value="dept">Specific Department</option>
+                    <option value="location">Specific Location / Branch</option>
+                    <option value="employee">Specific Employee</option>
                   </select>
                 </div>
-              )}
 
-              {targetType === 'dept' && (
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Department</label>
-                  <select
-                    value={targetDept}
-                    onChange={(e) => setTargetDept(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200"
-                  >
-                    <option value="">-- Choose Department ({departmentOptions.length}) --</option>
-                    {departmentOptions.map((dept) => (
-                      <option key={dept} value={dept}>{dept}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
+                {targetType === 'role' && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Role</label>
+                    <select
+                      value={targetRole}
+                      onChange={(e) => setTargetRole(e.target.value)}
+                      className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200"
+                    >
+                      <option value="Employee">Employee</option>
+                      <option value="HR">HR</option>
+                      <option value="Manager">Manager</option>
+                      <option value="Admin">Admin</option>
+                      <option value="Owner">Owner</option>
+                    </select>
+                  </div>
+                )}
 
-              {targetType === 'location' && (
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Location / Branch</label>
-                  <select
-                    value={targetLocation}
-                    onChange={(e) => setTargetLocation(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200"
-                  >
-                    <option value="">-- Choose Location ({locationOptions.length}) --</option>
-                    {locationOptions.map((loc) => {
-                      const friendly = friendlyLocName(loc);
-                      return (
-                        <option key={loc} value={loc}>
-                          {friendly !== loc ? `${friendly} (${loc})` : loc}
+                {targetType === 'dept' && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Department</label>
+                    <select
+                      value={targetDept}
+                      onChange={(e) => setTargetDept(e.target.value)}
+                      className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200"
+                    >
+                      <option value="">-- Choose Department ({departmentOptions.length}) --</option>
+                      {departmentOptions.map((dept) => (
+                        <option key={dept} value={dept}>{dept}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {targetType === 'location' && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Location / Branch</label>
+                    <select
+                      value={targetLocation}
+                      onChange={(e) => setTargetLocation(e.target.value)}
+                      className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200"
+                    >
+                      <option value="">-- Choose Location ({locationOptions.length}) --</option>
+                      {locationOptions.map((loc) => {
+                        const friendly = friendlyLocName(loc);
+                        return (
+                          <option key={loc} value={loc}>
+                            {friendly !== loc ? `${friendly} (${loc})` : loc}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                )}
+
+                {targetType === 'employee' && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Employee</label>
+                    <select
+                      value={targetEmpKey}
+                      onChange={(e) => setTargetEmpKey(e.target.value)}
+                      className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200"
+                    >
+                      <option value="">-- Choose Employee ({employeeSelectOptions.length}) --</option>
+                      {employeeSelectOptions.map((emp) => (
+                        <option key={emp.empKey} value={emp.empKey}>
+                          {emp.name}{emp.phone ? ` (${emp.phone})` : ' (No Phone)'}{emp.dept ? ` - ${emp.dept}` : ''}
                         </option>
-                      );
-                    })}
-                  </select>
-                </div>
-              )}
+                      ))}
+                    </select>
+                  </div>
+                )}
 
-              {targetType === 'employee' && (
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Employee</label>
-                  <select
-                    value={targetEmpKey}
-                    onChange={(e) => setTargetEmpKey(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200"
-                  >
-                    <option value="">-- Choose Employee ({employeeSelectOptions.length}) --</option>
-                    {employeeSelectOptions.map((emp) => (
-                      <option key={emp.empKey} value={emp.empKey}>
-                        {emp.name}{emp.phone ? ` (${emp.phone})` : ' (No Phone)'}{emp.dept ? ` - ${emp.dept}` : ''}
-                      </option>
-                    ))}
-                  </select>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Announcement Heading
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={broadcastTitle}
+                    onChange={(e) => setBroadcastTitle(e.target.value)}
+                    placeholder="e.g. Shift Reminder - Yash Honda"
+                    className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
+                  />
                 </div>
-              )}
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Announcement Heading
-                </label>
-                <input
-                  type="text"
-                  maxLength={120}
-                  value={broadcastTitle}
-                  onChange={(e) => setBroadcastTitle(e.target.value)}
-                  placeholder="e.g. Shift Reminder - Yash Honda"
-                  className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
-                />
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Message
-                </label>
-                <textarea
-                  rows={3}
-                  maxLength={800}
-                  value={broadcastBody}
-                  onChange={(e) => setBroadcastBody(e.target.value)}
-                  placeholder="Enter WhatsApp announcement message..."
-                  className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
-                  style={{ resize: 'vertical' }}
-                />
-              </div>
+              {/* Row 2: Double-line Message box + Send button */}
+              <div className="space-y-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Message
+                  </label>
+                  <textarea
+                    rows={2}
+                    maxLength={800}
+                    value={broadcastBody}
+                    onChange={(e) => setBroadcastBody(e.target.value)}
+                    placeholder="Enter WhatsApp announcement message..."
+                    className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
+                    style={{ resize: 'vertical' }}
+                  />
+                </div>
 
-              <button
-                type="submit"
-                disabled={isBroadcasting || !canEditWhatsApp}
-                className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                style={{
-                  background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
-                  border: '1px solid #B91C1C',
-                  boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
-                }}
-              >
-                <i className={`fa-solid ${isBroadcasting ? 'fa-spinner fa-spin' : 'fa-paper-plane'}`}></i>
-                <span>{isBroadcasting ? 'Queuing Broadcast...' : 'Send WhatsApp Broadcast Now'}</span>
-              </button>
+                <button
+                  type="submit"
+                  disabled={isBroadcasting || !canEditWhatsApp}
+                  className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  style={{
+                    background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
+                    border: '1px solid #B91C1C',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                  }}
+                >
+                  <i className={`fa-solid ${isBroadcasting ? 'fa-spinner fa-spin' : 'fa-paper-plane'}`}></i>
+                  <span>{isBroadcasting ? 'Queuing Broadcast...' : 'Send WhatsApp Broadcast Now'}</span>
+                </button>
+              </div>
             </form>
+
+          </div>
+
+          {/* RIGHT COLUMN (40% / 4 Cols): Interactive Smartphone Preview */}
+          <div className="lg:col-span-4 space-y-5">
 
             {/* CARD 4: INTERACTIVE SMARTPHONE SIMULATOR + REAL TEST */}
             <div
@@ -1617,9 +1761,37 @@ export default function WhatsAppTab() {
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5 text-xs" style={{ color: '#FEE2E2' }}>
-                  <i className="fa-solid fa-phone"></i>
-                  <i className="fa-solid fa-ellipsis-vertical"></i>
+                <div className="flex items-center gap-1.5">
+                  <div
+                    className="inline-flex items-center rounded-lg p-0.5 text-[10px] font-bold"
+                    style={{ background: 'rgba(0,0,0,0.22)', border: '1px solid rgba(255,255,255,0.2)' }}
+                    title="Switch preview brand between Hairport and Yash Honda"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setPreviewBrandMode('HP')}
+                      className="px-2 py-0.5 rounded-md cursor-pointer transition"
+                      style={
+                        previewBrandTitle === 'Hairport'
+                          ? { background: '#FFFFFF', color: '#B91C1C' }
+                          : { color: '#FEE2E2' }
+                      }
+                    >
+                      Hairport
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewBrandMode('YH')}
+                      className="px-2 py-0.5 rounded-md cursor-pointer transition"
+                      style={
+                        previewBrandTitle === 'Yash Honda'
+                          ? { background: '#FFFFFF', color: '#B91C1C' }
+                          : { color: '#FEE2E2' }
+                      }
+                    >
+                      Yash Honda
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1646,6 +1818,9 @@ export default function WhatsAppTab() {
                   </div>
                   <p className="text-xs leading-relaxed font-sans text-slate-800">
                     {simContent.body}
+                  </p>
+                  <p className="text-[11px] leading-snug font-sans italic text-slate-500">
+                    {previewHrContactLine}
                   </p>
                   <div className="pt-1 text-[9px] font-mono text-slate-400 flex items-center justify-between" style={{ borderTop: '1px solid #FEE2E2' }}>
                     <span>{simContent.footer}</span>
@@ -1699,126 +1874,6 @@ export default function WhatsAppTab() {
               </div>
             </div>
 
-            {/* CARD 6: SAVED TRIGGERS */}
-            <div
-              id="wa-saved-triggers-card"
-              className="p-5 rounded-3xl space-y-3"
-              style={{
-                background: '#FFFFFF',
-                border: '1.5px solid #FECACA',
-                borderTop: '4px solid #DC2626',
-                boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
-              }}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                    <i className="fa-solid fa-clock-rotate-left text-xs" style={{ color: '#DC2626' }}></i>
-                    <span>Saved Triggers</span>
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Saved delivery timing schedules for WhatsApp alerts
-                  </p>
-                </div>
-                <span
-                  className="text-[10.5px] font-bold px-2.5 py-1 rounded-full shrink-0"
-                  style={{
-                    background: savedTriggers.length > 0 ? '#FEF2F2' : '#F8FAFC',
-                    color: savedTriggers.length > 0 ? '#B91C1C' : '#64748B',
-                    border: savedTriggers.length > 0 ? '1px solid #FECACA' : '1px solid #E2E8F0'
-                  }}
-                >
-                  {savedTriggers.length} Saved
-                </span>
-              </div>
-
-              {savedTriggers.length === 0 ? (
-                <div className="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center">
-                  <div className="text-xs font-semibold text-slate-600">No saved triggers yet</div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Set trigger timing on the left and click Save Trigger to keep it here.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
-                  {savedTriggers.map((trig) => {
-                    const trigDelaySecs = getTriggerDelaySeconds(trig);
-                    const meta = getTriggerModeMeta(trig.triggerMode, trigDelaySecs, trig.scheduledTimeIst);
-                    const isActive = Boolean(settings.schedule.triggerActive && isSameTriggerConfig(trig, settings.schedule));
-                    const isDeleting = deletingTriggerId === trig.id;
-                    return (
-                      <div
-                        key={trig.id}
-                        className="p-3 rounded-2xl flex items-start justify-between gap-2.5"
-                        style={{
-                          background: isActive ? '#FEF2F2' : '#F8FAFC',
-                          border: isActive ? '1px solid #FCA5A5' : '1px solid #E2E8F0'
-                        }}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-xs font-bold text-slate-900">
-                              {meta.label}
-                            </span>
-                            {isActive && (
-                              <span
-                                className="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full"
-                                style={{ background: '#DCFCE7', color: '#15803D', border: '1px solid #86EFAC' }}
-                              >
-                                Active
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[11px] font-semibold text-slate-600 mt-0.5">
-                            {meta.detail}
-                          </div>
-                          {trig.savedAt && (
-                            <div className="text-[10px] text-slate-400 mt-0.5">
-                              Saved {formatDispatchTimestamp(trig.savedAt)}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {!isActive && (
-                            <button
-                              type="button"
-                              disabled={!canEditWhatsApp || savingTrigger}
-                              onClick={() => handleApplySavedTrigger(trig)}
-                              className="px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-50"
-                              style={{
-                                background: '#FFFFFF',
-                                color: '#334155',
-                                border: '1px solid #CBD5E1'
-                              }}
-                              title="Use this trigger timing"
-                            >
-                              Apply
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            disabled={!canEditWhatsApp || isDeleting}
-                            onClick={() => handleDeleteTrigger(trig.id)}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer flex items-center gap-1 disabled:opacity-50"
-                            style={{
-                              background: '#FEF2F2',
-                              color: '#DC2626',
-                              border: '1px solid #FECACA'
-                            }}
-                            title="Delete saved trigger"
-                          >
-                            <i className={`fa-solid ${isDeleting ? 'fa-spinner fa-spin' : 'fa-trash-can'} text-[10px]`}></i>
-                            <span>{isDeleting ? 'Deleting...' : 'Delete'}</span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
           </div>
         </div>
 
@@ -1832,12 +1887,25 @@ export default function WhatsAppTab() {
             boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
           }}
         >
-          <div className="flex items-center justify-between pb-2 gap-2 flex-wrap" style={{ borderBottom: '1px solid #FEE2E2' }}>
-            <div className="flex items-center gap-2">
-              <i className="fa-solid fa-clock-rotate-left text-xs text-red-600"></i>
-              <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
-                Live WhatsApp Dispatch Log
-              </h4>
+          <div className="flex items-center justify-between pb-2.5 gap-3 flex-wrap" style={{ borderBottom: '1px solid #FEE2E2' }}>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2">
+                <i className="fa-solid fa-clock-rotate-left text-xs text-red-600"></i>
+                <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                  Live WhatsApp Dispatch Log
+                </h4>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap text-[10.5px] font-bold">
+                <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
+                  Total Sent: {quota.monthlyCount}
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200">
+                  Sent Today: {quota.dailyCount} / {bridgeStatus.dailyMaxMessages || 50}
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Quota Remaining: {Math.max(0, monthlyLimit - quota.monthlyCount).toLocaleString()}
+                </span>
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <button
