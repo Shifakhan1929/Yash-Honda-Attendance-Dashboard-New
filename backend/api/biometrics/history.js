@@ -128,6 +128,7 @@ module.exports = async function handler(req, res) {
     let deviceRows = [];
     let punchRows = [];
     let attRows = [];
+    let orgRules = { duplicatePunchMinutes: 15 };
 
     if (getDatabaseMode() !== 'postgres') {
       empRows = mockStore.employees.filter((e) => (e.org_key || 'yashhonda') === orgKey);
@@ -152,7 +153,7 @@ module.exports = async function handler(req, res) {
         monthParams.push(mp.year, mp.monthIdx);
       }
 
-      const orgRules = await getOrgAttendanceRules(orgKey).catch(() => ({ duplicatePunchMinutes: 15 }));
+      orgRules = await getOrgAttendanceRules(orgKey).catch(() => ({ duplicatePunchMinutes: 15 }));
       [empRows, deviceRows, punchRows, attRows] = await Promise.all([
         pgSelect(
           `SELECT emp_key, sl, punc, name, dept_name, desig, loc, shift
