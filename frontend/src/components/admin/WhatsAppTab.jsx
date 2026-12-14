@@ -1312,11 +1312,11 @@ export default function WhatsAppTab() {
           </div>
         </div>
 
-        {/* 60 / 40 WORKSPACE: LEFT (Trigger Timing + Saved Triggers + Broadcast) | RIGHT (Phone Preview) */}
-        <div className="grid grid-cols-1 lg:grid-cols-10 gap-5 items-start">
+        {/* 65 / 35 WORKSPACE: LEFT (Trigger Timing -> Saved Triggers -> 2-Col Broadcast) | RIGHT (Auto-Stretching Phone Preview) */}
+        <div className="grid grid-cols-1 lg:grid-cols-[65fr_35fr] gap-5 items-stretch">
 
-          {/* LEFT COLUMN (60% / 6 Cols): Trigger Timing + Saved Triggers (Stacked) + Broadcast */}
-          <div className="lg:col-span-6 space-y-5">
+          {/* LEFT COLUMN (65%): Trigger Timing -> Saved Triggers -> Broadcast */}
+          <div className="space-y-4 flex flex-col">
 
             {/* CARD 2: TRIGGER TIMING & DELIVERY SCHEDULE */}
             <div
@@ -1573,134 +1573,136 @@ export default function WhatsAppTab() {
                 </button>
               </div>
 
-              {/* Row 1: Stacked Target Audience + Announcement Heading */}
-              <div className="space-y-2.5">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Target Audience
-                  </label>
-                  <select
-                    value={targetType}
-                    onChange={(e) => setTargetType(e.target.value)}
-                    className="w-full rounded-xl px-3 py-2 text-xs font-medium text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
-                  >
-                    <option value="all">All Active Staff ({subscriberStats.total > 0 ? subscriberStats.active : activeStaff.length})</option>
-                    <option value="admins">Admins Only</option>
-                    <option value="role">Specific Role</option>
-                    <option value="dept">Specific Department</option>
-                    <option value="location">Specific Location / Branch</option>
-                    <option value="employee">Specific Employee</option>
-                  </select>
-                </div>
-
-                {targetType === 'role' && (
+              {/* 2-Column Broadcast Body: Left = Target Audience + Heading stacked; Right = Message box next to them */}
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.25fr] gap-3 items-stretch">
+                <div className="space-y-2.5 flex flex-col justify-between">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Role</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Target Audience
+                    </label>
                     <select
-                      value={targetRole}
-                      onChange={(e) => setTargetRole(e.target.value)}
-                      className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200"
+                      value={targetType}
+                      onChange={(e) => setTargetType(e.target.value)}
+                      className="w-full rounded-xl px-3 py-2 text-[13px] font-medium text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
                     >
-                      <option value="Employee">Employee</option>
-                      <option value="HR">HR</option>
-                      <option value="Manager">Manager</option>
-                      <option value="Admin">Admin</option>
-                      <option value="Owner">Owner</option>
+                      <option value="all">All Active Staff ({subscriberStats.total > 0 ? subscriberStats.active : activeStaff.length})</option>
+                      <option value="admins">Admins Only</option>
+                      <option value="role">Specific Role</option>
+                      <option value="dept">Specific Department</option>
+                      <option value="location">Specific Location / Branch</option>
+                      <option value="employee">Specific Employee</option>
                     </select>
                   </div>
-                )}
 
-                {targetType === 'dept' && (
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Department</label>
-                    <select
-                      value={targetDept}
-                      onChange={(e) => setTargetDept(e.target.value)}
-                      className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200"
-                    >
-                      <option value="">-- Choose Department ({departmentOptions.length}) --</option>
-                      {departmentOptions.map((dept) => (
-                        <option key={dept} value={dept}>{dept}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+                  {targetType === 'role' && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Select Role</label>
+                      <select
+                        value={targetRole}
+                        onChange={(e) => setTargetRole(e.target.value)}
+                        className="w-full rounded-xl px-3 py-2 text-[13px] text-slate-900 bg-slate-50 border border-slate-200"
+                      >
+                        <option value="Employee">Employee</option>
+                        <option value="HR">HR</option>
+                        <option value="Manager">Manager</option>
+                        <option value="Admin">Admin</option>
+                        <option value="Owner">Owner</option>
+                      </select>
+                    </div>
+                  )}
 
-                {targetType === 'location' && (
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Location / Branch</label>
-                    <select
-                      value={targetLocation}
-                      onChange={(e) => setTargetLocation(e.target.value)}
-                      className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200"
-                    >
-                      <option value="">-- Choose Location ({locationOptions.length}) --</option>
-                      {locationOptions.map((loc) => {
-                        const friendly = friendlyLocName(loc);
-                        return (
-                          <option key={loc} value={loc}>
-                            {friendly !== loc ? `${friendly} (${loc})` : loc}
+                  {targetType === 'dept' && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Select Department</label>
+                      <select
+                        value={targetDept}
+                        onChange={(e) => setTargetDept(e.target.value)}
+                        className="w-full rounded-xl px-3 py-2 text-[13px] text-slate-900 bg-slate-50 border border-slate-200"
+                      >
+                        <option value="">-- Choose Department ({departmentOptions.length}) --</option>
+                        {departmentOptions.map((dept) => (
+                          <option key={dept} value={dept}>{dept}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {targetType === 'location' && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Select Location / Branch</label>
+                      <select
+                        value={targetLocation}
+                        onChange={(e) => setTargetLocation(e.target.value)}
+                        className="w-full rounded-xl px-3 py-2 text-[13px] text-slate-900 bg-slate-50 border border-slate-200"
+                      >
+                        <option value="">-- Choose Location ({locationOptions.length}) --</option>
+                        {locationOptions.map((loc) => {
+                          const friendly = friendlyLocName(loc);
+                          return (
+                            <option key={loc} value={loc}>
+                              {friendly !== loc ? `${friendly} (${loc})` : loc}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  )}
+
+                  {targetType === 'employee' && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Select Employee</label>
+                      <select
+                        value={targetEmpKey}
+                        onChange={(e) => setTargetEmpKey(e.target.value)}
+                        className="w-full rounded-xl px-3 py-2 text-[13px] text-slate-900 bg-slate-50 border border-slate-200"
+                      >
+                        <option value="">-- Choose Employee ({employeeSelectOptions.length}) --</option>
+                        {employeeSelectOptions.map((emp) => (
+                          <option key={emp.empKey} value={emp.empKey}>
+                            {emp.name}{emp.phone ? ` (${emp.phone})` : ' (No Phone)'}{emp.dept ? ` - ${emp.dept}` : ''}
                           </option>
-                        );
-                      })}
-                    </select>
-                  </div>
-                )}
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
-                {targetType === 'employee' && (
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Select Employee</label>
-                    <select
-                      value={targetEmpKey}
-                      onChange={(e) => setTargetEmpKey(e.target.value)}
-                      className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200"
-                    >
-                      <option value="">-- Choose Employee ({employeeSelectOptions.length}) --</option>
-                      {employeeSelectOptions.map((emp) => (
-                        <option key={emp.empKey} value={emp.empKey}>
-                          {emp.name}{emp.phone ? ` (${emp.phone})` : ' (No Phone)'}{emp.dept ? ` - ${emp.dept}` : ''}
-                        </option>
-                      ))}
-                    </select>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Announcement Heading
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={broadcastTitle}
+                      onChange={(e) => setBroadcastTitle(e.target.value)}
+                      placeholder="e.g. Shift Reminder - Yash Honda"
+                      className="w-full rounded-xl px-3 py-2 text-[13px] text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
+                    />
                   </div>
-                )}
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Announcement Heading
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={120}
-                    value={broadcastTitle}
-                    onChange={(e) => setBroadcastTitle(e.target.value)}
-                    placeholder="e.g. Shift Reminder - Yash Honda"
-                    className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
-                  />
                 </div>
-              </div>
 
-              {/* Row 2: Double-line Message box + Send button */}
-              <div className="space-y-2.5">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                {/* Right side next to Target Audience + Heading: Announcements Message Box */}
+                <div className="flex flex-col">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
                     Message
                   </label>
                   <textarea
-                    rows={2}
+                    rows={3}
                     maxLength={800}
                     value={broadcastBody}
                     onChange={(e) => setBroadcastBody(e.target.value)}
                     placeholder="Enter WhatsApp announcement message..."
-                    className="w-full rounded-xl px-3 py-2 text-xs text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
+                    className="w-full flex-1 min-h-[88px] rounded-xl px-3 py-2 text-[13px] text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
                     style={{ resize: 'vertical' }}
                   />
                 </div>
+              </div>
 
+              <div className="flex justify-end pt-1">
                 <button
                   type="submit"
                   disabled={isBroadcasting || !canEditWhatsApp}
-                  className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="py-2.5 px-5 rounded-xl text-[13px] font-bold text-white transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   style={{
                     background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
                     border: '1px solid #B91C1C',
@@ -1715,12 +1717,12 @@ export default function WhatsAppTab() {
 
           </div>
 
-          {/* RIGHT COLUMN (40% / 4 Cols): Interactive Smartphone Preview */}
-          <div className="lg:col-span-4 space-y-5">
+          {/* RIGHT COLUMN (35%): Auto-Stretching Interactive Smartphone Preview */}
+          <div className="h-full flex flex-col">
 
             {/* CARD 4: INTERACTIVE SMARTPHONE SIMULATOR + REAL TEST */}
             <div
-              className="rounded-3xl overflow-hidden flex flex-col"
+              className="rounded-3xl overflow-hidden flex flex-col flex-1 h-full"
               style={{
                 background: '#FFFFFF',
                 border: '2px solid #FECACA',
@@ -1796,7 +1798,7 @@ export default function WhatsAppTab() {
               </div>
 
               <div
-                className="p-4 min-h-[240px] flex flex-col justify-start space-y-3 relative overflow-hidden"
+                className="p-4 flex-1 min-h-[240px] flex flex-col justify-center space-y-3 relative overflow-hidden"
                 style={{ background: '#FFF5F5' }}
               >
                 <div className="text-center my-0.5">
@@ -1816,10 +1818,10 @@ export default function WhatsAppTab() {
                     <i className="fa-solid fa-shield-halved"></i>
                     <span>{simContent.category}</span>
                   </div>
-                  <p className="text-xs leading-relaxed font-sans text-slate-800">
+                  <p className="text-[13px] leading-relaxed font-sans text-slate-800">
                     {simContent.body}
                   </p>
-                  <p className="text-[11px] leading-snug font-sans italic text-slate-500">
+                  <p className="text-xs leading-snug font-sans italic text-slate-500">
                     {previewHrContactLine}
                   </p>
                   <div className="pt-1 text-[9px] font-mono text-slate-400 flex items-center justify-between" style={{ borderTop: '1px solid #FEE2E2' }}>
