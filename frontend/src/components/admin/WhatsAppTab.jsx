@@ -1400,93 +1400,6 @@ export default function WhatsAppTab() {
               </div>
             </div>
 
-            {/* CARD 5: LIVE WHATSAPP DISPATCH LOG */}
-            <div
-              className="p-5 rounded-3xl space-y-3"
-              style={{
-                background: '#FFFFFF',
-                border: '1.5px solid #FECACA',
-                borderTop: '4px solid #DC2626',
-                boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
-              }}
-            >
-              <div className="flex items-center justify-between pb-2 gap-2 flex-wrap" style={{ borderBottom: '1px solid #FEE2E2' }}>
-                <div className="flex items-center gap-2">
-                  <i className="fa-solid fa-clock-rotate-left text-xs text-red-600"></i>
-                  <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
-                    Live WhatsApp Dispatch Log
-                  </h4>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => loadStatus(true)}
-                    className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold cursor-pointer"
-                    style={{ background: '#F8FAFC', color: '#334155', border: '1px solid #E2E8F0' }}
-                  >
-                    Refresh
-                  </button>
-                  {canEditWhatsApp && (
-                    <button
-                      type="button"
-                      onClick={handleClearLog}
-                      className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold cursor-pointer"
-                      style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
-                    >
-                      Clear Log
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="overflow-x-auto custom-scrollbar">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-100 text-[10px] font-mono text-slate-400 uppercase">
-                      <th className="py-2 pr-3">Ref ID</th>
-                      <th className="py-2 pr-3">Timestamp</th>
-                      <th className="py-2 pr-3">Recipient</th>
-                      <th className="py-2 pr-3">Trigger Type</th>
-                      <th className="py-2 pr-3">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
-                    {!logs.length ? (
-                      <tr>
-                        <td colSpan="5" className="py-6 text-center text-xs text-slate-400">
-                          No WhatsApp alerts dispatched yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      logs.map((l, idx) => (
-                        <tr key={l.id || idx} className="hover:bg-slate-50/80 transition">
-                          <td className="py-2.5 pr-3 text-slate-500 font-bold">{l.id || l.refId}</td>
-                          <td className="py-2.5 pr-3 text-slate-400 whitespace-nowrap">{formatDispatchTimestamp(l.timestamp)}</td>
-                          <td className="py-2.5 pr-3 font-sans font-semibold text-slate-800">{l.recipient}</td>
-                          <td className="py-2.5 pr-3 font-sans text-slate-600">{l.type}</td>
-                          <td className="py-2.5 pr-3" title={l.errorText || ''}>
-                            {l.status === 'Failed' ? (
-                              <span className="text-red-600 font-bold flex items-center gap-1">
-                                <i className="fa-solid fa-triangle-exclamation text-[9px]"></i> Failed
-                              </span>
-                            ) : l.status === 'Queued' ? (
-                              <span className="text-amber-600 font-bold flex items-center gap-1">
-                                <i className="fa-solid fa-hourglass-half text-[9px]"></i> Queued
-                              </span>
-                            ) : (
-                              <span className="text-emerald-600 font-bold flex items-center gap-1">
-                                <i className="fa-solid fa-check-double text-[9px]"></i> {l.status || 'Delivered'}
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
           </div>
 
           {/* RIGHT COLUMN (5 Cols): Announcements / Broadcasts + Interactive Smartphone Preview */}
@@ -1906,6 +1819,93 @@ export default function WhatsAppTab() {
               )}
             </div>
 
+          </div>
+        </div>
+
+        {/* FULL-WIDTH: LIVE WHATSAPP DISPATCH LOG (Single-Row Across Full Width) */}
+        <div
+          className="p-5 rounded-3xl space-y-3 w-full"
+          style={{
+            background: '#FFFFFF',
+            border: '1.5px solid #FECACA',
+            borderTop: '4px solid #DC2626',
+            boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
+          }}
+        >
+          <div className="flex items-center justify-between pb-2 gap-2 flex-wrap" style={{ borderBottom: '1px solid #FEE2E2' }}>
+            <div className="flex items-center gap-2">
+              <i className="fa-solid fa-clock-rotate-left text-xs text-red-600"></i>
+              <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                Live WhatsApp Dispatch Log
+              </h4>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => loadStatus(true)}
+                className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold cursor-pointer"
+                style={{ background: '#F8FAFC', color: '#334155', border: '1px solid #E2E8F0' }}
+              >
+                Refresh
+              </button>
+              {canEditWhatsApp && (
+                <button
+                  type="button"
+                  onClick={handleClearLog}
+                  className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold cursor-pointer"
+                  style={{ background: '#FEF2F2', color: '#DC2626', border: '1px solid #FECACA' }}
+                >
+                  Clear Log
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="overflow-x-auto custom-scrollbar">
+            <table className="w-full text-left text-[10.5px]">
+              <thead>
+                <tr className="border-b border-slate-100 text-[9.5px] font-mono text-slate-400 uppercase whitespace-nowrap">
+                  <th className="py-1.5 pr-3">Ref ID</th>
+                  <th className="py-1.5 pr-3">Timestamp</th>
+                  <th className="py-1.5 pr-3">Recipient</th>
+                  <th className="py-1.5 pr-3">Trigger Type</th>
+                  <th className="py-1.5 pr-2">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 font-mono text-[10.5px]">
+                {!logs.length ? (
+                  <tr>
+                    <td colSpan="5" className="py-5 text-center text-xs text-slate-400">
+                      No WhatsApp alerts dispatched yet.
+                    </td>
+                  </tr>
+                ) : (
+                  logs.map((l, idx) => (
+                    <tr key={l.id || idx} className="hover:bg-slate-50/80 transition whitespace-nowrap">
+                      <td className="py-1.5 pr-3 text-slate-500 font-bold whitespace-nowrap">{l.id || l.refId}</td>
+                      <td className="py-1.5 pr-3 text-slate-400 whitespace-nowrap">{formatDispatchTimestamp(l.timestamp)}</td>
+                      <td className="py-1.5 pr-3 font-sans font-semibold text-slate-800 whitespace-nowrap">{l.recipient}</td>
+                      <td className="py-1.5 pr-3 font-sans text-slate-600 whitespace-nowrap">{l.type}</td>
+                      <td className="py-1.5 pr-2 whitespace-nowrap" title={l.errorText || ''}>
+                        {l.status === 'Failed' ? (
+                          <span className="text-red-600 font-bold inline-flex items-center gap-1">
+                            <i className="fa-solid fa-triangle-exclamation text-[9px]"></i> Failed
+                          </span>
+                        ) : l.status === 'Queued' ? (
+                          <span className="text-amber-600 font-bold inline-flex items-center gap-1">
+                            <i className="fa-solid fa-hourglass-half text-[9px]"></i> Queued
+                          </span>
+                        ) : (
+                          <span className="text-emerald-600 font-bold inline-flex items-center gap-1">
+                            <i className="fa-solid fa-check-double text-[9px]"></i> {l.status || 'Delivered'}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>

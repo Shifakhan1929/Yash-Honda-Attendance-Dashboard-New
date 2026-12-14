@@ -411,6 +411,17 @@ function normalizeWhatsAppConfig(raw = {}, base = DEFAULT_WHATSAPP_CONFIG) {
   const dailyRaw = src.dailyLimit !== undefined ? Number(src.dailyLimit) : Number(current.dailyLimit || 50);
   const monthlyRaw = src.monthlyLimit !== undefined ? Number(src.monthlyLimit) : Number(current.monthlyLimit || 1000);
 
+  let savedTriggers = normalizeSavedTriggers(src.savedTriggers, current.savedTriggers);
+  if (savedTriggers.length === 0 && triggerActive && (triggerMode !== 'scheduled_time' || scheduledTimeIst)) {
+    savedTriggers = [{
+      id: 'trig_active_default',
+      triggerMode,
+      delaySeconds,
+      scheduledTimeIst,
+      savedAt: new Date().toISOString()
+    }];
+  }
+
   return {
     criteria: normalizedCriteria,
     adminAlerts: normalizedAlerts,
@@ -440,7 +451,7 @@ function normalizeWhatsAppConfig(raw = {}, base = DEFAULT_WHATSAPP_CONFIG) {
     monthlyLimit: Number.isFinite(monthlyRaw) ? Math.max(1, Math.min(5000, Math.round(monthlyRaw))) : 1000,
     scheduleEnabled: Boolean(triggerActive && triggerMode === 'scheduled_time' && scheduledTimeIst),
     scheduleTimeIst: scheduledTimeIst,
-    savedTriggers: normalizeSavedTriggers(src.savedTriggers, current.savedTriggers)
+    savedTriggers
   };
 }
 
