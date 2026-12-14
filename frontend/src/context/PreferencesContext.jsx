@@ -8,7 +8,8 @@ const PreferencesContext = createContext(null);
 export function PreferencesProvider({ children }) {
   const [readabilityMode, setReadabilityMode] = useState(() => {
     try {
-      return localStorage.getItem(READABILITY_MODE_KEY) || 'standard';
+      const saved = localStorage.getItem(READABILITY_MODE_KEY) || 'standard';
+      return saved === 'large' ? 'comfort' : saved;
     } catch {
       return 'standard';
     }

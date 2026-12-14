@@ -32,6 +32,7 @@
     (function () {
       try {
         var m = localStorage.getItem('yash_readability_mode') || 'standard';
+        if (m === 'large') m = 'comfort';
         document.documentElement.classList.remove('readability-small', 'readability-standard', 'readability-comfort', 'readability-large');
         document.documentElement.classList.add('readability-' + m);
 

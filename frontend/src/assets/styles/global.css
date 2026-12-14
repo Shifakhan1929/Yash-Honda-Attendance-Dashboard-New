@@ -223,19 +223,16 @@
 
     /* 3. Interactive Readability & Scaling Modes (Small, Standard, Comfort, Large) */
     html.readability-small {
-      font-size: 13.5px !important;
+      font-size: 14px !important;
     }
 
     html.readability-standard {
-      font-size: 16px !important;
+      font-size: 15.5px !important;
     }
 
-    html.readability-comfort {
-      font-size: 18px !important;
-    }
-
+    html.readability-comfort,
     html.readability-large {
-      font-size: 20.5px !important;
+      font-size: 17px !important;
     }
 
     /* Setup Page (#module-admin-panel) explicit text scaling across all readability modes */

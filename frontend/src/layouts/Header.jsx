@@ -74,7 +74,7 @@ export default function Header() {
           {/* Global Month Scrubber Popover */}
           <MonthPickerPopover />
 
-          {/* Readability / Font-Size Toggle (A, Aa, AA, AAA) */}
+          {/* Readability / Font-Size Toggle (A, AA, AAA) */}
           <div
             style={{
               backgroundColor: '#FEF2F2',
@@ -87,9 +87,8 @@ export default function Header() {
           >
             {[
               { id: 'btn-scale-small', mode: 'small', label: 'A', cls: 'text-[11px] font-semibold', title: 'Small Scale (A - 14px)' },
-              { id: 'btn-scale-standard', mode: 'standard', label: 'Aa', cls: 'text-xs font-semibold', title: 'Standard Scale (Aa - 16px Default)' },
-              { id: 'btn-scale-comfort', mode: 'comfort', label: 'AA', cls: 'text-[13px] font-bold', title: 'Comfort Scale (AA - 17.5px)' },
-              { id: 'btn-scale-large', mode: 'large', label: 'AAA', cls: 'text-sm font-extrabold', title: 'Large Scale (AAA - 19px)' }
+              { id: 'btn-scale-standard', mode: 'standard', label: 'AA', cls: 'text-xs font-bold', title: 'Standard Scale (AA - 15.5px Default)' },
+              { id: 'btn-scale-comfort', mode: 'comfort', label: 'AAA', cls: 'text-[13px] font-extrabold', title: 'Large Scale (AAA - 17px)' }
             ].map((item) => {
               const isActive = readabilityMode === item.mode;
               return (
