@@ -1198,7 +1198,7 @@ function appendEmployeeBrandFooter(text, loc) {
   const body = String(text || '').trim();
   const footer = getEmployeeBrandFooter(loc);
   if (!body || body.includes(footer)) return body;
-  return `${body}\n\n${footer}`;
+  return `${body}\n\n_${footer}_`;
 }
 
 function getWhatsAppCriterionLabel(criterion) {

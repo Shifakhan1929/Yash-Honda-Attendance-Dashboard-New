@@ -76,6 +76,22 @@ module.exports = async function handler(req, res) {
         ).catch(() => []);
         if (empMatches && empMatches[0] && empMatches[0].loc) {
           recipientLoc = String(empMatches[0].loc);
+        } else {
+          const userMatches = await select(
+            `SELECT location FROM provisioned_users WHERE org_key = $1 AND RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $2 LIMIT 1`,
+            [auth.orgKey, p10]
+          ).catch(() => []);
+          if (userMatches && userMatches[0] && userMatches[0].location) {
+            recipientLoc = String(userMatches[0].location);
+          } else {
+            const orgLocs = await select(
+              `SELECT DISTINCT loc FROM org_employees WHERE org_key = $1 AND COALESCE(loc, '') <> ''`,
+              [auth.orgKey]
+            ).catch(() => []);
+            if (orgLocs.length > 0 && orgLocs.every((r) => /\bhairport\b/i.test(String(r.loc || '')))) {
+              recipientLoc = String(orgLocs[0].loc);
+            }
+          }
         }
       }
 

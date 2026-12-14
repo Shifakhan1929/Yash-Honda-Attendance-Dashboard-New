@@ -403,6 +403,9 @@ export default function WhatsAppTab() {
   }, [orgBranches, activeStaff]);
 
   const previewEmpName = activeStaff.length > 0 && activeStaff[0].name ? activeStaff[0].name : 'Aman Sharma';
+  const previewEmpLoc = activeStaff.length > 0 && activeStaff[0].loc ? String(activeStaff[0].loc) : '';
+  const previewBrandTitle = /\bhairport\b/i.test(previewEmpLoc) ? 'Hairport' : 'Yash Honda';
+  const previewBrandInitials = previewBrandTitle === 'Hairport' ? 'HP' : 'YH';
 
   const criteriaRows = useMemo(() => ([
     {
@@ -838,9 +841,9 @@ export default function WhatsAppTab() {
     if (activeSimTrigger === 'halfDay') {
       return `Dear ${previewEmpName}, your attendance for ${currentActiveDay}-${curMon} has been logged as HALF DAY (HD). Check your Employee Portal for details.`;
     }
-    const heading = broadcastTitle.trim() || 'Yash Honda Announcement';
+    const heading = broadcastTitle.trim() || `${previewBrandTitle} Announcement`;
     const customTxt = broadcastBody.trim() || 'Dear staff, please note that quarterly workshop safety review and tool audit will commence tomorrow at 08:30 AM.';
-    return `Dear Employee,\n\n[${heading}]\n${customTxt}\n\n— Yash Honda HR & Management`;
+    return `Dear Employee,\n\n[${heading}]\n${customTxt}\n\n— ${previewBrandTitle} HR & Management`;
   };
 
   const handleSendTest = async () => {
@@ -909,7 +912,7 @@ export default function WhatsAppTab() {
   };
 
   const simContent = useMemo(() => {
-    const brandTitle = currentOrgKey === 'yash' ? 'Yash Honda' : 'Yash Honda';
+    const brandTitle = previewBrandTitle;
     if (activeSimTrigger === 'lateArrival') {
       return {
         category: 'ATTENDANCE TEMPLATE · LATE ALERT',
@@ -982,7 +985,7 @@ export default function WhatsAppTab() {
       footer: `${brandTitle} Executive Management`,
       time: 'Just now'
     };
-  }, [activeSimTrigger, previewEmpName, lateGrace, earlyGrace, shiftStart, shiftEnd, absentCeil, currentActiveDay, curMon, currentOrgKey, broadcastTitle, broadcastBody]);
+  }, [activeSimTrigger, previewEmpName, previewBrandTitle, lateGrace, earlyGrace, shiftStart, shiftEnd, absentCeil, currentActiveDay, curMon, currentOrgKey, broadcastTitle, broadcastBody]);
 
   const statusVisual = useMemo(() => {
     if (!bridgeStatus.configured) {
@@ -1689,11 +1692,11 @@ export default function WhatsAppTab() {
                     className="w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-xs"
                     style={{ background: '#FFFFFF', color: '#DC2626' }}
                   >
-                    YH
+                    {previewBrandInitials}
                   </div>
                   <div className="leading-tight">
                     <div className="text-xs font-bold flex items-center gap-1 text-white">
-                      <span>Yash Honda Alerts</span>
+                      <span>{previewBrandTitle} Alerts</span>
                       <i className="fa-solid fa-circle-check text-[10px]" style={{ color: '#FECACA' }}></i>
                     </div>
                     <span className="text-[9.5px] font-mono" style={{ color: '#FEE2E2' }}>
