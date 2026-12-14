@@ -1234,7 +1234,7 @@ export default function NotificationCentreTab() {
                 <button
                   type="button"
                   disabled={testingDevice}
-                  onClick={handleSendTestPing}
+                  onClick={handleTestThisDevice}
                   className="nc-btn-emerald"
                   style={{ fontSize: '10.5px', padding: '5px 11px' }}
                 >
