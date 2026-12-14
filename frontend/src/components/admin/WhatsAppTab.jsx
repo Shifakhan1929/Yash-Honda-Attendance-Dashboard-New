@@ -837,7 +837,7 @@ export default function WhatsAppTab() {
       return `Dear ${previewEmpName}, your clock-in exceeded the shift grace limit (${lateGrace} mins) on ${currentActiveDay}-${curMon}. Shift start: ${shiftStart}. Status logged as LATE.`;
     }
     if (activeSimTrigger === 'missingPunch') {
-      return `Dear ${previewEmpName}, only a single biometric punch was recorded on ${currentActiveDay}-${curMon}. Status is logged as MISSING PUNCH (MP). Please submit a regularization request in your Employee Portal if you completed your shift.`;
+      return `Dear ${previewEmpName}, only a single biometric punch was recorded on ${currentActiveDay}-${curMon}. Status is logged as MISSING PUNCH (MP).`;
     }
     if (activeSimTrigger === 'earlyLogout') {
       return `Dear ${previewEmpName}, your punch-out was recorded before scheduled shift completion (${shiftEnd}) on ${currentActiveDay}-${curMon}. Early tolerance buffer: ${earlyGrace} mins.`;
@@ -937,7 +937,7 @@ export default function WhatsAppTab() {
         category: 'ATTENDANCE TEMPLATE · MISSING PUNCH',
         body: (
           <span>
-            Dear <strong>{previewEmpName}</strong>, only a single biometric punch was recorded on <strong>{currentActiveDay}-{curMon}</strong>. Status is logged as <strong>MISSING PUNCH (MP)</strong>. Please submit a regularization request in your Employee Portal if you completed your shift.
+            Dear <strong>{previewEmpName}</strong>, only a single biometric punch was recorded on <strong>{currentActiveDay}-{curMon}</strong>. Status is logged as <strong>MISSING PUNCH (MP)</strong>.
           </span>
         ),
         footer: `${brandTitle} Attendance Alerts`,

@@ -1236,9 +1236,9 @@ function buildWhatsAppCriterionText({ criterion, empName, displayDate, detail, r
     case 'lateArrival':
       return `Dear *${empName}*, your clock-in exceeded the shift grace limit (${lateGrace} mins) on *${displayDate}*${inNote}. Shift start: ${shiftStart}. Status logged as *LATE*.`;
     case 'missingPunch':
-      return `Dear *${empName}*, only a single biometric punch was recorded on *${displayDate}*${inNote || outNote}. Status is logged as *MISSING PUNCH (MP)*. Please submit a regularization request in your Employee Portal if you completed your shift.`;
+      return `Dear *${empName}*, only a single biometric punch was recorded on *${displayDate}*${inNote || outNote}. Status is logged as *MISSING PUNCH (MP)*.`;
     case 'absentToday':
-      return `Dear *${empName}*, your recorded work duration on *${displayDate}* was below the minimum shift threshold (< ${absentCeil} hrs). Status logged as *ABSENT*. Please submit a regularization request in Employee Portal if applicable.`;
+      return `Dear *${empName}*, your recorded work duration on *${displayDate}* was below the minimum shift threshold (< ${absentCeil} hrs). Status logged as *ABSENT*.`;
     case 'earlyLogout':
       return `Dear *${empName}*, your punch-out was recorded before scheduled shift completion (*${shiftEnd}*) on *${displayDate}*${outNote}. Early tolerance buffer: ${earlyGrace} mins. Status logged as *EARLY LOGOUT*.`;
     case 'halfDay':

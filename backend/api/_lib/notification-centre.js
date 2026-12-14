@@ -454,7 +454,7 @@ function buildCriterionEmployeeMessage({ criterion, empName, dateIso, code, deta
     case 'missingPunch':
       return {
         title: 'Missing Punch (MP) Alert',
-        body: `${greeting} ${nameLabel}, only a single biometric punch was recorded on ${dateIso}. Please submit a regularization request in your Employee Portal if you completed your shift.`
+        body: `${greeting} ${nameLabel}, only a single biometric punch was recorded on ${dateIso}.`
       };
     case 'absentToday':
       return {
