@@ -396,7 +396,7 @@ export function createBridgeService(options = {}) {
     }
   }
 
-  async function sendSingleMessage(jid, text, { includeFooter = true } = {}) {
+  async function sendSingleMessage(jid, text, { includeFooter = true, footerText = '' } = {}) {
     if (!sock || connectionState !== 'WORKING') {
       throw new Error('WhatsApp bridge is not connected. Scan QR code first.');
     }
@@ -411,7 +411,8 @@ export function createBridgeService(options = {}) {
       }
     }
 
-    const finalText = includeFooter ? appendContactFooter(text, saveNumberFooter) : String(text || '').trim();
+    const resolvedFooter = String(footerText || '').trim() || saveNumberFooter;
+    const finalText = includeFooter ? appendContactFooter(text, resolvedFooter) : String(text || '').trim();
     const sent = await sock.sendMessage(jid, { text: finalText });
     return {
       messageId: sent?.key?.id || `wa-${Date.now()}`,
@@ -456,7 +457,10 @@ export function createBridgeService(options = {}) {
         saveStateLocal();
 
         try {
-          const sent = await sendSingleMessage(job.jid, job.text, { includeFooter: job.includeFooter !== false });
+          const sent = await sendSingleMessage(job.jid, job.text, {
+            includeFooter: job.includeFooter !== false,
+            footerText: job.footerText || ''
+          });
           lastSentAtMs = Date.now();
           state.sentTodayCount += 1;
           if (job.dedupKey && !state.dedupKeys.includes(job.dedupKey)) {
@@ -739,6 +743,7 @@ export function createBridgeService(options = {}) {
         text,
         dedupKey,
         includeFooter: item.includeFooter !== false,
+        footerText: String(item.footerText || '').trim(),
         bypassDailyLimit: Boolean(bypassDailyLimit)
       };
 

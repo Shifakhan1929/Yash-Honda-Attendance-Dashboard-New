@@ -1169,17 +1169,29 @@ async function buildBroadcastMessages({
       continue;
     }
 
+    const brandName = isHairportLocation(emp.loc) ? 'Hairport' : 'Yash Honda';
     messages.push({
       refId: makeRefId(),
       empKey: emp.empKey,
       name: emp.name,
       phone: digits,
       type: 'Broadcast',
-      text: `Dear *${emp.name}*,\n\n*[${heading}]*\n${cleanBody}\n\n— Yash Honda HR & Management`
+      text: `Dear *${emp.name}*,\n\n*[${heading}]*\n${cleanBody}\n\n— ${brandName} HR & Management`,
+      footerText: getEmployeeBrandFooter(emp.loc)
     });
   }
 
   return { messages, skippedNoPhone, skippedOptOut, dateIso: ist.dateIso };
+}
+
+function isHairportLocation(loc) {
+  return /\bhairport\b/i.test(String(loc || '').trim());
+}
+
+function getEmployeeBrandFooter(loc) {
+  return isHairportLocation(loc)
+    ? 'Please save this official Hairport HR number in your contacts to ensure uninterrupted attendance alerts.'
+    : 'Please save this official Yash Honda HR number in your contacts to ensure uninterrupted attendance alerts.';
 }
 
 function getWhatsAppCriterionLabel(criterion) {
@@ -1426,6 +1438,7 @@ async function evaluateAndDispatchWhatsAppCriterion({
         detail: item.detail,
         rules
       }),
+      footerText: getEmployeeBrandFooter(item.emp.loc),
       dedupKey
     });
   }
