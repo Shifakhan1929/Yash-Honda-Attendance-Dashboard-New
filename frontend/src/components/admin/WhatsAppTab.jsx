@@ -1189,30 +1189,30 @@ export default function WhatsAppTab() {
           )}
         </div>
 
-        {/* FULL-WIDTH: PREDEFINED NOTIFICATION CRITERIA */}
+        {/* FULL-WIDTH: PREDEFINED NOTIFICATION CRITERIA (Compact Table matching Option 3 Mock) */}
         <div
-          className="p-4 sm:p-5 rounded-3xl space-y-3"
+          className="p-3.5 rounded-2xl space-y-2.5"
           style={{
             background: '#FFFFFF',
-            border: '1.5px solid #FECACA',
-            borderTop: '4px solid #DC2626',
-            boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
+            border: '1px solid #FECACA',
+            borderTop: '3px solid #DC2626',
+            boxShadow: '0 4px 14px rgba(220, 38, 38, 0.05)'
           }}
         >
-          <div className="flex items-center justify-between gap-3 flex-wrap pb-2.5" style={{ borderBottom: '1px solid #FEE2E2' }}>
-            <div>
-              <h3 className="text-sm font-extrabold text-slate-900">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-[13.5px] font-extrabold text-slate-900">
                 Predefined Notification Criteria
               </h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Select which employee attendance statuses receive WhatsApp notifications and click Save Rules
-              </p>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                Auto-routes Yash Honda vs Hairport HR footer per employee branch
+              </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => switchAdminTab('rules')}
-                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer"
                 style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
               >
                 <span>Rules</span>
@@ -1222,165 +1222,161 @@ export default function WhatsAppTab() {
                 type="button"
                 disabled={savingRules || !canEditWhatsApp}
                 onClick={handleSaveRules}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer disabled:opacity-50"
-                style={{ background: '#059669', border: '1px solid #047857' }}
+                className="px-3.5 py-1 rounded-lg text-xs font-extrabold text-white cursor-pointer disabled:opacity-50"
+                style={{ background: '#DC2626', border: '1px solid #B91C1C' }}
               >
                 {savingRules ? 'Saving...' : 'Save Rules'}
               </button>
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            {criteriaRows.map((row) => {
-              const cfg = settings.criteria[row.key] || { enabled: false };
-              const isBusy = sendingCritKey === row.key;
-              const isPreviewing = activeSimTrigger === row.key;
-              const isEnabled = Boolean(cfg.enabled);
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 text-[10.5px] font-mono uppercase text-slate-500">
+                  <th className="py-1.5 px-2 text-left">Rule</th>
+                  <th className="py-1.5 px-2 text-left">Condition / Threshold</th>
+                  <th className="py-1.5 px-2 text-left">Audience</th>
+                  <th className="py-1.5 px-2 text-left">Actions</th>
+                  <th className="py-1.5 px-2 text-right">On</th>
+                </tr>
+              </thead>
+              <tbody>
+                {criteriaRows.map((row) => {
+                  const cfg = settings.criteria[row.key] || { enabled: false };
+                  const isBusy = sendingCritKey === row.key;
+                  const isPreviewing = activeSimTrigger === row.key;
+                  const isEnabled = Boolean(cfg.enabled);
 
-              return (
-                <div
-                  key={row.key}
-                  className="px-3 py-2 rounded-xl flex items-center justify-between gap-2.5 transition"
-                  style={{
-                    background: isPreviewing ? '#FEF2F2' : '#FFFBFB',
-                    border: isPreviewing ? '1.5px solid #DC2626' : '1px solid #FECACA'
-                  }}
-                >
-                  <div className="min-w-0 flex-1 flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
-                    <span className="text-xs font-extrabold text-slate-900 whitespace-nowrap">
-                      {row.number}. {row.title}
-                    </span>
-                    <span
-                      className="px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap shrink-0"
-                      style={row.badgeStyle}
-                    >
-                      {row.badge}
-                    </span>
-                    <span className="hidden lg:inline text-[11px] text-slate-500 truncate">
-                      {row.desc}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setActiveSimTrigger(row.key)}
-                      className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold cursor-pointer flex items-center gap-1"
-                      style={
-                        isPreviewing
-                          ? { background: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
-                          : { background: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }
-                      }
-                    >
-                      <i className="fa-solid fa-eye text-[9px]"></i>
-                      <span>Preview</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={Boolean(sendingCritKey) || !canEditWhatsApp}
-                      onClick={() => handleSendCriterionNow(row.key)}
-                      className="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
-                      style={{ background: '#F1F5F9', color: '#1E293B', border: '1px solid #CBD5E1' }}
-                    >
-                      {isBusy ? 'Queuing...' : 'Send Now'}
-                    </button>
-
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={isEnabled}
-                      aria-label={`Allow automatic rule: ${row.title}`}
-                      disabled={!canEditWhatsApp}
-                      onClick={() => toggleCriterion(row.key)}
-                      className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50"
+                  return (
+                    <tr
+                      key={row.key}
+                      className="border-b border-slate-50 transition"
                       style={{
-                        background: isEnabled ? '#10B981' : '#CBD5E1'
+                        background: isPreviewing ? '#FEF2F2' : '#FFFFFF'
                       }}
                     >
-                      <span
-                        className="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform"
-                        style={{
-                          transform: isEnabled ? 'translateX(18px)' : 'translateX(3px)'
-                        }}
-                      />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+                      <td className="py-2 px-2 font-extrabold text-slate-900 whitespace-nowrap">
+                        {row.number}. {row.title}
+                      </td>
+                      <td className="py-2 px-2 text-slate-500">
+                        {row.desc}
+                      </td>
+                      <td className="py-2 px-2 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                          {row.badge || 'Employee'}
+                        </span>
+                      </td>
+                      <td className="py-2 px-2 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setActiveSimTrigger(row.key)}
+                            className="px-2.5 py-1 rounded-lg text-[11.5px] font-bold cursor-pointer"
+                            style={
+                              isPreviewing
+                                ? { background: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
+                                : { background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }
+                            }
+                          >
+                            Preview
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(sendingCritKey) || !canEditWhatsApp}
+                            onClick={() => handleSendCriterionNow(row.key)}
+                            className="px-2.5 py-1 rounded-lg text-[11.5px] font-bold cursor-pointer disabled:opacity-50"
+                            style={{ background: '#FFFFFF', color: '#334155', border: '1px solid #CBD5E1' }}
+                          >
+                            {isBusy ? 'Queuing...' : 'Send Now'}
+                          </button>
+                        </div>
+                      </td>
+                      <td className="py-2 px-2 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={isEnabled}
+                          aria-label={`Allow automatic rule: ${row.title}`}
+                          disabled={!canEditWhatsApp}
+                          onClick={() => toggleCriterion(row.key)}
+                          className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50"
+                          style={{
+                            background: isEnabled ? '#10B981' : '#CBD5E1'
+                          }}
+                        >
+                          <span
+                            className="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform"
+                            style={{
+                              transform: isEnabled ? 'translateX(18px)' : 'translateX(3px)'
+                            }}
+                          />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
 
-        {/* 65 / 35 WORKSPACE: LEFT (Trigger Timing -> Saved Triggers -> 2-Col Broadcast) | RIGHT (Auto-Stretching Phone Preview) */}
-        <div className="grid grid-cols-1 lg:grid-cols-[65fr_35fr] gap-5 items-stretch">
+        {/* 65 / 35 WORKSPACE: LEFT (Trigger Timing -> Saved Triggers -> 2-Col Broadcast) | RIGHT (Auto-Stretching Preview) */}
+        <div className="grid grid-cols-1 lg:grid-cols-[65fr_35fr] gap-3.5 items-stretch">
 
           {/* LEFT COLUMN (65%): Trigger Timing -> Saved Triggers -> Broadcast */}
-          <div className="space-y-4 flex flex-col">
+          <div className="space-y-3 flex flex-col">
 
-            {/* CARD 2: TRIGGER TIMING & DELIVERY SCHEDULE */}
+            {/* CARD 2: TRIGGER TIMING & DELIVERY SCHEDULE (Compact Single-Row) */}
             <div
-              className="p-5 rounded-3xl space-y-4"
+              className="p-3.5 rounded-2xl space-y-2.5"
               style={{
                 background: '#FFFFFF',
-                border: '1.5px solid #FECACA',
-                borderTop: '4px solid #DC2626',
-                boxShadow: '0 4px 16px rgba(220, 38, 38, 0.05)'
+                border: '1px solid #FECACA',
+                borderTop: '3px solid #DC2626',
+                boxShadow: '0 4px 14px rgba(220, 38, 38, 0.05)'
               }}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-sm font-extrabold text-slate-900">
-                      Trigger Timing &amp; Delivery Schedule
-                    </h3>
-                    <span
-                      className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                      style={{
-                        background: settings.schedule.triggerActive ? '#DCFCE7' : '#F8FAFC',
-                        color: settings.schedule.triggerActive ? '#15803D' : '#64748B',
-                        border: settings.schedule.triggerActive ? '1px solid #86EFAC' : '1px solid #CBD5E1'
-                      }}
-                    >
-                      {settings.schedule.triggerActive ? 'Active' : 'Save Trigger to Activate'}
-                    </span>
-                  </div>
-                  <p className="text-[11.5px] text-slate-500 mt-0.5">
-                    Choose when attendance alerts trigger and the delay (seconds) + random wait between each message
-                  </p>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-[13.5px] font-extrabold text-slate-900">
+                    Trigger Timing
+                  </h3>
+                  <span
+                    className="text-[10.5px] font-bold px-2 py-0.5 rounded-full"
+                    style={{
+                      background: settings.schedule.triggerActive ? '#ECFDF5' : '#F8FAFC',
+                      color: settings.schedule.triggerActive ? '#059669' : '#64748B',
+                      border: settings.schedule.triggerActive ? '1px solid #A7F3D0' : '1px solid #E2E8F0'
+                    }}
+                  >
+                    {settings.schedule.triggerActive ? 'Active' : 'Save Trigger to Activate'}
+                  </span>
                 </div>
                 <button
                   type="button"
                   disabled={savingTrigger || !canEditWhatsApp}
                   onClick={handleSaveTrigger}
-                  className="shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer disabled:opacity-50"
-                  style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', border: '1px solid #B91C1C' }}
+                  className="shrink-0 px-3.5 py-1 rounded-lg text-xs font-extrabold text-white cursor-pointer disabled:opacity-50"
+                  style={{ background: '#DC2626', border: '1px solid #B91C1C' }}
                 >
                   {savingTrigger ? 'Saving...' : 'Save Trigger'}
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1 whitespace-nowrap">
-                    Trigger Mode
-                  </label>
-                  <select
-                    value={settings.schedule.triggerMode}
-                    disabled={!canEditWhatsApp}
-                    onChange={(e) => updateScheduleField('triggerMode', e.target.value)}
-                    className="w-full h-9 rounded-xl px-2.5 text-xs text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
-                  >
-                    <option value="scheduled_time">Scheduled Daily Time</option>
-                    <option value="after_update_delay">After Attendance Update (Delay)</option>
-                    <option value="immediate">Immediate (Real-Time)</option>
-                  </select>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-[1.5fr_0.8fr_1fr] gap-2 items-center">
+                <select
+                  value={settings.schedule.triggerMode}
+                  disabled={!canEditWhatsApp}
+                  onChange={(e) => updateScheduleField('triggerMode', e.target.value)}
+                  className="w-full h-8 rounded-lg px-2.5 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-300 focus:outline-none"
+                >
+                  <option value="scheduled_time">Scheduled Daily Time</option>
+                  <option value="after_update_delay">After Attendance Update (Delay)</option>
+                  <option value="immediate">Immediate (Real-Time)</option>
+                </select>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1 whitespace-nowrap">
-                    Message Delay (sec)
-                  </label>
+                <div className="relative flex items-center">
                   <input
                     type="number"
                     min={0}
@@ -1389,32 +1385,28 @@ export default function WhatsAppTab() {
                     disabled={!canEditWhatsApp}
                     value={settings.schedule.delaySeconds === 0 ? '0' : (settings.schedule.delaySeconds ?? '')}
                     onChange={(e) => updateScheduleField('delaySeconds', e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full h-9 rounded-xl px-2.5 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
+                    title="Message Delay (seconds)"
+                    className="w-full h-8 rounded-lg pl-2.5 pr-8 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-300 focus:outline-none"
                   />
-                  <div className="text-[10px] text-slate-400 mt-1">
-                    Waits {getTriggerDelaySeconds(settings.schedule)}s + random 0–10s per message
-                  </div>
+                  <span className="absolute right-2.5 text-[11px] font-bold text-slate-400 pointer-events-none">sec</span>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1 whitespace-nowrap">
-                    Scheduled Time (IST)
-                  </label>
-                  <input
-                    type="time"
-                    disabled={!canEditWhatsApp}
-                    value={settings.schedule.scheduledTimeIst || ''}
-                    onChange={(e) => updateScheduleField('scheduledTimeIst', e.target.value)}
-                    className="w-full h-9 rounded-xl px-2.5 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
-                  />
-                  <div className="text-[10px] text-slate-400 mt-1">
-                    {settings.schedule.triggerMode === 'scheduled_time'
-                      ? (settings.schedule.scheduledTimeIst
-                        ? `Starts daily from ${formatIstTime12h(settings.schedule.scheduledTimeIst)} IST`
-                        : 'Select start time (IST) & click Save Trigger')
-                      : 'Applies when Scheduled Daily Time is selected'}
-                  </div>
-                </div>
+                <input
+                  type="time"
+                  disabled={!canEditWhatsApp}
+                  value={settings.schedule.scheduledTimeIst || ''}
+                  onChange={(e) => updateScheduleField('scheduledTimeIst', e.target.value)}
+                  className="w-full h-8 rounded-lg px-2.5 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-300 focus:outline-none"
+                />
+              </div>
+
+              <div className="text-[11px] text-slate-500">
+                Waits {getTriggerDelaySeconds(settings.schedule)}s + random 0–10s between messages ·{' '}
+                {settings.schedule.triggerMode === 'scheduled_time'
+                  ? (settings.schedule.scheduledTimeIst
+                    ? `Starts ${formatIstTime12h(settings.schedule.scheduledTimeIst)} IST`
+                    : 'Select start time (IST) & click Save Trigger')
+                  : 'Triggers automatically on schedule'}
               </div>
             </div>
 
@@ -1717,121 +1709,87 @@ export default function WhatsAppTab() {
 
           </div>
 
-          {/* RIGHT COLUMN (35%): Auto-Stretching Interactive Smartphone Preview */}
+          {/* RIGHT COLUMN (35%): Clean Compact Preview Card (Auto-Stretches to Match Left Column) */}
           <div className="h-full flex flex-col">
 
-            {/* CARD 4: INTERACTIVE SMARTPHONE SIMULATOR + REAL TEST */}
+            {/* CARD 4: COMPACT BRAND-TOGGLEABLE PREVIEW + REAL TEST */}
             <div
-              className="rounded-3xl overflow-hidden flex flex-col flex-1 h-full"
+              className="p-3.5 rounded-2xl flex flex-col flex-1 h-full justify-between gap-2.5"
               style={{
                 background: '#FFFFFF',
-                border: '2px solid #FECACA',
-                boxShadow: '0 14px 34px rgba(220, 38, 38, 0.10)'
+                border: '1px solid #FECACA',
+                borderTop: '3px solid #DC2626',
+                boxShadow: '0 4px 14px rgba(220, 38, 38, 0.05)'
               }}
             >
+              {/* Sleek Red Header (No 09:41 status bar) */}
               <div
-                className="px-4 py-2 flex items-center justify-between text-[11px]"
-                style={{ background: '#991B1B', color: '#FEE2E2', borderBottom: '1px solid rgba(255,255,255,0.12)' }}
+                className="px-3 py-2 rounded-xl text-white flex items-center justify-between gap-2"
+                style={{ background: '#DC2626' }}
               >
-                <span className="font-bold font-mono">09:41</span>
-                <div className="flex items-center gap-1.5 text-xs">
-                  <i className="fa-solid fa-signal text-[10px]"></i>
-                  <i className="fa-solid fa-wifi text-[10px]"></i>
-                  <i className="fa-solid fa-battery-full" style={{ color: '#FFFFFF' }}></i>
-                </div>
-              </div>
-
-              <div
-                className="px-4 py-3 text-white flex items-center justify-between"
-                style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)' }}
-              >
-                <div className="flex items-center gap-2.5">
-                  <i className="fa-solid fa-arrow-left text-xs" style={{ color: '#FEE2E2' }}></i>
+                <div className="flex items-center gap-2 min-w-0">
                   <div
-                    className="w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-xs"
+                    className="w-7 h-7 rounded-full flex items-center justify-center font-black text-[10.5px] shrink-0"
                     style={{ background: '#FFFFFF', color: '#DC2626' }}
                   >
                     {previewBrandInitials}
                   </div>
-                  <div className="leading-tight">
-                    <div className="text-xs font-bold flex items-center gap-1 text-white">
-                      <span>{previewBrandTitle} Alerts</span>
-                      <i className="fa-solid fa-circle-check text-[10px]" style={{ color: '#FECACA' }}></i>
+                  <div className="leading-tight min-w-0">
+                    <div className="text-xs font-extrabold text-white truncate">
+                      {previewBrandTitle} Alerts
                     </div>
-                    <span className="text-[9.5px] font-mono" style={{ color: '#FEE2E2' }}>
+                    <div className="text-[10px] font-mono opacity-90 truncate" style={{ color: '#FEE2E2' }}>
                       {bridgeStatus.connected && bridgeStatus.phone ? `+${bridgeStatus.phone}` : 'Render WhatsApp Bridge'}
-                    </span>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <div
-                    className="inline-flex items-center rounded-lg p-0.5 text-[10px] font-bold"
-                    style={{ background: 'rgba(0,0,0,0.22)', border: '1px solid rgba(255,255,255,0.2)' }}
-                    title="Switch preview brand between Hairport and Yash Honda"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setPreviewBrandMode('HP')}
-                      className="px-2 py-0.5 rounded-md cursor-pointer transition"
-                      style={
-                        previewBrandTitle === 'Hairport'
-                          ? { background: '#FFFFFF', color: '#B91C1C' }
-                          : { color: '#FEE2E2' }
-                      }
-                    >
-                      Hairport
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewBrandMode('YH')}
-                      className="px-2 py-0.5 rounded-md cursor-pointer transition"
-                      style={
-                        previewBrandTitle === 'Yash Honda'
-                          ? { background: '#FFFFFF', color: '#B91C1C' }
-                          : { color: '#FEE2E2' }
-                      }
-                    >
-                      Yash Honda
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div
-                className="p-4 flex-1 min-h-[240px] flex flex-col justify-center space-y-3 relative overflow-hidden"
-                style={{ background: '#FFF5F5' }}
-              >
-                <div className="text-center my-0.5">
-                  <span
-                    className="px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold"
-                    style={{ background: '#FFFFFF', color: '#B91C1C', border: '1px solid #FECACA' }}
-                  >
-                    TODAY
-                  </span>
                 </div>
 
                 <div
-                  className="self-start w-full max-w-[95%] rounded-2xl rounded-tl-xs p-3.5 text-xs space-y-2"
-                  style={{ background: '#FFFFFF', color: '#0F172A', border: '1px solid #FECACA', boxShadow: '0 2px 10px rgba(220, 38, 38, 0.06)' }}
+                  className="inline-flex items-center rounded-lg p-0.5 text-[10.5px] font-extrabold shrink-0"
+                  style={{ background: 'rgba(0,0,0,0.22)' }}
+                  title="Switch preview brand between Hairport and Yash Honda"
                 >
-                  <div className="flex items-center gap-1.5 pb-1 text-[10px] font-mono font-bold uppercase tracking-wider" style={{ borderBottom: '1px solid #FEE2E2', color: '#DC2626' }}>
-                    <i className="fa-solid fa-shield-halved"></i>
-                    <span>{simContent.category}</span>
-                  </div>
-                  <p className="text-[13px] leading-relaxed font-sans text-slate-800">
-                    {simContent.body}
-                  </p>
-                  <p className="text-xs leading-snug font-sans italic text-slate-500">
-                    {previewHrContactLine}
-                  </p>
-                  <div className="pt-1 text-[9px] font-mono text-slate-400 flex items-center justify-between" style={{ borderTop: '1px solid #FEE2E2' }}>
-                    <span>{simContent.footer}</span>
-                    <div className="flex items-center gap-1 text-slate-400">
-                      <span>{simContent.time}</span>
-                      <i className="fa-solid fa-check-double text-[10px]" style={{ color: '#DC2626' }}></i>
-                    </div>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewBrandMode('HP')}
+                    className="px-2 py-0.5 rounded-md cursor-pointer transition"
+                    style={
+                      previewBrandTitle === 'Hairport'
+                        ? { background: '#FFFFFF', color: '#DC2626' }
+                        : { color: '#FFFFFF' }
+                    }
+                  >
+                    Hairport
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewBrandMode('YH')}
+                    className="px-2 py-0.5 rounded-md cursor-pointer transition"
+                    style={
+                      previewBrandTitle === 'Yash Honda'
+                        ? { background: '#FFFFFF', color: '#DC2626' }
+                        : { color: '#FFFFFF' }
+                    }
+                  >
+                    Yash Honda
+                  </button>
                 </div>
+              </div>
+
+              {/* Auto-Stretching Message Bubble */}
+              <div
+                className="p-3 rounded-xl flex-1 flex flex-col justify-center space-y-2"
+                style={{ background: '#FFF5F5', border: '1px solid #FECACA' }}
+              >
+                <div className="text-[10px] font-extrabold uppercase tracking-wider" style={{ color: '#DC2626' }}>
+                  {simContent.category}
+                </div>
+                <p className="text-xs leading-relaxed font-sans text-slate-800">
+                  {simContent.body}
+                </p>
+                <p className="text-[11px] leading-snug font-sans italic text-slate-500 pt-1.5" style={{ borderTop: '1px solid #FEE2E2' }}>
+                  {previewHrContactLine}
+                </p>
               </div>
 
               {/* Send Real Test */}
