@@ -1321,8 +1321,16 @@ export default function WhatsAppTab() {
           </div>
         </div>
 
+        <style>{`
+          .wa-grid-65-35 { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: stretch; }
+          @media (min-width: 1024px) { .wa-grid-65-35 { grid-template-columns: 65fr 35fr; } }
+          .wa-grid-timing { display: grid; grid-template-columns: 1fr; gap: 8px; align-items: center; }
+          @media (min-width: 640px) { .wa-grid-timing { grid-template-columns: 1.5fr 0.8fr 1fr; } }
+          .wa-grid-broadcast { display: grid; grid-template-columns: 1fr; gap: 12px; align-items: stretch; }
+          @media (min-width: 640px) { .wa-grid-broadcast { grid-template-columns: 1fr 1.25fr; } }
+        `}</style>
         {/* 65 / 35 WORKSPACE: LEFT (Trigger Timing -> Saved Triggers -> 2-Col Broadcast) | RIGHT (Auto-Stretching Preview) */}
-        <div className="grid grid-cols-1 lg:grid-cols-[65fr_35fr] gap-3.5 items-stretch">
+        <div className="wa-grid-65-35">
 
           {/* LEFT COLUMN (65%): Trigger Timing -> Saved Triggers -> Broadcast */}
           <div className="space-y-3 flex flex-col">
@@ -1364,7 +1372,7 @@ export default function WhatsAppTab() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-[1.5fr_0.8fr_1fr] gap-2 items-center">
+              <div className="wa-grid-timing">
                 <select
                   value={settings.schedule.triggerMode}
                   disabled={!canEditWhatsApp}
@@ -1566,7 +1574,7 @@ export default function WhatsAppTab() {
               </div>
 
               {/* 2-Column Broadcast Body: Left = Target Audience + Heading stacked; Right = Message box next to them */}
-              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.25fr] gap-3 items-stretch">
+              <div className="wa-grid-broadcast">
                 <div className="space-y-2.5 flex flex-col justify-between">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
