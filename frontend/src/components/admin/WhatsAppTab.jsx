@@ -1033,7 +1033,7 @@ export default function WhatsAppTab() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2
                   className="font-extrabold text-slate-900 tracking-tight"
-                  style={{ fontSize: '1.37rem', lineHeight: 1.25 }}
+                  style={{ fontSize: '1.28rem', lineHeight: 1.25 }}
                 >
                   WhatsApp Triggers &amp; Notification Center
                 </h2>
@@ -1045,12 +1045,12 @@ export default function WhatsAppTab() {
                     className={`w-2 h-2 rounded-full ${bridgeStatus.connected ? 'animate-pulse' : ''}`}
                     style={{ background: statusVisual.dot }}
                   ></span>
-                  <strong className="text-[11px] font-bold leading-none" style={{ color: statusVisual.textColor }}>
+                  <strong className="text-[10px] font-bold leading-none" style={{ color: statusVisual.textColor }}>
                     {loading ? 'Checking...' : statusVisual.label}
                   </strong>
                 </div>
               </div>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-[10px] text-slate-500 mt-1">
                 Configure automatic WhatsApp attendance rules, end-of-day schedule &amp; broadcasts via the Baileys Bridge with random anti-ban pacing.
               </p>
             </div>
@@ -1068,7 +1068,7 @@ export default function WhatsAppTab() {
                   <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
                     WHATSAPP ACTIVE STAFF
                   </div>
-                  <div className="text-xs font-extrabold text-slate-900">
+                  <div className="text-[10px] font-extrabold text-slate-900">
                     {loading ? '...' : `${subscriberStats.active} / ${subscriberStats.total}`}
                     {subscriberStats.optedOut > 0 ? ` (${subscriberStats.optedOut} off)` : ''}
                   </div>
@@ -1080,14 +1080,14 @@ export default function WhatsAppTab() {
                 style={{ background: '#FFF5F5', border: '1px solid #FECACA' }}
               >
                 <i className="fa-solid fa-paper-plane text-xs" style={{ color: '#DC2626' }}></i>
-                <strong id="wa-stat-balance" className="text-xs font-bold text-slate-900 leading-none">
+                <strong id="wa-stat-balance" className="text-[10px] font-bold text-slate-900 leading-none">
                   {quota.monthlyCount} / {monthlyLimit.toLocaleString()} Sent
                 </strong>
               </div>
 
               {bridgeStatus.configured && (
                 <div
-                  className="px-3 py-2 rounded-xl flex items-center gap-2 text-[11px] font-mono font-bold text-slate-700"
+                  className="px-3 py-2 rounded-xl flex items-center gap-2 text-[10px] font-mono font-bold text-slate-700"
                   style={{ background: '#F8FAFC', border: '1px solid #E2E8F0' }}
                 >
                   <span>Today: {bridgeStatus.sentTodayCount}/{bridgeStatus.dailyMaxMessages}</span>
@@ -1101,7 +1101,7 @@ export default function WhatsAppTab() {
                 <button
                   type="button"
                   onClick={handleOpenQrModal}
-                  className="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl text-[10px] font-bold transition flex items-center gap-1.5 cursor-pointer"
                   style={{
                     background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
                     color: '#FFFFFF',
@@ -1118,7 +1118,7 @@ export default function WhatsAppTab() {
                   type="button"
                   disabled={isLoggingOut}
                   onClick={handleDisconnectSession}
-                  className="px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-3 py-2 rounded-xl text-[10px] font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
                 >
                   <i className="fa-solid fa-link-slash text-xs"></i>
@@ -1130,7 +1130,7 @@ export default function WhatsAppTab() {
                 type="button"
                 disabled={refreshing}
                 onClick={() => loadStatus(true)}
-                className="px-3 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-3 py-2 rounded-xl text-[10px] font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 style={{ background: '#FFFFFF', color: '#334155', border: '1px solid #E2E8F0' }}
               >
                 <i className={`fa-solid fa-arrows-rotate text-xs ${refreshing ? 'fa-spin' : ''}`}></i>
@@ -1143,19 +1143,19 @@ export default function WhatsAppTab() {
           {showStaffDrawer && (
             <div className="pt-3" style={{ borderTop: '1px solid #FEE2E2' }}>
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   Employee WhatsApp Status ({subscriberStats.active} Active • {subscriberStats.optedOut} Turned Off • {subscriberStats.missingPhone} No Mobile)
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowStaffDrawer(false)}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-700 cursor-pointer"
+                  className="text-[10px] font-semibold text-slate-500 hover:text-slate-700 cursor-pointer"
                 >
                   Close
                 </button>
               </div>
               {subscribers.length === 0 ? (
-                <div className="text-xs text-slate-500 py-2">No active staff records found.</div>
+                <div className="text-[10px] text-slate-500 py-2">No active staff records found.</div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 max-h-48 overflow-y-auto custom-scrollbar">
                   {subscribers.map((sub) => (
@@ -1202,10 +1202,10 @@ export default function WhatsAppTab() {
         >
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-[13.5px] font-extrabold text-slate-900">
+              <h3 className="text-[12.5px] font-extrabold text-slate-900">
                 Predefined Notification Criteria
               </h3>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
                 Auto-routes Yash Honda vs Hairport HR footer per employee branch
               </span>
             </div>
@@ -1213,7 +1213,7 @@ export default function WhatsAppTab() {
               <button
                 type="button"
                 onClick={() => switchAdminTab('rules')}
-                className="px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
                 style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
               >
                 <span>Rules</span>
@@ -1223,7 +1223,7 @@ export default function WhatsAppTab() {
                 type="button"
                 disabled={savingRules || !canEditWhatsApp}
                 onClick={handleSaveRules}
-                className="px-3.5 py-1 rounded-lg text-xs font-extrabold text-white cursor-pointer disabled:opacity-50"
+                className="px-3.5 py-1 rounded-lg text-[10px] font-extrabold text-white cursor-pointer disabled:opacity-50"
                 style={{ background: '#DC2626', border: '1px solid #B91C1C' }}
               >
                 {savingRules ? 'Saving...' : 'Save Rules'}
@@ -1232,7 +1232,7 @@ export default function WhatsAppTab() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-[11.5px]">
+            <table className="w-full border-collapse text-[10.5px]">
               <thead>
                 <tr className="border-b border-slate-100 text-[10px] font-mono uppercase text-slate-500">
                   <th className="py-1 px-2 text-left">Rule</th>
@@ -1273,7 +1273,7 @@ export default function WhatsAppTab() {
                           <button
                             type="button"
                             onClick={() => setActiveSimTrigger(row.key)}
-                            className="px-2 py-0.5 rounded-md text-[11px] font-bold cursor-pointer"
+                            className="px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer"
                             style={
                               isPreviewing
                                 ? { background: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
@@ -1286,7 +1286,7 @@ export default function WhatsAppTab() {
                             type="button"
                             disabled={Boolean(sendingCritKey) || !canEditWhatsApp}
                             onClick={() => handleSendCriterionNow(row.key)}
-                            className="px-2 py-0.5 rounded-md text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                            className="px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer disabled:opacity-50"
                             style={{ background: '#FFFFFF', color: '#334155', border: '1px solid #CBD5E1' }}
                           >
                             {isBusy ? 'Queuing...' : 'Send Now'}
@@ -1348,7 +1348,7 @@ export default function WhatsAppTab() {
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-[13.5px] font-extrabold text-slate-900">
+                  <h3 className="text-[12.5px] font-extrabold text-slate-900">
                     Trigger Timing
                   </h3>
                   <span
@@ -1366,7 +1366,7 @@ export default function WhatsAppTab() {
                   type="button"
                   disabled={savingTrigger || !canEditWhatsApp}
                   onClick={handleSaveTrigger}
-                  className="shrink-0 px-3.5 py-1 rounded-lg text-xs font-extrabold text-white cursor-pointer disabled:opacity-50"
+                  className="shrink-0 px-3.5 py-1 rounded-lg text-[10px] font-extrabold text-white cursor-pointer disabled:opacity-50"
                   style={{ background: '#DC2626', border: '1px solid #B91C1C' }}
                 >
                   {savingTrigger ? 'Saving...' : 'Save Trigger'}
@@ -1378,7 +1378,7 @@ export default function WhatsAppTab() {
                   value={settings.schedule.triggerMode}
                   disabled={!canEditWhatsApp}
                   onChange={(e) => updateScheduleField('triggerMode', e.target.value)}
-                  className="w-full h-8 rounded-lg px-2.5 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-300 focus:outline-none"
+                  className="w-full h-8 rounded-lg px-2.5 text-[10px] font-semibold text-slate-900 bg-slate-50 border border-slate-300 focus:outline-none"
                 >
                   <option value="scheduled_time">Scheduled Daily Time</option>
                   <option value="after_update_delay">After Attendance Update (Delay)</option>
@@ -1395,9 +1395,9 @@ export default function WhatsAppTab() {
                     value={settings.schedule.delaySeconds === 0 ? '0' : (settings.schedule.delaySeconds ?? '')}
                     onChange={(e) => updateScheduleField('delaySeconds', e.target.value === '' ? '' : Number(e.target.value))}
                     title="Message Delay (seconds)"
-                    className="w-full h-8 rounded-lg pl-2.5 pr-8 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-300 focus:outline-none"
+                    className="w-full h-8 rounded-lg pl-2.5 pr-8 text-[10px] font-semibold text-slate-900 bg-slate-50 border border-slate-300 focus:outline-none"
                   />
-                  <span className="absolute right-2.5 text-[11px] font-bold text-slate-400 pointer-events-none">sec</span>
+                  <span className="absolute right-2.5 text-[10px] font-bold text-slate-400 pointer-events-none">sec</span>
                 </div>
 
                 <input
@@ -1405,11 +1405,11 @@ export default function WhatsAppTab() {
                   disabled={!canEditWhatsApp}
                   value={settings.schedule.scheduledTimeIst || ''}
                   onChange={(e) => updateScheduleField('scheduledTimeIst', e.target.value)}
-                  className="w-full h-8 rounded-lg px-2.5 text-xs font-semibold text-slate-900 bg-slate-50 border border-slate-300 focus:outline-none"
+                  className="w-full h-8 rounded-lg px-2.5 text-[10px] font-semibold text-slate-900 bg-slate-50 border border-slate-300 focus:outline-none"
                 />
               </div>
 
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[10px] text-slate-500">
                 Waits {getTriggerDelaySeconds(settings.schedule)}s + random 0–10s between messages ·{' '}
                 {settings.schedule.triggerMode === 'scheduled_time'
                   ? (settings.schedule.scheduledTimeIst
@@ -1431,8 +1431,8 @@ export default function WhatsAppTab() {
               }}
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[13px] font-extrabold text-slate-900 flex items-center gap-1.5">
-                  <i className="fa-solid fa-clock-rotate-left text-[11px]" style={{ color: '#DC2626' }}></i>
+                <h3 className="text-[12px] font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <i className="fa-solid fa-clock-rotate-left text-[10px]" style={{ color: '#DC2626' }}></i>
                   <span>Saved Triggers</span>
                 </h3>
                 <span
@@ -1449,8 +1449,8 @@ export default function WhatsAppTab() {
 
               {savedTriggers.length === 0 ? (
                 <div className="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center">
-                  <div className="text-xs font-semibold text-slate-600">No saved triggers yet</div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <div className="text-[10px] font-semibold text-slate-600">No saved triggers yet</div>
+                  <p className="text-[10px] text-slate-400 mt-0.5">
                     Set trigger timing above and click Save Trigger to keep it here.
                   </p>
                 </div>
@@ -1472,7 +1472,7 @@ export default function WhatsAppTab() {
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-xs font-bold text-slate-900">
+                            <span className="text-[10px] font-bold text-slate-900">
                               {meta.label}
                             </span>
                             {isActive && (
@@ -1483,7 +1483,7 @@ export default function WhatsAppTab() {
                                 Active
                               </span>
                             )}
-                            <span className="text-[11px] font-semibold text-slate-600">
+                            <span className="text-[10px] font-semibold text-slate-600">
                               • {meta.detail}
                             </span>
                           </div>
@@ -1500,7 +1500,7 @@ export default function WhatsAppTab() {
                               type="button"
                               disabled={!canEditWhatsApp || savingTrigger}
                               onClick={() => handleApplySavedTrigger(trig)}
-                              className="px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                              className="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer disabled:opacity-50"
                               style={{
                                 background: '#FFFFFF',
                                 color: '#334155',
@@ -1515,7 +1515,7 @@ export default function WhatsAppTab() {
                             type="button"
                             disabled={!canEditWhatsApp || isDeleting}
                             onClick={() => handleDeleteTrigger(trig.id)}
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer flex items-center gap-1 disabled:opacity-50"
+                            className="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer flex items-center gap-1 disabled:opacity-50"
                             style={{
                               background: '#FEF2F2',
                               color: '#DC2626',
@@ -1547,7 +1547,7 @@ export default function WhatsAppTab() {
             >
               <div className="flex items-center justify-between gap-2 pb-1.5" style={{ borderBottom: '1px solid #FEE2E2' }}>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-[13px] font-extrabold text-slate-900">
+                  <h3 className="text-[12px] font-extrabold text-slate-900">
                     Broadcast Message
                   </h3>
                   <span className="text-[10.5px] text-slate-500">
@@ -1573,13 +1573,13 @@ export default function WhatsAppTab() {
               <div className="wa-grid-broadcast">
                 <div className="space-y-2.5 flex flex-col justify-between">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                    <label className="block text-[10px] font-bold text-slate-700 mb-1">
                       Target Audience
                     </label>
                     <select
                       value={targetType}
                       onChange={(e) => setTargetType(e.target.value)}
-                      className="w-full rounded-xl px-3 py-2 text-[13px] font-medium text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
+                      className="w-full rounded-xl px-2.5 py-1.5 text-[10.5px] font-medium text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
                     >
                       <option value="all">All Active Staff ({subscriberStats.total > 0 ? subscriberStats.active : activeStaff.length})</option>
                       <option value="admins">Admins Only</option>
@@ -1592,11 +1592,11 @@ export default function WhatsAppTab() {
 
                   {targetType === 'role' && (
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Select Role</label>
+                      <label className="block text-[10px] font-bold text-slate-700 mb-1">Select Role</label>
                       <select
                         value={targetRole}
                         onChange={(e) => setTargetRole(e.target.value)}
-                        className="w-full rounded-xl px-3 py-2 text-[13px] text-slate-900 bg-slate-50 border border-slate-200"
+                        className="w-full rounded-xl px-2.5 py-1.5 text-[10.5px] text-slate-900 bg-slate-50 border border-slate-200"
                       >
                         <option value="Employee">Employee</option>
                         <option value="HR">HR</option>
@@ -1609,11 +1609,11 @@ export default function WhatsAppTab() {
 
                   {targetType === 'dept' && (
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Select Department</label>
+                      <label className="block text-[10px] font-bold text-slate-700 mb-1">Select Department</label>
                       <select
                         value={targetDept}
                         onChange={(e) => setTargetDept(e.target.value)}
-                        className="w-full rounded-xl px-3 py-2 text-[13px] text-slate-900 bg-slate-50 border border-slate-200"
+                        className="w-full rounded-xl px-2.5 py-1.5 text-[10.5px] text-slate-900 bg-slate-50 border border-slate-200"
                       >
                         <option value="">-- Choose Department ({departmentOptions.length}) --</option>
                         {departmentOptions.map((dept) => (
@@ -1625,11 +1625,11 @@ export default function WhatsAppTab() {
 
                   {targetType === 'location' && (
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Select Location / Branch</label>
+                      <label className="block text-[10px] font-bold text-slate-700 mb-1">Select Location / Branch</label>
                       <select
                         value={targetLocation}
                         onChange={(e) => setTargetLocation(e.target.value)}
-                        className="w-full rounded-xl px-3 py-2 text-[13px] text-slate-900 bg-slate-50 border border-slate-200"
+                        className="w-full rounded-xl px-2.5 py-1.5 text-[10.5px] text-slate-900 bg-slate-50 border border-slate-200"
                       >
                         <option value="">-- Choose Location ({locationOptions.length}) --</option>
                         {locationOptions.map((loc) => {
@@ -1646,11 +1646,11 @@ export default function WhatsAppTab() {
 
                   {targetType === 'employee' && (
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Select Employee</label>
+                      <label className="block text-[10px] font-bold text-slate-700 mb-1">Select Employee</label>
                       <select
                         value={targetEmpKey}
                         onChange={(e) => setTargetEmpKey(e.target.value)}
-                        className="w-full rounded-xl px-3 py-2 text-[13px] text-slate-900 bg-slate-50 border border-slate-200"
+                        className="w-full rounded-xl px-2.5 py-1.5 text-[10.5px] text-slate-900 bg-slate-50 border border-slate-200"
                       >
                         <option value="">-- Choose Employee ({employeeSelectOptions.length}) --</option>
                         {employeeSelectOptions.map((emp) => (
@@ -1663,7 +1663,7 @@ export default function WhatsAppTab() {
                   )}
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                    <label className="block text-[10px] font-bold text-slate-700 mb-1">
                       Announcement Heading
                     </label>
                     <input
@@ -1672,14 +1672,14 @@ export default function WhatsAppTab() {
                       value={broadcastTitle}
                       onChange={(e) => setBroadcastTitle(e.target.value)}
                       placeholder="e.g. Shift Reminder - Yash Honda"
-                      className="w-full rounded-xl px-3 py-2 text-[13px] text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
+                      className="w-full rounded-xl px-2.5 py-1.5 text-[10.5px] text-slate-900 bg-slate-50 border border-slate-200 focus:outline-none"
                     />
                   </div>
                 </div>
 
                 {/* Right side next to Target Audience + Heading: Announcements Message Box */}
                 <div className="flex flex-col">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
                     Message
                   </label>
                   <textarea
@@ -1688,7 +1688,7 @@ export default function WhatsAppTab() {
                     value={broadcastBody}
                     onChange={(e) => setBroadcastBody(e.target.value)}
                     placeholder="Enter WhatsApp announcement message..."
-                    className="w-full flex-1 min-h-[70px] rounded-lg px-2.5 py-1.5 text-xs text-slate-900 bg-slate-50 border border-slate-300 focus:outline-none"
+                    className="w-full flex-1 min-h-[70px] rounded-lg px-2.5 py-1.5 text-[10px] text-slate-900 bg-slate-50 border border-slate-300 focus:outline-none"
                     style={{ resize: 'vertical' }}
                   />
                 </div>
@@ -1698,13 +1698,13 @@ export default function WhatsAppTab() {
                 <button
                   type="submit"
                   disabled={isBroadcasting || !canEditWhatsApp}
-                  className="py-1.5 px-4 rounded-lg text-xs font-extrabold text-white transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="py-1.5 px-4 rounded-lg text-[10px] font-extrabold text-white transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                   style={{
                     background: '#DC2626',
                     border: '1px solid #B91C1C'
                   }}
                 >
-                  <i className={`fa-solid ${isBroadcasting ? 'fa-spinner fa-spin' : 'fa-paper-plane'} text-[11px]`}></i>
+                  <i className={`fa-solid ${isBroadcasting ? 'fa-spinner fa-spin' : 'fa-paper-plane'} text-[10px]`}></i>
                   <span>{isBroadcasting ? 'Queuing Broadcast...' : 'Send Broadcast Now'}</span>
                 </button>
               </div>
@@ -1738,7 +1738,7 @@ export default function WhatsAppTab() {
                     {previewBrandInitials}
                   </div>
                   <div className="leading-tight min-w-0">
-                    <div className="text-xs font-extrabold text-white truncate">
+                    <div className="text-[10px] font-extrabold text-white truncate">
                       {previewBrandTitle} Alerts
                     </div>
                     <div className="text-[10px] font-mono opacity-90 truncate" style={{ color: '#FEE2E2' }}>
@@ -1787,10 +1787,10 @@ export default function WhatsAppTab() {
                 <div className="text-[10px] font-extrabold uppercase tracking-wider" style={{ color: '#DC2626' }}>
                   {simContent.category}
                 </div>
-                <p className="text-xs leading-relaxed font-sans text-slate-800">
+                <p className="text-[10px] leading-relaxed font-sans text-slate-800">
                   {simContent.body}
                 </p>
-                <p className="text-[11px] leading-snug font-sans italic text-slate-500 pt-1.5" style={{ borderTop: '1px solid #FEE2E2' }}>
+                <p className="text-[10px] leading-snug font-sans italic text-slate-500 pt-1.5" style={{ borderTop: '1px solid #FEE2E2' }}>
                   {previewHrContactLine}
                 </p>
               </div>
@@ -1823,7 +1823,7 @@ export default function WhatsAppTab() {
                     type="button"
                     disabled={isSendingTest || !canEditWhatsApp}
                     onClick={handleSendTest}
-                    className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
+                    className="px-3.5 py-1.5 rounded-xl text-[10px] font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
                     style={{
                       background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
                       color: '#FFFFFF',
@@ -1854,7 +1854,7 @@ export default function WhatsAppTab() {
             <div className="flex items-center gap-2.5 flex-wrap">
               <div className="flex items-center gap-2">
                 <i className="fa-solid fa-clock-rotate-left text-xs text-red-600"></i>
-                <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                <h4 className="text-[10px] font-extrabold text-slate-900 uppercase tracking-wider">
                   Live WhatsApp Dispatch Log
                 </h4>
               </div>
@@ -1906,7 +1906,7 @@ export default function WhatsAppTab() {
               <tbody className="divide-y divide-slate-100 font-mono text-[10.5px]">
                 {!logs.length ? (
                   <tr>
-                    <td colSpan="5" className="py-5 text-center text-xs text-slate-400">
+                    <td colSpan="5" className="py-5 text-center text-[10px] text-slate-400">
                       No WhatsApp alerts dispatched yet.
                     </td>
                   </tr>
@@ -1969,13 +1969,13 @@ export default function WhatsAppTab() {
               </button>
             </div>
 
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-[10px] text-slate-600 leading-relaxed">
               Open WhatsApp on your phone → <strong>Settings</strong> → <strong>Linked Devices</strong> → <strong>Link a Device</strong> and scan below:
             </p>
 
             <div className="flex items-center justify-center py-2">
               {qrLoading ? (
-                <div className="w-64 h-64 rounded-2xl flex flex-col items-center justify-center gap-2 text-xs text-slate-500" style={{ background: '#FFFBFB', border: '1px dashed #FECACA' }}>
+                <div className="w-64 h-64 rounded-2xl flex flex-col items-center justify-center gap-2 text-[10px] text-slate-500" style={{ background: '#FFFBFB', border: '1px dashed #FECACA' }}>
                   <i className="fa-solid fa-spinner fa-spin text-lg text-red-600"></i>
                   <span>Connecting to Render WhatsApp Bridge...</span>
                 </div>
@@ -1989,14 +1989,14 @@ export default function WhatsAppTab() {
                   <img src={qrDataUrl} alt="WhatsApp QR Code" className="w-60 h-60 block" />
                 </div>
               ) : (
-                <div className="w-64 h-64 rounded-2xl p-4 flex flex-col items-center justify-center gap-2 text-xs text-slate-500" style={{ background: '#F8FAFC', border: '1px dashed #CBD5E1' }}>
+                <div className="w-64 h-64 rounded-2xl p-4 flex flex-col items-center justify-center gap-2 text-[10px] text-slate-500" style={{ background: '#F8FAFC', border: '1px dashed #CBD5E1' }}>
                   <i className="fa-solid fa-spinner fa-spin text-lg text-slate-600"></i>
                   <span>Waiting for QR ({qrStateLabel || 'STARTING'})...</span>
                 </div>
               )}
             </div>
 
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[10px] text-slate-400">
               Auto-refreshes every 3 seconds. Session backs up automatically to PostgreSQL so Render restarts stay linked.
             </p>
           </div>
