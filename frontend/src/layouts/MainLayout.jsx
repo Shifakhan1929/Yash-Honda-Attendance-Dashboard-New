@@ -38,6 +38,7 @@ const StaffMasterModal = lazy(() => import('../components/common/StaffMasterModa
 const ClockPickerModal = lazy(() => import('../components/common/ClockPickerModal'));
 const AddEmployeeModal = lazy(() => import('../components/common/AddEmployeeModal'));
 const ExportReportModal = lazy(() => import('../components/common/ExportReportModal'));
+const EmployeeDirectoryModal = lazy(() => import('../components/common/EmployeeDirectoryModal'));
 const EditCompanyProfileModal = lazy(() =>
   import('../components/common/CompanyProfileModals').then(m => ({ default: m.EditCompanyProfileModal }))
 );
@@ -236,6 +237,7 @@ export default function MainLayout() {
               </>
             )}
             <RegularizationModal />
+            <EmployeeDirectoryModal />
           </Suspense>
         </>
       )}

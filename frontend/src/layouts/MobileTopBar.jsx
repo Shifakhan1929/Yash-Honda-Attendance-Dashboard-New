@@ -53,6 +53,21 @@ export default function MobileTopBar() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              id="mobile-btn-directory"
+              type="button"
+              onClick={() => openModal('employeeDirectoryModal')}
+              title="Employee Directory"
+              style={{
+                backgroundColor: '#FEF2F2',
+                color: '#B91C1C',
+                border: '1px solid #FECACA'
+              }}
+              className="h-8 px-2 rounded-xl flex items-center gap-1 text-[11px] font-extrabold transition cursor-pointer active:scale-95 shrink-0"
+            >
+              <i className="fa-solid fa-address-book text-[11px]"></i>
+              <span>Directory</span>
+            </button>
             <MonthPickerPopover compact={true} />
             <AppRefreshButton variant="mobile-bar" />
             <DualBrandLogos variant="mobile" />

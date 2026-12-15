@@ -63,19 +63,17 @@ export default function EmployeePortalPage() {
     portalNavOrigin?.source === 'muster-matrix'
   );
 
-  const [activeEssScreen, setActiveEssScreen] = useState(
-    () => (portalNavOrigin?.initialScreen === 'report' ? 'report' : 'today')
-  ); // 'today' | 'report'
+  const [activeEssScreen, setActiveEssScreen] = useState('report'); // 'today' | 'report'
 
   useEffect(() => {
-    if (portalNavOrigin?.initialScreen === 'report') {
-      setActiveEssScreen('report');
-    } else if (portalNavOrigin?.initialScreen === 'today') {
+    if (portalNavOrigin?.initialScreen === 'today' && !isEmployee) {
       setActiveEssScreen('today');
+    } else {
+      setActiveEssScreen('report');
     }
-  }, [portalNavOrigin]);
+  }, [portalNavOrigin, isEmployee]);
   const [essDisplayMode, setEssDisplayMode] = useState('table'); // 'table' | 'leaves'
-  const [kpiFilter, setKpiFilter] = useState(null); // null | 'P' | 'A' | 'HD' | 'WO' | 'LT'
+  const [kpiFilter, setKpiFilter] = useState(null); // null | 'P' | 'A' | 'HD' | 'MP' | 'LT'
 
   // Notifications are mandatory / default-enabled for employees (no employee toggle controls).
   // Automatically register browser Web Push silently when permitted or on first portal interaction.
@@ -349,7 +347,7 @@ export default function EmployeePortalPage() {
 
   // Monthly breakdown counts and daily ledger rows
   const { monthStats, ledgerRows } = useMemo(() => {
-    let p = 0, a = 0, hd = 0, wo = 0, lt = 0;
+    let p = 0, a = 0, hd = 0, mp = 0, lt = 0;
     const rows = [];
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -376,7 +374,10 @@ export default function EmployeePortalPage() {
         // Public holidays are not counted as absent
       } else if (/\b(P|PRESENT)\b/i.test(uSt)) p++;
       else if (/\b(HD|HALF)\b/i.test(uSt)) hd++;
-      else if (/\b(WO|SWO)\b/i.test(uSt)) wo++;
+      else if (/\b(MP|MISSING)\b/i.test(uSt)) mp++;
+      else if (/\b(WO|SWO)\b/i.test(uSt)) {
+        // Week off days are not counted as absent or missing punch
+      }
       else if (/\b(A|ABSENT|LOP)\b/i.test(uSt) || (!bio.inTime && !bio.outTime && uSt !== '-')) a++;
 
       if (bio.lateMin > 0 || /LT|LATE/.test(uSt)) lt++;
@@ -397,7 +398,7 @@ export default function EmployeePortalPage() {
     }
 
     return {
-      monthStats: { p, a, hd, wo, lt },
+      monthStats: { p, a, hd, mp, lt },
       ledgerRows: rows
     };
   }, [currentEmp, daysInMonth, targetYear, selectedMonthIdx, rules]);
@@ -904,7 +905,7 @@ export default function EmployeePortalPage() {
               { key: 'P', label: 'Present', val: monthStats.p, textCls: 'text-emerald-600', activeBg: '#ECFDF5', barColor: '#059669' },
               { key: 'A', label: 'Absent', val: monthStats.a, textCls: 'text-rose-600', activeBg: '#FFF1F2', barColor: '#E11D48' },
               { key: 'HD', label: 'Half Day', val: monthStats.hd, textCls: 'text-amber-600', activeBg: '#FFFBEB', barColor: '#D97706' },
-              { key: 'WO', label: 'Week Off', val: monthStats.wo, textCls: 'text-indigo-600', activeBg: '#EEF2FF', barColor: '#4F46E5' },
+              { key: 'MP', label: 'MP', val: monthStats.mp, textCls: 'text-violet-600', activeBg: '#F5F3FF', barColor: '#7C3AED' },
               { key: 'LT', label: 'Late', val: monthStats.lt, textCls: 'text-orange-600', activeBg: '#FFF7ED', barColor: '#EA580C' }
             ].map((seg) => {
               const isActive = kpiFilter === seg.key;
@@ -935,7 +936,7 @@ export default function EmployeePortalPage() {
             <div className="shrink-0 flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs">
               <span className="font-bold text-slate-700">
                 Showing: <span className="text-red-600">{
-                  kpiFilter === 'P' ? 'Present' : kpiFilter === 'A' ? 'Absent' : kpiFilter === 'HD' ? 'Half Day' : kpiFilter === 'WO' ? 'Weekly Off' : 'Late Marks'
+                  kpiFilter === 'P' ? 'Present' : kpiFilter === 'A' ? 'Absent' : kpiFilter === 'HD' ? 'Half Day' : kpiFilter === 'MP' ? 'Missing Punch (MP)' : 'Late Marks'
                 }</span> days
               </span>
               <button
@@ -959,7 +960,113 @@ export default function EmployeePortalPage() {
               }}
               className="rounded-2xl shadow-sm overflow-hidden flex flex-col"
             >
-              <div className="overflow-x-auto">
+              {/* MOBILE OPTION 1: ULTRA-COMPACT SINGLE-LINE FIT (Zero Horizontal Scroll) */}
+              <div className="block sm:hidden">
+                <table className="w-full border-collapse table-fixed">
+                  <thead
+                    style={{
+                      backgroundColor: '#FFF5F5',
+                      borderBottom: '1px solid #FEE2E2',
+                      color: '#64748B'
+                    }}
+                    className="text-[9.5px] font-extrabold uppercase"
+                  >
+                    <tr>
+                      <th className="py-1.5 px-1.5 text-left" style={{ width: '19%' }}>Date</th>
+                      <th className="py-1.5 px-1 text-left" style={{ width: '24%' }}>Status</th>
+                      <th className="py-1.5 px-1 text-left" style={{ width: '35%' }}>In – Out</th>
+                      <th className="py-1.5 px-1.5 text-right" style={{ width: '22%' }}>Hrs</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-[11px]">
+                    {ledgerRows
+                      .filter((r) => {
+                        if (!kpiFilter) return true;
+                        const uSt = String(r.status || '').toUpperCase();
+                        const isLeaveOrHoliday = /\b(PL|CL|SL|EL|L|LEAVE|HDL|H|HOLIDAY)\b/i.test(uSt);
+                        if (kpiFilter === 'LT') return r.lateMin > 0 || /LT|LATE/.test(uSt);
+                        if (isLeaveOrHoliday) return false;
+                        if (kpiFilter === 'P') return /\b(P|PRESENT)\b/i.test(uSt);
+                        if (kpiFilter === 'HD') return /\b(HD|HALF)\b/i.test(uSt);
+                        if (kpiFilter === 'MP') return /\b(MP|MISSING)\b/i.test(uSt);
+                        if (kpiFilter === 'A') {
+                          if (/\b(P|PRESENT|HD|HALF|MP|MISSING|WO|SWO)\b/i.test(uSt)) return false;
+                          return /\b(A|ABSENT|LOP)\b/i.test(uSt) || (!r.inTime && !r.outTime && uSt !== '-');
+                        }
+                        return true;
+                      })
+                      .map((r) => {
+                        const uCode = String(r.status || '').toUpperCase();
+                        let pillStyle = { background: '#F1F5F9', color: '#475569' };
+                        let icon = '';
+                        let shortCode = r.status || '—';
+                        let hrsColor = '#0F172A';
+
+                        if (/^MP\b|MISSING/.test(uCode)) {
+                          pillStyle = { background: '#F5F3FF', color: '#7C3AED' };
+                          icon = '!';
+                          shortCode = 'MP';
+                          hrsColor = '#94A3B8';
+                        } else if (/LT|LATE/.test(uCode) || r.lateMin > 0) {
+                          pillStyle = { background: '#FFF7ED', color: '#EA580C' };
+                          icon = '⏰';
+                          shortCode = 'LT';
+                          hrsColor = '#EA580C';
+                        } else if (/^HD\b|HALF/.test(uCode)) {
+                          pillStyle = { background: '#FFFBEB', color: '#D97706' };
+                          icon = '◐';
+                          shortCode = 'HD';
+                          hrsColor = '#D97706';
+                        } else if (/^A\b|LOP|ABSENT/.test(uCode)) {
+                          pillStyle = { background: '#FEF2F2', color: '#DC2626' };
+                          icon = '✕';
+                          shortCode = 'A';
+                          hrsColor = '#94A3B8';
+                        } else if (/^P\b|PRESENT/i.test(uCode)) {
+                          pillStyle = { background: '#ECFDF5', color: '#059669' };
+                          icon = '✓';
+                          shortCode = 'P';
+                        } else if (/^WO\b|SWO|SUN/.test(uCode)) {
+                          pillStyle = { background: '#EEF2FF', color: '#4F46E5' };
+                          shortCode = 'WO';
+                          hrsColor = '#94A3B8';
+                        }
+
+                        const inTxt = r.inTime || '--:--';
+                        const outTxt = r.outTime || '--:--';
+                        const durTxt = r.duration
+                          ? r.duration.replace(/^0?(\d+):(\d+)$/, (_, h, m) => `${h}h ${m}m`)
+                          : (shortCode === 'A' ? '0h' : '--');
+
+                        return (
+                          <tr key={`m-${r.day}`} className={r.isSun ? 'bg-slate-50/60' : ''}>
+                            <td className="py-1.5 px-1.5 font-bold text-slate-900 whitespace-nowrap truncate">
+                              {MONTHS[selectedMonthIdx]?.short || 'Day'} {r.day}
+                            </td>
+                            <td className="py-1.5 px-1 whitespace-nowrap">
+                              <span
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold"
+                                style={pillStyle}
+                              >
+                                {icon && <span>{icon}</span>}
+                                <span>{shortCode}</span>
+                              </span>
+                            </td>
+                            <td className={`py-1.5 px-1 font-mono text-[10px] whitespace-nowrap truncate ${r.inTime || r.outTime ? 'text-slate-800' : 'text-slate-400'}`}>
+                              {inTxt}–{outTxt}
+                            </td>
+                            <td className="py-1.5 px-1.5 text-right font-bold whitespace-nowrap" style={{ color: hrsColor }}>
+                              {durTxt}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* DESKTOP FULL TABLE */}
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs min-w-[700px]" id="ess-daily-ledger-table">
                   <thead
                     style={{
@@ -988,9 +1095,9 @@ export default function EmployeePortalPage() {
                         if (isLeaveOrHoliday) return false;
                         if (kpiFilter === 'P') return /\b(P|PRESENT)\b/i.test(uSt);
                         if (kpiFilter === 'HD') return /\b(HD|HALF)\b/i.test(uSt);
-                        if (kpiFilter === 'WO') return /\b(WO|SWO)\b/i.test(uSt);
+                        if (kpiFilter === 'MP') return /\b(MP|MISSING)\b/i.test(uSt);
                         if (kpiFilter === 'A') {
-                          if (/\b(P|PRESENT|HD|HALF|WO|SWO)\b/i.test(uSt)) return false;
+                          if (/\b(P|PRESENT|HD|HALF|MP|MISSING|WO|SWO)\b/i.test(uSt)) return false;
                           return /\b(A|ABSENT|LOP)\b/i.test(uSt) || (!r.inTime && !r.outTime && uSt !== '-');
                         }
                         return true;

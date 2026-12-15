@@ -111,6 +111,23 @@ export default function Header() {
             })}
           </div>
 
+          {/* Directory Button (Visible to all staff) */}
+          <button
+            id="btn-header-directory"
+            type="button"
+            onClick={() => openModal('employeeDirectoryModal')}
+            title="Search Employee Directory (Name, Designation, Branch, Phone)"
+            style={{
+              backgroundColor: '#FEF2F2',
+              color: '#B91C1C',
+              border: '1px solid #FECACA'
+            }}
+            className="text-xs font-bold px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer hover:bg-red-100"
+          >
+            <i className="fa-solid fa-address-book text-[11px]"></i>
+            <span>Directory</span>
+          </button>
+
           {/* Export Report Button (Owner, Admin, Super Admin only) */}
           {canExportData(currentUser?.role) && (
             <button

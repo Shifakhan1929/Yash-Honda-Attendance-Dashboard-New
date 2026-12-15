@@ -65,7 +65,12 @@ async function handleListEmployees(req, res) {
       );
       const rows = Array.isArray(dirRes) ? dirRes : (dirRes?.rows || []);
       const directory = rows
-        .filter((e) => e && e.name && !isEmployeeInactive(e))
+        .filter((e) => {
+          if (!e || !e.name || isEmployeeInactive(e)) return false;
+          const roleLower = String(e.extra_meta?.role || '').trim().toLowerCase();
+          if (roleLower === 'super_admin' || e.extra_meta?.isPlatformSuperAdmin) return false;
+          return true;
+        })
         .map((e) => ({
           key: String(e.emp_key || e.punc || e.name),
           empKey: e.emp_key || '',
