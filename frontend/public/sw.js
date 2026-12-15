@@ -8,7 +8,7 @@
  * - Attendance punches and mutations always require live server communication.
  */
 
-const CACHE_NAME = 'yash-attendance-static-v5';
+const CACHE_NAME = 'yash-attendance-static-v6';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -46,6 +46,11 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
+
+  // Only handle http/https requests (ignore chrome-extension:// etc.)
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return;
+  }
 
   // 1. Intercept ONLY GET requests (never intercept POST/PUT/DELETE attendance submissions)
   if (request.method !== 'GET') {

@@ -852,6 +852,22 @@ export default function EmployeePortalPage() {
 
               <button
                 type="button"
+                onClick={() => openModal('employeeDirectoryModal')}
+                id="ess-btn-directory"
+                style={{
+                  backgroundColor: '#FEF2F2',
+                  color: '#B91C1C',
+                  border: '1px solid #FECACA'
+                }}
+                className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-extrabold hover:bg-red-100 active:scale-95 transition cursor-pointer shadow-2xs"
+                title="Search Employee Directory"
+              >
+                <i className="fa-solid fa-address-book text-xs"></i>
+                <span>Directory</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={openNotificationHistory}
                 id="ess-btn-notifications-report"
                 style={{
