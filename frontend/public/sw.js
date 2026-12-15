@@ -8,7 +8,7 @@
  * - Attendance punches and mutations always require live server communication.
  */
 
-const CACHE_NAME = 'yash-attendance-static-v6';
+const CACHE_NAME = 'yash-attendance-static-v7';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -68,10 +68,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Navigation requests: Network-first, falling back to cached shell or /offline.html
+  // 3. Navigation requests: Network-first with cache:'no-store' so index.html is always fresh
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-store' })
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const responseClone = networkResponse.clone();
