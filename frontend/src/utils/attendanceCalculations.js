@@ -84,6 +84,8 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
     }
   } else if (emp && typeof emp._monthIdx === 'number') {
     const yr = emp._year || CURRENT_YEAR;
+  const istToday = getIstCurrentDate();
+  const istTodayIso = `${istToday.year}-${String(istToday.monthIdx + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
     isSunday = new Date(yr, emp._monthIdx, dNum).getDay() === 0;
   } else if (rules && typeof rules.monthIdx === 'number') {
     const yr = rules.year || CURRENT_YEAR;
@@ -738,6 +740,8 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
   emp.autoWoDays = {};
 
   const yr = emp._year || CURRENT_YEAR;
+  const istToday = getIstCurrentDate();
+  const istTodayIso = `${istToday.year}-${String(istToday.monthIdx + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
   const inactiveEmp = isEmployeeInactive(emp);
   const normLeftIso = normalizeLeftDateIso(emp);
   emp.terminated = inactiveEmp;
@@ -786,8 +790,16 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
     const inMin = detail?.inTime ? parseClockMinutes(detail.inTime) : null;
     const outMin = detail?.outTime ? parseClockMinutes(detail.outTime) : null;
 
+    const dIso = `${yr}-${String(selectedMonthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const isPastDay = dIso < istTodayIso;
+
     if (detail && (detail.singlePunch || ((inMin !== null) !== (outMin !== null))) && !isProtectedCode) {
-      curCode = resolveConfiguredSinglePunchStatus(emp, detail, rules);
+      if (isPastDay) {
+        const pastPolicy = String(rules?.singlePunchPastDayPolicy || 'MP').trim().toUpperCase();
+        curCode = ['P', 'HD', 'A', 'MP'].includes(pastPolicy) ? pastPolicy : 'MP';
+      } else {
+        curCode = resolveConfiguredSinglePunchStatus(emp, detail, rules);
+      }
       detail.status = curCode;
     } else if (detail && inMin !== null && outMin !== null && !isProtectedCode) {
       // Dynamic Historical Recalculation (No Snapshots): always resolve current assigned shift(s)
