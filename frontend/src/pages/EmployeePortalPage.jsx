@@ -16,6 +16,7 @@ import {
 } from '../api/apiClient';
 import { ensureDefaultBrowserPushNotifications } from '../utils/pwaPushClient';
 import SpecialShiftTag from '../components/common/SpecialShiftTag';
+import { SUITE_VIEWS } from '../utils/navigationRegistry';
 import { buildTodayStatusContent, getLedgerStatusExplanation, resolveEssDayStatus } from '../utils/essStatusMessages';
 
 function formatNotifIstTime(isoValue) {
@@ -51,9 +52,10 @@ export default function EmployeePortalPage() {
     applyLeave,
     portalPreviewEmp,
     portalNavOrigin,
-    returnToEmployeePortal
+    returnToEmployeePortal,
+    switchView
   } = useOrgStore();
-  const { currentUser, isEmployee, logout } = useAuth();
+  const { currentUser, isEmployee, logout, hasRbacPermission } = useAuth();
   const { rules } = useRules();
   const { openModal } = useModal();
 
@@ -62,6 +64,28 @@ export default function EmployeePortalPage() {
     portalNavOrigin?.source === 'leave-management' ||
     portalNavOrigin?.source === 'muster-matrix'
   );
+
+  const visibleConsoleViews = useMemo(() => {
+    if (isEmployee) return [];
+    const roleVal = currentUser?.role || 'Employee';
+    return SUITE_VIEWS.filter((v) => v.checkVisible({ userRole: roleVal, hasRbacPermission }));
+  }, [isEmployee, currentUser?.role, hasRbacPermission]);
+
+  const consoleMeta = useMemo(() => {
+    if (isEmployee || canReturnToPortal || visibleConsoleViews.length === 0) return null;
+    const roleLower = String(currentUser?.role || '').trim().toLowerCase();
+    const label = roleLower === 'admin'
+      ? 'Admin Console'
+      : roleLower === 'manager'
+        ? 'Manager Console'
+        : roleLower === 'hr'
+          ? 'HR Console'
+          : 'Admin Console';
+    const targetView = visibleConsoleViews.some((v) => v.id === 'ceo-bento')
+      ? 'ceo-bento'
+      : visibleConsoleViews[0].id;
+    return { label, targetView };
+  }, [isEmployee, canReturnToPortal, visibleConsoleViews, currentUser?.role]);
 
   const [activeEssScreen, setActiveEssScreen] = useState('report'); // 'today' | 'report'
 
@@ -845,7 +869,26 @@ export default function EmployeePortalPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+
+              {consoleMeta && (
+                <button
+                  type="button"
+                  onClick={() => switchView(consoleMeta.targetView)}
+                  id="ess-btn-admin-console"
+                  style={{
+                    background: 'linear-gradient(135deg, #DC2626, #B91C1C)',
+                    color: '#FFFFFF',
+                    border: '1px solid #B91C1C',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-extrabold hover:opacity-95 active:scale-95 transition cursor-pointer"
+                  title={`Open ${consoleMeta.label}`}
+                >
+                  <i className="fa-solid fa-gauge-high text-xs"></i>
+                  <span>{consoleMeta.label}</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -905,7 +948,7 @@ export default function EmployeePortalPage() {
                 <i style={{ color: '#DC2626' }} className="fa-solid fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] pointer-events-none"></i>
               </div>
 
-              {isEmployee && logout && (
+              {!canReturnToPortal && logout && (
                 <button
                   type="button"
                   onClick={() => logout()}

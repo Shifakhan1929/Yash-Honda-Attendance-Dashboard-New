@@ -53,6 +53,23 @@ export default function MobileTopBar() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {!['OWNER', 'CEO', 'SUPER_ADMIN'].includes(normalizedRole) && (
+              <button
+                id="mobile-btn-my-attendance"
+                type="button"
+                onClick={() => switchView('employee-portal', 'self')}
+                title="My Monthly Attendance"
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  color: '#0F172A',
+                  border: '1px solid #CBD5E1'
+                }}
+                className="h-8 px-2 rounded-xl flex items-center gap-1 text-[10.5px] font-extrabold transition cursor-pointer active:scale-95 shrink-0"
+              >
+                <i className="fa-solid fa-calendar-check text-[10px] text-red-600"></i>
+                <span>My Att</span>
+              </button>
+            )}
             <button
               id="mobile-btn-directory"
               type="button"

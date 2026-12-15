@@ -18,10 +18,12 @@ export default function Header() {
     switchOrg,
     selectedMonthIdx,
     switchMonth,
+    switchView,
     activeDepartments
   } = useOrgStore();
 
   const { currentUser, canSwitchOrganization } = useAuth();
+  const isOwnerOrSuper = ['OWNER', 'CEO', 'SUPER_ADMIN'].includes(String(currentUser?.role || '').trim().toUpperCase());
   const isOrgSwitchAllowed = canSwitchOrganization ? canSwitchOrganization(currentUser?.role) : true;
   const { readabilityMode, setReadabilityMode } = usePreferences();
   const { openModal, toast } = useModal();
@@ -110,6 +112,25 @@ export default function Header() {
               );
             })}
           </div>
+
+          {/* My Attendance Button (Non-Owner / Non-SuperAdmin) */}
+          {!isOwnerOrSuper && (
+            <button
+              id="btn-header-my-attendance"
+              type="button"
+              onClick={() => switchView('employee-portal', 'self')}
+              title="Return to My Monthly Attendance Report"
+              style={{
+                backgroundColor: '#FFFFFF',
+                color: '#0F172A',
+                border: '1px solid #CBD5E1'
+              }}
+              className="text-xs font-bold px-3 py-1.5 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer hover:bg-slate-50"
+            >
+              <i className="fa-solid fa-calendar-check text-[11px] text-red-600"></i>
+              <span>My Attendance</span>
+            </button>
+          )}
 
           {/* Directory Button (Visible to all staff) */}
           <button

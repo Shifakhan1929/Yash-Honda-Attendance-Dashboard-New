@@ -81,7 +81,7 @@ function ViewLoadingFallback() {
 }
 
 export default function MainLayout() {
-  const { currentSuiteView, switchView, portalNavOrigin } = useOrgStore();
+  const { currentSuiteView, switchView, portalNavOrigin, portalPreviewEmp } = useOrgStore();
   const { openModal, closeModal } = useModal();
   const { currentUser, isAuth, mustChangePassword } = useAuth();
   const { isOnline } = usePwaInstall();
@@ -180,8 +180,8 @@ export default function MainLayout() {
             </>
           )}
 
-          {/* Admin Preview Return Pill (hidden when EmployeePortalPage already shows its own Back button) */}
-          {!isEmployee && currentSuiteView === 'employee-portal' && portalNavOrigin?.source !== 'employee-portal' && (
+          {/* Admin Preview Return Pill (only when previewing another employee from Setup) */}
+          {!isEmployee && currentSuiteView === 'employee-portal' && portalPreviewEmp && portalNavOrigin?.source !== 'employee-portal' && (
             <div className="fixed bottom-4 right-4 sm:bottom-auto sm:top-4 z-[999999]">
               <button
                 type="button"

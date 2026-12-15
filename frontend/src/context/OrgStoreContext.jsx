@@ -174,10 +174,10 @@ export function OrgStoreProvider({ children }) {
       }
     } catch { }
     const roleUpper = String(currentUser?.role || '').trim().toUpperCase();
-    if (roleUpper === 'EMPLOYEE') {
-      return 'employee-portal';
+    if (['OWNER', 'CEO', 'SUPER_ADMIN'].includes(roleUpper)) {
+      return 'ceo-bento';
     }
-    return 'executive-muster'; // 'executive-muster' | 'muster-matrix' | 'ceo-bento' | 'admin-panel' | 'employee-portal'
+    return 'employee-portal'; // Everyone except Owner & Super Admin lands on Monthly Attendance Report
   });
   const [currentAdminTab, setCurrentAdminTab] = useState('master');
   const [adminHubOpen, setAdminHubOpen] = useState(true);
@@ -737,6 +737,10 @@ export function OrgStoreProvider({ children }) {
       setPortalPreviewEmp(null);
       setPortalNavOrigin(null);
       persistPortalNav({ previewEmp: null, origin: null, searchQuery: portalSearchQuery });
+    } else if (subTab === 'self') {
+      setPortalPreviewEmp(null);
+      setPortalNavOrigin(null);
+      persistPortalNav({ previewEmp: null, origin: null, searchQuery: portalSearchQuery });
     }
     if (view === 'admin-panel' && subTab === 'master-attendance') {
       setCurrentSuiteView('punches');
@@ -850,7 +854,28 @@ export function OrgStoreProvider({ children }) {
     });
   }, [isEmployee, portalNavOrigin?.source, portalSearchQuery, persistPortalNav]);
 
-  // Enforce Employee portal lock
+  // Enforce Employee portal lock and set role-based landing view on login
+  const lastAuthIdentityRef = useRef('');
+  useEffect(() => {
+    const uid = currentUser?.userKey || currentUser?.empKey || currentUser?.phone || '';
+    const roleUpper = String(currentUser?.role || '').trim().toUpperCase();
+    const identity = uid ? `${uid}:${roleUpper}` : '';
+    if (!identity) {
+      lastAuthIdentityRef.current = '';
+      return;
+    }
+    if (lastAuthIdentityRef.current !== identity) {
+      lastAuthIdentityRef.current = identity;
+      const hasUrlView = (() => {
+        try { return Boolean(new URLSearchParams(window.location.search).get('view')); } catch { return false; }
+      })();
+      if (!hasUrlView) {
+        const isOwnerOrSuper = ['OWNER', 'CEO', 'SUPER_ADMIN'].includes(roleUpper);
+        setCurrentSuiteView(isOwnerOrSuper ? 'ceo-bento' : 'employee-portal');
+      }
+    }
+  }, [currentUser]);
+
   useEffect(() => {
     if (isEmployee && currentSuiteView !== 'employee-portal') {
       setCurrentSuiteView('employee-portal');
