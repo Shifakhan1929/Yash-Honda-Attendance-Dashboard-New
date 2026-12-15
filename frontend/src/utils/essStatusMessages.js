@@ -21,9 +21,7 @@ export function resolveEssDayStatus({
     const explicitStatus = (cleanRaw && cleanRaw !== '-')
       ? cleanRaw
       : ((bioSt && bioSt !== '-') ? bioSt : '');
-    const isProtectedOrManual = Boolean(bio?.is_manual || bio?.approved_cr) ||
-      ['WO', 'SWO', 'H', 'SL', 'CL', 'PL', 'EL', 'L', 'LEAVE', 'HDL', 'FILD', 'FLEX', 'NJ', 'LEFT', 'LOP'].includes(explicitStatus);
-    if (explicitStatus && isProtectedOrManual) {
+    if (explicitStatus) {
       return explicitStatus;
     }
     return resolveConfiguredSinglePunchStatus(emp, bio, rules);
