@@ -66,11 +66,7 @@ export default function EmployeePortalPage() {
   const [activeEssScreen, setActiveEssScreen] = useState('report'); // 'today' | 'report'
 
   useEffect(() => {
-    if (portalNavOrigin?.initialScreen === 'today' && !isEmployee) {
-      setActiveEssScreen('today');
-    } else {
-      setActiveEssScreen('report');
-    }
+    setActiveEssScreen('report');
   }, [portalNavOrigin, isEmployee]);
   const [essDisplayMode, setEssDisplayMode] = useState('table'); // 'table' | 'leaves'
   const [kpiFilter, setKpiFilter] = useState(null); // null | 'P' | 'A' | 'HD' | 'MP' | 'LT'
