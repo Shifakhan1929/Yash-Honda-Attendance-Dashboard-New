@@ -175,7 +175,7 @@ export function OrgStoreProvider({ children }) {
     } catch { }
     const roleUpper = String(currentUser?.role || '').trim().toUpperCase();
     if (['OWNER', 'CEO', 'SUPER_ADMIN'].includes(roleUpper)) {
-      return 'ceo-bento';
+      return 'executive-muster'; // Day wise
     }
     return 'employee-portal'; // Everyone except Owner & Super Admin lands on Monthly Attendance Report
   });
@@ -871,7 +871,7 @@ export function OrgStoreProvider({ children }) {
       })();
       if (!hasUrlView) {
         const isOwnerOrSuper = ['OWNER', 'CEO', 'SUPER_ADMIN'].includes(roleUpper);
-        setCurrentSuiteView(isOwnerOrSuper ? 'ceo-bento' : 'employee-portal');
+        setCurrentSuiteView(isOwnerOrSuper ? 'executive-muster' : 'employee-portal');
       }
     }
   }, [currentUser]);

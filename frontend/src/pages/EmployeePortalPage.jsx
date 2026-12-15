@@ -81,9 +81,11 @@ export default function EmployeePortalPage() {
         : roleLower === 'hr'
           ? 'HR Console'
           : 'Admin Console';
-    const targetView = visibleConsoleViews.some((v) => v.id === 'ceo-bento')
-      ? 'ceo-bento'
-      : visibleConsoleViews[0].id;
+    const targetView = visibleConsoleViews.some((v) => v.id === 'executive-muster')
+      ? 'executive-muster'
+      : visibleConsoleViews.some((v) => v.id === 'muster-matrix')
+        ? 'muster-matrix'
+        : visibleConsoleViews[0].id;
     return { label, targetView };
   }, [isEmployee, canReturnToPortal, visibleConsoleViews, currentUser?.role]);
 
