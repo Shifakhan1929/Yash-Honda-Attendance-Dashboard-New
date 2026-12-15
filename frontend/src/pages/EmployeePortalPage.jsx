@@ -582,15 +582,9 @@ export default function EmployeePortalPage() {
         minHeight: '100dvh',
         maxWidth: '100vw'
       }}
-      className={`fixed inset-0 w-full flex flex-col overflow-y-auto overflow-x-hidden custom-scrollbar z-40 transition-all duration-500 ${activeEssScreen === 'today' ? 'text-white' : 'text-slate-900'
-        }`}
+      className="fixed inset-0 w-full flex flex-col overflow-y-auto overflow-x-hidden custom-scrollbar z-40 transition-all duration-500 text-slate-900"
     >
-      {/* Subtle Grid Pattern Overlay */}
-      {activeEssScreen === 'today' && (
-        <div className="absolute inset-0 architectural-grid opacity-15 pointer-events-none" />
-      )}
-
-      {/* SCREEN 1: MINIMALIST DYNAMIC TODAY STATUS SCREEN (FULL VIEWPORT EDGE-TO-EDGE) */}
+      {/* MONTHLY ATTENDANCE REPORT VIEW */}
       {activeEssScreen === 'today' && (
         <div id="ess-view-today" className="flex-1 min-h-full w-full flex flex-col justify-between p-3.5 sm:p-6 md:p-8 lg:p-10 relative z-10">
           {/* Top Bar: Back Button (Admin Preview) + Profile on Left, Date Pill & Controls on Right */}
@@ -821,19 +815,21 @@ export default function EmployeePortalPage() {
             className="shrink-0 p-3.5 md:p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
             <div className="flex items-center gap-3.5">
-              <button
-                type="button"
-                onClick={() => setActiveEssScreen('today')}
-                style={{
-                  backgroundColor: '#FEF2F2',
-                  color: '#DC2626',
-                  border: '1px solid #FECACA'
-                }}
-                className="w-10 h-10 rounded-xl flex items-center justify-center transition cursor-pointer shrink-0 hover:opacity-80"
-                title="Back to Today Status"
-              >
-                <i className="fa-solid fa-arrow-left text-sm"></i>
-              </button>
+              {canReturnToPortal && (
+                <button
+                  type="button"
+                  onClick={returnToEmployeePortal}
+                  style={{
+                    backgroundColor: '#FEF2F2',
+                    color: '#DC2626',
+                    border: '1px solid #FECACA'
+                  }}
+                  className="w-10 h-10 rounded-xl flex items-center justify-center transition cursor-pointer shrink-0 hover:opacity-80"
+                  title="Back to Employee Portal"
+                >
+                  <i className="fa-solid fa-arrow-left text-sm"></i>
+                </button>
+              )}
               <div>
                 <h2
                   style={{ color: '#0F172A', fontSize: '1.25rem', fontWeight: 900, letterSpacing: '-0.02em' }}
@@ -841,6 +837,11 @@ export default function EmployeePortalPage() {
                 >
                   Monthly Attendance Report
                 </h2>
+                {currentEmp?.name && (
+                  <p className="text-[11px] font-bold text-slate-500 mt-0.5">
+                    {currentEmp.name}{currentEmp.desig ? ` • ${currentEmp.desig}` : ''}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -903,6 +904,24 @@ export default function EmployeePortalPage() {
                 </select>
                 <i style={{ color: '#DC2626' }} className="fa-solid fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] pointer-events-none"></i>
               </div>
+
+              {isEmployee && logout && (
+                <button
+                  type="button"
+                  onClick={() => logout()}
+                  id="ess-btn-logout"
+                  style={{
+                    backgroundColor: '#FEF2F2',
+                    color: '#DC2626',
+                    border: '1px solid #FECACA'
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-extrabold hover:bg-red-100 active:scale-95 transition cursor-pointer shadow-2xs"
+                  title="Logout"
+                >
+                  <i className="fa-solid fa-right-from-bracket text-xs"></i>
+                  <span>Logout</span>
+                </button>
+              )}
 
             </div>
           </div>
