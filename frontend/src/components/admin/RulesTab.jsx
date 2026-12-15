@@ -761,7 +761,7 @@ export default function RulesTab() {
                   >
                     <i className="fa-solid fa-circle-check text-[9px]"></i>
                     <span id="rule-acc-sum-0-txt">
-                      {form.singlePunchPolicy === 'P' ? 'P — Present' : form.singlePunchPolicy === 'HD' ? 'HD — Half Day' : form.singlePunchPolicy === 'A' ? 'A — Absent' : 'MP — Missing Punch'}
+                      Today: {form.singlePunchPolicy || 'MP'} · Past: {form.singlePunchPastDayPolicy || 'MP'}
                     </span>
                   </span>
                   <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-400">
@@ -775,37 +775,92 @@ export default function RulesTab() {
 
               {openAccordions[0] && (
                 <div id="rule-acc-body-0" className="p-5 pt-3 border-t border-slate-100 dark:border-white/[0.06] space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    {[
-                      { code: 'MP', title: 'MP — Missing Punch', desc: 'Treat single punch as Missing Punch (MP) by default' },
-                      { code: 'P', title: 'P — Present', desc: 'Count single valid punch as Present (1.0 day)' },
-                      { code: 'HD', title: 'HD — Half Day', desc: 'Count single valid punch as Half Day (0.5 day)' },
-                      { code: 'A', title: 'A — Absent', desc: 'Mark Absent until a second valid punch arrives' }
-                    ].map(opt => {
-                      const selected = String(form.singlePunchPolicy || 'MP').toUpperCase() === opt.code;
-                      return (
-                        <button
-                          key={opt.code}
-                          type="button"
-                          disabled={!canEditRules}
-                          onClick={() => setForm(prev => ({ ...prev, singlePunchPolicy: opt.code }))}
-                          className={`p-3 rounded-xl border text-left transition cursor-pointer ${selected
-                            ? 'bg-slate-100 border-slate-900 ring-1 ring-slate-900/20'
-                            : 'bg-slate-50/60 border-slate-200 hover:border-slate-400'
-                            }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className={`text-xs font-extrabold ${selected ? 'text-slate-900' : 'text-slate-800'}`}>
-                              {opt.title}
-                            </span>
-                            <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${selected ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300'}`}>
-                              {selected && <i className="fa-solid fa-check text-[8px]"></i>}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{opt.desc}</p>
-                        </button>
-                      );
-                    })}
+                  {/* Row 1: Today (Temporary status before punch-out) */}
+                  <div className="space-y-2">
+                    <div>
+                      <div className="text-xs font-extrabold text-slate-900">
+                        1. Today — Temporary Status Before Punch-Out
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Shown temporarily today while the employee has punched in once and has not punched out yet. Automatically recalculates on punch-out.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      {[
+                        { code: 'P', title: 'P — Present', desc: 'Show Present temporarily until punch-out arrives' },
+                        { code: 'MP', title: 'MP — Missing Punch', desc: 'Show Missing Punch (MP) until second punch arrives' },
+                        { code: 'HD', title: 'HD — Half Day', desc: 'Show Half Day temporarily until punch-out arrives' },
+                        { code: 'A', title: 'A — Absent', desc: 'Keep Absent until second valid punch arrives' }
+                      ].map(opt => {
+                        const selected = String(form.singlePunchPolicy || 'MP').toUpperCase() === opt.code;
+                        return (
+                          <button
+                            key={`today-${opt.code}`}
+                            type="button"
+                            disabled={!canEditRules}
+                            onClick={() => setForm(prev => ({ ...prev, singlePunchPolicy: opt.code }))}
+                            className={`p-3 rounded-xl border text-left transition cursor-pointer ${selected
+                              ? 'bg-slate-100 border-slate-900 ring-1 ring-slate-900/20'
+                              : 'bg-slate-50/60 border-slate-200 hover:border-slate-400'
+                              }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className={`text-xs font-extrabold ${selected ? 'text-slate-900' : 'text-slate-800'}`}>
+                                {opt.title}
+                              </span>
+                              <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${selected ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300'}`}>
+                                {selected && <i className="fa-solid fa-check text-[8px]"></i>}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{opt.desc}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Row 2: Past Days (End of Day / No Punch-Out) */}
+                  <div className="space-y-2 pt-3 border-t border-slate-100">
+                    <div>
+                      <div className="text-xs font-extrabold text-slate-900">
+                        2. Past Days — End of Day (No Punch-Out Recorded)
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Final status once the day is over and only 1 punch (IN-only or OUT-only) was recorded.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      {[
+                        { code: 'MP', title: 'MP — Missing Punch', desc: 'Mark as Missing Punch (MP) at end of day (Recommended)' },
+                        { code: 'A', title: 'A — Absent', desc: 'Mark as Absent (A) if punch-out is missing' },
+                        { code: 'HD', title: 'HD — Half Day', desc: 'Count single-punch day as Half Day (0.5 day)' },
+                        { code: 'P', title: 'P — Present', desc: 'Count single-punch day as full Present (1.0 day)' }
+                      ].map(opt => {
+                        const selected = String(form.singlePunchPastDayPolicy || 'MP').toUpperCase() === opt.code;
+                        return (
+                          <button
+                            key={`past-${opt.code}`}
+                            type="button"
+                            disabled={!canEditRules}
+                            onClick={() => setForm(prev => ({ ...prev, singlePunchPastDayPolicy: opt.code }))}
+                            className={`p-3 rounded-xl border text-left transition cursor-pointer ${selected
+                              ? 'bg-slate-100 border-slate-900 ring-1 ring-slate-900/20'
+                              : 'bg-slate-50/60 border-slate-200 hover:border-slate-400'
+                              }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className={`text-xs font-extrabold ${selected ? 'text-slate-900' : 'text-slate-800'}`}>
+                                {opt.title}
+                              </span>
+                              <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${selected ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300'}`}>
+                                {selected && <i className="fa-solid fa-check text-[8px]"></i>}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{opt.desc}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                   <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>

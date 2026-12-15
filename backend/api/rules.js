@@ -80,6 +80,17 @@ module.exports = async function handler(req, res) {
       updatedRulesPayload.singlePunchPolicy = spp;
     }
 
+    if (updatedRulesPayload.singlePunchPastDayPolicy !== undefined) {
+      const sppd = String(updatedRulesPayload.singlePunchPastDayPolicy).trim().toUpperCase();
+      if (!['P', 'HD', 'A', 'MP'].includes(sppd)) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Invalid singlePunchPastDayPolicy. Must be one of: MP, P, HD, A.'
+        });
+      }
+      updatedRulesPayload.singlePunchPastDayPolicy = sppd;
+    }
+
     if (updatedRulesPayload.duplicatePunchMinutes !== undefined) {
       const dpm = Number(updatedRulesPayload.duplicatePunchMinutes);
       if (!Number.isFinite(dpm) || dpm < 1 || dpm > 60) {

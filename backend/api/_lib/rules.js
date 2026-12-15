@@ -34,7 +34,8 @@ const DEFAULT_ATTENDANCE_RULES = {
   enableAbsentToWo: false,
   absentToWoCount: 4,
   newJoinerDays: 60,
-  singlePunchPolicy: 'MP', // 'P' | 'HD' | 'A' | 'MP'
+  singlePunchPolicy: 'MP', // Today's temporary status: 'P' | 'HD' | 'A' | 'MP'
+  singlePunchPastDayPolicy: 'MP', // Past days (end of day / no punch-out): 'MP' | 'A' | 'HD' | 'P'
   duplicatePunchMinutes: 15,
   singlePunchPolicyByBranch: {},
   singlePunchPolicyByShift: {},
@@ -111,6 +112,10 @@ async function saveOrgAttendanceRules(orgKey, updatedRules, actor = 'Admin') {
   if (Object.prototype.hasOwnProperty.call(sanitizedPayload, 'duplicatePunchMinutes')) {
     const dpm = Number(sanitizedPayload.duplicatePunchMinutes);
     sanitizedPayload.duplicatePunchMinutes = Number.isFinite(dpm) ? Math.max(1, Math.min(60, Math.round(dpm))) : 15;
+  }
+  if (Object.prototype.hasOwnProperty.call(sanitizedPayload, 'singlePunchPastDayPolicy')) {
+    const sppd = String(sanitizedPayload.singlePunchPastDayPolicy || 'MP').trim().toUpperCase();
+    sanitizedPayload.singlePunchPastDayPolicy = ['P', 'HD', 'A', 'MP'].includes(sppd) ? sppd : 'MP';
   }
   const mergedRules = { ...currentRules, ...sanitizedPayload };
 

@@ -251,9 +251,12 @@ function reconcileDayPunches({
 
   if (isSinglePunch) {
     // During today's active day, apply the temporary Single Punch Policy (e.g. 'P') until punch-out arrives.
-    // Once the day is over (past day with still only 1 punch), it becomes 'MP' (Missing Punch).
+    // Once the day is over (past day with still only 1 punch), apply singlePunchPastDayPolicy (default 'MP').
     let resolvedSingleCode = 'MP';
-    if (!isPastDay) {
+    if (isPastDay) {
+      const pastPolicy = String(rules?.singlePunchPastDayPolicy || 'MP').trim().toUpperCase();
+      resolvedSingleCode = ['P', 'HD', 'A', 'MP'].includes(pastPolicy) ? pastPolicy : 'MP';
+    } else {
       const shiftId = empShift?.shift_id || empShift?.shiftId || '';
       const byShift = rules?.singlePunchPolicyByShift && shiftId ? rules.singlePunchPolicyByShift[shiftId] : null;
       const byBranch = rules?.singlePunchPolicyByBranch && inLocation ? rules.singlePunchPolicyByBranch[inLocation] : null;
