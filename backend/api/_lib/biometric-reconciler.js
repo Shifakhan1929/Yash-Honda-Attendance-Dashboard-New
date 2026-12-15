@@ -168,7 +168,8 @@ function reconcileDayPunches({
   existingDayCode = '',
   existingDetail = null,
   isSunday = false,
-  isHoliday = false
+  isHoliday = false,
+  isPastDay = false
 }) {
   const cleanExistingCode = String(existingDayCode || '').trim().toUpperCase();
 
@@ -249,12 +250,16 @@ function reconcileDayPunches({
   const isSinglePunch = punches.length === 1 || (firstPunch.timeStr === lastPunch.timeStr) || (punchSpanMin < dupWindowMin);
 
   if (isSinglePunch) {
-    // Priority for Single Punch Policy: Shift override > Branch override > Global rules.singlePunchPolicy > 'MP'
-    const shiftId = empShift?.shift_id || empShift?.shiftId || '';
-    const byShift = rules?.singlePunchPolicyByShift && shiftId ? rules.singlePunchPolicyByShift[shiftId] : null;
-    const byBranch = rules?.singlePunchPolicyByBranch && inLocation ? rules.singlePunchPolicyByBranch[inLocation] : null;
-    const configuredPolicy = String(byShift || byBranch || rules?.singlePunchPolicy || 'MP').trim().toUpperCase();
-    const resolvedSingleCode = ['P', 'HD', 'A', 'MP'].includes(configuredPolicy) ? configuredPolicy : 'MP';
+    // During today's active day, apply the temporary Single Punch Policy (e.g. 'P') until punch-out arrives.
+    // Once the day is over (past day with still only 1 punch), it becomes 'MP' (Missing Punch).
+    let resolvedSingleCode = 'MP';
+    if (!isPastDay) {
+      const shiftId = empShift?.shift_id || empShift?.shiftId || '';
+      const byShift = rules?.singlePunchPolicyByShift && shiftId ? rules.singlePunchPolicyByShift[shiftId] : null;
+      const byBranch = rules?.singlePunchPolicyByBranch && inLocation ? rules.singlePunchPolicyByBranch[inLocation] : null;
+      const configuredPolicy = String(byShift || byBranch || rules?.singlePunchPolicy || 'MP').trim().toUpperCase();
+      resolvedSingleCode = ['P', 'HD', 'A', 'MP'].includes(configuredPolicy) ? configuredPolicy : 'MP';
+    }
 
     let dayCode = resolvedSingleCode;
     if (isProtectedCode) {

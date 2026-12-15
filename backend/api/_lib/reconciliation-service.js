@@ -452,7 +452,8 @@ async function executeReconciliation(options = {}) {
           existingDayCode: effectiveExistingCode,
           existingDetail,
           isSunday: holEx.isSpecialWorkingDay ? false : isSunday,
-          isHoliday: holEx.isHoliday
+          isHoliday: holEx.isHoliday,
+          isPastDay: dateStr < formatDateIso(getIstToday())
         });
 
         incomingDays[dStr] = result.code;
