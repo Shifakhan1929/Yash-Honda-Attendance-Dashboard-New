@@ -834,19 +834,19 @@ export default function WhatsAppTab() {
 
   const buildSimulatorPlainText = () => {
     if (activeSimTrigger === 'lateArrival') {
-      return `Dear ${previewEmpName}, your clock-in exceeded the shift grace limit (${lateGrace} mins) on ${currentActiveDay}-${curMon}. Shift start: ${shiftStart}. Status logged as LATE.`;
+      return `Dear *${previewEmpName}*, you are marked *LATE* by *${lateGrace + 10} mins* today (*${currentActiveDay}-${curMon}*). Shift: *${shiftStart}–${shiftEnd}* | Clock-in: *${shiftStart}*.`;
     }
     if (activeSimTrigger === 'missingPunch') {
-      return `Dear ${previewEmpName}, only a single biometric punch was recorded on ${currentActiveDay}-${curMon}. Status is logged as MISSING PUNCH (MP).`;
+      return `Dear *${previewEmpName}*, you are marked *MISSING PUNCH (MP)* today (*${currentActiveDay}-${curMon}*) as only one punch (*${shiftStart}*) was recorded.`;
     }
     if (activeSimTrigger === 'earlyLogout') {
-      return `Dear ${previewEmpName}, your punch-out was recorded before scheduled shift completion (${shiftEnd}) on ${currentActiveDay}-${curMon}. Early tolerance buffer: ${earlyGrace} mins.`;
+      return `Dear *${previewEmpName}*, you are marked *EARLY LOGOUT* by *${earlyGrace + 10} mins* today (*${currentActiveDay}-${curMon}*). Shift: *${shiftStart}–${shiftEnd}* | Clock-out: *${shiftEnd}*.`;
     }
     if (activeSimTrigger === 'absentToday') {
-      return `Dear ${previewEmpName}, your recorded work duration on ${currentActiveDay}-${curMon} was below the minimum shift threshold (< ${absentCeil.toFixed(1)} hrs). Status logged as ABSENT.`;
+      return `Dear *${previewEmpName}*, you are marked *ABSENT* today (*${currentActiveDay}-${curMon}*) due to *no biometric punches*.`;
     }
     if (activeSimTrigger === 'halfDay') {
-      return `Dear ${previewEmpName}, your attendance for ${currentActiveDay}-${curMon} has been logged as HALF DAY (HD). Check your Employee Portal for details.`;
+      return `Dear *${previewEmpName}*, your attendance for *${currentActiveDay}-${curMon}* is marked as *HALF DAY (HD)* (Shift: *${shiftStart}–${shiftEnd}*).`;
     }
     const heading = broadcastTitle.trim() || `${previewBrandTitle} Announcement`;
     const customTxt = broadcastBody.trim() || 'Dear staff, please note that quarterly workshop safety review and tool audit will commence tomorrow at 08:30 AM.';
@@ -925,7 +925,7 @@ export default function WhatsAppTab() {
         category: 'ATTENDANCE TEMPLATE · LATE ALERT',
         body: (
           <span>
-            Dear <strong>{previewEmpName}</strong>, your clock-in exceeded the shift grace limit ({lateGrace} mins) on <strong>{currentActiveDay}-{curMon}</strong>. Shift start: {shiftStart}. Status logged as <strong>LATE</strong>.
+            Dear <strong>{previewEmpName}</strong>, you are marked <strong>LATE</strong> by <strong>{lateGrace + 10} mins</strong> today (<strong>{currentActiveDay}-{curMon}</strong>). Shift: <strong>{shiftStart}–{shiftEnd}</strong> | Clock-in: <strong>{shiftStart}</strong>.
           </span>
         ),
         footer: `${brandTitle} Attendance Alerts`,
@@ -937,7 +937,7 @@ export default function WhatsAppTab() {
         category: 'ATTENDANCE TEMPLATE · MISSING PUNCH',
         body: (
           <span>
-            Dear <strong>{previewEmpName}</strong>, only a single biometric punch was recorded on <strong>{currentActiveDay}-{curMon}</strong>. Status is logged as <strong>MISSING PUNCH (MP)</strong>.
+            Dear <strong>{previewEmpName}</strong>, you are marked <strong>MISSING PUNCH (MP)</strong> today (<strong>{currentActiveDay}-{curMon}</strong>) as only one punch (<strong>{shiftStart}</strong>) was recorded.
           </span>
         ),
         footer: `${brandTitle} Attendance Alerts`,
@@ -949,7 +949,7 @@ export default function WhatsAppTab() {
         category: 'ATTENDANCE TEMPLATE · EARLY LOGOUT',
         body: (
           <span>
-            Dear <strong>{previewEmpName}</strong>, your punch-out was recorded before scheduled shift completion (<strong>{shiftEnd}</strong>). Early tolerance buffer: {earlyGrace} mins. Status logged as <strong>EARLY LOGOUT</strong>.
+            Dear <strong>{previewEmpName}</strong>, you are marked <strong>EARLY LOGOUT</strong> by <strong>{earlyGrace + 10} mins</strong> today (<strong>{currentActiveDay}-{curMon}</strong>). Shift: <strong>{shiftStart}–{shiftEnd}</strong> | Clock-out: <strong>{shiftEnd}</strong>.
           </span>
         ),
         footer: `${brandTitle} Attendance Alerts`,
@@ -961,7 +961,7 @@ export default function WhatsAppTab() {
         category: 'ATTENDANCE TEMPLATE · ABSENT NOTICE',
         body: (
           <span>
-            Dear <strong>{previewEmpName}</strong>, your recorded work duration on <strong>{currentActiveDay}-{curMon}</strong> was below the minimum shift threshold (&lt; {absentCeil.toFixed(1)} hrs). Status logged as <strong>ABSENT</strong>.
+            Dear <strong>{previewEmpName}</strong>, you are marked <strong>ABSENT</strong> today (<strong>{currentActiveDay}-{curMon}</strong>) due to <strong>no biometric punches</strong>.
           </span>
         ),
         footer: `${brandTitle} Human Resources`,
@@ -973,7 +973,7 @@ export default function WhatsAppTab() {
         category: 'ATTENDANCE TEMPLATE · HALF DAY (HD)',
         body: (
           <span>
-            Dear <strong>{previewEmpName}</strong>, your attendance for <strong>{currentActiveDay}-{curMon}</strong> has been logged as <strong>HALF DAY (HD)</strong>. Check your Employee Portal for details.
+            Dear <strong>{previewEmpName}</strong>, your attendance for <strong>{currentActiveDay}-{curMon}</strong> is marked as <strong>HALF DAY (HD)</strong> (Shift: <strong>{shiftStart}–{shiftEnd}</strong>).
           </span>
         ),
         footer: `${brandTitle} Attendance Alerts`,

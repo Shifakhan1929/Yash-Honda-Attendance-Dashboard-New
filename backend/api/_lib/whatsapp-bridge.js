@@ -1267,26 +1267,62 @@ function getWhatsAppCriterionLabel(criterion) {
   }
 }
 
+function parseHhMmToMins(hhmm) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
 function buildWhatsAppCriterionText({ criterion, empName, displayDate, detail, rules }) {
-  const lateGrace = rules?.lateGraceMinutes ?? 5;
-  const earlyGrace = rules?.earlyGraceMinutes ?? 5;
-  const shiftStart = rules?.shiftStartTime || '09:30';
-  const shiftEnd = rules?.shiftEndTime || '18:30';
+  const shiftStart = (detail?.shiftInfo?.start && String(detail.shiftInfo.start).trim()) || rules?.shiftStartTime || '09:30';
+  const shiftEnd = (detail?.shiftInfo?.end && String(detail.shiftInfo.end).trim()) || rules?.shiftEndTime || '18:30';
   const absentCeil = Number(rules?.absentCeilingHours !== undefined ? rules.absentCeilingHours : 4.0).toFixed(1);
-  const inNote = detail?.inTime ? ` (IN: ${detail.inTime})` : '';
-  const outNote = detail?.outTime ? ` (OUT: ${detail.outTime})` : '';
+  const inTime = (detail?.inTime && String(detail.inTime).trim()) || '';
+  const outTime = (detail?.outTime && String(detail.outTime).trim()) || '';
+
+  let lateMins = Number(detail?.lateMin ?? detail?.rawLateMin ?? 0);
+  if ((!Number.isFinite(lateMins) || lateMins <= 0) && inTime) {
+    const inM = parseHhMmToMins(inTime);
+    const startM = parseHhMmToMins(shiftStart);
+    if (inM !== null && startM !== null && inM > startM) {
+      lateMins = inM - startM;
+    }
+  }
+
+  let earlyMins = Number(detail?.earlyMin ?? detail?.rawEarlyMin ?? 0);
+  if ((!Number.isFinite(earlyMins) || earlyMins <= 0) && outTime) {
+    const outM = parseHhMmToMins(outTime);
+    const endM = parseHhMmToMins(shiftEnd);
+    if (outM !== null && endM !== null && endM > outM) {
+      earlyMins = endM - outM;
+    }
+  }
 
   switch (criterion) {
-    case 'lateArrival':
-      return `Dear *${empName}*, your clock-in exceeded the shift grace limit (${lateGrace} mins) on *${displayDate}*${inNote}. Shift start: ${shiftStart}. Status logged as *LATE*.`;
-    case 'missingPunch':
-      return `Dear *${empName}*, only a single biometric punch was recorded on *${displayDate}*${inNote || outNote}. Status is logged as *MISSING PUNCH (MP)*.`;
-    case 'absentToday':
-      return `Dear *${empName}*, your recorded work duration on *${displayDate}* was below the minimum shift threshold (< ${absentCeil} hrs). Status logged as *ABSENT*.`;
-    case 'earlyLogout':
-      return `Dear *${empName}*, your punch-out was recorded before scheduled shift completion (*${shiftEnd}*) on *${displayDate}*${outNote}. Early tolerance buffer: ${earlyGrace} mins. Status logged as *EARLY LOGOUT*.`;
+    case 'lateArrival': {
+      const latePart = lateMins > 0 ? ` by *${Math.round(lateMins)} mins*` : '';
+      const inPart = inTime ? ` | Clock-in: *${inTime}*` : '';
+      return `Dear *${empName}*, you are marked *LATE*${latePart} today (*${displayDate}*). Shift: *${shiftStart}–${shiftEnd}*${inPart}.`;
+    }
+    case 'missingPunch': {
+      const punchTime = inTime || outTime;
+      const punchPart = punchTime ? ` (*${punchTime}*)` : '';
+      return `Dear *${empName}*, you are marked *MISSING PUNCH (MP)* today (*${displayDate}*) as only one punch${punchPart} was recorded.`;
+    }
+    case 'absentToday': {
+      const hasAnyPunch = Boolean(inTime || outTime || detail?.singlePunch || Number(detail?.punchCount || 0) > 0);
+      if (!hasAnyPunch) {
+        return `Dear *${empName}*, you are marked *ABSENT* today (*${displayDate}*) due to *no biometric punches*.`;
+      }
+      return `Dear *${empName}*, you are marked *ABSENT* today (*${displayDate}*) as work hours were below minimum (< ${absentCeil} hrs).`;
+    }
+    case 'earlyLogout': {
+      const earlyPart = earlyMins > 0 ? ` by *${Math.round(earlyMins)} mins*` : '';
+      const outPart = outTime ? ` | Clock-out: *${outTime}*` : '';
+      return `Dear *${empName}*, you are marked *EARLY LOGOUT*${earlyPart} today (*${displayDate}*). Shift: *${shiftStart}–${shiftEnd}*${outPart}.`;
+    }
     case 'halfDay':
-      return `Dear *${empName}*, your attendance for *${displayDate}* has been logged as *HALF DAY (HD)*. Check your Employee Portal for details.`;
+      return `Dear *${empName}*, your attendance for *${displayDate}* is marked as *HALF DAY (HD)* (Shift: *${shiftStart}–${shiftEnd}*).`;
     default:
       return `Dear *${empName}*, please check your attendance update for *${displayDate}* in Employee Portal.`;
   }
