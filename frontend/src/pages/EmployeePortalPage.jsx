@@ -604,11 +604,11 @@ export default function EmployeePortalPage() {
       id="module-employee-portal"
       style={{
         ...(activeEssScreen === 'today' ? todayTheme.style : { backgroundColor: '#F8FAFC', colorScheme: 'light' }),
-        height: '100dvh',
-        minHeight: '100dvh',
-        maxWidth: '100vw'
+        maxWidth: '100vw',
+        WebkitOverflowScrolling: 'touch',
+        touchAction: 'pan-y'
       }}
-      className="fixed inset-0 w-full flex flex-col overflow-y-auto overflow-x-hidden custom-scrollbar z-40 transition-all duration-500 text-slate-900"
+      className="fixed inset-0 w-full overflow-y-auto overflow-x-hidden custom-scrollbar z-40 transition-all duration-500 text-slate-900"
     >
       {/* MONTHLY ATTENDANCE REPORT VIEW */}
       {activeEssScreen === 'today' && (
@@ -828,7 +828,7 @@ export default function EmployeePortalPage() {
         <div
           id="ess-view-report"
           style={{ maxWidth: '880px' }}
-          className="flex-1 flex flex-col p-3 sm:p-4 md:p-6 space-y-3 sm:space-y-4 mx-auto w-full"
+          className="p-3 sm:p-4 md:p-6 pb-20 space-y-3 sm:space-y-4 mx-auto w-full"
         >
           {/* Report Header with Back Button, Big Bold Heading, and Month Dropdown */}
           <div
