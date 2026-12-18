@@ -5,7 +5,7 @@
  */
 const { sendJson } = require('./_lib/http');
 const { getDatabaseMode, select: pgSelect } = require('./_lib/db');
-const { authenticateRequest } = require('./_lib/auth');
+const { authenticateToken } = require('./_lib/auth');
 
 const MONTH_SHORTS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -129,10 +129,8 @@ module.exports = async function handler(req, res) {
     return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
   }
 
-  const authUser = await authenticateRequest(req);
-  if (!authUser) {
-    return sendJson(res, 401, { ok: false, error: 'Authentication required' });
-  }
+  const authUser = await authenticateToken(req, res);
+  if (!authUser) return;
 
   try {
     const reqUrl = new URL(req.url || '/', 'http://localhost');

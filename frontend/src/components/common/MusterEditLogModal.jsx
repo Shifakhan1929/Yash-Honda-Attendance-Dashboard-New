@@ -152,7 +152,10 @@ export default function MusterEditLogModal() {
       >
         <div className="w-full max-w-6xl bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-red-900/50 shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
           {/* Option 1 Header with Stat Chips */}
-          <div className="bg-gradient-to-r from-red-600 to-red-700 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div
+            style={{ background: 'linear-gradient(90deg, #DC2626, #B91C1C)', color: '#FFFFFF' }}
+            className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0"
+          >
             <div>
               <div className="text-sm font-extrabold flex items-center gap-2">
                 <i className="fa-solid fa-clock-rotate-left text-xs"></i>
@@ -255,6 +258,7 @@ export default function MusterEditLogModal() {
                     key={pill.key}
                     type="button"
                     onClick={() => setCategoryFilter(pill.key)}
+                    style={active ? { backgroundColor: '#DC2626', borderColor: '#DC2626', color: '#FFFFFF' } : undefined}
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition cursor-pointer ${
                       active
                         ? 'bg-red-600 border-red-600 text-white'
