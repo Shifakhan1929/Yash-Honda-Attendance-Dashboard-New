@@ -688,16 +688,17 @@ export function OrgStoreProvider({ children }) {
   // Debounced cloud persistence
   const scheduleCloudSync = useCallback((storeToSync) => {
     if (!cloudSyncState.dbConfigured) return;
+    const actorName = String(currentUser?.name || currentUser?.phone || 'Admin').trim();
     const timer = setTimeout(() => {
       postState({
         year: Number(selectedYear || CURRENT_YEAR),
         orgStore: storeToSync,
-        actor: 'Admin',
+        actor: actorName,
         auditAction: 'UI State Change'
       });
     }, 1200);
     return () => clearTimeout(timer);
-  }, [cloudSyncState.dbConfigured, selectedYear]);
+  }, [cloudSyncState.dbConfigured, selectedYear, currentUser]);
 
   const switchOrg = useCallback((orgKey) => {
     if (orgStore[orgKey]) {

@@ -280,7 +280,13 @@ module.exports = async function handler(req, res) {
       if (req.method === 'POST') {
         const body = await parseRequestBody(req);
         const year = Number(body.year || DEFAULT_YEAR);
-        const actor = String(body.actor || authUser.name || 'Admin');
+        const bodyActor = String(body.actor || '').trim();
+        const actor = String(
+          authUser.name ||
+          (bodyActor && bodyActor.toLowerCase() !== 'admin' ? bodyActor : '') ||
+          authUser.phone ||
+          'Admin'
+        ).trim();
         const results = {};
 
         // Enforce organization access on mutation
