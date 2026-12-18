@@ -183,7 +183,11 @@ export default function StaffOverrideEditModal() {
     if (reloadDefinedDeptsAndDesigs) reloadDefinedDeptsAndDesigs();
     if (reloadShifts) reloadShifts();
 
-    const meta = emp.extra_meta || emp.extraMeta || {};
+    const meta = {
+      ...emp,
+      ...(emp.extraMeta && typeof emp.extraMeta === 'object' ? emp.extraMeta : {}),
+      ...(emp.extra_meta && typeof emp.extra_meta === 'object' ? emp.extra_meta : {})
+    };
     const isTerminated = isEmployeeInactive(emp);
     const docs = meta.documents || {};
     const stat = meta.statutory || {};
