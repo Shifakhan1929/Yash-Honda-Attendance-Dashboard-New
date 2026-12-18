@@ -132,6 +132,19 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
       else if (isEarlyWaived && (/EG/i.test(status))) status = lateM > 0 ? `LT-${lateM}` : 'P';
       else if (lateM > 0 && (/LT/i.test(status))) status = `LT-${lateM}`;
       else if (earlyM > 0 && (/EG/i.test(status))) status = `EG-${earlyM}`;
+    } else if (alreadyReconciled && !detail.is_manual && rules.waiveGraceUnderThreshold !== false) {
+      // Defensive guard: if rules grace was raised (e.g. 5m -> 10m) before client state refreshed,
+      // never show stale LT/EG when late/early minutes fall within the active org grace threshold.
+      if (lateM > 0 && lateM <= effectiveLateGrace) {
+        lateM = 0;
+        isLateWaived = true;
+        if (/LT/i.test(status)) status = earlyM > 0 ? `EG-${earlyM}` : 'P';
+      }
+      if (earlyM > 0 && earlyM <= effectiveEarlyGrace) {
+        earlyM = 0;
+        isEarlyWaived = true;
+        if (/EG/i.test(status)) status = lateM > 0 ? `LT-${lateM}` : 'P';
+      }
     }
 
     // Compute duration in minutes if string formatted
