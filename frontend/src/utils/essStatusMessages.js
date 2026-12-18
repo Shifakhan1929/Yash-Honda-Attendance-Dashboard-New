@@ -32,6 +32,12 @@ export function resolveEssDayStatus({
     if (effectiveRaw === 'HD' || effectiveRaw === 'HALF') return 'HD';
     if (effectiveRaw === 'A' || effectiveRaw === 'LOP' || effectiveRaw === 'ABSENT') return 'A';
     if (effectiveRaw === 'WO' || effectiveRaw === 'SWO' || effectiveRaw === 'H') return effectiveRaw;
+    if (/^(PL|CL|SL|EL|L|HDL)\b/.test(effectiveRaw)) return effectiveRaw;
+    // Honor the authoritative reconciled status (P, LT-*, EG-*) instead of recomputing
+    // against a fallback shift span that can disagree with shiftHourThresholds / Muster.
+    if (effectiveRaw === 'P' || effectiveRaw === 'PRESENT') return 'P';
+    if (effectiveRaw.startsWith('LT') || effectiveRaw.startsWith('EG')) return 'P';
+
     let mins = Number(bio?.durationMin || 0);
     if (mins <= 0 && bio?.duration && String(bio.duration).includes(':')) {
       const dp = String(bio.duration).split(':').map(Number);

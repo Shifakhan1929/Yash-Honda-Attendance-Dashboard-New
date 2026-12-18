@@ -1098,7 +1098,7 @@ export default function EmployeePortalPage() {
                           icon = '✕';
                           shortCode = 'A';
                           hrsColor = '#94A3B8';
-                        } else if (/^P\b|PRESENT/i.test(uCode)) {
+                        } else if (/^P\b|^EG\b|PRESENT/i.test(uCode)) {
                           pillStyle = { background: '#ECFDF5', color: '#059669' };
                           icon = '✓';
                           shortCode = 'P';
@@ -1106,6 +1106,10 @@ export default function EmployeePortalPage() {
                           pillStyle = { background: '#EEF2FF', color: '#4F46E5' };
                           shortCode = 'WO';
                           hrsColor = '#94A3B8';
+                        } else if (/^PL\b|^CL\b|^SL\b|^EL\b|^L\b|^HDL\b|LEAVE|^H\b|HOLIDAY/.test(uCode)) {
+                          pillStyle = { background: '#F3E8FF', color: '#7E22CE' };
+                          shortCode = uCode.split(/[\s-]/)[0];
+                          hrsColor = '#7E22CE';
                         }
 
                         const inTxt = r.inTime || '--:--';
@@ -1181,13 +1185,13 @@ export default function EmployeePortalPage() {
                       .map(r => {
                       let badgeCls = 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-300';
                       const uCode = String(r.status).toUpperCase();
-                      if (/LT|LATE/.test(uCode)) {
+                      if (/LT|LATE/.test(uCode) || r.lateMin > 0) {
                         badgeCls = 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';
                       } else if (/^HD|HALF/.test(uCode)) {
                         badgeCls = 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';
                       } else if (/^A\b|LOP/.test(uCode)) {
                         badgeCls = 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300';
-                      } else if (/^P\b|PRESENT/i.test(uCode)) {
+                      } else if (/^P\b|^EG\b|PRESENT/i.test(uCode)) {
                         badgeCls = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
                       } else if (/^WO\b|SWO|SUN/.test(uCode)) {
                         badgeCls = 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300';
