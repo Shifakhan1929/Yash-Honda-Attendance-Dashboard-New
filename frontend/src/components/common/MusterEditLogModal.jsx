@@ -125,9 +125,9 @@ export default function MusterEditLogModal() {
 
   const stats = useMemo(() => {
     const total = filteredLogs.length;
-    const sync = filteredLogs.filter(r => r.category === 'sync').length;
-    const manual = total - sync;
-    return { total, manual, sync };
+    const status = filteredLogs.filter(r => r.category === 'status').length;
+    const timing = filteredLogs.filter(r => r.category === 'timing').length;
+    return { total, status, timing };
   }, [filteredLogs]);
 
   const handleReset = () => {
@@ -171,10 +171,10 @@ export default function MusterEditLogModal() {
                 Total: <strong className="text-red-600 font-extrabold">{stats.total}</strong>
               </span>
               <span className="px-2.5 py-1 rounded-lg bg-white text-red-900 border border-red-200 text-[11px] font-bold">
-                Manual: <strong className="text-red-600 font-extrabold">{stats.manual}</strong>
+                Status: <strong className="text-red-600 font-extrabold">{stats.status}</strong>
               </span>
               <span className="px-2.5 py-1 rounded-lg bg-white text-red-900 border border-red-200 text-[11px] font-bold">
-                Re-sync: <strong className="text-red-600 font-extrabold">{stats.sync}</strong>
+                Timings: <strong className="text-red-600 font-extrabold">{stats.timing}</strong>
               </span>
               <button
                 type="button"
@@ -250,7 +250,7 @@ export default function MusterEditLogModal() {
                 { key: 'all', label: 'All Edits' },
                 { key: 'status', label: 'Status Changes' },
                 { key: 'timing', label: 'Punch Timing Edits' },
-                { key: 'sync', label: 'Rule Re-sync' }
+                { key: 'approval', label: 'Leaves & Reg' }
               ].map((pill) => {
                 const active = categoryFilter === pill.key;
                 return (

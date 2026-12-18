@@ -55,43 +55,10 @@ function normalizeAuditRow(row, empMap) {
     };
   }
 
-  // Reconciler / Regularization / Leave / Import events
+  // Regularization / Leave events
   const istDate = new Date(createdAt.getTime() + (330 * 60 * 1000));
   const fallbackYear = istDate.getUTCFullYear();
   const fallbackMonthIdx = istDate.getUTCMonth();
-
-  if (action === 'BIOMETRIC_RECONCILIATION_COMPLETED') {
-    const targetDate = String(d.targetDate || d.dateIso || '').trim();
-    const mDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(targetDate);
-    const y = mDate ? Number(mDate[1]) : fallbackYear;
-    const mIdx = mDate ? (Number(mDate[2]) - 1) : fallbackMonthIdx;
-    const dy = mDate ? Number(mDate[3]) : istDate.getUTCDate();
-    const updated = d.employeesUpdated ?? d.updatedCount ?? '';
-    const punches = d.punchesProcessed ?? d.reconciledPunches ?? '';
-    const detailBits = [];
-    if (updated !== '') detailBits.push(`Employees: ${updated}`);
-    if (punches !== '') detailBits.push(`Punches: ${punches}`);
-    if (d.reason) detailBits.push(String(d.reason));
-    return {
-      id: String(row.id || ''),
-      action,
-      category: 'sync',
-      createdAt: createdAt.toISOString(),
-      monthKey: buildMonthKey(y, mIdx),
-      year: y,
-      monthIdx: mIdx,
-      day: dy,
-      musterDay: mDate ? formatMusterDay(dy, mIdx) : 'All Days',
-      empKey: targetKey,
-      empName: targetKey ? (empMeta.name || targetKey) : 'All Staff (Auto Sync)',
-      punc: empMeta.punc || '',
-      branch: empMeta.loc || 'All Branches',
-      fromCode: 'AUTO',
-      toCode: 'SYNC',
-      detail: detailBits.join(' | ') || 'Biometric rules re-synced',
-      actor: String(row.actor || 'System Auto')
-    };
-  }
 
   if (action.startsWith('REGULARIZATION_') || action.startsWith('LEAVE_')) {
     const dateStr = String(d.date || d.startDate || '').trim();
@@ -103,7 +70,7 @@ function normalizeAuditRow(row, empMap) {
     return {
       id: String(row.id || ''),
       action,
-      category: 'status',
+      category: 'approval',
       createdAt: createdAt.toISOString(),
       monthKey: buildMonthKey(y, mIdx),
       year: y,
@@ -148,12 +115,13 @@ module.exports = async function handler(req, res) {
          WHERE org_key = $1
            AND action IN (
              'MUSTER_CELL_EDIT',
-             'BIOMETRIC_RECONCILIATION_COMPLETED',
              'REGULARIZATION_APPROVED',
              'REGULARIZATION_REJECTED',
              'LEAVE_APPROVED',
              'LEAVE_REJECTED'
            )
+           AND COALESCE(actor, '') NOT ILIKE 'BiometricTerminal:%'
+           AND COALESCE(actor, '') NOT IN ('System', 'System Auto', 'AUTO')
          ORDER BY created_at DESC
          LIMIT $2`,
         [orgKey, limit]
