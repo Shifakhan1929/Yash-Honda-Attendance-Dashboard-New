@@ -1176,4 +1176,12 @@ export async function fetchBiometricHistory({
   return await apiFetch(`/api/biometrics/history?${params.toString()}`);
 }
 
+export async function fetchMusterAuditLogs({ orgKey = 'yashhonda', limit = 250 } = {}) {
+  const params = new URLSearchParams();
+  if (orgKey) params.set('orgKey', orgKey);
+  params.set('scope', 'muster');
+  params.set('limit', String(limit));
+  return await apiFetch(`/api/audit-logs?${params.toString()}`);
+}
+
 

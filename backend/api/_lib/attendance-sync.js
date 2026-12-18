@@ -297,6 +297,7 @@ async function persistOrgMonthBatchPostgres({
   const empUpserts = [];
   const attUpserts = [];
   const periodLockUpserts = [];
+  const musterAuditEntries = [];
   let totalLockedDaysSkipped = 0;
   let employeesProcessed = 0;
 
@@ -374,6 +375,60 @@ async function persistOrgMonthBatchPostgres({
         });
 
         totalLockedDaysSkipped += merged.lockedDaysSkipped;
+
+        if (existingRow && mode === 'sync') {
+          const oldDays = existingRow.days || {};
+          const oldDets = existingRow.day_details || {};
+          const newDays = merged.days || {};
+          const newDets = merged.dayDetails || {};
+          const dayKeys = new Set([...Object.keys(oldDays), ...Object.keys(newDays)]);
+          for (const dStr of dayKeys) {
+            const dNum = parseInt(dStr, 10);
+            if (!Number.isInteger(dNum) || dNum < 1 || dNum > 31) continue;
+            const prevCode = String(oldDays[dStr] || '').trim();
+            const nextCode = String(newDays[dStr] || '').trim();
+            const prevDet = (oldDets[dStr] && typeof oldDets[dStr] === 'object') ? oldDets[dStr] : {};
+            const nextDet = (newDets[dStr] && typeof newDets[dStr] === 'object') ? newDets[dStr] : {};
+            const prevIn = String(prevDet.inTime || '').trim();
+            const nextIn = String(nextDet.inTime || '').trim();
+            const prevOut = String(prevDet.outTime || '').trim();
+            const nextOut = String(nextDet.outTime || '').trim();
+
+            if (prevCode !== nextCode || prevIn !== nextIn || prevOut !== nextOut) {
+              const timingChanged = (prevIn !== nextIn || prevOut !== nextOut);
+              const detailParts = [];
+              if (prevIn !== nextIn) detailParts.push(`IN ${prevIn || '--:--'} -> ${nextIn || '--:--'}`);
+              else if (nextIn) detailParts.push(`IN ${nextIn}`);
+              if (prevOut !== nextOut) detailParts.push(`OUT ${prevOut || '--:--'} -> ${nextOut || '--:--'}`);
+              else if (nextOut) detailParts.push(`OUT ${nextOut}`);
+              if (nextDet.cleared) detailParts.push('Cleared manually');
+              else if (nextDet.is_manual) detailParts.push('Manual Muster edit');
+
+              musterAuditEntries.push({
+                org_key: orgKey,
+                target_key: empKey,
+                actor: String(actor || 'Admin'),
+                details: {
+                  empKey,
+                  empName: String(emp.name || 'Staff'),
+                  punc: String(emp.punc || ''),
+                  branch: String(emp.loc || ''),
+                  year: Number(year),
+                  monthIdx: Number(entry.mIdx),
+                  day: dNum,
+                  fromCode: prevCode || '-',
+                  toCode: nextCode || '-',
+                  prevIn,
+                  nextIn,
+                  prevOut,
+                  nextOut,
+                  category: timingChanged ? 'timing' : 'status',
+                  detail: detailParts.join(' | ') || 'Muster cell updated'
+                }
+              });
+            }
+          }
+        }
 
         attUpserts.push({
           org_key: orgKey,
@@ -522,6 +577,14 @@ async function persistOrgMonthBatchPostgres({
           totalLockedDaysSkipped,
           String(actor || 'Admin')
         ]
+      );
+    }
+    // 6. Insert automatic per-cell Muster edit audit logs
+    for (const entry of musterAuditEntries.slice(0, 100)) {
+      await tx.query(
+        `INSERT INTO audit_logs (org_key, action, actor, target_key, details, created_at)
+         VALUES ($1, 'MUSTER_CELL_EDIT', $2, $3, $4::jsonb, NOW())`,
+        [entry.org_key, entry.actor, entry.target_key, JSON.stringify(entry.details)]
       );
     }
   });

@@ -1049,6 +1049,17 @@ export default function MusterMatrixPage() {
           </button>
 
           <button
+            id="btnMusterEditLog"
+            type="button"
+            onClick={() => openModal('musterEditLogModal')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs font-bold border border-red-200 dark:border-red-800/40 shadow-2xs transition cursor-pointer"
+            title="View Muster Edit Log"
+          >
+            <i className="fa-solid fa-clock-rotate-left text-[10px]"></i>
+            <span>Edit Log</span>
+          </button>
+
+          <button
             id="btnStartTour"
             type="button"
             onClick={() => openModal('interactiveTutorial')}

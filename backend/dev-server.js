@@ -50,6 +50,7 @@ if (DB_MODE !== 'postgres') {
 const routes = {
   '/api/health': require('./api/health'),
   '/api/state': require('./api/state'),
+  '/api/audit-logs': require('./api/audit-logs'),
   '/api/ingest': require('./api/ingest'),
   '/api/cron/lock-periods': require('./api/cron/lock-periods'),
   '/api/users/reset-password': require('./api/users/reset-password'),
