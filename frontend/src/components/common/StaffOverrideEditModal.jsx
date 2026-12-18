@@ -707,20 +707,24 @@ export default function StaffOverrideEditModal() {
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
                 <h2 className="text-lg sm:text-xl font-black tracking-tight text-red-700 leading-tight">
-                  Edit Employee Profile
+                  {isOwnerAccountOnly ? 'Owner Account Profile' : 'Edit Employee Profile'}
                 </h2>
                 <span className="px-3 py-0.5 rounded-full text-xs font-extrabold bg-red-600 text-white shadow-2xs">
                   {form.name || emp.name}
                 </span>
               </div>
               <p className="text-xs font-semibold text-slate-600">
-                Update staff details, biometric punch ID, shifts &amp; password
+                {isOwnerAccountOnly
+                  ? 'Manage Owner login credentials (not part of attendance muster)'
+                  : 'Update staff details, biometric punch ID, shifts & password'}
               </p>
             </div>
           </div>
-          <span className="text-xs font-mono font-bold text-red-700 bg-red-50 border border-red-200 px-3 py-1 rounded-full">
-            Punch #{form.punch || '—'}
-          </span>
+          {!isOwnerAccountOnly && (
+            <span className="text-xs font-mono font-bold text-red-700 bg-red-50 border border-red-200 px-3 py-1 rounded-full">
+              Punch #{form.punch || '—'}
+            </span>
+          )}
         </div>
 
         {/* Form Body */}
@@ -733,7 +737,28 @@ export default function StaffOverrideEditModal() {
               </div>
             )}
 
-            {/* ROW 1: NAME, DOB, DOJ, MOB NUM, DOA */}
+            {isOwnerAccountOnly ? (
+              <div className="space-y-2.5">
+                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 0.8fr', gap: '6px' }}>
+                  <InlineCell label="Owner Name">
+                    <input type="text" value={form.name} readOnly className={`${inlineInputCls} text-slate-600`} />
+                  </InlineCell>
+                  <InlineCell label="Mobile (Login ID)">
+                    <input type="text" value={form.phone} readOnly className={`${inlineInputCls} text-slate-600`} />
+                  </InlineCell>
+                  <InlineCell label="Role">
+                    <input type="text" value={form.role} readOnly className={`${inlineInputCls} text-red-700 font-bold`} />
+                  </InlineCell>
+                </div>
+                {!visibleCurrentPassword && (
+                  <div className="px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-900">
+                    Your current password was migrated from an older format. Set a new password below once to enable viewing it here.
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                {/* ROW 1: NAME, DOB, DOJ, MOB NUM, DOA */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '6px' }}>
               <InlineCell label="Name" required>
                 <input
@@ -1158,13 +1183,17 @@ export default function StaffOverrideEditModal() {
                 )}
               </div>
             </div>
+              </>
+            )}
 
             {/* ROW 7: EMPLOYMENT STATUS & CHANGE PASSWORD (LAST SECTION) */}
-            <div style={{ display: 'grid', gridTemplateColumns: form.isActive ? '1fr 1.5fr' : '1fr 1fr 1.5fr 1.5fr', gap: '6px' }}>
-              <InlineCell label="Active">
-                <YesNoPill value={form.isActive} onChange={(v) => setField('isActive', v)} />
-              </InlineCell>
-              {!form.isActive && (
+            <div style={{ display: 'grid', gridTemplateColumns: isOwnerAccountOnly ? '1fr' : (form.isActive ? '1fr 1.5fr' : '1fr 1fr 1.5fr 1.5fr'), gap: '6px' }}>
+              {!isOwnerAccountOnly && (
+                <InlineCell label="Active">
+                  <YesNoPill value={form.isActive} onChange={(v) => setField('isActive', v)} />
+                </InlineCell>
+              )}
+              {!isOwnerAccountOnly && !form.isActive && (
                 <>
                   <InlineCell label="Left Date" required>
                     <input
