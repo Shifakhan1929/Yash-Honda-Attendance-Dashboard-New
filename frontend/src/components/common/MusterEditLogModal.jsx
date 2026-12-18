@@ -167,14 +167,23 @@ export default function MusterEditLogModal() {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-1 rounded-lg bg-white text-red-900 border border-red-200 text-[11px] font-bold">
-                Total: <strong className="text-red-600 font-extrabold">{stats.total}</strong>
+              <span
+                style={{ backgroundColor: '#FFFFFF', color: '#991B1B', borderColor: '#FECACA' }}
+                className="px-2.5 py-1 rounded-lg border text-[11px] font-bold"
+              >
+                Total: <strong style={{ color: '#DC2626' }} className="font-extrabold">{stats.total}</strong>
               </span>
-              <span className="px-2.5 py-1 rounded-lg bg-white text-red-900 border border-red-200 text-[11px] font-bold">
-                Status: <strong className="text-red-600 font-extrabold">{stats.status}</strong>
+              <span
+                style={{ backgroundColor: '#FFFFFF', color: '#991B1B', borderColor: '#FECACA' }}
+                className="px-2.5 py-1 rounded-lg border text-[11px] font-bold"
+              >
+                Status: <strong style={{ color: '#DC2626' }} className="font-extrabold">{stats.status}</strong>
               </span>
-              <span className="px-2.5 py-1 rounded-lg bg-white text-red-900 border border-red-200 text-[11px] font-bold">
-                Timings: <strong className="text-red-600 font-extrabold">{stats.timing}</strong>
+              <span
+                style={{ backgroundColor: '#FFFFFF', color: '#991B1B', borderColor: '#FECACA' }}
+                className="px-2.5 py-1 rounded-lg border text-[11px] font-bold"
+              >
+                Timings: <strong style={{ color: '#DC2626' }} className="font-extrabold">{stats.timing}</strong>
               </span>
               <button
                 type="button"
