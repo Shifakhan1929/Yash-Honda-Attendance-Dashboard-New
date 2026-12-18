@@ -101,13 +101,45 @@ export default function PasswordManagerTab() {
 
     const viewerRoleUpper = userRole.toUpperCase();
     const canSeeOwner = viewerRoleUpper === 'SUPER_ADMIN' || viewerRoleUpper === 'OWNER' || viewerRoleUpper === 'CEO';
-    return Array.from(map.values()).filter(u => {
-      const r = String(u.role || '').trim().toUpperCase();
-      if (r === 'SUPER_ADMIN') return false;
-      if (!canSeeOwner && (r === 'OWNER' || r === 'CEO')) return false;
-      return true;
-    });
+    return Array.from(map.values())
+      .filter(u => {
+        const r = String(u.role || '').trim().toUpperCase();
+        if (r === 'SUPER_ADMIN') return false;
+        if (!canSeeOwner && (r === 'OWNER' || r === 'CEO')) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const ra = String(a.role || '').trim().toUpperCase();
+        const rb = String(b.role || '').trim().toUpperCase();
+        const aIsOwner = (ra === 'OWNER' || ra === 'CEO') ? 0 : 1;
+        const bIsOwner = (rb === 'OWNER' || rb === 'CEO') ? 0 : 1;
+        if (aIsOwner !== bIsOwner) return aIsOwner - bIsOwner;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      });
   }, [provisionedUsers, allRosterEmployees, currentOrgKey, userRole]);
+
+  const openUnifiedProfileModal = (u) => {
+    if (!openModal) return;
+    const uPhone10 = String(u.phone || '').replace(/\D/g, '').slice(-10);
+    const matchedRoster = (allRosterEmployees || []).find((emp) => {
+      const ek = String(emp.empKey || emp.emp_key || emp.id || '').trim();
+      const ep = String(emp.phone || '').replace(/\D/g, '').slice(-10);
+      return (u.empKey && ek === String(u.empKey).trim()) || (uPhone10 && ep === uPhone10);
+    });
+    if (matchedRoster) {
+      openModal('staffOverrideEditModal', { employee: matchedRoster });
+      return;
+    }
+    openModal('staffOverrideEditModal', {
+      employee: {
+        ...u,
+        isOwnerAccountOnly: ['OWNER', 'CEO'].includes(String(u.role || '').trim().toUpperCase()),
+        loc: u.location || 'All Branches',
+        deptName: u.dept || 'Executive',
+        punc: u.punch || ''
+      }
+    });
+  };
 
   const filteredUsers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -425,8 +457,17 @@ export default function PasswordManagerTab() {
                       return (
                         <tr key={rowKey} className="hover:bg-slate-50 transition-colors">
                           <td className="py-2.5 px-3">
-                            <div className="font-bold text-slate-900">{u.name}</div>
-                            <div className="text-xs text-slate-400">{u.dept || 'General'} &bull; #{u.punch || '—'}</div>
+                            <button
+                              type="button"
+                              onClick={() => openUnifiedProfileModal(u)}
+                              className="text-left group cursor-pointer"
+                              title="Open profile & password settings"
+                            >
+                              <div className="font-bold text-slate-900 group-hover:text-red-700 transition-colors">
+                                {u.name}
+                              </div>
+                              <div className="text-xs text-slate-400">{u.dept || 'General'} &bull; #{u.punch || '—'}</div>
+                            </button>
                           </td>
                           <td className="py-2.5 px-3 font-semibold text-slate-700">{u.phone || '—'}</td>
                           <td className="py-2.5 px-3">
@@ -471,13 +512,10 @@ export default function PasswordManagerTab() {
                               <button
                                 type="button"
                                 disabled={isResetting}
-                                onClick={() => {
-                                  setPasswordModalError('');
-                                  setNewPasswordInput('');
-                                  setPasswordModalUser(u);
-                                }}
+                                onClick={() => openUnifiedProfileModal(u)}
                                 style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
                                 className="px-2.5 py-1 rounded-lg hover:opacity-90 text-xs font-bold transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                title="Open Employee Profile to view or change password"
                               >
                                 <i className={`fa-solid ${isResetting ? 'fa-spinner fa-spin' : 'fa-key'} text-xs`}></i>
                                 <span>{isResetting ? 'Saving...' : 'Change Password'}</span>
@@ -485,7 +523,7 @@ export default function PasswordManagerTab() {
                             ) : (
                               <button
                                 type="button"
-                                onClick={() => openModal && openModal('staffOverrideEditModal', { employee: u })}
+                                onClick={() => openUnifiedProfileModal(u)}
                                 style={{ backgroundColor: '#FFF5F5', color: '#B91C1C', border: '1px solid #FECACA' }}
                                 className="px-2.5 py-1 rounded-lg hover:bg-red-50 text-xs font-bold transition inline-flex items-center gap-1 cursor-pointer"
                               >

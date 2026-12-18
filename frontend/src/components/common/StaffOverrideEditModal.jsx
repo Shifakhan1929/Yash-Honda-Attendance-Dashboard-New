@@ -159,6 +159,10 @@ export default function StaffOverrideEditModal() {
   };
 
   const emp = activeModal?.payload?.employee;
+  const isOwnerAccountOnly = Boolean(
+    emp?.isOwnerAccountOnly ||
+    (!emp?.empKey && !emp?.emp_key && ['owner', 'ceo'].includes(String(emp?.role || '').trim().toLowerCase()))
+  );
   const activeShifts = useMemo(() => {
     return (shifts || []).filter(
       s => s.is_active !== false && !String(s.shift_id || '').startsWith('dept_special_') && !s.config?.isDepartmentSpecial
@@ -425,25 +429,27 @@ export default function StaffOverrideEditModal() {
       setErrorMsg('Please enter a valid 10-digit mobile number.');
       return;
     }
-    if (!form.dob || Number.isNaN(Date.parse(form.dob))) {
-      setErrorMsg('Date of Birth (DOB) is required.');
-      return;
-    }
-    if (!form.punch || !String(form.punch).trim()) {
-      setErrorMsg('Punch ID is required.');
-      return;
-    }
-    if (!form.deptName || !String(form.deptName).trim()) {
-      setErrorMsg('Department is required.');
-      return;
-    }
-    if (!form.desig || !String(form.desig).trim()) {
-      setErrorMsg('Designation is required.');
-      return;
-    }
-    if (!Array.isArray(form.assignedShifts) || form.assignedShifts.length === 0 || !form.assignedShifts[0]?.shiftId) {
-      setErrorMsg('At least 1 shift must be assigned.');
-      return;
+    if (!isOwnerAccountOnly) {
+      if (!form.dob || Number.isNaN(Date.parse(form.dob))) {
+        setErrorMsg('Date of Birth (DOB) is required.');
+        return;
+      }
+      if (!form.punch || !String(form.punch).trim()) {
+        setErrorMsg('Punch ID is required.');
+        return;
+      }
+      if (!form.deptName || !String(form.deptName).trim()) {
+        setErrorMsg('Department is required.');
+        return;
+      }
+      if (!form.desig || !String(form.desig).trim()) {
+        setErrorMsg('Designation is required.');
+        return;
+      }
+      if (!Array.isArray(form.assignedShifts) || form.assignedShifts.length === 0 || !form.assignedShifts[0]?.shiftId) {
+        setErrorMsg('At least 1 shift must be assigned.');
+        return;
+      }
     }
     if (!form.isActive && !form.leftDate) {
       setErrorMsg('Left Date is required when employee is Inactive.');
@@ -572,6 +578,39 @@ export default function StaffOverrideEditModal() {
     setErrorMsg('');
     try {
       const empKey = getEmployeeKey(emp);
+
+      if (isOwnerAccountOnly) {
+        if (canEditPassword && (isSwitchingToDefault || isSettingCustom) && cleanPhone) {
+          const pwRes = await resetUserPassword({
+            targetPhone: cleanPhone,
+            targetEmpKey: '',
+            targetName: cleanName,
+            newPassword: isSettingCustom ? customPasswordInput.trim() : undefined,
+            orgKey: currentOrgKey || 'yashhonda'
+          });
+          if (pwRes && pwRes.ok && typeof setProvisionedUsers === 'function') {
+            const nextVisPw = pwRes.adminVisiblePassword || (isSettingCustom ? customPasswordInput.trim() : cleanPhone);
+            const nextMustChange = Boolean(pwRes.mustChangePassword);
+            setProvisionedUsers((prev) =>
+              (prev || []).map((u) => {
+                const matches = cleanPhone && String(u.phone || '').replace(/\D/g, '').endsWith(cleanPhone.slice(-10));
+                if (!matches) return u;
+                return {
+                  ...u,
+                  mustChangePassword: nextMustChange,
+                  adminVisiblePassword: nextVisPw
+                };
+              })
+            );
+          }
+          toast(`Updated password for ${cleanName}`, 'success');
+        } else {
+          toast(`Owner profile checked (${cleanName})`, 'info');
+        }
+        closeModal();
+        return;
+      }
+
       const res = await updateEmployeeMaster(empKey, payload);
       if (res && res.ok === false) {
         setErrorMsg(res.error || 'Failed to update employee in database.');
