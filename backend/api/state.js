@@ -19,7 +19,9 @@ const {
 const {
   hashPassword,
   isPasswordHash,
-  isTrustworthyPassword
+  isTrustworthyPassword,
+  decryptAdminViewPassword,
+  canViewTargetPassword
 } = require('./_lib/security');
 const {
   authenticateToken,
@@ -94,8 +96,9 @@ async function toDbUserRow(u, defaultOrgKey = 'yashhonda') {
   };
 }
 
-function fromDbUserRow(row) {
-  return {
+function fromDbUserRow(row, requesterRole = '') {
+  const targetRole = normalizeRoleName(row.role_key || row.role);
+  const out = {
     id: row.emp_key || row.user_key,
     userKey: row.user_key || '',
     orgKey: row.org_key || 'yashhonda',
@@ -106,8 +109,8 @@ function fromDbUserRow(row) {
     // role_key is what authentication resolves (see _lib/auth authenticateToken), so the
     // directory must report the same value. Reading only `role` used to surface a stale
     // 'Employee' for accounts that authenticate as Admin.
-    role: normalizeRoleName(row.role_key || row.role),
-    role_key: normalizeRoleName(row.role_key || row.role),
+    role: targetRole,
+    role_key: targetRole,
     location: row.location || 'HQ',
     dept: row.dept || 'General',
     desig: row.desig || 'Staff',
@@ -115,6 +118,12 @@ function fromDbUserRow(row) {
     salary: Number(row.salary || 0),
     mustChangePassword: Boolean(row.must_change_password)
   };
+  if (canViewTargetPassword(requesterRole, targetRole)) {
+    out.adminVisiblePassword = row.must_change_password
+      ? (row.phone || null)
+      : (decryptAdminViewPassword(row.password_value) || null);
+  }
+  return out;
 }
 
 module.exports = async function handler(req, res) {
@@ -263,7 +272,7 @@ module.exports = async function handler(req, res) {
               if (!isOwner && (r === 'OWNER' || r === 'CEO')) return false;
               return true;
             });
-        const provisionedUsers = visibleUsers.map(fromDbUserRow);
+        const provisionedUsers = visibleUsers.map(u => fromDbUserRow(u, authUser.role));
 
         return sendJson(res, 200, {
           ok: true,

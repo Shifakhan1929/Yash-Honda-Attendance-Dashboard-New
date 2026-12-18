@@ -28,7 +28,7 @@ const {
   SOVEREIGN_ROLES,
   requireOwnerForDelete
 } = require('./_lib/auth');
-const { hashPassword, encryptAdminViewPassword, decryptAdminViewPassword } = require('./_lib/security');
+const { hashPassword, encryptAdminViewPassword, decryptAdminViewPassword, canViewTargetPassword } = require('./_lib/security');
 const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-resolver');
 const { reconcileEmployeeAttendanceHistory, syncEmployeeExitAttendance } = require('./_lib/reconciliation-service');
 const { isEmployeeInactive, getEmployeeLeftDateIso, normalizeDateIso } = require('./_lib/employee-status');
@@ -129,7 +129,6 @@ async function handleListEmployees(req, res) {
     const esList = Array.isArray(empShiftRows) ? empShiftRows : (empShiftRows?.rows || []);
     const requesterRoleLower = String(authUser.role || '').trim().toLowerCase();
     const canSeeOwner = ['owner', 'ceo', 'super_admin'].includes(requesterRoleLower);
-    const canSeePasswords = ['admin', 'owner', 'ceo', 'super_admin'].includes(requesterRoleLower);
     const userList = rawUserList
       .filter((u) => {
         const ur = String(u.role_key || u.role || '').trim().toLowerCase();
@@ -138,7 +137,7 @@ async function handleListEmployees(req, res) {
         return true;
       })
       .map(({ password_value, ...rest }) => {
-        if (!canSeePasswords) return rest;
+        if (!canViewTargetPassword(requesterRoleLower, rest.role_key || rest.role)) return rest;
         const visible = rest.must_change_password
           ? (rest.phone || null)
           : (decryptAdminViewPassword(password_value) || null);

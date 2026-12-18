@@ -354,6 +354,22 @@ function decryptAdminViewPassword(stored) {
   }
 }
 
+function getRoleHierarchyRank(role) {
+  const r = String(role || '').trim().toLowerCase();
+  if (r === 'super_admin') return 5;
+  if (r === 'owner' || r === 'ceo') return 4;
+  if (r === 'admin') return 3;
+  if (r === 'hr' || r === 'manager') return 2;
+  return 1;
+}
+
+function canViewTargetPassword(viewerRole, targetRole) {
+  const viewerRank = getRoleHierarchyRank(viewerRole);
+  if (viewerRank < 2) return false;
+  const targetRank = getRoleHierarchyRank(targetRole);
+  return viewerRank >= targetRank;
+}
+
 module.exports = {
   hashPassword,
   hashPasswordSync,
@@ -364,6 +380,8 @@ module.exports = {
   isStrongSuperAdminPassword,
   encryptAdminViewPassword,
   decryptAdminViewPassword,
+  getRoleHierarchyRank,
+  canViewTargetPassword,
   generateTotpSecret,
   generateTotpCode,
   verifyTotpCode,

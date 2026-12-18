@@ -140,11 +140,23 @@ export default function StaffOverrideEditModal() {
     orgBranches,
     currentOrgKey
   } = useOrgStore();
-  const { currentUser, canDelete, provisionedUsers } = useAuth();
+  const { currentUser, canDelete, provisionedUsers, setProvisionedUsers } = useAuth();
 
   const userRole = String(currentUser?.role || 'Employee').trim().toLowerCase();
   const canEditPassword = ['owner', 'ceo', 'admin', 'super_admin'].includes(userRole);
   const canDeleteEmployee = Boolean(canDelete || ['owner', 'ceo', 'super_admin'].includes(userRole));
+  const getRoleHierarchyRank = (role) => {
+    const r = String(role || '').trim().toLowerCase();
+    if (r === 'super_admin') return 5;
+    if (r === 'owner' || r === 'ceo') return 4;
+    if (r === 'admin') return 3;
+    if (r === 'hr' || r === 'manager') return 2;
+    return 1;
+  };
+  const canViewTargetPassword = (viewerRole, targetRole) => {
+    const vr = getRoleHierarchyRank(viewerRole);
+    return vr >= 2 && vr >= getRoleHierarchyRank(targetRole);
+  };
 
   const emp = activeModal?.payload?.employee;
   const activeShifts = useMemo(() => {
@@ -168,7 +180,9 @@ export default function StaffOverrideEditModal() {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [previewDoc, setPreviewDoc] = useState(null);
-  const [passwordActionMode, setPasswordActionMode] = useState('keep'); // 'keep' | 'default' | 'custom'
+  const [passwordActionMode, setPasswordActionMode] = useState('default'); // 'default' | 'custom'
+  const [initialPasswordMode, setInitialPasswordMode] = useState('default');
+  const [visibleCurrentPassword, setVisibleCurrentPassword] = useState('');
   const [customPasswordInput, setCustomPasswordInput] = useState('');
   // Role as it was when the modal opened. The role is only submitted to the API when the
   // dropdown actually changed, so saving a shift/phone/salary edit can never demote an
@@ -280,7 +294,14 @@ export default function StaffOverrideEditModal() {
       leftDate: normalizeLeftDateIso(emp) || meta.leftDate || meta.terminationDate || emp.terminationDate || '',
       leftReason: meta.leftReason || meta.auditNotes || emp.auditNotes || ''
     });
-    setPasswordActionMode('keep');
+    const startMode = (linkedUser && linkedUser.mustChangePassword === false) ? 'custom' : 'default';
+    setInitialPasswordMode(startMode);
+    setPasswordActionMode(startMode);
+    setVisibleCurrentPassword(
+      canViewTargetPassword(userRole, resolvedRole)
+        ? String(linkedUser?.adminVisiblePassword || (linkedUser?.mustChangePassword ? linkedUser?.phone : '') || '').trim()
+        : ''
+    );
     setCustomPasswordInput('');
     setErrorMsg('');
     setPreviewDoc(null);
@@ -440,7 +461,9 @@ export default function StaffOverrideEditModal() {
     if (!checkDateYear(form.dob, 'DOB') || !checkDateYear(form.doj, 'DOJ') || !checkDateYear(form.anniversaryDate, 'Anniversary') || !checkDateYear(form.leftDate, 'Left Date')) {
       return;
     }
-    if (passwordActionMode === 'custom' && customPasswordInput.trim().length < 4) {
+    const isSwitchingToDefault = passwordActionMode === 'default' && initialPasswordMode !== 'default';
+    const isSettingCustom = passwordActionMode === 'custom' && customPasswordInput.trim().length > 0;
+    if (isSettingCustom && customPasswordInput.trim().length < 4) {
       setErrorMsg('Custom password must be at least 4 characters.');
       return;
     }
@@ -556,14 +579,31 @@ export default function StaffOverrideEditModal() {
         return;
       }
 
-      if (canEditPassword && passwordActionMode !== 'keep' && cleanPhone) {
-        await resetUserPassword({
+      if (canEditPassword && (isSwitchingToDefault || isSettingCustom) && cleanPhone) {
+        const pwRes = await resetUserPassword({
           targetPhone: cleanPhone,
           targetEmpKey: empKey,
           targetName: cleanName,
-          newPassword: passwordActionMode === 'custom' ? customPasswordInput.trim() : undefined,
+          newPassword: isSettingCustom ? customPasswordInput.trim() : undefined,
           orgKey: currentOrgKey || 'yashhonda'
         });
+        if (pwRes && pwRes.ok && typeof setProvisionedUsers === 'function') {
+          const nextVisPw = pwRes.adminVisiblePassword || (isSettingCustom ? customPasswordInput.trim() : cleanPhone);
+          const nextMustChange = Boolean(pwRes.mustChangePassword);
+          setProvisionedUsers((prev) =>
+            (prev || []).map((u) => {
+              const matches =
+                (empKey && (u.empKey === empKey || u.emp_key === empKey)) ||
+                (cleanPhone && String(u.phone || '').replace(/\D/g, '').endsWith(cleanPhone.slice(-10)));
+              if (!matches) return u;
+              return {
+                ...u,
+                mustChangePassword: nextMustChange,
+                adminVisiblePassword: nextVisPw
+              };
+            })
+          );
+        }
       }
 
       toast(
@@ -1108,49 +1148,60 @@ export default function StaffOverrideEditModal() {
                 </>
               )}
               <InlineCell label="Password">
-                {canEditPassword ? (
-                  <div className="flex items-center gap-1.5 flex-wrap w-full">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPasswordActionMode((prev) => (prev === 'default' ? 'keep' : 'default'));
-                        setCustomPasswordInput('');
-                      }}
-                      style={{
-                        backgroundColor: passwordActionMode === 'default' ? '#DC2626' : '#FFFFFF',
-                        color: passwordActionMode === 'default' ? '#FFFFFF' : '#334155',
-                        border: `1px solid ${passwordActionMode === 'default' ? '#DC2626' : '#CBD5E1'}`
-                      }}
-                      className="px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer"
+                <div className="flex items-center gap-1.5 flex-wrap w-full">
+                  {canEditPassword ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPasswordActionMode('default');
+                          setCustomPasswordInput('');
+                        }}
+                        style={{
+                          backgroundColor: passwordActionMode === 'default' ? '#DC2626' : '#FFFFFF',
+                          color: passwordActionMode === 'default' ? '#FFFFFF' : '#334155',
+                          border: `1px solid ${passwordActionMode === 'default' ? '#DC2626' : '#CBD5E1'}`
+                        }}
+                        className="px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer shrink-0"
+                      >
+                        Default Password
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPasswordActionMode('custom')}
+                        style={{
+                          backgroundColor: passwordActionMode === 'custom' ? '#DC2626' : '#FFFFFF',
+                          color: passwordActionMode === 'custom' ? '#FFFFFF' : '#334155',
+                          border: `1px solid ${passwordActionMode === 'custom' ? '#DC2626' : '#CBD5E1'}`
+                        }}
+                        className="px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer shrink-0"
+                      >
+                        Change Password
+                      </button>
+                      {passwordActionMode === 'custom' && (
+                        <input
+                          type="text"
+                          value={customPasswordInput}
+                          onChange={(e) => setCustomPasswordInput(e.target.value)}
+                          placeholder="Enter new password"
+                          className={`${inlineInputCls} min-w-[130px] max-w-[180px] border border-red-200 rounded px-2 bg-red-50/40`}
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-[11px] text-slate-400">Admin managed</span>
+                  )}
+
+                  {canViewTargetPassword(userRole, initialRole) && visibleCurrentPassword ? (
+                    <span
+                      style={{ backgroundColor: '#FEF2F2', color: '#991B1B', borderColor: '#FECACA' }}
+                      className="ml-auto px-2 py-0.5 rounded-md border text-[11px] font-bold font-mono shrink-0"
+                      title="Visible based on role hierarchy"
                     >
-                      Default Password
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPasswordActionMode((prev) => (prev === 'custom' ? 'keep' : 'custom'))}
-                      style={{
-                        backgroundColor: passwordActionMode === 'custom' ? '#DC2626' : '#FFFFFF',
-                        color: passwordActionMode === 'custom' ? '#FFFFFF' : '#334155',
-                        border: `1px solid ${passwordActionMode === 'custom' ? '#DC2626' : '#CBD5E1'}`
-                      }}
-                      className="px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer"
-                    >
-                      Change Password
-                    </button>
-                    {passwordActionMode === 'custom' && (
-                      <input
-                        type="text"
-                        value={customPasswordInput}
-                        onChange={(e) => setCustomPasswordInput(e.target.value)}
-                        placeholder="Enter new password"
-                        className={`${inlineInputCls} flex-1 min-w-[140px]`}
-                        autoFocus
-                      />
-                    )}
-                  </div>
-                ) : (
-                  <span className="text-[11px] text-slate-400">Admin managed</span>
-                )}
+                      Current Password - {visibleCurrentPassword}
+                    </span>
+                  ) : null}
+                </div>
               </InlineCell>
             </div>
           </div>

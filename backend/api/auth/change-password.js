@@ -16,7 +16,7 @@
 
 const { sendJson, parseRequestBody } = require('../_lib/http');
 const { getDatabaseMode, getSanitizedDbInfo, transaction: pgTransaction, queryOne: pgQueryOne, sanitizeError } = require('../_lib/db');
-const { hashPassword, verifyPassword, isTrustworthyPassword, isStrongSuperAdminPassword } = require('../_lib/security');
+const { hashPassword, verifyPassword, isTrustworthyPassword, isStrongSuperAdminPassword, encryptAdminViewPassword } = require('../_lib/security');
 const { authenticateToken } = require('../_lib/auth');
 const { signToken } = require('../_lib/jwt');
 
@@ -118,20 +118,21 @@ module.exports = async function handler(req, res) {
         }
       }
 
-      // Compute new scrypt hash
+      // Compute new scrypt hash & encrypted admin-view copy
       const newHash = await hashPassword(newPassword);
+      const encryptedViewPassword = encryptAdminViewPassword(newPassword);
 
       // Execute transactional update and audit log
       await pgTransaction(async (tx) => {
         await tx.query(
           `UPDATE provisioned_users
            SET password_hash = $1,
-               password_value = '[MIGRATED]',
+               password_value = $2,
                must_change_password = FALSE,
                token_version = COALESCE(token_version, 1) + 1,
                updated_at = NOW()
-           WHERE user_key = $2`,
-          [newHash, authUser.userKey]
+           WHERE user_key = $3`,
+          [newHash, encryptedViewPassword, authUser.userKey]
         );
 
         await tx.query(
