@@ -63,18 +63,33 @@ export default function PasswordManagerTab() {
   }, [isSovereign, currentOrgKey, setProvisionedUsers, usersTick]);
 
   const mergedUsers = useMemo(() => {
+    const normPhone10 = (p) => String(p || '').replace(/\D/g, '').slice(-10);
     const map = new Map();
+    const byEmpKey = new Map();
+    const byPhone10 = new Map();
     (provisionedUsers || []).forEach(u => {
       const key = String(u.phone || u.id || u.empKey);
-      map.set(key, { ...u });
+      const entry = { ...u, isProvisioned: true };
+      map.set(key, entry);
+      const ek = String(u.empKey || u.emp_key || '').trim();
+      if (ek) byEmpKey.set(ek, key);
+      const p10 = normPhone10(u.phone);
+      if (p10.length === 10) byPhone10.set(p10, key);
     });
     (allRosterEmployees || []).forEach(emp => {
-      const empId = String(emp.id || emp.empKey || emp.sl);
+      const empId = String(emp.empKey || emp.emp_key || emp.id || emp.sl);
       const phone = emp.phone ? String(emp.phone).trim() : '';
-      const existing = phone ? map.get(phone) : map.get(empId);
+      const p10 = normPhone10(phone);
+      const matchedKey =
+        (empId && byEmpKey.get(empId)) ||
+        (p10.length === 10 && byPhone10.get(p10)) ||
+        (phone && map.has(phone) ? phone : null) ||
+        (map.has(empId) ? empId : null);
+      const existing = matchedKey ? map.get(matchedKey) : null;
       if (existing) {
-        map.set(phone || empId, {
+        map.set(matchedKey, {
           ...existing,
+          isProvisioned: true,
           name: emp.name || existing.name,
           punch: emp.punc || emp.sl || existing.punch,
           dept: emp._deptName || emp.dept || existing.dept,
@@ -93,7 +108,9 @@ export default function PasswordManagerTab() {
           location: emp.loc || 'HQ',
           dept: emp._deptName || emp.dept || 'General',
           desig: emp.desig || 'Staff',
-          mustChangePassword: true,
+          mustChangePassword: false,
+          isProvisioned: false,
+          adminVisiblePassword: null,
           orgKey: currentOrgKey || 'yashhonda'
         });
       }
@@ -449,9 +466,12 @@ export default function PasswordManagerTab() {
                       const isRevealed = isOwnerViewer
                         ? revealedPasswordKeys[rowKey] !== false
                         : Boolean(revealedPasswordKeys[rowKey]);
-                      const displayPassword = u.adminVisiblePassword || (u.mustChangePassword ? u.phone : 'Custom');
-                      const isCustomHidden = !u.adminVisiblePassword && !u.mustChangePassword;
-                      const isPendingSync = u.mustChangePassword;
+                      const isProvisioned = u.isProvisioned !== false;
+                      const displayPassword = isProvisioned
+                        ? (u.adminVisiblePassword || (u.mustChangePassword ? u.phone : 'Custom'))
+                        : '';
+                      const isCustomHidden = isProvisioned && !u.adminVisiblePassword && !u.mustChangePassword;
+                      const isPendingSync = isProvisioned && u.mustChangePassword;
                       const isResetting = resettingUserPhone === u.phone;
 
                       return (
@@ -481,6 +501,13 @@ export default function PasswordManagerTab() {
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-500">
                                 No Mobile
                               </span>
+                            ) : !isProvisioned ? (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold"
+                                style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                              >
+                                Not Provisioned
+                              </span>
                             ) : isPendingSync ? (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
                                 Default (Phone)
@@ -490,7 +517,12 @@ export default function PasswordManagerTab() {
                                 Custom Set
                               </span>
                             )}
-                            {u.phone && (
+                            {u.phone && !isProvisioned && (
+                              <div className="text-[11px] text-slate-400 mt-1">
+                                No login account yet
+                              </div>
+                            )}
+                            {u.phone && isProvisioned && (
                               <div className="flex items-center gap-1.5 mt-1">
                                 <span className="text-xs text-slate-400">Pass:</span>
                                 <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-xs">
@@ -515,10 +547,10 @@ export default function PasswordManagerTab() {
                                 onClick={() => openUnifiedProfileModal(u)}
                                 style={{ backgroundColor: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
                                 className="px-2.5 py-1 rounded-lg hover:opacity-90 text-xs font-bold transition inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                                title="Open Employee Profile to view or change password"
+                                title={isProvisioned ? 'Open Employee Profile to view or change password' : 'Open Employee Profile to create login account'}
                               >
-                                <i className={`fa-solid ${isResetting ? 'fa-spinner fa-spin' : 'fa-key'} text-xs`}></i>
-                                <span>{isResetting ? 'Saving...' : 'Change Password'}</span>
+                                <i className={`fa-solid ${isResetting ? 'fa-spinner fa-spin' : (isProvisioned ? 'fa-key' : 'fa-user-plus')} text-xs`}></i>
+                                <span>{isResetting ? 'Saving...' : (isProvisioned ? 'Change Password' : 'Create Login')}</span>
                               </button>
                             ) : (
                               <button

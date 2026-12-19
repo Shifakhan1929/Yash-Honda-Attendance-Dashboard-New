@@ -139,7 +139,8 @@ function CompactFileUpload({ fileObj, onSelect, onClear, onPreview, accept = 'im
           <button
             type="button"
             onClick={() => onPreview(fileObj)}
-            className="h-6 px-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold shrink-0 cursor-pointer"
+            style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+            className="h-6 px-1.5 rounded-md hover:opacity-90 text-[10px] font-bold shrink-0 cursor-pointer"
             title="View uploaded file"
           >
             View
@@ -1194,7 +1195,8 @@ export default function AddEmployeeModal() {
                 <a
                   href={previewDoc.file.dataUrl}
                   download={previewDoc.file.name}
-                  className="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold"
+                  style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+                  className="px-4 py-2 rounded-xl hover:opacity-90 text-xs font-bold"
                 >
                   Download {previewDoc.file.name}
                 </a>
