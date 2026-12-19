@@ -187,7 +187,18 @@ module.exports = async function handler(req, res) {
         const targetOrgKey = (existingUser && existingUser.org_key) || (empRow && empRow.org_key) || orgKey;
         const resolvedName = (existingUser && existingUser.name) || (empRow && empRow.name) || 'Employee';
         const resolvedEmpKey = (existingUser && existingUser.emp_key) || (empRow && empRow.emp_key) || targetEmpKey;
-        const targetUserKey = existingUser ? existingUser.user_key : `phone_${registeredPhone}`;
+        let targetUserKey = existingUser ? existingUser.user_key : `phone_${registeredPhone}`;
+        if (!existingUser) {
+          const conflictingKeyOwner = await tx.queryOne(
+            `SELECT user_key, emp_key, org_key FROM provisioned_users WHERE user_key = $1 LIMIT 1`,
+            [targetUserKey]
+          );
+          if (conflictingKeyOwner && conflictingKeyOwner.emp_key !== resolvedEmpKey) {
+            targetUserKey = resolvedEmpKey
+              ? `emp_${resolvedEmpKey}`
+              : `phone_${registeredPhone}_${Date.now()}`;
+          }
+        }
 
         if (existingUser) {
           await tx.query(
