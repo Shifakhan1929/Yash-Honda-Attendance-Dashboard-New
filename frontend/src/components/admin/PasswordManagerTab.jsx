@@ -463,9 +463,7 @@ export default function PasswordManagerTab() {
                   ) : (
                     filteredUsers.map(u => {
                       const rowKey = u.phone || u.id || u.empKey;
-                      const isRevealed = isOwnerViewer
-                        ? revealedPasswordKeys[rowKey] !== false
-                        : Boolean(revealedPasswordKeys[rowKey]);
+                      const isRevealed = revealedPasswordKeys[rowKey] !== false;
                       const isProvisioned = u.isProvisioned !== false;
                       const displayPassword = isProvisioned
                         ? (u.adminVisiblePassword || (u.mustChangePassword ? u.phone : 'Custom'))

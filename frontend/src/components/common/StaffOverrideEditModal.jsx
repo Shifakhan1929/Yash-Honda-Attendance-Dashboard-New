@@ -308,13 +308,42 @@ export default function StaffOverrideEditModal() {
     setPasswordActionMode(startMode);
     setVisibleCurrentPassword(
       canViewTargetPassword(userRole, resolvedRole)
-        ? String(linkedUser?.adminVisiblePassword || (linkedUser?.mustChangePassword ? linkedUser?.phone : '') || '').trim()
+        ? String(
+            linkedUser?.adminVisiblePassword ||
+            (linkedUser?.mustChangePassword ? (linkedUser?.phone || emp.phone) : '') ||
+            ''
+          ).trim()
         : ''
     );
     setCustomPasswordInput('');
     setErrorMsg('');
     setPreviewDoc(null);
   }, [emp, isModalOpen]);
+
+  // Keep linkedUser & visibleCurrentPassword synced whenever provisionedUsers finishes loading
+  useEffect(() => {
+    if (!emp || !isModalOpen) return;
+    const empKeyTarget = getEmployeeKey(emp);
+    const empPhone10 = String(emp.phone || '').replace(/\D/g, '').slice(-10);
+    const matched = (provisionedUsers || []).find(u =>
+      (empKeyTarget && (u.empKey === empKeyTarget || u.emp_key === empKeyTarget)) ||
+      (empPhone10.length === 10 && String(u.phone || '').replace(/\D/g, '').slice(-10) === empPhone10) ||
+      (emp.phone && u.phone === emp.phone)
+    );
+    setHasLinkedUser(Boolean(matched));
+    if (matched) {
+      const nextMode = matched.mustChangePassword === false ? 'custom' : 'default';
+      setInitialPasswordMode(nextMode);
+      if (canViewTargetPassword(userRole, initialRole)) {
+        const vis = String(
+          matched.adminVisiblePassword ||
+          (matched.mustChangePassword ? (matched.phone || emp.phone) : '') ||
+          ''
+        ).trim();
+        if (vis) setVisibleCurrentPassword(vis);
+      }
+    }
+  }, [provisionedUsers, emp, isModalOpen, userRole, initialRole]);
 
   // Keep deptName & desig aligned with exact option casing if definedDepartments/definedDesignations reload
   useEffect(() => {
@@ -1305,14 +1334,34 @@ export default function StaffOverrideEditModal() {
                     <span className="text-[11px] text-slate-400">Admin managed</span>
                   )}
 
-                  {canViewTargetPassword(userRole, initialRole) && visibleCurrentPassword ? (
-                    <span
-                      style={{ backgroundColor: '#FEF2F2', color: '#991B1B', borderColor: '#FECACA' }}
-                      className="ml-auto px-2 py-0.5 rounded-md border text-[11px] font-bold font-mono shrink-0"
-                      title="Visible based on role hierarchy"
-                    >
-                      Current Password - {visibleCurrentPassword}
-                    </span>
+                  {canViewTargetPassword(userRole, initialRole) ? (
+                    visibleCurrentPassword ? (
+                      <span
+                        style={{ backgroundColor: '#FEF2F2', color: '#991B1B', borderColor: '#FECACA' }}
+                        className="ml-auto px-2 py-0.5 rounded-md border text-[11px] font-bold font-mono shrink-0"
+                        title="Current password (visible based on role hierarchy)"
+                      >
+                        Current Password - {visibleCurrentPassword}
+                      </span>
+                    ) : !hasLinkedUser ? (
+                      <span
+                        style={{ backgroundColor: '#FEF3C7', color: '#92400E', borderColor: '#FCD34D' }}
+                        className="ml-auto px-2 py-0.5 rounded-md border text-[11px] font-bold shrink-0"
+                        title="Save Changes with Default Password selected to create this employee's login"
+                      >
+                        {form.phone && String(form.phone).replace(/\D/g, '').length === 10
+                          ? `Not Provisioned · Default: ${String(form.phone).replace(/\D/g, '')}`
+                          : 'Not Provisioned (Add mobile number)'}
+                      </span>
+                    ) : (
+                      <span
+                        style={{ backgroundColor: '#F1F5F9', color: '#334155', borderColor: '#CBD5E1' }}
+                        className="ml-auto px-2 py-0.5 rounded-md border text-[11px] font-bold shrink-0"
+                        title="A custom password was set before encryption or cannot be read; click Default Password or set a new one to make it visible"
+                      >
+                        Current Password - Custom (reset to view)
+                      </span>
+                    )
                   ) : null}
                 </div>
               </InlineCell>
