@@ -187,6 +187,7 @@ export default function StaffOverrideEditModal() {
   const [previewDoc, setPreviewDoc] = useState(null);
   const [passwordActionMode, setPasswordActionMode] = useState('default'); // 'default' | 'custom'
   const [initialPasswordMode, setInitialPasswordMode] = useState('default');
+  const [hasLinkedUser, setHasLinkedUser] = useState(false);
   const [visibleCurrentPassword, setVisibleCurrentPassword] = useState('');
   const [customPasswordInput, setCustomPasswordInput] = useState('');
   // Role as it was when the modal opened. The role is only submitted to the API when the
@@ -216,10 +217,13 @@ export default function StaffOverrideEditModal() {
     const salAcc = meta.salaryAccount || {};
 
     const empKeyTarget = getEmployeeKey(emp);
+    const empPhone10 = String(emp.phone || '').replace(/\D/g, '').slice(-10);
     const linkedUser = (provisionedUsers || []).find(u =>
       (empKeyTarget && (u.empKey === empKeyTarget || u.emp_key === empKeyTarget)) ||
+      (empPhone10.length === 10 && String(u.phone || '').replace(/\D/g, '').slice(-10) === empPhone10) ||
       (emp.phone && u.phone === emp.phone)
     );
+    setHasLinkedUser(Boolean(linkedUser));
     // Prefer the role the server resolved from provisioned_users (served on the roster by
     // /api/state). The local provisionedUsers cache is only a fallback, because it can be
     // stale demo data and used to show a real Admin as "Employee".
@@ -468,7 +472,7 @@ export default function StaffOverrideEditModal() {
     if (!checkDateYear(form.dob, 'DOB') || !checkDateYear(form.doj, 'DOJ') || !checkDateYear(form.anniversaryDate, 'Anniversary') || !checkDateYear(form.leftDate, 'Left Date')) {
       return;
     }
-    const isSwitchingToDefault = passwordActionMode === 'default' && initialPasswordMode !== 'default';
+    const isSwitchingToDefault = passwordActionMode === 'default' && (initialPasswordMode !== 'default' || !hasLinkedUser);
     const isSettingCustom = passwordActionMode === 'custom' && customPasswordInput.trim().length > 0;
     if (isSettingCustom && customPasswordInput.trim().length < 4) {
       setErrorMsg('Custom password must be at least 4 characters.');
@@ -589,20 +593,36 @@ export default function StaffOverrideEditModal() {
             newPassword: isSettingCustom ? customPasswordInput.trim() : undefined,
             orgKey: currentOrgKey || 'yashhonda'
           });
-          if (pwRes && pwRes.ok && typeof setProvisionedUsers === 'function') {
+          if (!pwRes || pwRes.ok === false) {
+            setErrorMsg(pwRes?.error || 'Failed to update password on server.');
+            setSaving(false);
+            return;
+          }
+          if (typeof setProvisionedUsers === 'function') {
             const nextVisPw = pwRes.adminVisiblePassword || (isSettingCustom ? customPasswordInput.trim() : cleanPhone);
             const nextMustChange = Boolean(pwRes.mustChangePassword);
-            setProvisionedUsers((prev) =>
-              (prev || []).map((u) => {
-                const matches = cleanPhone && String(u.phone || '').replace(/\D/g, '').endsWith(cleanPhone.slice(-10));
-                if (!matches) return u;
-                return {
-                  ...u,
-                  mustChangePassword: nextMustChange,
-                  adminVisiblePassword: nextVisPw
-                };
-              })
-            );
+            setProvisionedUsers((prev) => {
+              const list = Array.isArray(prev) ? prev : [];
+              const p10 = cleanPhone.slice(-10);
+              const idx = list.findIndex((u) => p10.length === 10 && String(u.phone || '').replace(/\D/g, '').endsWith(p10));
+              if (idx >= 0) {
+                return list.map((u, i) => (i === idx ? { ...u, mustChangePassword: nextMustChange, adminVisiblePassword: nextVisPw } : u));
+              }
+              return [...list, {
+                id: `phone_${cleanPhone}`,
+                userKey: `phone_${cleanPhone}`,
+                empKey: '',
+                orgKey: currentOrgKey || 'yashhonda',
+                name: cleanName,
+                phone: cleanPhone,
+                role: form.role || initialRole || 'Owner',
+                location: form.loc || 'HQ',
+                dept: form.deptName || 'Executive',
+                desig: form.desig || 'Owner',
+                mustChangePassword: nextMustChange,
+                adminVisiblePassword: nextVisPw
+              }];
+            });
           }
           toast(`Updated password for ${cleanName}`, 'success');
         } else {
@@ -627,22 +647,46 @@ export default function StaffOverrideEditModal() {
           newPassword: isSettingCustom ? customPasswordInput.trim() : undefined,
           orgKey: currentOrgKey || 'yashhonda'
         });
-        if (pwRes && pwRes.ok && typeof setProvisionedUsers === 'function') {
+        if (!pwRes || pwRes.ok === false) {
+          setErrorMsg(pwRes?.error || 'Employee saved, but password update failed on server.');
+          setSaving(false);
+          return;
+        }
+        if (typeof setProvisionedUsers === 'function') {
           const nextVisPw = pwRes.adminVisiblePassword || (isSettingCustom ? customPasswordInput.trim() : cleanPhone);
           const nextMustChange = Boolean(pwRes.mustChangePassword);
-          setProvisionedUsers((prev) =>
-            (prev || []).map((u) => {
-              const matches =
-                (empKey && (u.empKey === empKey || u.emp_key === empKey)) ||
-                (cleanPhone && String(u.phone || '').replace(/\D/g, '').endsWith(cleanPhone.slice(-10)));
-              if (!matches) return u;
-              return {
+          setProvisionedUsers((prev) => {
+            const list = Array.isArray(prev) ? prev : [];
+            const p10 = cleanPhone.slice(-10);
+            const idx = list.findIndex((u) =>
+              (empKey && (u.empKey === empKey || u.emp_key === empKey)) ||
+              (p10.length === 10 && String(u.phone || '').replace(/\D/g, '').endsWith(p10))
+            );
+            if (idx >= 0) {
+              return list.map((u, i) => (i === idx ? {
                 ...u,
+                phone: cleanPhone || u.phone,
+                empKey: empKey || u.empKey,
                 mustChangePassword: nextMustChange,
                 adminVisiblePassword: nextVisPw
-              };
-            })
-          );
+              } : u));
+            }
+            return [...list, {
+              id: empKey || `phone_${cleanPhone}`,
+              userKey: `phone_${cleanPhone}`,
+              empKey: empKey || '',
+              orgKey: currentOrgKey || 'yashhonda',
+              name: cleanName,
+              phone: cleanPhone,
+              punch: form.punch ? form.punch.trim() : '',
+              role: form.role || initialRole || 'Employee',
+              location: form.loc || 'HQ',
+              dept: form.deptName || 'General',
+              desig: form.desig || 'Staff',
+              mustChangePassword: nextMustChange,
+              adminVisiblePassword: nextVisPw
+            }];
+          });
         }
       }
 
