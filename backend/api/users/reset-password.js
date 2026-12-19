@@ -212,6 +212,10 @@ module.exports = async function handler(req, res) {
                $14, 1, NOW(), NOW()
              )
              ON CONFLICT (user_key) DO UPDATE SET
+               org_key = EXCLUDED.org_key,
+               emp_key = EXCLUDED.emp_key,
+               name = EXCLUDED.name,
+               phone = EXCLUDED.phone,
                password_value = EXCLUDED.password_value,
                password_hash = EXCLUDED.password_hash,
                must_change_password = EXCLUDED.must_change_password,

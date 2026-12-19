@@ -38,28 +38,33 @@ export default function PasswordManagerTab() {
   useEffect(() => {
     if (!isSovereign) return;
     let cancelled = false;
-    fetchProvisionedUsersList(currentOrgKey || 'yashhonda')
-      .then((res) => {
-        if (cancelled || !res || !res.ok || !Array.isArray(res.users) || !setProvisionedUsers) return;
-        const normalized = res.users.map(u => ({
-          id: u.user_key || u.emp_key || u.phone,
-          userKey: u.user_key,
-          empKey: u.emp_key,
-          orgKey: u.org_key,
-          name: u.name,
-          phone: u.phone,
-          punch: u.punch,
-          role: u.role,
-          location: u.location,
-          dept: u.dept,
-          desig: u.desig,
-          mustChangePassword: Boolean(u.must_change_password),
-          adminVisiblePassword: u.adminVisiblePassword ?? null
-        }));
-        setProvisionedUsers(normalized);
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
+    const timer = setTimeout(() => {
+      fetchProvisionedUsersList(currentOrgKey || 'yashhonda')
+        .then((res) => {
+          if (cancelled || !res || !res.ok || !Array.isArray(res.users) || !setProvisionedUsers) return;
+          const normalized = res.users.map(u => ({
+            id: u.user_key || u.emp_key || u.phone,
+            userKey: u.user_key,
+            empKey: u.emp_key,
+            orgKey: u.org_key,
+            name: u.name,
+            phone: u.phone,
+            punch: u.punch,
+            role: u.role,
+            location: u.location,
+            dept: u.dept,
+            desig: u.desig,
+            mustChangePassword: Boolean(u.must_change_password),
+            adminVisiblePassword: u.adminVisiblePassword ?? null
+          }));
+          setProvisionedUsers(normalized);
+        })
+        .catch(() => {});
+    }, usersTick ? 800 : 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [isSovereign, currentOrgKey, setProvisionedUsers, usersTick]);
 
   const mergedUsers = useMemo(() => {
