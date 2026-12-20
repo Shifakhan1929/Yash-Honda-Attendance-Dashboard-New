@@ -1828,6 +1828,42 @@ html.dark .yh-status-eg {
   border: 1px solid rgba(234, 88, 12, 0.55) !important;
 }
 
+.yh-status-hd {
+  background-color: #EFF6FF !important;
+  color: #1D4ED8 !important;
+  border: 1px solid #BFDBFE !important;
+  font-weight: 700 !important;
+}
+html.dark .yh-status-hd {
+  background-color: rgba(23, 37, 84, 0.55) !important;
+  color: #93C5FD !important;
+  border: 1px solid rgba(59, 130, 246, 0.45) !important;
+}
+
+.yh-status-h {
+  background-color: #F0FDFA !important;
+  color: #115E59 !important;
+  border: 1px solid #99F6E4 !important;
+  font-weight: 700 !important;
+}
+html.dark .yh-status-h {
+  background-color: rgba(17, 94, 89, 0.45) !important;
+  color: #5EEAD4 !important;
+  border: 1px solid rgba(45, 212, 191, 0.45) !important;
+}
+
+.yh-status-hdl {
+  background-color: #F5F3FF !important;
+  color: #6D28D9 !important;
+  border: 1px solid #DDD6FE !important;
+  font-weight: 700 !important;
+}
+html.dark .yh-status-hdl {
+  background-color: rgba(76, 29, 149, 0.45) !important;
+  color: #C4B5FD !important;
+  border: 1px solid rgba(167, 139, 250, 0.45) !important;
+}
+
 /* Light Theme: prevent washed-out buttons with refined Red & White hover */
 html.light button[class*="bg-white"],
 html.light button[class*="bg-slate-50"],

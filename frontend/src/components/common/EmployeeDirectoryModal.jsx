@@ -10,7 +10,7 @@ export default function EmployeeDirectoryModal() {
   const { activeModal, closeModal } = useModal();
   const { currentOrgKey } = useOrgStore();
   const { currentUser } = useAuth();
-  const isOpen = activeModal === 'employeeDirectoryModal';
+  const isOpen = activeModal?.id === 'employeeDirectoryModal';
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');

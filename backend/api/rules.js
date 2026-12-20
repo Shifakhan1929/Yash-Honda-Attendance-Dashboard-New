@@ -33,11 +33,11 @@ module.exports = async function handler(req, res) {
   }
 
   // 2. Handle GET /api/rules
+  // Any authenticated user in the organization (including employees on ESS/mobile)
+  // must be able to read their org's attendance rules so grace thresholds and
+  // status labels stay in sync with the backend and Admin Muster view.
+  // Modifying rules (PUT) remains restricted to authorized roles below.
   if (req.method === 'GET') {
-    if (!POWER_ROLES.has(userRoleLower) && !hasPermission(authUser.role, 'rules_view') && !hasPermission(authUser.role, 'rulesConfig')) {
-      return sendJson(res, 403, { ok: false, error: 'Forbidden: Insufficient permissions to view attendance rules.' });
-    }
-
     const rules = await getOrgAttendanceRules(orgKey);
     return sendJson(res, 200, {
       ok: true,

@@ -251,7 +251,7 @@ async function loadOrgDropdownMetadata(orgKey) {
 
 function validateBulkRows(rawRows, existingIndex = { byPunc: new Map(), byPhone: new Map() }) {
   const seenPunc = new Set();
-  const seenPhoneNoPunc = new Set();
+  const seenPhone = new Map();
   const validRows = [];
   const errors = [];
   let newCount = 0;
@@ -327,6 +327,8 @@ function validateBulkRows(rawRows, existingIndex = { byPunc: new Map(), byPhone:
       (phone && existingIndex.byPhone.get(phone)) ||
       null;
 
+    const existingPhoneOwner = phone ? existingIndex.byPhone.get(phone) : null;
+
     const rowMsgs = [];
     if (punchId) {
       if (seenPunc.has(punchId.toLowerCase())) {
@@ -334,11 +336,15 @@ function validateBulkRows(rawRows, existingIndex = { byPunc: new Map(), byPhone:
       } else {
         seenPunc.add(punchId.toLowerCase());
       }
-    } else if (phone) {
-      if (seenPhoneNoPunc.has(phone)) {
-        rowMsgs.push(`Duplicate Mobile Number "${phone}" in sheet`);
+    }
+    if (phone) {
+      if (seenPhone.has(phone)) {
+        rowMsgs.push(`Phone number "${phone}" is duplicated in sheet (already used on row ${seenPhone.get(phone)})`);
       } else {
-        seenPhoneNoPunc.add(phone);
+        seenPhone.set(phone, rowNumber);
+      }
+      if (existingPhoneOwner && existingEmp && existingPhoneOwner.emp_key !== existingEmp.emp_key) {
+        rowMsgs.push(`Phone number "${phone}" is already registered to "${existingPhoneOwner.name}" in the database`);
       }
     }
 

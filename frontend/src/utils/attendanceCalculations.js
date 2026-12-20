@@ -106,8 +106,14 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
       typeof detail.rawEarlyMin === 'number'
     );
 
-    const effectiveLateGrace = (typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : (detail.shiftInfo?.graceMinutes ?? 5);
-    const effectiveEarlyGrace = (typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : (detail.shiftInfo?.earlyGraceMinutes ?? detail.shiftInfo?.graceMinutes ?? 5);
+    const parsedRuleLateGrace = Number(rules.lateGraceMinutes);
+    const parsedRuleEarlyGrace = Number(rules.earlyGraceMinutes);
+    const effectiveLateGrace = (rules.lateGraceMinutes !== undefined && rules.lateGraceMinutes !== '' && Number.isFinite(parsedRuleLateGrace))
+      ? parsedRuleLateGrace
+      : (detail.shiftInfo?.graceMinutes ?? 5);
+    const effectiveEarlyGrace = (rules.earlyGraceMinutes !== undefined && rules.earlyGraceMinutes !== '' && Number.isFinite(parsedRuleEarlyGrace))
+      ? parsedRuleEarlyGrace
+      : (detail.shiftInfo?.earlyGraceMinutes ?? detail.shiftInfo?.graceMinutes ?? 5);
 
     let lateM = detail.lateMin || 0;
     let earlyM = detail.earlyMin || 0;
@@ -209,8 +215,10 @@ export function getEmployeeDayBiometric(emp, dayNum, rules = {}, calendarContext
   if (m2) earlyM = parseInt(m2[1], 10) || 0;
 
   const waiveUnder = rules.waiveGraceUnderThreshold !== false;
-  const cfgLateGrace = (typeof rules.lateGraceMinutes === 'number') ? rules.lateGraceMinutes : 5;
-  const cfgEarlyGrace = (typeof rules.earlyGraceMinutes === 'number') ? rules.earlyGraceMinutes : 5;
+  const parsedCfgLate = Number(rules.lateGraceMinutes);
+  const parsedCfgEarly = Number(rules.earlyGraceMinutes);
+  const cfgLateGrace = (rules.lateGraceMinutes !== undefined && rules.lateGraceMinutes !== '' && Number.isFinite(parsedCfgLate)) ? parsedCfgLate : 5;
+  const cfgEarlyGrace = (rules.earlyGraceMinutes !== undefined && rules.earlyGraceMinutes !== '' && Number.isFinite(parsedCfgEarly)) ? parsedCfgEarly : 5;
 
   const lateEval = applyThresholdGrace(lateM, cfgLateGrace, waiveUnder);
   lateM = lateEval.effectiveMinutes;

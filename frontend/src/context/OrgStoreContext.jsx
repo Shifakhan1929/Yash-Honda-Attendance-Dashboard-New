@@ -1293,7 +1293,12 @@ export function OrgStoreProvider({ children }) {
       });
 
       if (!apiRes || apiRes.ok === false) {
-        return { ok: false, error: apiRes?.error || 'Database persistence rejected by backend.' };
+        return {
+          ok: false,
+          status: apiRes?.status,
+          code: apiRes?.code,
+          error: apiRes?.error || 'Database persistence rejected by backend.'
+        };
       }
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userGroups(orgKey) }).catch(() => { });
       createdUserRecord = apiRes.user || null;

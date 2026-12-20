@@ -139,6 +139,7 @@ export default function StaffOverrideEditModal() {
     reloadDefinedDeptsAndDesigs,
     reloadShifts,
     orgBranches,
+    activeDepartments,
     currentOrgKey
   } = useOrgStore();
   const { currentUser, canDelete, provisionedUsers, setProvisionedUsers } = useAuth();
@@ -449,6 +450,43 @@ export default function StaffOverrideEditModal() {
     }));
   };
 
+  const getDuplicatePhoneMessage = (rawPhone) => {
+    const digits = String(rawPhone || '').replace(/\D/g, '');
+    if (digits.length !== 10 || !emp) return '';
+    const tail = digits.slice(-10);
+    const selfEmpKey = String(emp.empKey || emp.emp_key || '').trim();
+    const selfPunch = String(emp.punc || emp.punch || '').trim();
+    const selfPhoneTail = String(emp.phone || '').replace(/\D/g, '').slice(-10);
+    if (selfPhoneTail && selfPhoneTail === tail) return '';
+
+    const isSelf = (candidateKey, candidatePunch) => {
+      if (selfEmpKey && candidateKey && String(candidateKey).trim() === selfEmpKey) return true;
+      if (selfPunch && candidatePunch && String(candidatePunch).trim() === selfPunch) return true;
+      return false;
+    };
+
+    for (const dept of (activeDepartments || [])) {
+      for (const other of (dept?.employees || [])) {
+        if (isSelf(other?.empKey || other?.emp_key, other?.punc || other?.punch)) continue;
+        const otherTail = String(other?.phone || '').replace(/\D/g, '').slice(-10);
+        if (otherTail.length === 10 && otherTail === tail) {
+          const ownerLabel = other.punc ? `${other.name} (Punch #${other.punc})` : other.name;
+          return `Phone number "${tail}" is already registered to "${ownerLabel}" in the database.`;
+        }
+      }
+    }
+
+    for (const u of (provisionedUsers || [])) {
+      if (isSelf(u?.empKey || u?.emp_key, u?.punch)) continue;
+      const uTail = String(u?.phone || '').replace(/\D/g, '').slice(-10);
+      if (uTail.length === 10 && uTail === tail) {
+        return `Phone number "${tail}" is already registered to "${u.name || 'another user'}" in the database.`;
+      }
+    }
+
+    return '';
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     if (saving) return;
@@ -462,6 +500,14 @@ export default function StaffOverrideEditModal() {
     if (cleanPhone && cleanPhone.length !== 10) {
       setErrorMsg('Please enter a valid 10-digit mobile number.');
       return;
+    }
+    if (cleanPhone.length === 10) {
+      const dupPhoneMsg = getDuplicatePhoneMessage(cleanPhone);
+      if (dupPhoneMsg) {
+        setErrorMsg(dupPhoneMsg);
+        toast(dupPhoneMsg, 'warning');
+        return;
+      }
     }
     if (!isOwnerAccountOnly) {
       if (!form.dob || Number.isNaN(Date.parse(form.dob))) {
@@ -863,7 +909,14 @@ export default function StaffOverrideEditModal() {
                   type="tel"
                   maxLength={10}
                   value={form.phone}
-                  onChange={(e) => setField('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                    setField('phone', digits);
+                    if (digits.length === 10) {
+                      const dupMsg = getDuplicatePhoneMessage(digits);
+                      if (dupMsg) setErrorMsg(dupMsg);
+                    }
+                  }}
                   className={inlineInputCls}
                 />
               </InlineCell>

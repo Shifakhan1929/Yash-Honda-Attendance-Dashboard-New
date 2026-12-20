@@ -177,7 +177,38 @@ export default function AddEmployeeModal() {
     reloadDefinedDeptsAndDesigs,
     reloadShifts
   } = useOrgStore();
-  const { setProvisionedUsers } = useAuth();
+  const { provisionedUsers, setProvisionedUsers } = useAuth();
+
+  const existingPhoneMap = useMemo(() => {
+    const map = new Map();
+    const register = (rawPhone, name, punch) => {
+      const digits = String(rawPhone || '').replace(/\D/g, '');
+      if (digits.length < 10) return;
+      const tail = digits.slice(-10);
+      if (!map.has(tail)) {
+        map.set(tail, {
+          name: String(name || 'another user').trim() || 'another user',
+          punch: String(punch || '').trim()
+        });
+      }
+    };
+    (activeDepartments || []).forEach(dept => {
+      (dept?.employees || []).forEach(emp => register(emp?.phone, emp?.name, emp?.punc || emp?.punch));
+    });
+    (provisionedUsers || []).forEach(u => register(u?.phone, u?.name, u?.punch));
+    return map;
+  }, [activeDepartments, provisionedUsers]);
+
+  const getDuplicatePhoneMessage = (rawPhone) => {
+    const digits = String(rawPhone || '').replace(/\D/g, '');
+    if (digits.length !== 10) return '';
+    const existing = existingPhoneMap.get(digits);
+    if (!existing) return '';
+    const ownerLabel = existing.punch
+      ? `${existing.name} (Punch #${existing.punch})`
+      : existing.name;
+    return `Phone number "${digits}" is already registered to "${ownerLabel}" in the database.`;
+  };
 
   const isOpen = activeModal?.id === 'addEmployeeModal' || activeModal?.id === 'addEmployee';
 
@@ -298,7 +329,8 @@ export default function AddEmployeeModal() {
       }
       case 'phone': {
         const digits = String(val || '').replace(/\D/g, '');
-        return digits.length !== 10 ? '10-digit mobile number required' : '';
+        if (digits.length !== 10) return '10-digit mobile number required';
+        return getDuplicatePhoneMessage(digits);
       }
       case 'emeContact': {
         const raw = String(val || '').trim();
@@ -357,7 +389,16 @@ export default function AddEmployeeModal() {
       if (key === 'pfEnabled' && !val) delete next.pfNumber;
       if (key === 'salaryAccountEnabled' && !val) delete next.salaryAccountIfsc;
       if (key === 'isActive' && val) delete next.leftDate;
-      if (prev[key]) {
+      if (key === 'phone') {
+        const digits = String(val || '').replace(/\D/g, '');
+        if (digits.length === 10) {
+          const dupMsg = getDuplicatePhoneMessage(digits);
+          if (dupMsg) next.phone = dupMsg;
+          else if (prev.phone) delete next.phone;
+        } else if (prev.phone) {
+          delete next.phone;
+        }
+      } else if (prev[key]) {
         const err = validateSingleField(key, val, nextData);
         if (err) next[key] = err;
         else delete next[key];
@@ -550,6 +591,9 @@ export default function AddEmployeeModal() {
         const res = await addEmployee(newEmp, newUser);
         if (res && res.ok === false) {
           const msg = res.message || res.error || 'Failed to save employee to database.';
+          if (res.code === 'DUPLICATE_PHONE' || /phone number.*already|mobile number.*already/i.test(msg)) {
+            setFieldErrors(prev => ({ ...prev, phone: msg }));
+          }
           setFormError(msg);
           toast(msg, res.status === 409 ? 'warning' : 'error');
           setSubmitting(false);

@@ -35,8 +35,8 @@ function getStatusBg(code) {
   }
   if (c.startsWith('LT')) return 'yh-status-lt';
   if (c.startsWith('EG')) return 'yh-status-eg';
-  if (c === 'HD' || c === 'SE') return 'bg-[#eff6ff] dark:bg-blue-950/40 text-[#1d4ed8] dark:text-blue-300 border border-blue-200/60 font-bold';
-  if (c === 'H') return 'bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/40 font-bold';
+  if (c === 'HD' || c === 'SE') return 'yh-status-hd';
+  if (c === 'H') return 'yh-status-h';
   if (c === 'WO' || c === 'SWO') return 'bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/40 font-bold';
   if (c === 'A' || c === 'LOP') return 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/40 font-black';
   if (c === 'MP') return 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/40 font-bold';
@@ -44,7 +44,7 @@ function getStatusBg(code) {
     return 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/40 font-bold';
   }
   if (c === 'HDL') {
-    return 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200/70 dark:border-violet-800/40 font-bold';
+    return 'yh-status-hdl';
   }
   if (c === 'LEFT') {
     return 'bg-slate-100/90 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-white/10 font-bold';

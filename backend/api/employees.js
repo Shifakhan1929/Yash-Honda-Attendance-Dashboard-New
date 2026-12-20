@@ -34,6 +34,74 @@ const { reconcileEmployeeAttendanceHistory, syncEmployeeExitAttendance } = requi
 const { isEmployeeInactive, getEmployeeLeftDateIso, normalizeDateIso } = require('./_lib/employee-status');
 const { broadcastToOrg } = require('./_lib/ws-server');
 
+function normalizePhoneTail(val) {
+  const digits = String(val || '').replace(/\D/g, '');
+  if (!digits) return '';
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
+/**
+ * Check whether a phone number is already registered in either provisioned_users
+ * or org_employees (normalized to last 10 digits so +91/spaces/dashes still match).
+ */
+async function findDuplicatePhoneOwner(phone, { orgKey = null, excludeEmpKey = null } = {}) {
+  const tail = normalizePhoneTail(phone);
+  if (tail.length < 10) return null;
+
+  const userParams = [tail];
+  let userExcludeSql = '';
+  if (excludeEmpKey) {
+    userParams.push(excludeEmpKey);
+    userExcludeSql = `AND COALESCE(emp_key, '') <> $${userParams.length}`;
+  }
+  const dupUser = await pgQueryOne(
+    `SELECT user_key, emp_key, name, phone, org_key
+     FROM provisioned_users
+     WHERE length(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g')) >= 10
+       AND right(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $1
+       ${userExcludeSql}
+     LIMIT 1`,
+    userParams
+  );
+  if (dupUser) {
+    return {
+      source: 'user',
+      name: dupUser.name || dupUser.phone || 'another user',
+      empKey: dupUser.emp_key || dupUser.user_key || ''
+    };
+  }
+
+  const empParams = [tail];
+  let empWhereSql = '';
+  if (orgKey) {
+    empParams.push(orgKey);
+    empWhereSql += ` AND org_key = $${empParams.length}`;
+  }
+  if (excludeEmpKey) {
+    empParams.push(excludeEmpKey);
+    empWhereSql += ` AND emp_key <> $${empParams.length}`;
+  }
+  const dupEmp = await pgQueryOne(
+    `SELECT emp_key, name, punc, phone
+     FROM org_employees
+     WHERE length(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g')) >= 10
+       AND right(regexp_replace(COALESCE(phone, ''), '\\D', '', 'g'), 10) = $1
+       ${empWhereSql}
+     LIMIT 1`,
+    empParams
+  );
+  if (dupEmp) {
+    return {
+      source: 'employee',
+      name: dupEmp.name || dupEmp.punc || 'another employee',
+      empKey: dupEmp.emp_key || '',
+      punch: dupEmp.punc || ''
+    };
+  }
+
+  return null;
+}
+
 /**
  * GET /api/employees
  */
@@ -347,15 +415,16 @@ async function handleCreateEmployee(req, res) {
       }
     }
 
-    // 2. Check duplicate mobile number in provisioned_users
-    const dupPhone = await pgQueryOne(
-      `SELECT user_key, name FROM provisioned_users WHERE phone = $1 LIMIT 1`,
-      [cleanPhone]
-    );
+    // 2. Check duplicate mobile number across both provisioned_users and org_employees
+    const dupPhone = await findDuplicatePhoneOwner(cleanPhone, { orgKey });
     if (dupPhone) {
+      const ownerLabel = dupPhone.punch
+        ? `${dupPhone.name} (Punch #${dupPhone.punch})`
+        : dupPhone.name;
       return sendJson(res, 409, {
         ok: false,
-        error: `Mobile number "${cleanPhone}" is already registered to user "${dupPhone.name}".`
+        code: 'DUPLICATE_PHONE',
+        error: `Phone number "${normalizePhoneTail(cleanPhone)}" is already registered to "${ownerLabel}" in the database.`
       });
     }
 
@@ -761,16 +830,19 @@ async function handleUpdateEmployee(req, res) {
     delete extraMeta.deptName;
     delete extraMeta.dept_name;
 
-    // Check duplicate phone if phone changed
-    if (phone && phone !== existing.phone) {
-      const dupPhone = await pgQueryOne(
-        `SELECT user_key, name FROM provisioned_users WHERE phone = $1 AND emp_key != $2 LIMIT 1`,
-        [phone, targetEmpKey]
-      );
+    // Check duplicate phone if phone changed (normalized across provisioned_users & org_employees)
+    const nextPhoneTail = normalizePhoneTail(phone);
+    const existingPhoneTail = normalizePhoneTail(existing.phone);
+    if (nextPhoneTail && nextPhoneTail !== existingPhoneTail) {
+      const dupPhone = await findDuplicatePhoneOwner(nextPhoneTail, { orgKey, excludeEmpKey: targetEmpKey });
       if (dupPhone) {
+        const ownerLabel = dupPhone.punch
+          ? `${dupPhone.name} (Punch #${dupPhone.punch})`
+          : dupPhone.name;
         return sendJson(res, 409, {
           ok: false,
-          error: `Mobile number "${phone}" is already assigned to "${dupPhone.name}".`
+          code: 'DUPLICATE_PHONE',
+          error: `Phone number "${nextPhoneTail}" is already registered to "${ownerLabel}" in the database.`
         });
       }
     }
