@@ -38,6 +38,7 @@ export default function GeofenceTab() {
   // User modal
   const [userModal, setUserModal] = useState(null); // null | { mode: 'add'|'edit', empKey, name, punch, phone, role, branch, locationIds }
   const [pickerSearch, setPickerSearch] = useState('');
+  const [pickerRole, setPickerRole] = useState('ALL');
 
   useEffect(() => {
     let cancelled = false;
@@ -265,15 +266,19 @@ export default function GeofenceTab() {
   const filteredCandidates = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
     return candidateStaff.filter((s) => {
+      if (pickerRole !== 'ALL' && String(s.role || '').toLowerCase() !== pickerRole.toLowerCase()) {
+        return false;
+      }
       if (!q) return true;
       return (
         s.name.toLowerCase().includes(q) ||
         s.punch.toLowerCase().includes(q) ||
+        s.phone.toLowerCase().includes(q) ||
         s.role.toLowerCase().includes(q) ||
         s.branch.toLowerCase().includes(q)
       );
-    }).slice(0, 40);
-  }, [candidateStaff, pickerSearch]);
+    });
+  }, [candidateStaff, pickerSearch, pickerRole]);
 
   return (
     <div className="space-y-4">
@@ -405,6 +410,7 @@ export default function GeofenceTab() {
             disabled={locations.length === 0}
             onClick={() => {
               setPickerSearch('');
+              setPickerRole('ALL');
               setUserModal({
                 mode: 'add',
                 empKey: '',
@@ -619,95 +625,199 @@ export default function GeofenceTab() {
         <ModalPortal>
           <div
             style={{ zIndex: 99999, backgroundColor: 'rgba(15, 23, 42, 0.58)' }}
-            className="fixed inset-0 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4"
             onClick={() => setUserModal(null)}
           >
             <form
               onSubmit={handleSaveUser}
               onClick={(e) => e.stopPropagation()}
-              style={{ borderTop: '4px solid #DC2626', backgroundColor: '#FFFFFF' }}
-              className="w-full max-w-lg rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-3"
+              style={{
+                borderTop: '4px solid #DC2626',
+                backgroundColor: '#FFFFFF',
+                width: '96vw',
+                maxWidth: '1040px',
+                maxHeight: '88dvh',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden'
+              }}
+              className="rounded-2xl border border-slate-200 shadow-2xl"
             >
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-extrabold text-slate-900">
-                  {userModal.mode === 'edit' ? `Edit Geofence Access — ${userModal.name}` : 'Add Staff to Geofenced Login & Logout'}
-                </h4>
-                <button type="button" onClick={() => setUserModal(null)} className="text-slate-400 hover:text-red-600 cursor-pointer">
+              {/* Fixed Header */}
+              <div className="px-4 sm:px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0 bg-slate-50/70">
+                <div className="min-w-0">
+                  <h4 className="text-sm font-extrabold text-slate-900 truncate">
+                    {userModal.mode === 'edit' ? `Edit Geofence Access — ${userModal.name}` : 'Add Staff to Geofenced Login & Logout'}
+                  </h4>
+                  {userModal.mode === 'add' && (
+                    <p className="text-[11px] text-slate-500">
+                      Showing {filteredCandidates.length} of {candidateStaff.length} staff (Owner excluded)
+                      {userModal.name ? ` · Selected: ${userModal.name}` : ''}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setUserModal(null)}
+                  className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-red-600 flex items-center justify-center cursor-pointer shrink-0"
+                  aria-label="Close"
+                >
                   <i className="fa-solid fa-xmark"></i>
                 </button>
               </div>
 
-              {userModal.mode === 'add' && (
+              {/* Scrollable Body */}
+              <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3">
+                {userModal.mode === 'add' && (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="relative flex-1 min-w-[200px]">
+                        <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input
+                          type="text"
+                          autoFocus
+                          value={pickerSearch}
+                          onChange={(e) => setPickerSearch(e.target.value)}
+                          placeholder="Search by name, punch ID, phone, branch, or role..."
+                          className="w-full pl-8 pr-8 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-red-400"
+                        />
+                        {pickerSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setPickerSearch('')}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-600 cursor-pointer text-xs"
+                            aria-label="Clear search"
+                          >
+                            <i className="fa-solid fa-xmark"></i>
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {['ALL', 'Employee', 'Manager', 'Admin'].map((r) => {
+                          const active = pickerRole === r;
+                          return (
+                            <button
+                              key={r}
+                              type="button"
+                              onClick={() => setPickerRole(r)}
+                              style={
+                                active
+                                  ? { backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
+                                  : { backgroundColor: '#F8FAFC', color: '#334155', border: '1px solid #CBD5E1' }
+                              }
+                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer"
+                            >
+                              {r === 'ALL' ? 'All Roles' : r}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div
+                      style={{ maxHeight: '42dvh' }}
+                      className="overflow-y-auto border border-slate-200 rounded-xl p-2 bg-slate-50/60"
+                    >
+                      {filteredCandidates.length === 0 ? (
+                        <div className="py-8 text-center text-xs text-slate-400">
+                          No staff match your search.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+                          {filteredCandidates.map((s) => {
+                            const selected = userModal.empKey === s.empKey;
+                            return (
+                              <button
+                                key={s.empKey}
+                                type="button"
+                                onClick={() => setUserModal({ ...userModal, ...s })}
+                                style={
+                                  selected
+                                    ? { backgroundColor: '#FEF2F2', borderColor: '#DC2626', color: '#991B1B' }
+                                    : { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0', color: '#0F172A' }
+                                }
+                                className="w-full px-2.5 py-2 rounded-lg border text-left text-xs flex items-center justify-between gap-2 hover:bg-red-50/40 cursor-pointer min-w-0"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="font-bold truncate">{s.name}</div>
+                                  <div className="text-[10px] font-mono text-slate-500 truncate">
+                                    #{s.punch || '—'}{s.branch ? ` · ${friendlyLocName(s.branch) || s.branch}` : ''}
+                                  </div>
+                                </div>
+                                <span className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold shrink-0 ${roleBadgeClass(s.role)}`}>
+                                  {s.role}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">
-                    Select Employee / Manager / Admin (Owner excluded)
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1.5">
+                    Allowed Geofence Locations
                   </label>
-                  <input
-                    type="text"
-                    value={pickerSearch}
-                    onChange={(e) => setPickerSearch(e.target.value)}
-                    placeholder="Type name, punch ID, role..."
-                    className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-xl mb-1.5 focus:outline-none focus:border-red-400"
-                  />
-                  <div className="max-h-36 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
-                    {filteredCandidates.map((s) => {
-                      const selected = userModal.empKey === s.empKey;
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {locations.map((loc) => {
+                      const checked = (userModal.locationIds || []).includes(loc.id);
                       return (
-                        <button
-                          key={s.empKey}
-                          type="button"
-                          onClick={() => setUserModal({ ...userModal, ...s })}
-                          className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between cursor-pointer ${
-                            selected ? 'bg-red-50 text-red-700 font-bold' : 'hover:bg-slate-50 text-slate-800'
-                          }`}
+                        <label
+                          key={loc.id}
+                          style={
+                            checked
+                              ? { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5', color: '#991B1B' }
+                              : { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0', color: '#334155' }
+                          }
+                          className="flex items-center gap-2 px-3 py-2 rounded-xl border text-xs cursor-pointer font-semibold min-w-0"
                         >
-                          <span className="truncate">{s.name} <span className="font-mono text-[10px] text-slate-400">#{s.punch || '—'}</span></span>
-                          <span className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold ${roleBadgeClass(s.role)}`}>{s.role}</span>
-                        </button>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleUserLocationId(loc.id)}
+                            className="accent-red-600 shrink-0"
+                          />
+                          <span className="truncate">{loc.name}</span>
+                          <span className="ml-auto font-mono text-[10px] text-slate-500 shrink-0">{loc.radiusMeters}m</span>
+                        </label>
                       );
                     })}
                   </div>
                 </div>
-              )}
-
-              <div>
-                <label className="text-[11px] font-bold text-slate-600 block mb-1.5">Allowed Geofence Locations</label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {locations.map((loc) => {
-                    const checked = (userModal.locationIds || []).includes(loc.id);
-                    return (
-                      <label
-                        key={loc.id}
-                        className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs cursor-pointer ${
-                          checked ? 'bg-red-50 border-red-300 text-red-800 font-bold' : 'bg-slate-50 border-slate-200 text-slate-700'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleUserLocationId(loc.id)}
-                          className="accent-red-600"
-                        />
-                        <span className="truncate">{loc.name}</span>
-                        <span className="ml-auto font-mono text-[10px] text-slate-500">{loc.radiusMeters}m</span>
-                      </label>
-                    );
-                  })}
-                </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setUserModal(null)} className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer">
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  style={{ backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }}
-                  className="px-4 py-2 rounded-xl hover:opacity-90 text-xs font-bold cursor-pointer"
-                >
-                  {saving ? 'Saving...' : 'Save Access'}
-                </button>
+              {/* Fixed Footer */}
+              <div className="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
+                <span className="text-[11px] text-slate-500 truncate">
+                  {userModal.empKey ? (
+                    <>Selected: <strong className="text-slate-900">{userModal.name}</strong> ({userModal.locationIds?.length || 0} location{userModal.locationIds?.length === 1 ? '' : 's'})</>
+                  ) : (
+                    'Select a staff member to continue'
+                  )}
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setUserModal(null)}
+                    className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving || !userModal.empKey}
+                    style={{
+                      backgroundColor: !userModal.empKey ? '#94A3B8' : '#DC2626',
+                      color: '#FFFFFF',
+                      border: '1px solid transparent'
+                    }}
+                    className="px-4 py-2 rounded-xl hover:opacity-90 text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {saving ? 'Saving...' : 'Save Access'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
