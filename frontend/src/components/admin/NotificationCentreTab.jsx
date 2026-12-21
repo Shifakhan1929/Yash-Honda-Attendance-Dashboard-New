@@ -65,7 +65,7 @@ const CRITERIA_ROWS = [
     number: '2',
     title: 'Missing Punch (MP)',
     badge: 'Employee',
-    badgeStyle: { background: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' },
+    badgeStyle: { background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' },
     desc: 'Notifies employee when only a single biometric punch is recorded for the day (MP).'
   },
   {
