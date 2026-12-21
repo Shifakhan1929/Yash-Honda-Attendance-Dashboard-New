@@ -723,9 +723,16 @@ export default function GeofenceTab() {
                           No staff match your search.
                         </div>
                       ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+                        <div
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+                            gap: '6px'
+                          }}
+                        >
                           {filteredCandidates.map((s) => {
                             const selected = userModal.empKey === s.empKey;
+                            const branchLabel = s.branch ? (friendlyLocName(s.branch) || s.branch) : '';
                             return (
                               <button
                                 key={s.empKey}
@@ -736,14 +743,15 @@ export default function GeofenceTab() {
                                     ? { backgroundColor: '#FEF2F2', borderColor: '#DC2626', color: '#991B1B' }
                                     : { backgroundColor: '#FFFFFF', borderColor: '#E2E8F0', color: '#0F172A' }
                                 }
-                                className="w-full px-2.5 py-2 rounded-lg border text-left text-xs flex items-center justify-between gap-2 hover:bg-red-50/40 cursor-pointer min-w-0"
+                                className="w-full px-2.5 py-1.5 rounded-lg border text-left text-xs flex items-center gap-2 hover:bg-red-50/40 cursor-pointer min-w-0 whitespace-nowrap"
                               >
-                                <div className="min-w-0 flex-1">
-                                  <div className="font-bold truncate">{s.name}</div>
-                                  <div className="text-[10px] font-mono text-slate-500 truncate">
-                                    #{s.punch || '—'}{s.branch ? ` · ${friendlyLocName(s.branch) || s.branch}` : ''}
-                                  </div>
-                                </div>
+                                <span className="font-bold truncate flex-1 min-w-0">{s.name}</span>
+                                <span className="text-[10.5px] font-mono text-slate-500 shrink-0">#{s.punch || '—'}</span>
+                                {branchLabel && (
+                                  <span className="text-[10.5px] text-slate-500 truncate shrink-0" style={{ maxWidth: '100px' }}>
+                                    {branchLabel}
+                                  </span>
+                                )}
                                 <span className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold shrink-0 ${roleBadgeClass(s.role)}`}>
                                   {s.role}
                                 </span>
@@ -760,7 +768,13 @@ export default function GeofenceTab() {
                   <label className="text-[11px] font-bold text-slate-600 block mb-1.5">
                     Allowed Geofence Locations
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                      gap: '8px'
+                    }}
+                  >
                     {locations.map((loc) => {
                       const checked = (userModal.locationIds || []).includes(loc.id);
                       return (
