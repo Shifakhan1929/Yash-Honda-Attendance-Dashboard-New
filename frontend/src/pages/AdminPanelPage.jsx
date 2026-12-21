@@ -24,6 +24,7 @@ import HolidayManagementTab from '../components/admin/HolidayManagementTab';
 import DeptDesignationTab from '../components/admin/DeptDesignationTab';
 import BranchNameSubTab from '../components/admin/BranchNameSubTab';
 import PasswordManagerTab from '../components/admin/PasswordManagerTab';
+import GeofenceTab from '../components/admin/GeofenceTab';
 
 export default function AdminPanelPage() {
   const {
@@ -516,6 +517,13 @@ export default function AdminPanelPage() {
         {effectiveAdminTab === 'branches' && (
           <div className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 pb-20">
             <BranchNameSubTab />
+          </div>
+        )}
+
+        {/* SUBTAB: GEOFENCED LOGIN & LOGOUT */}
+        {effectiveAdminTab === 'geofence' && (
+          <div className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 pb-20">
+            <GeofenceTab />
           </div>
         )}
 

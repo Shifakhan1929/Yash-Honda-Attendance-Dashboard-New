@@ -1184,4 +1184,28 @@ export async function fetchMusterAuditLogs({ orgKey = 'yashhonda', limit = 250 }
   return await apiFetch(`/api/audit-logs?${params.toString()}`);
 }
 
+// --- Geofenced Login & Logout Helpers ---
+
+export async function fetchGeofenceConfig(orgKey = 'yashhonda') {
+  return await apiFetch(`/api/geofence?orgKey=${encodeURIComponent(orgKey)}`);
+}
+
+export async function saveGeofenceConfig({ orgKey = 'yashhonda', locations = [], allowedUsers = [] } = {}) {
+  return await apiFetch('/api/geofence', {
+    method: 'PUT',
+    body: JSON.stringify({ orgKey, locations, allowedUsers })
+  });
+}
+
+export async function fetchMyGeofenceAccess(orgKey = 'yashhonda') {
+  return await apiFetch(`/api/geofence/me?orgKey=${encodeURIComponent(orgKey)}`);
+}
+
+export async function submitGeofencePunch({ orgKey = 'yashhonda', action = 'login', lat, lng, accuracy = null } = {}) {
+  return await apiFetch('/api/geofence/punch', {
+    method: 'POST',
+    body: JSON.stringify({ orgKey, action, lat, lng, accuracy })
+  });
+}
+
 

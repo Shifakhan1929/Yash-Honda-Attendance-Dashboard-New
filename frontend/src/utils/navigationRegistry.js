@@ -114,6 +114,14 @@ export const ADMIN_SETUP_TABS = [
     keywords: ['branch', 'location', 'facility', 'unit']
   },
   {
+    id: 'geofence',
+    label: 'Geofenced login & logout',
+    desc: 'GPS radius zones & allowed staff for remote punches',
+    icon: 'fa-solid fa-location-crosshairs',
+    perm: 'rulesConfig',
+    keywords: ['geofence', 'geofencing', 'gps', 'remote', 'login', 'logout', 'radius', 'geo']
+  },
+  {
     id: 'shifts',
     label: 'Shifts & Timings',
     desc: 'Manage shift timings, grace periods & rosters',

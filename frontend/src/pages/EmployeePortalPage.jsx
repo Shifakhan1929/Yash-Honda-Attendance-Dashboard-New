@@ -12,8 +12,10 @@ import { isEmployeeInactive } from '../utils/dateHelpers';
 import {
   fetchEmployeeDirectory,
   fetchEmployeeNotifications,
-  markEmployeeNotificationsRead
+  markEmployeeNotificationsRead,
+  fetchMyGeofenceAccess
 } from '../api/apiClient';
+import RemoteLoginSheet from '../components/common/RemoteLoginSheet';
 import { ensureDefaultBrowserPushNotifications } from '../utils/pwaPushClient';
 import SpecialShiftTag from '../components/common/SpecialShiftTag';
 import { SUITE_VIEWS } from '../utils/navigationRegistry';
@@ -53,11 +55,12 @@ export default function EmployeePortalPage() {
     portalPreviewEmp,
     portalNavOrigin,
     returnToEmployeePortal,
-    switchView
+    switchView,
+    reloadFromCloud
   } = useOrgStore();
   const { currentUser, isEmployee, logout, hasRbacPermission } = useAuth();
   const { rules } = useRules();
-  const { openModal } = useModal();
+  const { openModal, toast } = useModal();
 
   const canReturnToPortal = !isEmployee && (
     portalNavOrigin?.source === 'employee-portal' ||
@@ -128,6 +131,30 @@ export default function EmployeePortalPage() {
       }
     };
   }, [isEmployee, currentOrgKey, currentUser?.orgKey]);
+
+  // Geofenced Remote Login / Logout State (Mock B)
+  const [myGeofence, setMyGeofence] = useState({ enabled: false, allowedLocations: [], todayHasIn: false, todayHasOut: false });
+  const [isRemoteSheetOpen, setIsRemoteSheetOpen] = useState(false);
+
+  const loadMyGeofence = React.useCallback(() => {
+    const orgKey = currentOrgKey || currentUser?.orgKey || 'yashhonda';
+    fetchMyGeofenceAccess(orgKey)
+      .then((res) => {
+        if (res && res.ok) {
+          setMyGeofence({
+            enabled: Boolean(res.enabled),
+            allowedLocations: Array.isArray(res.allowedLocations) ? res.allowedLocations : [],
+            todayHasIn: Boolean(res.todayHasIn),
+            todayHasOut: Boolean(res.todayHasOut)
+          });
+        }
+      })
+      .catch(() => {});
+  }, [currentOrgKey, currentUser?.orgKey]);
+
+  useEffect(() => {
+    loadMyGeofence();
+  }, [loadMyGeofence]);
 
   // Employee Directory (Google-style live search) State
   const [isDirectoryOpen, setIsDirectoryOpen] = useState(false);
@@ -907,6 +934,26 @@ export default function EmployeePortalPage() {
                 <i className="fa-solid fa-address-book text-xs"></i>
                 <span>Directory</span>
               </button>
+
+              {myGeofence.enabled && (
+                <button
+                  type="button"
+                  onClick={() => setIsRemoteSheetOpen(true)}
+                  id="ess-btn-remote-login"
+                  style={{
+                    background: myGeofence.todayHasIn && !myGeofence.todayHasOut
+                      ? 'linear-gradient(135deg, #0284C7, #0369A1)'
+                      : 'linear-gradient(135deg, #EA1828, #B91C1C)',
+                    color: '#FFFFFF',
+                    border: myGeofence.todayHasIn && !myGeofence.todayHasOut ? '1px solid #0369A1' : '1px solid #B91C1C'
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-extrabold hover:opacity-95 active:scale-95 transition cursor-pointer shadow-sm"
+                  title="Geofenced Remote Login / Logout"
+                >
+                  <i className="fa-solid fa-location-crosshairs text-xs"></i>
+                  <span>{myGeofence.todayHasIn && !myGeofence.todayHasOut ? 'Remote logout' : 'Remote login'}</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -2379,6 +2426,19 @@ export default function EmployeePortalPage() {
         </div>
         </ModalPortal>
       )}
+
+      <RemoteLoginSheet
+        isOpen={isRemoteSheetOpen}
+        onClose={() => setIsRemoteSheetOpen(false)}
+        orgKey={currentOrgKey || currentUser?.orgKey || 'yashhonda'}
+        allowedLocations={myGeofence.allowedLocations}
+        action={myGeofence.todayHasIn && !myGeofence.todayHasOut ? 'logout' : 'login'}
+        onSuccess={(res) => {
+          toast(res?.message || 'Remote punch recorded [GEO].', 'success');
+          loadMyGeofence();
+          if (reloadFromCloud) reloadFromCloud();
+        }}
+      />
 
     </div>
   );
