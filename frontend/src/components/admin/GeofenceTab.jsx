@@ -296,7 +296,8 @@ export default function GeofenceTab() {
               data: { name: '', lat: '', lng: '', radiusMeters: 150, active: true }
             })
           }
-          className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+          style={{ backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }}
+          className="px-3.5 py-2 rounded-xl hover:opacity-90 text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0"
         >
           <i className="fa-solid fa-plus text-[11px]"></i>
           <span>Add Location</span>
@@ -416,7 +417,8 @@ export default function GeofenceTab() {
                 active: true
               });
             }}
-            className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            style={{ backgroundColor: locations.length === 0 ? '#94A3B8' : '#DC2626', color: '#FFFFFF', border: '1px solid transparent' }}
+            className="px-3 py-1.5 rounded-xl hover:opacity-90 disabled:opacity-60 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
           >
             <i className="fa-solid fa-user-plus text-[11px]"></i>
             <span>Add Employee / Manager / Admin</span>
@@ -593,7 +595,12 @@ export default function GeofenceTab() {
                 <button type="button" onClick={() => setLocModal(null)} className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer">
                   Cancel
                 </button>
-                <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  style={{ backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }}
+                  className="px-4 py-2 rounded-xl hover:opacity-90 text-xs font-bold cursor-pointer"
+                >
                   {saving ? 'Saving...' : 'Save Location'}
                 </button>
               </div>
@@ -683,7 +690,12 @@ export default function GeofenceTab() {
                 <button type="button" onClick={() => setUserModal(null)} className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer">
                   Cancel
                 </button>
-                <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  style={{ backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }}
+                  className="px-4 py-2 rounded-xl hover:opacity-90 text-xs font-bold cursor-pointer"
+                >
                   {saving ? 'Saving...' : 'Save Access'}
                 </button>
               </div>

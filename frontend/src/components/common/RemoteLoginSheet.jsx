@@ -199,12 +199,21 @@ export default function RemoteLoginSheet({
               type="button"
               disabled={!isInside || locating || submitting}
               onClick={handleConfirm}
-              className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold transition ${
+              style={
                 isInside && !locating
-                  ? action === 'logout'
-                    ? 'bg-sky-600 hover:bg-sky-700 text-white cursor-pointer'
-                    : 'bg-red-600 hover:bg-red-700 text-white cursor-pointer'
-                  : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                  ? {
+                      backgroundColor: action === 'logout' ? '#0284C7' : '#DC2626',
+                      color: '#FFFFFF',
+                      border: `1px solid ${action === 'logout' ? '#0369A1' : '#B91C1C'}`
+                    }
+                  : {
+                      backgroundColor: '#E2E8F0',
+                      color: '#94A3B8',
+                      border: '1px solid #CBD5E1'
+                    }
+              }
+              className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold transition ${
+                isInside && !locating ? 'hover:opacity-90 cursor-pointer' : 'cursor-not-allowed'
               }`}
             >
               {submitting ? 'Recording...' : isInside ? `Confirm ${label}` : `${label} disabled`}
