@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { MONTHS, friendlyLocName } from '../../utils/constants';
 import ModalPortal from '../common/ModalPortal';
+import YesNoPill from '../common/YesNoPill';
 import {
   fetchWhatsAppStatus,
   fetchWhatsAppQr,
@@ -1294,25 +1295,14 @@ export default function WhatsAppTab() {
                         </div>
                       </td>
                       <td className="py-1.5 px-2 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={isEnabled}
-                          aria-label={`Allow automatic rule: ${row.title}`}
+                        <YesNoPill
+                          value={isEnabled}
                           disabled={!canEditWhatsApp}
-                          onClick={() => toggleCriterion(row.key)}
-                          className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50"
-                          style={{
-                            background: isEnabled ? '#10B981' : '#CBD5E1'
-                          }}
-                        >
-                          <span
-                            className="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform"
-                            style={{
-                              transform: isEnabled ? 'translateX(18px)' : 'translateX(3px)'
-                            }}
-                          />
-                        </button>
+                          yesLabel="ON"
+                          noLabel="OFF"
+                          onChange={() => toggleCriterion(row.key)}
+                          title={`Toggle automatic rule: ${row.title}`}
+                        />
                       </td>
                     </tr>
                   );

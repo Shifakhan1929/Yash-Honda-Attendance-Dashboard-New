@@ -3,6 +3,7 @@ import { useOrgStore, useRealtimeTick } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { friendlyLocName } from '../../utils/constants';
+import YesNoPill from '../common/YesNoPill';
 import {
   fetchPwaSubscribers,
   sendPwaNotification,
@@ -934,37 +935,13 @@ export default function NotificationCentreTab() {
                         </div>
                       </td>
                       <td style={{ padding: '6px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={isEnabled}
-                          aria-label={`Allow automatic rule: ${row.title}`}
-                          onClick={() => toggleCriterion(row.key)}
-                          style={{
-                            position: 'relative',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            width: '36px',
-                            height: '20px',
-                            borderRadius: '9999px',
-                            border: 'none',
-                            cursor: 'pointer',
-                            background: isEnabled ? '#10B981' : '#CBD5E1',
-                            transition: 'background 0.15s'
-                          }}
-                        >
-                          <span
-                            style={{
-                              width: '14px',
-                              height: '14px',
-                              borderRadius: '9999px',
-                              background: '#FFFFFF',
-                              boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
-                              transform: isEnabled ? 'translateX(19px)' : 'translateX(3px)',
-                              transition: 'transform 0.15s'
-                            }}
-                          />
-                        </button>
+                        <YesNoPill
+                          value={isEnabled}
+                          yesLabel="ON"
+                          noLabel="OFF"
+                          onChange={() => toggleCriterion(row.key)}
+                          title={`Toggle automatic rule: ${row.title}`}
+                        />
                       </td>
                     </tr>
                   );

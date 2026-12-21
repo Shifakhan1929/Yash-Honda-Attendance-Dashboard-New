@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { getShiftDurationHours, isSpecialShiftObj, getEmployeeShiftMeta } from '../../utils/shiftHelpers';
 import SpecialShiftTag from '../common/SpecialShiftTag';
+import YesNoPill from '../common/YesNoPill';
 import ModalPortal from '../common/ModalPortal';
 
 function formatTime12h(hhmm) {
@@ -433,27 +434,14 @@ export default function ShiftManagementTab() {
                         </div>
                       </td>
                       <td className="py-2.5 px-4 whitespace-nowrap">
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={Boolean(shift.is_active)}
+                        <YesNoPill
+                          value={Boolean(shift.is_active)}
                           disabled={!canManageShifts}
-                          onClick={() => handleToggleActive(shift)}
-                          title={shift.is_active ? 'Click to disable shift' : 'Click to activate shift'}
-                          className="relative inline-flex items-center w-11 h-6 rounded-full transition-colors cursor-pointer shrink-0 disabled:opacity-60 focus:outline-none"
-                          style={{
-                            backgroundColor: shift.is_active ? '#16A34A' : '#CBD5E1',
-                            transition: 'background-color 150ms ease'
-                          }}
-                        >
-                          <span
-                            className="inline-block w-5 h-5 rounded-full bg-white shadow-sm"
-                            style={{
-                              transform: shift.is_active ? 'translateX(22px)' : 'translateX(2px)',
-                              transition: 'transform 150ms ease'
-                            }}
-                          />
-                        </button>
+                          yesLabel="ON"
+                          noLabel="OFF"
+                          onChange={() => handleToggleActive(shift)}
+                          title={shift.is_active ? 'Active — Click OFF to disable shift' : 'Disabled — Click ON to activate shift'}
+                        />
                       </td>
                       {canManageShifts && (
                         <td className="py-2.5 px-4 text-right whitespace-nowrap">

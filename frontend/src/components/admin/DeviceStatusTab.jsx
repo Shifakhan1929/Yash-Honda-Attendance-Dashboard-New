@@ -4,6 +4,7 @@ import { QUERY_KEYS } from '../../lib/queryClient';
 import { useOrgStore } from '../../context/OrgStoreContext';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
+import YesNoPill from '../common/YesNoPill';
 import {
   fetchBiometricDevices,
   registerBiometricDevice,
@@ -846,31 +847,13 @@ export default function DeviceStatusTab() {
                           {canManageDevices && (
                             <td className="py-3 text-right pl-3">
                               <div className="flex items-center justify-end gap-1.5">
-                                <button
-                                  type="button"
-                                  role="switch"
-                                  aria-checked={d.status !== 'inactive'}
-                                  onClick={() => handleToggleStatus(d)}
-                                  className="inline-flex items-center gap-1.5 cursor-pointer select-none group"
-                                  title={d.status === 'inactive' ? 'Deactivated — Click to Activate' : 'Activated — Click to Deactivate'}
-                                  aria-label={d.status === 'inactive' ? 'Activate Biometric Machine' : 'Deactivate Biometric Machine'}
-                                >
-                                  <span
-                                    className="relative inline-flex items-center w-9 h-5 rounded-full shadow-2xs"
-                                    style={{
-                                      backgroundColor: d.status === 'inactive' ? '#DC2626' : '#16A34A',
-                                      transition: 'background-color 200ms ease'
-                                    }}
-                                  >
-                                    <span
-                                      className="inline-block w-4 h-4 rounded-full bg-white shadow-sm"
-                                      style={{
-                                        transform: d.status === 'inactive' ? 'translateX(2px)' : 'translateX(18px)',
-                                        transition: 'transform 200ms ease'
-                                      }}
-                                    />
-                                  </span>
-                                </button>
+                                <YesNoPill
+                                  value={d.status !== 'inactive'}
+                                  yesLabel="ON"
+                                  noLabel="OFF"
+                                  onChange={() => handleToggleStatus(d)}
+                                  title={d.status === 'inactive' ? 'Deactivated — Click ON to Activate' : 'Activated — Click OFF to Deactivate'}
+                                />
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEdit(d)}

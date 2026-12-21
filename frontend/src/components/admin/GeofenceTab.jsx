@@ -5,6 +5,7 @@ import { useModal } from '../../context/ModalContext';
 import { fetchGeofenceConfig, saveGeofenceConfig } from '../../api/apiClient';
 import { friendlyLocName } from '../../utils/constants';
 import ModalPortal from '../common/ModalPortal';
+import YesNoPill from '../common/YesNoPill';
 
 const PILL_STYLES = [
   'bg-red-50 text-red-700 border-red-200',
@@ -368,17 +369,14 @@ export default function GeofenceTab() {
                     >
                       <i className="fa-solid fa-trash"></i>
                     </button>
-                    <button
-                      type="button"
+                    <YesNoPill
+                      value={isActive}
                       disabled={saving}
-                      onClick={() => handleToggleLoc(loc.id)}
-                      className={`w-8 h-4.5 rounded-full p-0.5 transition cursor-pointer flex items-center ${
-                        isActive ? 'bg-emerald-500 justify-end' : 'bg-slate-300 justify-start'
-                      }`}
-                      title={isActive ? 'Pause location' : 'Activate location'}
-                    >
-                      <span className="w-3.5 h-3.5 rounded-full bg-white shadow-sm block"></span>
-                    </button>
+                      yesLabel="ON"
+                      noLabel="OFF"
+                      onChange={() => handleToggleLoc(loc.id)}
+                      title={isActive ? 'Active — Click OFF to pause location' : 'Paused — Click ON to activate location'}
+                    />
                   </div>
                 </div>
               </div>
