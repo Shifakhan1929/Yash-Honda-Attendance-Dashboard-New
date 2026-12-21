@@ -515,11 +515,16 @@ export default function GeofenceTab() {
       {/* Add / Edit Location Modal */}
       {locModal && (
         <ModalPortal>
-          <div className="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setLocModal(null)}>
+          <div
+            style={{ zIndex: 99999, backgroundColor: 'rgba(15, 23, 42, 0.58)' }}
+            className="fixed inset-0 backdrop-blur-xs flex items-center justify-center p-4"
+            onClick={() => setLocModal(null)}
+          >
             <form
               onSubmit={handleSaveLocation}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md bg-white rounded-2xl border border-red-200 border-t-4 border-t-red-600 shadow-2xl p-5 space-y-3"
+              style={{ borderTop: '4px solid #DC2626', backgroundColor: '#FFFFFF' }}
+              className="w-full max-w-md rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-3"
             >
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-extrabold text-slate-900">
@@ -612,11 +617,16 @@ export default function GeofenceTab() {
       {/* Add / Edit Allowed User Modal */}
       {userModal && (
         <ModalPortal>
-          <div className="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setUserModal(null)}>
+          <div
+            style={{ zIndex: 99999, backgroundColor: 'rgba(15, 23, 42, 0.58)' }}
+            className="fixed inset-0 backdrop-blur-xs flex items-center justify-center p-4"
+            onClick={() => setUserModal(null)}
+          >
             <form
               onSubmit={handleSaveUser}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg bg-white rounded-2xl border border-red-200 border-t-4 border-t-red-600 shadow-2xl p-5 space-y-3"
+              style={{ borderTop: '4px solid #DC2626', backgroundColor: '#FFFFFF' }}
+              className="w-full max-w-lg rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-3"
             >
               <div className="flex items-center justify-between">
                 <h4 className="text-sm font-extrabold text-slate-900">

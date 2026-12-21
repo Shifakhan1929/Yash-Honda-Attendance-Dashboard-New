@@ -109,13 +109,14 @@ export default function RemoteLoginSheet({
   return (
     <ModalPortal>
       <div
-        style={{ zIndex: 99999 }}
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+        style={{ zIndex: 99999, backgroundColor: 'rgba(15, 23, 42, 0.58)' }}
+        className="fixed inset-0 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
         onClick={onClose}
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-2xl border-t-4 border-t-red-600 shadow-2xl p-5 space-y-4"
+          style={{ borderTop: '4px solid #DC2626', backgroundColor: '#FFFFFF' }}
+          className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl shadow-2xl p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
             <div>
