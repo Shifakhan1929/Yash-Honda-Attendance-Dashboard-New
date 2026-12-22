@@ -755,44 +755,53 @@ export default function DrilldownModal() {
                                   >
                                     {bio?.duration || bio?.totDuration || '—'}
                                   </span>
-                                  <span className="yh-dd-vars">
-                                    {lateM > 0 ? (
-                                      <span
-                                        className="yh-dd-var is-late"
-                                        data-tip-label={`Late by ${lateM} min`}
-                                        data-tip={`Punched in ${lateM} min after the shift start${shiftWindow ? ` (${shiftWindow})` : ''}. The ${graceM} min grace ${lateM <= graceM ? 'is applied' : 'was already used up'}.`}
-                                      >
-                                        +{fmtVar(lateM)}
+                                  {(() => {
+                                    const showLateChip = lateM > 0 && !/\bLT[- ]?\d+/i.test(dayCode);
+                                    const showEarlyChip = earlyM > 0 && !/\bEG[- ]?\d+/i.test(dayCode);
+                                    const showOtChip = otM > 0;
+                                    const showShortChip = lateM === 0 && earlyM === 0 && otM === 0 && shortM > 0;
+                                    if (!showLateChip && !showEarlyChip && !showOtChip && !showShortChip) return null;
+                                    return (
+                                      <span className="yh-dd-vars">
+                                        {showLateChip ? (
+                                          <span
+                                            className="yh-dd-var is-late"
+                                            data-tip-label={`Late by ${lateM} min`}
+                                            data-tip={`Punched in ${lateM} min after the shift start${shiftWindow ? ` (${shiftWindow})` : ''}. The ${graceM} min grace ${lateM <= graceM ? 'is applied' : 'was already used up'}.`}
+                                          >
+                                            +{fmtVar(lateM)}
+                                          </span>
+                                        ) : null}
+                                        {showEarlyChip ? (
+                                          <span
+                                            className="yh-dd-var is-early"
+                                            data-tip-label={`Early departure by ${earlyM} min`}
+                                            data-tip={`Punched out ${earlyM} min before the shift end${shiftWindow ? ` (${shiftWindow})` : ''}.`}
+                                          >
+                                            -{fmtVar(earlyM)}
+                                          </span>
+                                        ) : null}
+                                        {showOtChip ? (
+                                          <span
+                                            className="yh-dd-var is-ot"
+                                            data-tip-label={`Overtime ${otM} min`}
+                                            data-tip="Time beyond the shift end, counted once the overtime threshold in Rules is crossed."
+                                          >
+                                            +{fmtVar(otM)} OT
+                                          </span>
+                                        ) : null}
+                                        {showShortChip ? (
+                                          <span
+                                            className="yh-dd-var is-short"
+                                            data-tip-label={`${shortM} min short`}
+                                            data-tip={`Worked less than the ${requiredH}h this shift requires, with no late or early flag.`}
+                                          >
+                                            -{fmtVar(shortM)}
+                                          </span>
+                                        ) : null}
                                       </span>
-                                    ) : null}
-                                    {earlyM > 0 ? (
-                                      <span
-                                        className="yh-dd-var is-early"
-                                        data-tip-label={`Early departure by ${earlyM} min`}
-                                        data-tip={`Punched out ${earlyM} min before the shift end${shiftWindow ? ` (${shiftWindow})` : ''}.`}
-                                      >
-                                        -{fmtVar(earlyM)}
-                                      </span>
-                                    ) : null}
-                                    {otM > 0 ? (
-                                      <span
-                                        className="yh-dd-var is-ot"
-                                        data-tip-label={`Overtime ${otM} min`}
-                                        data-tip="Time beyond the shift end, counted once the overtime threshold in Rules is crossed."
-                                      >
-                                        +{fmtVar(otM)} OT
-                                      </span>
-                                    ) : null}
-                                    {lateM === 0 && earlyM === 0 && otM === 0 && shortM > 0 ? (
-                                      <span
-                                        className="yh-dd-var is-short"
-                                        data-tip-label={`${shortM} min short`}
-                                        data-tip={`Worked less than the ${requiredH}h this shift requires, with no late or early flag.`}
-                                      >
-                                        -{fmtVar(shortM)}
-                                      </span>
-                                    ) : null}
-                                  </span>
+                                    );
+                                  })()}
                                 </div>
                               </td>
                             </>
