@@ -1471,7 +1471,11 @@ export function OrgStoreProvider({ children }) {
       ...payload
     });
     if (res && res.ok) {
-      await reloadLeaves({ orgKey: currentOrgKey });
+      if (res.demoSandbox && res.leave) {
+        setLeaves((prev) => [res.leave, ...(Array.isArray(prev) ? prev : [])]);
+      } else {
+        await reloadLeaves({ orgKey: currentOrgKey });
+      }
     }
     return res;
   }, [currentOrgKey, reloadLeaves]);
@@ -1505,7 +1509,11 @@ export function OrgStoreProvider({ children }) {
       ...payload
     });
     if (res && res.ok) {
-      await reloadRegularizations({ orgKey: currentOrgKey });
+      if (res.demoSandbox && res.regularization) {
+        setRegularizations((prev) => [res.regularization, ...(Array.isArray(prev) ? prev : [])]);
+      } else {
+        await reloadRegularizations({ orgKey: currentOrgKey });
+      }
     }
     return res;
   }, [currentOrgKey, reloadRegularizations]);

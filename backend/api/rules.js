@@ -12,6 +12,7 @@ const { authenticateToken, checkPermission, enforceOrgAccess, hasPermission, POW
 const { getOrgAttendanceRules, saveOrgAttendanceRules } = require('./_lib/rules');
 const { reconcileEmployeeAttendanceHistory } = require('./_lib/reconciliation-service');
 const { broadcastToOrg } = require('./_lib/ws-server');
+const { isDemoUser, DEMO_RULES } = require('./_lib/demo-sandbox');
 
 module.exports = async function handler(req, res) {
   // 1. Authenticate Token
@@ -38,6 +39,14 @@ module.exports = async function handler(req, res) {
   // status labels stay in sync with the backend and Admin Muster view.
   // Modifying rules (PUT) remains restricted to authorized roles below.
   if (req.method === 'GET') {
+    if (isDemoUser(authUser)) {
+      return sendJson(res, 200, {
+        ok: true,
+        demoSandbox: true,
+        orgKey,
+        rules: DEMO_RULES
+      });
+    }
     const rules = await getOrgAttendanceRules(orgKey);
     return sendJson(res, 200, {
       ok: true,

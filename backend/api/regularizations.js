@@ -2,6 +2,11 @@ const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, transaction: pgTransaction, getDatabaseMode } = require('./_lib/db');
 const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES } = require('./_lib/auth');
 const { broadcastToOrg } = require('./_lib/ws-server');
+const {
+  isDemoUser,
+  buildDemoRegularizationsPayload,
+  simulateDemoRegularizationCreate
+} = require('./_lib/demo-sandbox');
 
 const ALLOWED_STATUS_CODES = new Set(['P', 'HD', 'FILD', 'LT', 'EG']);
 
@@ -30,6 +35,10 @@ function generateReqId() {
 async function handleListRegularizations(req, res, authUser, urlObj) {
   const reqOrgKey = urlObj.searchParams.get('orgKey') || authUser.orgKey || 'yash-honda';
   if (!enforceOrgAccess(req, res, reqOrgKey)) return;
+
+  if (isDemoUser(authUser)) {
+    return sendJson(res, 200, buildDemoRegularizationsPayload(reqOrgKey));
+  }
 
   const isPower = isPowerUser(authUser);
   const statusFilter = urlObj.searchParams.get('status');
@@ -86,6 +95,10 @@ async function handleCreateRegularization(req, res, authUser) {
 
   const reqOrgKey = body.orgKey || authUser.orgKey || 'yash-honda';
   if (!enforceOrgAccess(req, res, reqOrgKey)) return;
+
+  if (isDemoUser(authUser)) {
+    return sendJson(res, 201, simulateDemoRegularizationCreate(body, reqOrgKey));
+  }
 
   const isPower = isPowerUser(authUser);
   const authEmpKey = getAuthEmpKey(authUser);

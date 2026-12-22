@@ -18,6 +18,7 @@ const { sendJson, parseRequestBody } = require('../_lib/http');
 const { getDatabaseMode, getSanitizedDbInfo, transaction: pgTransaction, queryOne: pgQueryOne, sanitizeError } = require('../_lib/db');
 const { hashPassword, verifyPassword, isTrustworthyPassword, isStrongSuperAdminPassword, encryptAdminViewPassword } = require('../_lib/security');
 const { authenticateToken } = require('../_lib/auth');
+const { isDemoUser } = require('../_lib/demo-sandbox');
 const { signToken } = require('../_lib/jwt');
 
 module.exports = async function handler(req, res) {
@@ -29,6 +30,14 @@ module.exports = async function handler(req, res) {
   // 1. Authenticate Token
   const authUser = await authenticateToken(req, res, { allowMustChangePassword: true });
   if (!authUser) return;
+
+  if (isDemoUser(authUser)) {
+    return sendJson(res, 403, {
+      ok: false,
+      demoSandbox: true,
+      error: 'Demo account password cannot be changed during testing.'
+    });
+  }
 
   // Client rule: Employees/Managers cannot change or reset their own password.
   // Only Admin, Owner, CEO, or SUPER_ADMIN may change passwords.

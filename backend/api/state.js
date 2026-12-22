@@ -31,6 +31,7 @@ const {
   normalizeRoleName,
   SOVEREIGN_ROLES
 } = require('./_lib/auth');
+const { isDemoUser, buildDemoStatePayload } = require('./_lib/demo-sandbox');
 const { broadcastToOrg } = require('./_lib/ws-server');
 const { triggerWhatsAppAutoCriteriaAfterReconcile } = require('./_lib/whatsapp-bridge');
 
@@ -135,6 +136,18 @@ module.exports = async function handler(req, res) {
   // 1. Authenticate Token (RFC 7519 Bearer token)
   const authUser = await authenticateToken(req, res);
   if (!authUser) return;
+
+  // Virtual Demo Sandbox: return static isolated state without touching PostgreSQL
+  if (isDemoUser(authUser)) {
+    if (req.method !== 'GET') {
+      return sendJson(res, 403, { ok: false, demoSandbox: true, error: 'Forbidden: Demo sandbox account is read-only.' });
+    }
+    const rawOrgParam = (req.query && req.query.org) ? String(req.query.org).trim() : null;
+    if (rawOrgParam && !enforceOrgAccess(req, res, rawOrgParam)) {
+      return;
+    }
+    return sendJson(res, 200, buildDemoStatePayload(rawOrgParam || authUser.orgKey));
+  }
 
   const dbMode = getDatabaseMode();
   const cutoffIso = formatDateIso(getLockCutoffDate());

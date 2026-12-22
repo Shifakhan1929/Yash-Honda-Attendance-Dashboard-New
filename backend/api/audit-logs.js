@@ -6,6 +6,7 @@
 const { sendJson } = require('./_lib/http');
 const { getDatabaseMode, select: pgSelect } = require('./_lib/db');
 const { authenticateToken } = require('./_lib/auth');
+const { isDemoUser } = require('./_lib/demo-sandbox');
 
 const MONTH_SHORTS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -98,6 +99,14 @@ module.exports = async function handler(req, res) {
 
   const authUser = await authenticateToken(req, res);
   if (!authUser) return;
+
+  const actorRole = String(authUser.role || '').trim().toLowerCase();
+  if (isDemoUser(authUser) || actorRole === 'employee') {
+    return sendJson(res, 403, {
+      ok: false,
+      error: 'Forbidden: Audit logs are not accessible to Employee or Demo accounts.'
+    });
+  }
 
   try {
     const reqUrl = new URL(req.url || '/', 'http://localhost');

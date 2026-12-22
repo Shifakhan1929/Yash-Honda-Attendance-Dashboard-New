@@ -19,6 +19,7 @@ const { verifyToken } = require('./jwt');
 const { sendJson } = require('./http');
 const { getDatabaseMode, getSanitizedDbInfo, queryOne: pgQueryOne } = require('./db');
 const { isEmployeeInactive, fetchLinkedEmployeeStatus } = require('./employee-status');
+const { DEMO_USER_KEY, getPlayDemoConfig, getDemoAuthUser } = require('./demo-sandbox');
 
 /**
  * Authoritative 40-Permission Enterprise Matrix
@@ -296,6 +297,25 @@ async function authenticateToken(req, res, options = {}) {
       error: 'Unauthorized: Token is missing required subject claim.'
     });
     return null;
+  }
+
+  // Virtual Demo Sandbox user: verified strictly by signed JWT without touching PostgreSQL
+  if (payload.isDemo === true && userKey === DEMO_USER_KEY) {
+    if (!getPlayDemoConfig().enabled) {
+      sendJson(res, 401, {
+        ok: false,
+        error: 'Unauthorized: Demo sandbox access has been disabled.'
+      });
+      return null;
+    }
+    const demoUser = getDemoAuthUser(payload.org || 'yashhonda');
+    req.user = demoUser;
+    req.orgRbac = {
+      matrix: getDefaultRbacObject(),
+      managerScopes: {},
+      loadedAt: Date.now()
+    };
+    return demoUser;
   }
 
   let authoritativeUser = null;

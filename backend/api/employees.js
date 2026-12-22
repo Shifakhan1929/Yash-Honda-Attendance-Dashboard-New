@@ -33,6 +33,7 @@ const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-r
 const { reconcileEmployeeAttendanceHistory, syncEmployeeExitAttendance } = require('./_lib/reconciliation-service');
 const { isEmployeeInactive, getEmployeeLeftDateIso, normalizeDateIso } = require('./_lib/employee-status');
 const { broadcastToOrg } = require('./_lib/ws-server');
+const { isDemoUser, buildDemoDirectoryPayload, buildDemoStatePayload } = require('./_lib/demo-sandbox');
 
 function normalizePhoneTail(val) {
   const digits = String(val || '').replace(/\D/g, '');
@@ -116,6 +117,23 @@ async function handleListEmployees(req, res) {
 
   if (!enforceOrgAccess(req, res, orgKey)) {
     return;
+  }
+
+  // Virtual Demo Sandbox: return isolated fake contacts and synthetic employee profile only
+  if (isDemoUser(authUser)) {
+    if (searchParams.get('directory') === '1') {
+      return sendJson(res, 200, buildDemoDirectoryPayload(orgKey));
+    }
+    const demoState = buildDemoStatePayload(orgKey);
+    const demoEmps = demoState.orgStore?.[orgKey]?.departments?.[0]?.employees || [];
+    return sendJson(res, 200, {
+      ok: true,
+      demoSandbox: true,
+      orgKey,
+      count: demoEmps.length,
+      employees: demoEmps,
+      users: demoState.provisionedUsers || []
+    });
   }
 
   // Lightweight privacy-safe colleague directory for ESS Employee Directory search

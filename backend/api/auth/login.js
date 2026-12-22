@@ -37,6 +37,11 @@ const {
   isEmployeeInactive,
   fetchLinkedEmployeeStatus
 } = require('../_lib/employee-status');
+const {
+  isDemoPhoneMatch,
+  verifyPlayDemoPassword,
+  getDemoAuthUser
+} = require('../_lib/demo-sandbox');
 
 // Precomputed valid scrypt hash matching standard N=16384, r=8, p=1 parameters.
 // Used for constant-time dummy verification when user is not found or has NULL password_hash.
@@ -102,6 +107,39 @@ module.exports = async function handler(req, res) {
   }
 
   const cleanPhone = rawPhone.replace(/[^0-9]/g, '');
+
+  // Play Store / Tester Demo Sandbox Authentication (virtual isolated Employee role)
+  if (isDemoPhoneMatch(rawPhone)) {
+    if (!verifyPlayDemoPassword(rawPassword)) {
+      return sendJson(res, 401, {
+        ok: false,
+        error: 'Invalid phone number or password.'
+      });
+    }
+    const demoUser = getDemoAuthUser('yashhonda');
+    const tokenPayload = {
+      sub: demoUser.userKey,
+      org: demoUser.orgKey,
+      phone: demoUser.phone,
+      name: demoUser.name,
+      role: 'Employee',
+      empKey: demoUser.empKey,
+      punch: demoUser.punch,
+      mustChangePassword: false,
+      tokenVersion: 1,
+      isDemo: true
+    };
+    const { token, expiresIn } = signToken(tokenPayload);
+    return sendJson(res, 200, {
+      ok: true,
+      demoSandbox: true,
+      token,
+      expiresIn,
+      mustChangePassword: false,
+      user: demoUser
+    });
+  }
+
   const dbMode = getDatabaseMode();
 
   // 4. Mock / Offline Mode Support

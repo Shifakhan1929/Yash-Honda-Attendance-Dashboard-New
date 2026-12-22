@@ -2,6 +2,7 @@ const { sendJson, parseRequestBody } = require('../_lib/http');
 const { getDatabaseMode, queryOne } = require('../_lib/db');
 const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES, hasPermission, loadOrgRbacConfig } = require('../_lib/auth');
 const { resolveAuthoritativeEmployee } = require('../_lib/employee-status');
+const { isDemoUser } = require('../_lib/demo-sandbox');
 const {
   authorizeWhatsAppRequest,
   getBridgeConfig,
@@ -49,6 +50,19 @@ module.exports = async function handler(req, res) {
 
       const orgKey = String(url.searchParams.get('orgKey') || authUser.orgKey || 'yashhonda').trim().toLowerCase();
       if (!enforceOrgAccess(req, res, orgKey)) return;
+
+      if (isDemoUser(authUser)) {
+        return sendJson(res, 200, {
+          ok: true,
+          demoSandbox: true,
+          scope: 'own',
+          orgKey,
+          empKey: authUser.empKey || 'demo_9999',
+          bridgeConfigured: false,
+          enabled: false,
+          optedOut: false
+        });
+      }
 
       const resolved = await resolveAuthoritativeEmployee(orgKey, authUser, { getDatabaseMode, queryOne });
       const pref = await getEmployeeWhatsAppPreference({

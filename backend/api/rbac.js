@@ -16,6 +16,7 @@ const {
   loadOrgRbacConfig,
   invalidateOrgRbacCache
 } = require('./_lib/auth');
+const { isDemoUser } = require('./_lib/demo-sandbox');
 
 function sanitizeRbacMatrix(rawMatrix, currentMatrix = null, canToggleAdminDelete = false) {
   const defaults = getDefaultRbacObject();
@@ -59,6 +60,16 @@ module.exports = async function handler(req, res) {
       const orgKey = enforceOrgAccess(req, res, targetOrg);
       if (!orgKey) return;
 
+      if (isDemoUser(authUser)) {
+        return sendJson(res, 200, {
+          ok: true,
+          demoSandbox: true,
+          orgKey,
+          rbacMatrix: getDefaultRbacObject(),
+          managerScopes: {}
+        });
+      }
+
       const config = await loadOrgRbacConfig(orgKey);
       return sendJson(res, 200, {
         ok: true,
@@ -77,6 +88,16 @@ module.exports = async function handler(req, res) {
       const targetOrg = body.orgKey || (req.query && req.query.orgKey) || authUser.orgKey;
       const orgKey = enforceOrgAccess(req, res, targetOrg);
       if (!orgKey) return;
+
+      if (isDemoUser(authUser)) {
+        return sendJson(res, 200, {
+          ok: true,
+          demoSandbox: true,
+          orgKey,
+          rbacMatrix: getDefaultRbacObject(),
+          managerScopes: {}
+        });
+      }
 
       const roleLower = String(authUser.role || '').toLowerCase();
       if (!SOVEREIGN_ROLES.has(roleLower)) {

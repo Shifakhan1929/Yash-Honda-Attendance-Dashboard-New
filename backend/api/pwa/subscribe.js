@@ -2,6 +2,7 @@ const { sendJson, parseRequestBody } = require('../_lib/http');
 const { getDatabaseMode, queryOne } = require('../_lib/db');
 const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES, hasPermission, loadOrgRbacConfig } = require('../_lib/auth');
 const { resolveAuthoritativeEmployee: resolveEmployeeFromDb } = require('../_lib/employee-status');
+const { isDemoUser } = require('../_lib/demo-sandbox');
 const {
   getVapidConfig,
   upsertPushSubscription,
@@ -40,11 +41,25 @@ module.exports = async function handler(req, res) {
     if (!enforceOrgAccess(req, res, requestedOrgKey)) return;
 
     if (isVapidRoute) {
+      if (isDemoUser(authUser)) {
+        return sendJson(res, 200, { ok: true, demoSandbox: true, configured: false, publicKey: '' });
+      }
       const cfg = getVapidConfig();
       return sendJson(res, 200, {
         ok: true,
         configured: cfg.configured,
         publicKey: cfg.publicKey || ''
+      });
+    }
+
+    if (isDemoUser(authUser)) {
+      return sendJson(res, 200, {
+        ok: true,
+        demoSandbox: true,
+        vapidConfigured: false,
+        scope: 'own',
+        count: 0,
+        subscriptions: []
       });
     }
 
@@ -92,6 +107,14 @@ module.exports = async function handler(req, res) {
       const body = await parseRequestBody(req).catch(() => ({}));
       const requestedOrgKey = (body && body.orgKey) || authUser.orgKey || 'yashhonda';
       if (!enforceOrgAccess(req, res, requestedOrgKey)) return;
+
+      if (isDemoUser(authUser)) {
+        return sendJson(res, 200, {
+          ok: true,
+          demoSandbox: true,
+          subscription: { subKey: 'demo_sub', orgKey: requestedOrgKey, empKey: authUser.empKey }
+        });
+      }
 
       const subscription = (body && body.subscription) || body;
       const skipSundays = Boolean(body && body.skipSundays);

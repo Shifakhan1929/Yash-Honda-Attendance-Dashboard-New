@@ -12,6 +12,7 @@ const { query: pgQuery, queryOne: pgQueryOne, getDatabaseMode } = require('./_li
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES, requireOwnerForDelete } = require('./_lib/auth');
 const { syncHolidayToAttendanceMonthly, seedStandardIndianHolidays } = require('./_lib/holiday-sync');
 const { broadcastToOrg } = require('./_lib/ws-server');
+const { isDemoUser, buildDemoHolidays } = require('./_lib/demo-sandbox');
 
 const VALID_EXCEPTION_TYPES = new Set(['special_working_day', 'special_holiday', 'modified_working_hours']);
 
@@ -32,6 +33,22 @@ function canManageHolidays(authUser) {
 module.exports = async function handler(req, res) {
   const authUser = await authenticateToken(req, res);
   if (!authUser) return;
+
+  if (isDemoUser(authUser)) {
+    const orgKey = String(req.query.orgKey || authUser.orgKey || 'yashhonda').toLowerCase().trim();
+    if (!enforceOrgAccess(req, res, orgKey)) return;
+    if (req.method === 'GET') {
+      const y = req.query.year ? parseInt(req.query.year, 10) : new Date().getFullYear();
+      return sendJson(res, 200, {
+        ok: true,
+        demoSandbox: true,
+        orgKey,
+        holidays: buildDemoHolidays(Number.isFinite(y) ? y : new Date().getFullYear()),
+        exceptions: []
+      });
+    }
+    return sendJson(res, 403, { ok: false, error: 'Forbidden: Demo sandbox cannot modify holidays.' });
+  }
 
   if (getDatabaseMode() === 'mock') {
     return sendJson(res, 200, { ok: true, mock: true, holidays: [], exceptions: [] });

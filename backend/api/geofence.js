@@ -18,6 +18,7 @@ const { query: pgQuery, queryOne: pgQueryOne, getDatabaseMode } = require('./_li
 const { authenticateToken, enforceOrgAccess, POWER_ROLES, SOVEREIGN_ROLES, hasPermission } = require('./_lib/auth');
 const { executeReconciliation } = require('./_lib/reconciliation-service');
 const { broadcastToOrg } = require('./_lib/ws-server');
+const { isDemoUser } = require('./_lib/demo-sandbox');
 
 const DEFAULT_CONFIG = {
   locations: [],
@@ -214,6 +215,17 @@ module.exports = async function handler(req, res) {
 
   // 1. GET /api/geofence/me — Check if current logged-in user can use Remote Login / Logout
   if (req.method === 'GET' && pathname.endsWith('/me')) {
+    if (isDemoUser(authUser)) {
+      return sendJson(res, 200, {
+        ok: true,
+        demoSandbox: true,
+        enabled: false,
+        allowedLocations: [],
+        todayHasIn: true,
+        todayHasOut: true,
+        lastRemotePunch: null
+      });
+    }
     const cfg = await getGeofenceConfig(orgKey);
     const empRow = getDatabaseMode() === 'postgres' ? await resolveCurrentEmployee(orgKey, authUser) : null;
     const entry = findAllowedEntry(cfg.allowedUsers, authUser, empRow);
@@ -250,6 +262,13 @@ module.exports = async function handler(req, res) {
 
   // 2. POST /api/geofence/punch — Validate GPS & record GEO punch
   if (req.method === 'POST' && pathname.endsWith('/punch')) {
+    if (isDemoUser(authUser)) {
+      return sendJson(res, 403, {
+        ok: false,
+        demoSandbox: true,
+        error: 'Geofenced punching is disabled in Demo Sandbox mode.'
+      });
+    }
     let body = {};
     try {
       body = await parseRequestBody(req);

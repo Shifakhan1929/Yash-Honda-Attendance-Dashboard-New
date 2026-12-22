@@ -19,6 +19,7 @@ const {
   isOwnerOrSuperAdmin,
   requireOwnerForDelete
 } = require('./_lib/auth');
+const { isDemoUser } = require('./_lib/demo-sandbox');
 
 const DEFAULT_DEPARTMENTS = [
   'Service Workshop',
@@ -121,6 +122,16 @@ module.exports = async function handler(req, res) {
   if (req.method === 'GET') {
     const orgKey = String(queryOrg || authUser.orgKey || 'yashhonda').toLowerCase().trim();
     if (!enforceOrgAccess(req, res, orgKey)) return;
+
+    if (isDemoUser(authUser)) {
+      return sendJson(res, 200, {
+        ok: true,
+        demoSandbox: true,
+        orgKey,
+        departments: [{ name: 'Sales & Demo', employeeCount: 1 }],
+        designations: [{ name: 'Senior Executive (Demo)', employeeCount: 1 }]
+      });
+    }
 
     try {
       const { definedDepartments, definedDesignations, deptCounts, desigCounts } = await getOrgProfileAndCounts(pgQuery, orgKey);

@@ -20,6 +20,7 @@ const { validateShiftAssignments, syncEmployeeShifts } = require('./_lib/shift-r
 const { broadcastToOrg } = require('./_lib/ws-server');
 const { executeReconciliation, reconcileEmployeeAttendanceHistory } = require('./_lib/reconciliation-service');
 const { getIstToday, formatDateIso } = require('./_lib/locks');
+const { isDemoUser, DEMO_SHIFTS } = require('./_lib/demo-sandbox');
 
 function validateTimeFormat(t) {
   return typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t.trim());
@@ -32,6 +33,15 @@ function validateTimeFormat(t) {
 async function handleListShifts(req, res, authUser) {
   const reqOrgKey = String(req.query.orgKey || req.query.org || authUser.orgKey || 'yashhonda').toLowerCase().trim();
   if (!enforceOrgAccess(req, res, reqOrgKey)) return;
+
+  if (isDemoUser(authUser)) {
+    return sendJson(res, 200, {
+      ok: true,
+      demoSandbox: true,
+      orgKey: reqOrgKey,
+      shifts: DEMO_SHIFTS
+    });
+  }
 
   const dbMode = getDatabaseMode();
   if (dbMode === 'mock') {
@@ -678,6 +688,9 @@ async function handleShiftSchedule(req, res, authUser) {
   if (req.method === 'GET') {
     const reqOrgKey = String(req.query.orgKey || authUser.orgKey || 'yashhonda').toLowerCase().trim();
     if (!enforceOrgAccess(req, res, reqOrgKey)) return;
+    if (isDemoUser(authUser)) {
+      return sendJson(res, 200, { ok: true, demoSandbox: true, schedules: [] });
+    }
     const empKey = req.query.empKey ? String(req.query.empKey).trim() : null;
     const startDate = req.query.startDate ? String(req.query.startDate).trim() : null;
     const endDate = req.query.endDate ? String(req.query.endDate).trim() : null;

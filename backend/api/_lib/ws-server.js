@@ -16,6 +16,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 const { URL } = require('url');
 const { verifyToken } = require('./jwt');
 const { getDatabaseMode, getSanitizedDbInfo, queryOne: pgQueryOne } = require('./db');
+const { DEMO_USER_KEY, getPlayDemoConfig } = require('./demo-sandbox');
 
 const AUTH_TIMEOUT_MS = 5000;
 const HEARTBEAT_INTERVAL_MS = 30000;
@@ -210,27 +211,41 @@ function initWebSocketServer(httpServer) {
 
         // 2. Authoritative Server-Side User & Organization Verification
         let orgKey = payload.org || 'yashhonda';
-        const dbMode = getDatabaseMode();
+        let isDemoClient = false;
 
-        if (dbMode === 'postgres') {
-          const dbInfo = getSanitizedDbInfo();
-          if (dbInfo.configured) {
+        if (payload.isDemo === true && userKey === DEMO_USER_KEY) {
+          if (!getPlayDemoConfig().enabled) {
+            cleanupClient(ws);
             try {
-              const dbRow = await pgQueryOne(
-                'SELECT user_key, org_key, role FROM provisioned_users WHERE user_key = $1 LIMIT 1',
-                [userKey]
-              );
-              if (!dbRow) {
-                cleanupClient(ws);
-                try {
-                  ws.send(JSON.stringify({ type: 'AUTH_ERROR', error: 'Unauthorized: User account not found.' }));
-                  ws.close(4003, 'User account not found');
-                } catch (_) {}
-                return;
+              ws.send(JSON.stringify({ type: 'AUTH_ERROR', error: 'Unauthorized: Demo sandbox disabled.' }));
+              ws.close(4003, 'Demo sandbox disabled');
+            } catch (_) {}
+            return;
+          }
+          isDemoClient = true;
+        } else {
+          const dbMode = getDatabaseMode();
+
+          if (dbMode === 'postgres') {
+            const dbInfo = getSanitizedDbInfo();
+            if (dbInfo.configured) {
+              try {
+                const dbRow = await pgQueryOne(
+                  'SELECT user_key, org_key, role FROM provisioned_users WHERE user_key = $1 LIMIT 1',
+                  [userKey]
+                );
+                if (!dbRow) {
+                  cleanupClient(ws);
+                  try {
+                    ws.send(JSON.stringify({ type: 'AUTH_ERROR', error: 'Unauthorized: User account not found.' }));
+                    ws.close(4003, 'User account not found');
+                  } catch (_) {}
+                  return;
+                }
+                orgKey = dbRow.org_key || 'yashhonda';
+              } catch (dbErr) {
+                console.error('[ws-server] DB user verification error:', dbErr);
               }
-              orgKey = dbRow.org_key || 'yashhonda';
-            } catch (dbErr) {
-              console.error('[ws-server] DB user verification error:', dbErr);
             }
           }
         }
@@ -243,6 +258,7 @@ function initWebSocketServer(httpServer) {
         unauthenticatedClients.delete(ws);
 
         ws._authenticated = true;
+        ws._isDemo = isDemoClient;
         ws._orgKey = orgKey.toLowerCase();
         ws._userKey = userKey;
 
@@ -313,7 +329,7 @@ function broadcastToOrg(orgKey, event = {}) {
 
   let deliveredCount = 0;
   for (const client of orgSet) {
-    if (client.readyState === WebSocket.OPEN && client._authenticated && client._orgKey === cleanOrgKey) {
+    if (client.readyState === WebSocket.OPEN && client._authenticated && !client._isDemo && client._orgKey === cleanOrgKey) {
       try {
         client.send(payload);
         deliveredCount++;
@@ -344,7 +360,7 @@ function broadcastAll(event = {}) {
 
   let deliveredCount = 0;
   for (const client of wssInstance ? wssInstance.clients : []) {
-    if (client.readyState === WebSocket.OPEN && client._authenticated) {
+    if (client.readyState === WebSocket.OPEN && client._authenticated && !client._isDemo) {
       try {
         client.send(payload);
         deliveredCount++;

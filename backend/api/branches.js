@@ -13,6 +13,7 @@ const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode } = require('./_lib/db');
 const { authenticateToken, checkPermission, enforceOrgAccess, SOVEREIGN_ROLES, isOwnerOrSuperAdmin, requireOwnerForDelete } = require('./_lib/auth');
 const { broadcastToOrg } = require('./_lib/ws-server');
+const { isDemoUser } = require('./_lib/demo-sandbox');
 
 const DEFAULT_BRANCHES = ['Bigwing'];
 
@@ -93,6 +94,25 @@ async function resolveOrgBranchesList(tx, orgKey) {
 async function handleListBranches(req, res, authUser) {
   const orgKey = String(req.query.orgKey || authUser.orgKey || 'yashhonda').toLowerCase().trim();
   if (!enforceOrgAccess(req, res, orgKey)) return;
+
+  if (isDemoUser(authUser)) {
+    return sendJson(res, 200, {
+      ok: true,
+      demoSandbox: true,
+      orgKey,
+      branches: [
+        {
+          name: 'Demo Showroom',
+          brandName: 'Yash Honda & Hairport (Demo)',
+          hrFooter: '',
+          totalEmployees: 1,
+          activeEmployees: 1,
+          inactiveEmployees: 0,
+          deviceCount: 0
+        }
+      ]
+    });
+  }
 
   if (getDatabaseMode() === 'mock') {
     return sendJson(res, 200, {

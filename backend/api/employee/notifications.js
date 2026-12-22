@@ -14,6 +14,11 @@ const {
   listEmployeeNotifications,
   markEmployeeNotificationsRead
 } = require('../_lib/employee-notifications');
+const {
+  isDemoUser,
+  buildDemoNotificationsPayload,
+  DEMO_EMP_KEY
+} = require('../_lib/demo-sandbox');
 
 function isAdminOrOwner(authUser) {
   const roleLower = String((authUser && authUser.role) || '').trim().toLowerCase();
@@ -41,6 +46,10 @@ module.exports = async function handler(req, res) {
       const url = new URL(req.url || '/', 'http://localhost');
       const orgKey = String(url.searchParams.get('orgKey') || authUser.orgKey || 'yashhonda').trim().toLowerCase();
       if (!enforceOrgAccess(req, res, orgKey)) return;
+
+      if (isDemoUser(authUser)) {
+        return sendJson(res, 200, buildDemoNotificationsPayload(orgKey));
+      }
 
       const requestedEmpKey = url.searchParams.get('empKey') ? String(url.searchParams.get('empKey')).trim() : '';
       const limit = Number(url.searchParams.get('limit')) || 50;
@@ -91,6 +100,16 @@ module.exports = async function handler(req, res) {
       const action = String((body && body.action) || 'mark_read').trim().toLowerCase();
       if (action !== 'mark_read') {
         return sendJson(res, 400, { ok: false, error: 'Unsupported notification action.' });
+      }
+
+      if (isDemoUser(authUser)) {
+        return sendJson(res, 200, {
+          ok: true,
+          demoSandbox: true,
+          orgKey,
+          empKey: DEMO_EMP_KEY,
+          lastSeenAt: new Date().toISOString()
+        });
       }
 
       const requestedEmpKey = body && body.empKey ? String(body.empKey).trim() : '';

@@ -18,6 +18,7 @@ const crypto = require('crypto');
 const { sendJson } = require('./_lib/http');
 const { queryOne: pgQueryOne, getDatabaseMode } = require('./_lib/db');
 const { authenticateToken, enforceOrgAccess } = require('./_lib/auth');
+const { isDemoUser } = require('./_lib/demo-sandbox');
 
 const REVISION_SQL = `
   SELECT
@@ -61,6 +62,10 @@ module.exports = async function handler(req, res) {
 
   const orgKey = String(req.query.orgKey || authUser.orgKey || 'yashhonda').toLowerCase().trim();
   if (!enforceOrgAccess(req, res, orgKey)) return;
+
+  if (isDemoUser(authUser)) {
+    return sendJson(res, 200, { ok: true, demoSandbox: true, orgKey, rev: 'demo-sandbox-v1', parts: {}, ts: Date.now() });
+  }
 
   if (getDatabaseMode() !== 'postgres') {
     return sendJson(res, 200, { ok: true, orgKey, rev: 'mock', ts: Date.now() });

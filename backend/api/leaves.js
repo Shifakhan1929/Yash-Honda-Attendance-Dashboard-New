@@ -19,6 +19,7 @@ const { sendJson, parseRequestBody } = require('./_lib/http');
 const { query: pgQuery, queryOne: pgQueryOne, transaction: pgTransaction, getDatabaseMode } = require('./_lib/db');
 const { authenticateToken, enforceOrgAccess, SOVEREIGN_ROLES } = require('./_lib/auth');
 const { broadcastToOrg } = require('./_lib/ws-server');
+const { isDemoUser, buildDemoLeavesPayload, simulateDemoLeaveCreate } = require('./_lib/demo-sandbox');
 
 function isPowerUser(authUser) {
   const roleLower = String(authUser?.role || authUser?.roleKey || 'employee').trim().toLowerCase();
@@ -80,6 +81,10 @@ const mockLeaveStore = [];
 async function handleListLeaves(req, res, authUser) {
   const reqOrgKey = String(req.query.orgKey || req.query.org || authUser.orgKey || 'yashhonda').toLowerCase().trim();
   if (!enforceOrgAccess(req, res, reqOrgKey)) return;
+
+  if (isDemoUser(authUser)) {
+    return sendJson(res, 200, buildDemoLeavesPayload(reqOrgKey));
+  }
 
   const isPower = isPowerUser(authUser);
 
@@ -169,6 +174,10 @@ async function handleCreateLeave(req, res, authUser) {
 
   const reqOrgKey = String(body.orgKey || authUser.orgKey || 'yashhonda').toLowerCase().trim();
   if (!enforceOrgAccess(req, res, reqOrgKey)) return;
+
+  if (isDemoUser(authUser)) {
+    return sendJson(res, 201, simulateDemoLeaveCreate(body, reqOrgKey));
+  }
 
   const isPower = isPowerUser(authUser);
 
