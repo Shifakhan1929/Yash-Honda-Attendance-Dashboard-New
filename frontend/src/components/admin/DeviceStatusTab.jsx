@@ -28,6 +28,8 @@ export default function DeviceStatusTab() {
 
   const [isAddNoteOpen, setIsAddNoteOpen] = useState(false);
   const [isSyncingAdms, setIsSyncingAdms] = useState(false);
+  const [syncingDeviceSn, setSyncingDeviceSn] = useState('');
+  const [syncTargetDevice, setSyncTargetDevice] = useState(null);
   const [syncBanner, setSyncBanner] = useState(null);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [isFetchingStaging, setIsFetchingStaging] = useState(false);
@@ -130,8 +132,12 @@ export default function DeviceStatusTab() {
     return null;
   };
 
-  const handleTriggerAdmsSync = async () => {
+  const handleTriggerAdmsSync = async (device = null) => {
+    const targetSn = String(device?.serialNumber || '').trim();
+    const targetLabel = device?.displayName || device?.locationName || targetSn || 'biometric machine';
     setIsSyncingAdms(true);
+    setSyncingDeviceSn(targetSn);
+    setSyncTargetDevice(device || null);
     setStagingUsers([]);
     setSelectedPins([]);
     setStagingSearch('');
@@ -139,19 +145,21 @@ export default function DeviceStatusTab() {
     setIsFetchingStaging(true);
     setSyncBanner({
       phase: 'syncing',
-      message: 'Processing... Fetching registered users from biometric machine...'
+      message: `Processing... Fetching registered users from ${targetLabel}...`
     });
     try {
       const res = await triggerAdmsHistoricalSync({
         orgKey: currentOrgKey || 'yashhonda',
-        action: 'start_preview'
+        action: 'start_preview',
+        ...(targetSn ? { serialNumber: targetSn } : {})
       });
       if (!res || !res.ok) {
         setSyncBanner(null);
         setIsFetchingStaging(false);
         setSyncModalOpen(false);
-        toast(res?.error || 'Failed to request users from biometric machine.', 'error');
+        toast(res?.error || `Failed to request users from ${targetLabel}.`, 'error');
         setIsSyncingAdms(false);
+        setSyncingDeviceSn('');
         return;
       }
 
@@ -177,6 +185,7 @@ export default function DeviceStatusTab() {
       toast(err.message || 'Failed to fetch machine users.', 'error');
     } finally {
       setIsSyncingAdms(false);
+      setSyncingDeviceSn('');
     }
   };
 
@@ -185,6 +194,7 @@ export default function DeviceStatusTab() {
     setIsFetchingStaging(false);
     setStagingUsers([]);
     setSelectedPins([]);
+    setSyncTargetDevice(null);
     setSyncBanner(null);
     await cancelAdmsStaging(currentOrgKey || 'yashhonda').catch(() => {});
   };
@@ -198,11 +208,13 @@ export default function DeviceStatusTab() {
     try {
       const istToday = getIstCurrentDate();
       const todayStr = `${istToday.year}-${String(istToday.monthIdx + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
+      const targetSn = String(syncTargetDevice?.serialNumber || '').trim();
       const res = await confirmAdmsSelectedSync({
         orgKey: currentOrgKey || 'yashhonda',
         selectedPins,
         startTime: '2026-11-01 00:00:00',
-        endTime: `${todayStr} 23:59:59`
+        endTime: `${todayStr} 23:59:59`,
+        ...(targetSn ? { serialNumber: targetSn } : {})
       });
       if (!res || !res.ok) {
         toast(res?.error || 'Failed to sync selected employees.', 'error');
@@ -679,31 +691,18 @@ export default function DeviceStatusTab() {
                 </div>
 
                 {canManageDevices && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleTriggerAdmsSync}
-                      disabled={isSyncingAdms}
-                      className="px-3 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                      style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
-                      title="Sync attendance data from connected BioMax terminals"
-                    >
-                      <i className={`fa-solid ${isSyncingAdms ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'} text-xs`}></i>
-                      <span>{isSyncingAdms ? 'Syncing...' : 'Sync Data'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFormError('');
-                        setIsAddModalOpen(true);
-                      }}
-                      className="px-3 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-                      style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C', boxShadow: '0 4px 12px rgba(220,38,38,0.24)' }}
-                    >
-                      <i className="fa-solid fa-plus text-[10px]"></i>
-                      <span>Add Machines</span>
-                    </button>
-                  </>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormError('');
+                      setIsAddModalOpen(true);
+                    }}
+                    className="px-3 py-2 rounded-xl active:scale-95 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                    style={{ background: 'linear-gradient(135deg, #DC2626, #B91C1C)', color: '#FFFFFF', border: '1px solid #B91C1C', boxShadow: '0 4px 12px rgba(220,38,38,0.24)' }}
+                  >
+                    <i className="fa-solid fa-plus text-[10px]"></i>
+                    <span>Add Machines</span>
+                  </button>
                 )}
               </div>
             </div>
@@ -847,6 +846,18 @@ export default function DeviceStatusTab() {
                           {canManageDevices && (
                             <td className="py-3 text-right pl-3">
                               <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleTriggerAdmsSync(d)}
+                                  disabled={isSyncingAdms || d.status === 'inactive'}
+                                  className="px-2.5 h-7 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5 text-[11px] font-bold whitespace-nowrap hover:opacity-85 disabled:opacity-50 disabled:cursor-not-allowed"
+                                  style={{ background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA' }}
+                                  title={`Sync attendance data from ${d.displayName || d.locationName || d.serialNumber}`}
+                                  aria-label={`Sync data from ${d.displayName || d.serialNumber}`}
+                                >
+                                  <i className={`fa-solid ${syncingDeviceSn && syncingDeviceSn === d.serialNumber ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'} text-[11px]`}></i>
+                                  <span>{syncingDeviceSn && syncingDeviceSn === d.serialNumber ? 'Syncing...' : 'Sync'}</span>
+                                </button>
                                 <YesNoPill
                                   value={d.status !== 'inactive'}
                                   yesLabel="ON"
