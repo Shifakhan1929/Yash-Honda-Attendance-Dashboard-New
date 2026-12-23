@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>How to Install My Attendance (MyAtt) — Visual Guide</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+    :root {
+      --red: #DC2626;
+      --red-dark: #B91C1C;
+      --red-soft: #FEF2F2;
+      --red-border: #FECACA;
+      --gold: #C8A23B;
+      --navy: #0F294A;
+      --green: #65A30D;
+      --green-soft: #F0FDF4;
+      --green-border: #86EFAC;
+      --slate: #0F172A;
+      --muted: #475569;
+      --subtle: #64748B;
+      --border: #CBD5E1;
+      --card-border: #94A3B8;
+      --bg: #F8FAFC;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #E2E8F0;
+      color: var(--slate);
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .page {
+      width: 794px;
+      height: 1123px;
+      margin: 0 auto 24px;
+      background: #FFFFFF;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 28px 18px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.14);
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    @media print {
+      body { background: #FFFFFF; }
+      .page {
+        margin: 0;
+        box-shadow: none;
+        page-break-after: always;
+        break-after: page;
+      }
+      .page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+
+    /* Decorative corner waves matching the clean poster reference */
+    .wave-tl {
+      position: absolute;
+      top: -64px;
+      left: -64px;
+      width: 240px;
+      height: 185px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #DC2626 0%, #B91C1C 58%, transparent 59%);
+      opacity: 0.92;
+      pointer-events: none;
+    }
+    .wave-tl-soft {
+      position: absolute;
+      top: -40px;
+      left: -40px;
+      width: 280px;
+      height: 205px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(254, 202, 202, 0.65) 0%, rgba(254, 226, 226, 0.45) 64%, transparent 65%);
+      pointer-events: none;
+    }
+    .wave-tr {
+      position: absolute;
+      top: -70px;
+      right: -70px;
+      width: 250px;
+      height: 195px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 65% 35%, #DC2626 0%, #991B1B 58%, transparent 59%);
+      opacity: 0.92;
+      pointer-events: none;
+    }
+    .wave-tr-soft {
+      position: absolute;
+      top: -42px;
+      right: -42px;
+      width: 290px;
+      height: 215px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 65% 35%, rgba(254, 202, 202, 0.65) 0%, rgba(254, 226, 226, 0.45) 64%, transparent 65%);
+      pointer-events: none;
+    }
+
+    .content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 11px;
+      min-height: 0;
+    }
+
+    /* Header */
+    .hero {
+      text-align: center;
+      padding-top: 4px;
+    }
+    .logo-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .logo-badge {
+      height: 46px;
+      padding: 5px 10px;
+      border-radius: 12px;
+      background: #FFFFFF;
+      border: 1.5px solid #FECACA;
+      box-shadow: 0 6px 16px -6px rgba(220, 38, 38, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .logo-badge.gold {
+      width: 46px;
+      padding: 4px;
+      border-color: #E5C158;
+      box-shadow: 0 6px 16px -6px rgba(200, 162, 59, 0.30);
+    }
+    .logo-badge img {
+      height: 100%;
+      width: auto;
+      object-fit: contain;
+    }
+    .brand-caption {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--red-dark);
+      margin-bottom: 4px;
+    }
+    .hero h1 {
+      font-size: 33px;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      color: #0F172A;
+      line-height: 1.05;
+    }
+    .hero p {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.38;
+    }
+    .hero-tip {
+      margin: 8px auto 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--red-soft);
+      border: 1.5px solid var(--red-border);
+      color: var(--red-dark);
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .mini-install-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #FFFFFF;
+      border: 1px solid #FCA5A5;
+      color: #B91C1C;
+      padding: 1.5px 7px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      box-shadow: 0 1px 2px rgba(185, 28, 28, 0.1);
+    }
+
+    /* Section Card */
+    .section-card {
+      position: relative;
+      border: 1.8px solid #CBD5E1;
+      border-radius: 16px;
+      background: #FFFFFF;
+      padding: 21px 14px 12px;
+      margin-top: 8px;
+    }
+    .section-card.blue { border-color: #93C5FD; }
+    .section-card.green { border-color: #A3D977; }
+    .section-card.red { border-color: #FCA5A5; }
+    .section-card.slate { border-color: #CBD5E1; }
+
+    .section-pill {
+      position: absolute;
+      top: -15px;
+      left: 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 16px 5px 6px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #FFFFFF;
+      box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.18);
+    }
+    .section-pill.blue { background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%); }
+    .section-pill.green { background: linear-gradient(135deg, #65A30D 0%, #4D7C0F 100%); }
+    .section-pill.red { background: linear-gradient(135deg, #EA1828 0%, #B91C1C 100%); }
+    .section-pill.slate { background: linear-gradient(135deg, #334155 0%, #0F172A 100%); }
+
+    .pill-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* 4-step grid */
+    .steps-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 11px;
+      align-items: start;
+    }
+    .steps-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    .step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .step-num {
+      width: 25px;
+      height: 25px;
+      border-radius: 50%;
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 5px;
+    }
+    .step-num.blue { background: #1D4ED8; }
+    .step-num.green { background: #65A30D; }
+    .step-num.red { background: #DC2626; }
+    .step-num.slate { background: #334155; }
+
+    .step-title {
+      font-size: 10.8px;
+      font-weight: 600;
+      color: #0F172A;
+      line-height: 1.3;
+      min-height: 30px;
+      margin-bottom: 6px;
+      padding: 0 2px;
+      text-align: center;
+    }
+
+    /* Phone Mockup Frame */
+    .phone {
+      width: 100%;
+      height: 222px;
+      border: 3.5px solid #0F172A;
+      border-radius: 17px;
+      background: #FFFFFF;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 6px 14px -6px rgba(15, 23, 42, 0.25);
+    }
+    .phone-notch {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 56px;
+      height: 9px;
+      background: #0F172A;
+      border-bottom-left-radius: 7px;
+      border-bottom-right-radius: 7px;
+      z-index: 5;
+    }
+    .phone-status {
+      height: 16px;
+      padding: 2px 9px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 7.5px;
+      font-weight: 700;
+      color: #0F172A;
+      flex-shrink: 0;
+      background: #FFFFFF;
+    }
+    .phone-screen-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      background: #FFFFFF;
+    }
+    .phone-screen-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 48%;
+      display: block;
+    }
+    .phone-screen-img.top {
+      object-position: center top;
+    }
+
+    /* Safari Bottom Toolbar */
+    .safari-bar {
+      background: #F1F5F9;
+      border-top: 1px solid #CBD5E1;
+      padding: 5px 6px 7px;
+      flex-shrink: 0;
+    }
+    .safari-url {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 7px;
+      padding: 2.5px 6px;
+      font-size: 7.5px;
+      font-weight: 600;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .safari-icons {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      color: #2563EB;
+      position: relative;
+    }
+    .highlight-ring {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2.5px solid #1D4ED8;
+      border-radius: 50%;
+      background: #EFF6FF;
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.18);
+    }
+    .highlight-ring.green {
+      border-color: #65A30D;
+      background: #F7FEE7;
+      box-shadow: 0 0 0 3px rgba(101, 163, 13, 0.22);
+    }
+
+    /* Chrome Top Toolbar */
+    .chrome-bar {
+      background: #F1F5F9;
+      border-bottom: 1px solid #CBD5E1;
+      padding: 5px 7px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .chrome-url {
+      flex: 1;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 999px;
+      padding: 2px 7px;
+      font-size: 7.2px;
+      font-weight: 600;
+      color: #334155;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chrome-dots {
+      font-weight: 900;
+      font-size: 13px;
+      line-height: 1;
+      color: #0F172A;
+      width: 20px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Share Sheet & Menu mockups */
+    .sheet-body {
+      flex: 1;
+      background: #F1F5F9;
+      padding: 7px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .sheet-app-row {
+      display: flex;
+      gap: 5px;
+      justify-content: space-between;
+      background: #FFFFFF;
+      border-radius: 9px;
+      padding: 6px;
+      border: 1px solid #E2E8F0;
+    }
+    .mini-app-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 800;
+      color: #FFFFFF;
+    }
+    .sheet-list {
+      background: #FFFFFF;
+      border-radius: 9px;
+      border: 1px solid #E2E8F0;
+      overflow: hidden;
+      font-size: 7.8px;
+      font-weight: 600;
+      color: #334155;
+    }
+    .sheet-item {
+      padding: 6px 8px;
+      border-bottom: 1px solid #F1F5F9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-align: left;
+    }
+    .sheet-item:last-child { border-bottom: none; }
+    .sheet-item.hl-blue {
+      background: #EFF6FF;
+      border: 2px solid #1D4ED8;
+      border-radius: 7px;
+      color: #1E3A8A;
+      font-weight: 800;
+      margin: 2px;
+      padding: 5.5px 6px;
+    }
+    .sheet-item.hl-green {
+      background: #F7FEE7;
+      border: 2px solid #65A30D;
+      border-radius: 7px;
+      color: #365314;
+      font-weight: 800;
+      margin: 2px;
+      padding: 5.5px 6px;
+    }
+
+    /* Android menu mockup */
+    .android-menu {
+      margin: 4px 6px 0 auto;
+      width: 88%;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 10px;
+      box-shadow: 0 8px 18px -6px rgba(15, 23, 42, 0.22);
+      overflow: hidden;
+      font-size: 7.8px;
+      font-weight: 600;
+      color: #334155;
+    }
+    .android-menu-item {
+      padding: 5.5px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid #F1F5F9;
+      text-align: left;
+    }
+    .android-menu-item:last-child { border-bottom: none; }
+    .android-menu-item.hl-green {
+      background: #F7FEE7;
+      border: 2px solid #65A30D;
+      border-radius: 7px;
+      margin: 2px;
+      color: #365314;
+      font-weight: 800;
+      padding: 4.5px 6px;
+    }
+
+    /* Add confirmation screen */
+    .confirm-screen {
+      flex: 1;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      background: #F8FAFC;
+    }
+    .confirm-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 8px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      color: #1D4ED8;
+    }
+    .confirm-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 10px 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+      box-shadow: 0 2px 6px rgba(15,23,42,0.05);
+    }
+    .confirm-card img {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid #E2E8F0;
+      flex-shrink: 0;
+    }
+    .confirm-btn-row {
+      margin-top: auto;
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      padding-top: 8px;
+    }
+    .btn-ghost {
+      padding: 4px 8px;
+      border-radius: 7px;
+      font-size: 8px;
+      font-weight: 700;
+      color: #64748B;
+      background: #F1F5F9;
+    }
+    .btn-green {
+      padding: 4px 11px;
+      border-radius: 7px;
+      font-size: 8px;
+      font-weight: 800;
+      color: #365314;
+      background: #ECFCCB;
+      border: 1.8px solid #65A30D;
+    }
+    .btn-blue {
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 8.2px;
+      font-weight: 800;
+      color: #1D4ED8;
+      background: #EFF6FF;
+      border: 1.5px solid #1D4ED8;
+    }
+
+    /* Callout badge under Android section */
+    .installed-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 11px;
+      font-style: italic;
+      font-weight: 600;
+      color: #334155;
+    }
+    .installed-badge {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-style: normal;
+    }
+    .installed-badge img {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1.5px solid #FECACA;
+      box-shadow: 0 4px 10px -2px rgba(220, 38, 38, 0.25);
+    }
+    .installed-badge span {
+      font-size: 7.5px;
+      font-weight: 800;
+      color: #0F172A;
+    }
+
+    /* Bottom QR Card */
+    .bottom-card {
+      margin-top: auto;
+      border: 1.8px solid #FECACA;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #FFFBFB 0%, #FFFFFF 55%, #FEF2F2 100%);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .bottom-left {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-right: 14px;
+      border-right: 1.5px solid #FECACA;
+    }
+    .bottom-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #DC2626 0%, #B91C1C 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 6px 14px -4px rgba(220, 38, 38, 0.35);
+    }
+    .bottom-left h3 {
+      font-size: 13.5px;
+      font-weight: 900;
+      color: var(--red-dark);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+    .bottom-left p {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.4;
+      font-weight: 500;
+    }
+    .bottom-url-pill {
+      display: inline-block;
+      margin-top: 6px;
+      background: #0F172A;
+      color: #FFFFFF;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 4px 11px;
+      border-radius: 8px;
+      letter-spacing: 0.01em;
+    }
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .qr-frame {
+      padding: 5px;
+      background: #FFFFFF;
+      border: 2px solid #0F172A;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.2);
+    }
+    .qr-frame img {
+      width: 84px;
+      height: 84px;
+      display: block;
+    }
+    .qr-label {
+      font-size: 8.5px;
+      font-weight: 800;
+      color: var(--red-dark);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    /* Footer */
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9px;
+      font-weight: 600;
+      color: #94A3B8;
+      margin-top: 6px;
+    }
+
+    /* Page 2 specific layouts */
+    .p2-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #FEE2E2;
+    }
+    .p2-header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .p2-header h1 {
+      font-size: 21px;
+      font-weight: 900;
+      color: #0F172A;
+      letter-spacing: -0.02em;
+    }
+    .p2-header p {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .page-tag {
+      background: var(--red-soft);
+      border: 1.5px solid var(--red-border);
+      color: var(--red-dark);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+
+    .builtin-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    .desktop-shot-wrap {
+      border: 2px solid #CBD5E1;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #FFFFFF;
+      box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.16);
+      position: relative;
+    }
+    .desktop-shot-wrap img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .shot-callout {
+      position: absolute;
+      bottom: 23.2%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 2.5px solid #DC2626;
+      border-radius: 8px;
+      width: 34%;
+      height: 7.5%;
+      box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.2);
+      pointer-events: none;
+    }
+    .header-btn-demo {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #FFFFFF;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+    .header-btn-real {
+      background: #FEF2F2;
+      color: #B91C1C;
+      border: 1.5px solid #FECACA;
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
+    }
+
+    .numbered-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .numbered-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 11px;
+      line-height: 1.38;
+      color: #334155;
+      font-weight: 500;
+    }
+    .dot-num {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--red);
+      color: #FFFFFF;
+      font-size: 10.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .dot-num.blue { background: #1D4ED8; }
+    .dot-num.slate { background: #334155; }
+
+    .browser-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 11px;
+    }
+    .browser-card {
+      border: 1.5px solid #E2E8F0;
+      border-radius: 12px;
+      background: #F8FAFC;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .browser-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .browser-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 900;
+      color: #FFFFFF;
+      flex-shrink: 0;
+    }
+    .browser-head h4 {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #0F172A;
+    }
+    .browser-card ol {
+      padding-left: 16px;
+      font-size: 10.3px;
+      color: #334155;
+      line-height: 1.45;
+      font-weight: 500;
+    }
+    .browser-card li { margin-bottom: 3px; }
+
+    .mini-box-step {
+      border: 1.5px solid #E2E8F0;
+      border-radius: 12px;
+      background: #F8FAFC;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .mini-bar {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9px;
+      font-weight: 700;
+      color: #334155;
+    }
+    .tip-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 10.5px;
+      color: #334155;
+      line-height: 1.38;
+      font-weight: 500;
+    }
+    .tip-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+    }
+    .check-badge {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #DCFCE7;
+      color: #15803D;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 900;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ======================= PAGE 1 ======================= -->
+  <section class="page" id="page-1">
+    <div class="wave-tl-soft"></div>
+    <div class="wave-tl"></div>
+    <div class="wave-tr-soft"></div>
+    <div class="wave-tr"></div>
+
+    <div class="content">
+      <!-- Top Brand Hero -->
+      <header class="hero">
+        <div class="logo-row">
+          <div class="logo-badge">
+            <img src="assets/honda-logo.png" alt="Yash Honda" />
+          </div>
+          <div class="logo-badge gold">
+            <img src="assets/hairport-logo.png" alt="Hairport" />
+          </div>
+        </div>
+        <div class="brand-caption">Yash Honda &amp; Hairport • MyAtt</div>
+        <h1>HOW TO INSTALL THE APP</h1>
+        <p>Follow these simple steps to install the <strong>My Attendance (MyAtt)</strong> app<br/>on your phone home screen for fast, one-tap access.</p>
+        <div class="hero-tip">
+          <span>★</span>
+          <span>Shortcut: You can also tap the <span class="mini-install-pill">↓ Install App</span> button inside the header or login screen!</span>
+        </div>
+      </header>
+
+      <!-- Section 1: iPhone (Safari) -->
+      <div class="section-card blue">
+        <div class="section-pill blue">
+          <div class="pill-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#1D4ED8"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.59.68-1.11 1.79-.97 2.84 1.04.08 2.1-.52 2.73-1.3z"/></svg>
+          </div>
+          FOR iPHONE (SAFARI)
+        </div>
+
+        <div class="steps-4">
+          <!-- iOS Step 1 -->
+          <div class="step">
+            <div class="step-num blue">1</div>
+            <div class="step-title">Open the app link<br/>or scan the QR code.</div>
+            <div class="phone">
+              <div class="phone-notch"></div>
+              <div class="phone-status"><span>9:41</span><span>5G ▮</span></div>
+              <div class="phone-screen-wrap">
+                <img class="phone-screen-img" src="assets/live-mobile-login.png" alt="My Attendance login screen" />
+              </div>
+              <div class="safari-bar">
+                <div class="safari-url"><span>AA</span><span>yhhpams.swaniki.com</span><span>↻</span></div>
+                <div class="safari-icons">
+                  <span style="font-size:10px;opacity:.5;">‹</span>
+                  <span style="font-size:10px;opacity:.5;">›</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.2"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 13v6a2 2 0 002 2h12a2 2 0 002-2v-6"/></svg>
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- iOS Step 2 -->
+          <div class="step">
+            <div class="step-num blue">2</div>
+            <div class="step-title">Tap the<br/>Share icon.</div>
+            <div class="phone">
+              <div class="phone-notch"></div>
+              <div class="phone-status"><span>9:41</span><span>5G ▮</span></div>
+              <div class="phone-screen-wrap">
+                <img class="phone-screen-img" src="assets/live-mobile-login.png" alt="Tap share icon" style="opacity:0.32; filter:blur(0.4px);" />
+                <div style="position:absolute; bottom:6px; left:50%; transform:translateX(-50%); z-index:4;">
+                  <svg width="26" height="28" viewBox="0 0 24 26" fill="none">
+                    <path d="M12 2v17m0 0l-6-6m6 6l6-6" stroke="#1D4ED8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="safari-bar">
+                <div class="safari-url"><span>AA</span><span>yhhpams.swaniki.com</span><span>↻</span></div>
+                <div class="safari-icons" style="padding:2px 0;">
+                  <span style="font-size:11px;opacity:.4;">‹</span>
+                  <span class="highlight-ring" style="width:28px;height:28px;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1D4ED8" stroke-width="2.5"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 13v6a2 2 0 002 2h12a2 2 0 002-2v-6"/></svg>
+                  </span>
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2" style="opacity:.45;"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- iOS Step 3 -->
+          <div class="step">
+            <div class="step-num blue">3</div>
+            <div class="step-title">Select<br/>Add to Home Screen.</div>
+            <div class="phone">
+              <div class="phone-notch"></div>
+              <div class="phone-status"><span>9:41</span><span>5G ▮</span></div>
+              <div class="sheet-body">
+                <div style="display:flex;align-items:center;gap:6px;background:#FFFFFF;border-radius:9px;padding:5px 7px;border:1px solid #E2E8F0;">
+                  <img src="assets/icon-192.png" style="width:20px;height:20px;border-radius:5px;" alt="" />
+                  <div style="text-align:left;line-height:1.15;">
+                    <div style="font-size:7.6px;font-weight:800;">My Attendance</div>
+                    <div style="font-size:6.4px;color:#64748B;">yhhpams.swaniki.com</div>
+                  </div>
+                </div>
+                <div class="sheet-app-row">
+                  <div class="mini-app-icon" style="background:#38BDF8;">AD</div>
+                  <div class="mini-app-icon" style="background:#22C55E;">💬</div>
+                  <div class="mini-app-icon" style="background:#3B82F6;">✉</div>
+                  <div class="mini-app-icon" style="background:#94A3B8;">···</div>
+                </div>
+                <div class="sheet-list">
+                  <div class="sheet-item"><span>Copy Link</span><span>⧉</span></div>
+                  <div class="sheet-item hl-blue"><span>Add to Home Screen</span><span>⊞</span></div>
+                  <div class="sheet-item"><span>Add Bookmark</span><span>☆</span></div>
+                  <div class="sheet-item"><span>Find on Page</span><span>⌕</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- iOS Step 4 -->
+          <div class="step">
+            <div class="step-num blue">4</div>
+            <div class="step-title">Tap <strong>Add</strong> at the<br/>top-right corner.</div>
+            <div class="phone">
+              <div class="phone-notch"></div>
+              <div class="phone-status"><span>9:41</span><span>5G ▮</span></div>
+              <div class="confirm-screen">
+                <div class="confirm-header">
+                  <span style="color:#64748B;">Cancel</span>
+                  <span style="color:#0F172A;font-weight:800;">Add to Home Screen</span>
+                  <span class="btn-blue">Add</span>
+                </div>
+                <div class="confirm-card">
+                  <img src="assets/icon-192.png" alt="MyAtt icon" />
+                  <div style="min-width:0;">
+                    <div style="font-size:9px;font-weight:800;color:#0F172A;">My Attendance</div>
+                    <div style="font-size:6.8px;color:#64748B;margin-top:2px;">https://yhhpams.swaniki.com</div>
+                  </div>
+                </div>
+                <p style="font-size:7px;color:#64748B;line-height:1.38;margin-top:12px;text-align:left;">
+                  An icon will be added to your Home Screen so you can quickly open this app anytime.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 2: Android (Chrome) -->
+      <div class="section-card green">
+        <div class="section-pill green">
+          <div class="pill-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#65A30D"><path d="M17.6 9.48l1.84-3.18a.65.65 0 00-.23-.88.65.65 0 00-.88.23l-1.88 3.24a11.4 11.4 0 00-8.9 0L5.67 5.65a.65.65 0 00-.88-.23.65.65 0 00-.23.88l1.84 3.18A10.7 10.7 0 001 18h22a10.7 10.7 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg>
+          </div>
+          FOR ANDROID (CHROME)
+        </div>
+
+        <div class="steps-4">
+          <!-- Android Step 1 -->
+          <div class="step">
+            <div class="step-num green">1</div>
+            <div class="step-title">Open the app link<br/>or scan the QR code.</div>
+            <div class="phone">
+              <div class="phone-status"><span>9:41</span><span>5G ▮</span></div>
+              <div class="chrome-bar">
+                <div class="chrome-url">yhhpams.swaniki.com</div>
+                <div class="chrome-dots">⋮</div>
+              </div>
+              <div class="phone-screen-wrap">
+                <img class="phone-screen-img" src="assets/live-mobile-login.png" alt="Android login screen" style="object-position:center 52%;" />
+                <div style="position:absolute;bottom:13%;left:10%;right:10%;height:9.5%;border:2px solid #65A30D;border-radius:6px;box-shadow:0 0 0 2px rgba(101,163,13,0.22);"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Android Step 2 -->
+          <div class="step">
+            <div class="step-num green">2</div>
+            <div class="step-title">Tap the menu<br/>icon (<strong>⋮</strong>).</div>
+            <div class="phone">
+              <div class="phone-status"><span>9:41</span><span>5G ▮</span></div>
+              <div class="chrome-bar" style="padding:4px 5px;">
+                <div class="chrome-url">yhhpams.swaniki.com</div>
+                <div class="chrome-dots highlight-ring green" style="width:24px;height:24px;">⋮</div>
+              </div>
+              <div class="phone-screen-wrap">
+                <img class="phone-screen-img" src="assets/live-mobile-login.png" alt="Chrome menu arrow" style="opacity:0.32;filter:blur(0.4px);" />
+                <div style="position:absolute;top:14px;right:20px;">
+                  <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
+                    <path d="M5 29L27 7m0 0H14m13 0v13" stroke="#65A30D" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Android Step 3 -->
+          <div class="step">
+            <div class="step-num green">3</div>
+            <div class="step-title">Select <strong>Install app</strong> or<br/><strong>Add to Home screen</strong>.</div>
+            <div class="phone">
+              <div class="phone-status"><span>9:41</span><span>5G ▮</span></div>
+              <div class="chrome-bar">
+                <div class="chrome-url">yhhpams.swaniki.com</div>
+                <div class="chrome-dots">⋮</div>
+              </div>
+              <div style="flex:1;background:#F1F5F9;padding-top:2px;">
+                <div class="android-menu">
+                  <div class="android-menu-item"><span>＋</span><span>New tab</span></div>
+                  <div class="android-menu-item"><span>☆</span><span>Bookmarks</span></div>
+                  <div class="android-menu-item hl-green"><span>⤓</span><span>Install app</span></div>
+                  <div class="android-menu-item hl-green"><span>⊞</span><span>Add to Home screen</span></div>
+                  <div class="android-menu-item"><span>⤴</span><span>Share…</span></div>
+                  <div class="android-menu-item"><span>⌕</span><span>Find in page</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Android Step 4 -->
+          <div class="step">
+            <div class="step-num green">4</div>
+            <div class="step-title">Tap <strong>Install</strong> to<br/>finish setup.</div>
+            <div class="phone">
+              <div class="phone-status"><span>9:41</span><span>5G ▮</span></div>
+              <div class="chrome-bar">
+                <div class="chrome-url">yhhpams.swaniki.com</div>
+                <div class="chrome-dots">⋮</div>
+              </div>
+              <div style="flex:1;background:rgba(15,23,42,0.08);display:flex;flex-direction:column;justify-content:center;padding:8px;">
+                <div style="background:#FFFFFF;border-radius:12px;padding:12px 10px;box-shadow:0 8px 20px rgba(15,23,42,0.16);border:1px solid #E2E8F0;text-align:center;">
+                  <div style="font-size:8.5px;font-weight:800;color:#0F172A;margin-bottom:8px;">Install app</div>
+                  <img src="assets/icon-192.png" style="width:42px;height:42px;border-radius:10px;border:1px solid #E2E8F0;margin:0 auto 6px;display:block;" alt="MyAtt icon" />
+                  <div style="font-size:9px;font-weight:800;color:#0F172A;">My Attendance</div>
+                  <div style="font-size:6.8px;color:#64748B;margin-top:2px;">yhhpams.swaniki.com</div>
+                  <div class="confirm-btn-row" style="margin-top:12px;justify-content:space-between;">
+                    <span class="btn-ghost">Cancel</span>
+                    <span class="btn-green">Install</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="installed-strip">
+          <span>Once installed, tap the <strong>MyAtt</strong> icon on your home screen to open the app.</span>
+          <div class="installed-badge">
+            <img src="assets/icon-192.png" alt="MyAtt App Icon" />
+            <span>MyAtt</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom QR Access Card -->
+      <div class="bottom-card">
+        <div class="bottom-left">
+          <div class="bottom-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+              <path d="M14 14h3v3h-3zM20 14v3M14 20h6"/>
+            </svg>
+          </div>
+          <div>
+            <h3>Scan to Open the App</h3>
+            <p>Point your phone camera at the QR code to open <strong>My Attendance</strong> instantly — then follow the steps above to install it on your phone.</p>
+            <div class="bottom-url-pill">https://yhhpams.swaniki.com</div>
+          </div>
+        </div>
+        <div class="qr-box">
+          <div class="qr-frame">
+            <img src="assets/app-qr.png" alt="QR Code for yhhpams.swaniki.com" />
+          </div>
+          <div class="qr-label">Scan Me</div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span>Yash Honda &amp; Hairport Attendance System (MyAtt)</span>
+        <span>Page 1 of 2 • Mobile Quick-Install Guide</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= PAGE 2 ======================= -->
+  <section class="page" id="page-2">
+    <div class="content">
+      <!-- Page 2 Header -->
+      <div class="p2-header">
+        <div class="p2-header-left">
+          <div class="logo-badge" style="height:38px;">
+            <img src="assets/honda-logo.png" alt="Yash Honda" />
+          </div>
+          <div class="logo-badge gold" style="width:38px;height:38px;">
+            <img src="assets/hairport-logo.png" alt="Hairport" />
+          </div>
+          <div>
+            <h1>MORE BROWSERS &amp; ONE-TAP INSTALL</h1>
+            <p>Using the built-in Install button, other mobile browsers, and desktop/laptop setup</p>
+          </div>
+        </div>
+        <span class="page-tag">Page 2 of 2</span>
+      </div>
+
+      <!-- Built-in Header Install Button -->
+      <div class="section-card red">
+        <div class="section-pill red">
+          <div class="pill-icon">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+          </div>
+          FASTEST WAY: BUILT-IN &ldquo;INSTALL APP&rdquo; BUTTON
+        </div>
+
+        <div class="builtin-grid">
+          <div class="desktop-shot-wrap">
+            <img src="assets/live-desktop-login.png" alt="Actual login screen with Install App button" />
+            <div class="shot-callout"></div>
+          </div>
+          <div>
+            <div class="header-btn-demo">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <img src="assets/icon-192.png" style="width:22px;height:22px;border-radius:6px;" alt="" />
+                <span style="font-size:10px;font-weight:800;color:#0F172A;">Top Header Bar</span>
+              </div>
+              <span class="header-btn-real">↓ Install App</span>
+            </div>
+            <ul class="numbered-list">
+              <li><span class="dot-num">1</span><span>Open <strong>yhhpams.swaniki.com</strong> — look right below Sign In for <strong>&ldquo;Install App on Device&rdquo;</strong>.</span></li>
+              <li><span class="dot-num">2</span><span>Already signed in? Tap the red <strong>&ldquo;Install App&rdquo;</strong> button in the <strong>top header</strong> (or mobile menu drawer).</span></li>
+              <li><span class="dot-num">3</span><span>Click <strong>Install</strong> when your device asks — on iPhone it opens the quick Safari guide automatically!</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- iPhone Chrome & Edge -->
+      <div class="section-card blue">
+        <div class="section-pill blue">
+          <div class="pill-icon">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1D4ED8" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 019 9"/></svg>
+          </div>
+          iPHONE / iPAD — CHROME &amp; EDGE (iOS 16.4+)
+        </div>
+
+        <div class="steps-3">
+          <div class="mini-box-step">
+            <div style="display:flex;align-items:center;gap:7px;">
+              <span class="dot-num blue">1</span>
+              <strong style="font-size:11px;">Open the link</strong>
+            </div>
+            <div class="mini-bar">
+              <span>yhhpams.swaniki.com</span>
+              <span style="color:#1D4ED8;">🔒</span>
+            </div>
+            <p style="font-size:10px;color:var(--muted);line-height:1.35;">Visit <strong>yhhpams.swaniki.com</strong> in Chrome or Edge on your iPhone or iPad.</p>
+          </div>
+
+          <div class="mini-box-step">
+            <div style="display:flex;align-items:center;gap:7px;">
+              <span class="dot-num blue">2</span>
+              <strong style="font-size:11px;">Tap top-right Share</strong>
+            </div>
+            <div class="mini-bar">
+              <span>yhhpams.swaniki.com</span>
+              <span class="highlight-ring" style="width:22px;height:22px;">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#1D4ED8" stroke-width="2.5"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 13v6a2 2 0 002 2h12a2 2 0 002-2v-6"/></svg>
+              </span>
+            </div>
+            <p style="font-size:10px;color:var(--muted);line-height:1.35;">Unlike Safari (bottom bar), Chrome &amp; Edge place the <strong>Share</strong> icon in the <strong>top-right</strong> address bar.</p>
+          </div>
+
+          <div class="mini-box-step">
+            <div style="display:flex;align-items:center;gap:7px;">
+              <span class="dot-num blue">3</span>
+              <strong style="font-size:11px;">Add to Home Screen</strong>
+            </div>
+            <div class="mini-bar" style="background:#EFF6FF;border-color:#1D4ED8;color:#1E3A8A;">
+              <span>Add to Home Screen</span>
+              <span>⊞</span>
+            </div>
+            <p style="font-size:10px;color:var(--muted);line-height:1.35;">Scroll the share menu, tap <strong>Add to Home Screen</strong>, and confirm by tapping <strong>Add</strong>.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Android Other Browsers -->
+      <div class="section-card green">
+        <div class="section-pill green">
+          <div class="pill-icon">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="#65A30D"><path d="M17.6 9.48l1.84-3.18a.65.65 0 00-.23-.88.65.65 0 00-.88.23l-1.88 3.24a11.4 11.4 0 00-8.9 0L5.67 5.65a.65.65 0 00-.88-.23.65.65 0 00-.23.88l1.84 3.18A10.7 10.7 0 001 18h22a10.7 10.7 0 00-5.4-8.52z"/></svg>
+          </div>
+          ANDROID — OTHER BROWSERS
+        </div>
+
+        <div class="browser-grid">
+          <div class="browser-card">
+            <div class="browser-head">
+              <div class="browser-badge" style="background:linear-gradient(135deg,#4F46E5,#3730A3);">S</div>
+              <h4>Samsung Internet</h4>
+            </div>
+            <ol>
+              <li>Open <strong>yhhpams.swaniki.com</strong>.</li>
+              <li>Tap the <strong>☰ Menu</strong> button (bottom-right).</li>
+              <li>Tap <strong>Add page to</strong>.</li>
+              <li>Choose <strong>Home screen</strong> (or Apps screen) and tap <strong>Add</strong>.</li>
+            </ol>
+          </div>
+
+          <div class="browser-card">
+            <div class="browser-head">
+              <div class="browser-badge" style="background:linear-gradient(135deg,#0284C7,#0369A1);">E</div>
+              <h4>Microsoft Edge</h4>
+            </div>
+            <ol>
+              <li>Open <strong>yhhpams.swaniki.com</strong>.</li>
+              <li>Tap the <strong>☰ Menu</strong> button at the bottom bar.</li>
+              <li>Select <strong>Add to phone</strong>.</li>
+              <li>Tap <strong>Install</strong> or <strong>Add</strong> to place the icon.</li>
+            </ol>
+          </div>
+
+          <div class="browser-card">
+            <div class="browser-head">
+              <div class="browser-badge" style="background:linear-gradient(135deg,#F97316,#DC2626);">F</div>
+              <h4>Mozilla Firefox</h4>
+            </div>
+            <ol>
+              <li>Open <strong>yhhpams.swaniki.com</strong>.</li>
+              <li>Tap the <strong>⋮ Menu</strong> button (top or bottom).</li>
+              <li>Tap <strong>Install</strong> (or <strong>Add to Home screen</strong>).</li>
+              <li>Tap <strong>Add</strong> to confirm.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop / Laptop -->
+      <div class="section-card slate">
+        <div class="section-pill slate">
+          <div class="pill-icon">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2.2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>
+          </div>
+          DESKTOP / LAPTOP (CHROME &amp; EDGE)
+        </div>
+
+        <div class="steps-3">
+          <div class="mini-box-step">
+            <div style="display:flex;align-items:center;gap:7px;">
+              <span class="dot-num slate">1</span>
+              <strong style="font-size:11px;">Open in Chrome / Edge</strong>
+            </div>
+            <div class="mini-bar">
+              <span>https://yhhpams.swaniki.com</span>
+              <span style="font-size:10px;border:1.5px solid #0F172A;border-radius:4px;padding:0 4px;">⤓</span>
+            </div>
+            <p style="font-size:10px;color:var(--muted);line-height:1.35;">Open the website on Windows, Mac, or Chromebook.</p>
+          </div>
+
+          <div class="mini-box-step">
+            <div style="display:flex;align-items:center;gap:7px;">
+              <span class="dot-num slate">2</span>
+              <strong style="font-size:11px;">Click Install button</strong>
+            </div>
+            <div class="mini-bar" style="background:#FEF2F2;border-color:#FECACA;color:#B91C1C;justify-content:center;">
+              <span>↓ Install App</span>
+            </div>
+            <p style="font-size:10px;color:var(--muted);line-height:1.35;">Click <strong>Install App</strong> in the top header, or click the install icon inside the right side of the address bar.</p>
+          </div>
+
+          <div class="mini-box-step">
+            <div style="display:flex;align-items:center;gap:7px;">
+              <span class="dot-num slate">3</span>
+              <strong style="font-size:11px;">Confirm Install</strong>
+            </div>
+            <div class="mini-bar" style="justify-content:center;gap:6px;">
+              <img src="assets/icon-192.png" style="width:16px;height:16px;border-radius:4px;" alt="" />
+              <span>My Attendance App</span>
+            </div>
+            <p style="font-size:10px;color:var(--muted);line-height:1.35;">Click <strong>Install</strong>. It opens in its own app window and appears in your Start menu / Dock.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Tips + QR Card -->
+      <div class="bottom-card">
+        <div class="bottom-left" style="align-items:flex-start;">
+          <div style="flex:1;">
+            <h3 style="margin-bottom:6px;">Quick Tips</h3>
+            <div class="tip-list">
+              <div class="tip-row">
+                <span class="check-badge">✓</span>
+                <span><strong>Don&apos;t see &ldquo;Install App&rdquo;?</strong> If you already installed MyAtt, the button hides automatically — open it from your home screen!</span>
+              </div>
+              <div class="tip-row">
+                <span class="check-badge">✓</span>
+                <span><strong>Turn on Alerts:</strong> After installing, tap <strong>Allow</strong> when asked for notifications to receive live attendance updates.</span>
+              </div>
+              <div class="tip-row">
+                <span class="check-badge">✓</span>
+                <span><strong>Need help?</strong> Contact your branch HR / Admin desk if you can&apos;t sign in with your registered mobile number.</span>
+              </div>
+            </div>
+            <div class="bottom-url-pill">https://yhhpams.swaniki.com</div>
+          </div>
+        </div>
+        <div class="qr-box">
+          <div class="qr-frame">
+            <img src="assets/app-qr.png" alt="QR Code for yhhpams.swaniki.com" />
+          </div>
+          <div class="qr-label">Scan Me</div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span>Yash Honda &amp; Hairport Attendance System (MyAtt)</span>
+        <span>Page 2 of 2 • Other Browsers &amp; Desktop Guide</span>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

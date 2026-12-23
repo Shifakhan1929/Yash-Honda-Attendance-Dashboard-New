@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Employee Screen — 3 HTML Mocks: &ldquo;Remote login&rdquo; Button</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #EEF2F6;
+      color: #0F172A;
+      padding: 18px;
+    }
+    .header-bar {
+      max-width: 1180px;
+      margin: 0 auto 18px;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 16px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 4px 14px -6px rgba(15,23,42,0.08);
+    }
+    .header-bar h1 { font-size: 16px; font-weight: 900; letter-spacing: -0.02em; }
+    .header-bar p { font-size: 11.5px; color: #64748B; margin-top: 2px; }
+    .state-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .state-btn {
+      padding: 7px 12px; border-radius: 9px; border: 1.5px solid #CBD5E1;
+      background: #F8FAFC; color: #334155; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .state-btn.active { background: #0F172A; border-color: #0F172A; color: #FFFFFF; }
+
+    .phones-grid {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .mock-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .mock-label {
+      font-size: 11.5px; font-weight: 800; color: #334155; text-align: center;
+      background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 999px; padding: 4px 12px;
+    }
+    .mock-label.rec { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+
+    .phone {
+      width: 318px;
+      height: 620px;
+      border: 8px solid #0F172A;
+      border-radius: 34px;
+      background: #FFFFFF;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 22px 44px -18px rgba(15,23,42,0.32);
+    }
+    .notch {
+      position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+      width: 96px; height: 18px; background: #0F172A; border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; z-index: 10;
+    }
+    .status-bar {
+      height: 24px; padding: 4px 16px 0; display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; color: #FFFFFF; z-index: 5;
+    }
+    .status-bar.dark { color: #0F172A; }
+
+    /* Hero gradient matching EmployeePortalPage */
+    .hero {
+      padding: 8px 14px 16px;
+      color: #FFFFFF;
+      background: radial-gradient(ellipse at 30% 20%, #10b981 0%, #059669 45%, #065f46 100%);
+      transition: background 0.25s;
+    }
+    .hero.outside {
+      background: radial-gradient(ellipse at 30% 20%, #64748b 0%, #475569 50%, #334155 100%);
+    }
+    .hero.in {
+      background: radial-gradient(ellipse at 30% 20%, #0284c7 0%, #0369a1 48%, #075985 100%);
+    }
+    .hero-top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .avatar {
+      width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,0.2); border: 1.5px solid rgba(255,255,255,0.45);
+      display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; flex-shrink: 0;
+    }
+    .hero-name { font-size: 13.5px; font-weight: 800; }
+    .hero-sub { font-size: 10px; opacity: 0.85; font-family: ui-monospace, monospace; }
+    .hero-status { font-size: 20px; font-weight: 900; letter-spacing: -0.02em; }
+    .hero-shift { font-size: 10.5px; opacity: 0.9; margin-top: 2px; }
+    .punch-pair {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px;
+    }
+    .punch-box {
+      background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.26); border-radius: 11px; padding: 7px 9px;
+    }
+    .punch-lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.82; font-weight: 700; }
+    .punch-val { font-size: 15px; font-weight: 900; font-family: ui-monospace, monospace; margin-top: 1px; }
+
+    /* Remote Login Button */
+    .remote-btn {
+      width: 100%; border: none; border-radius: 12px; padding: 11px 14px;
+      font-size: 13px; font-weight: 800; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      transition: transform 0.1s;
+    }
+    .remote-btn:active { transform: scale(0.98); }
+    .remote-btn.white { background: #FFFFFF; color: #047857; box-shadow: 0 6px 16px rgba(0,0,0,0.18); }
+    .remote-btn.red { background: linear-gradient(135deg, #EA1828, #B91C1C); color: #FFFFFF; box-shadow: 0 6px 16px rgba(220,38,38,0.3); }
+    .remote-btn.out { background: linear-gradient(135deg, #0284C7, #0369A1); color: #FFFFFF; }
+    .remote-btn.disabled { background: rgba(255,255,255,0.22); color: rgba(255,255,255,0.75); border: 1px dashed rgba(255,255,255,0.45); cursor: not-allowed; }
+    .remote-btn.disabled-light { background: #F1F5F9; color: #94A3B8; border: 1.5px dashed #CBD5E1; cursor: not-allowed; }
+
+    .gps-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+      background: rgba(255,255,255,0.2); color: #FFFFFF;
+    }
+    .gps-pill.light-ok { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+    .gps-pill.light-no { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
+    .gps-pill.light-in { background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
+
+    .body-area {
+      flex: 1; padding: 12px; background: #F8FAFC; display: flex; flex-direction: column; gap: 10px; overflow: hidden;
+    }
+    .kpi-strip {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    }
+    .kpi {
+      background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 7px 4px; text-align: center;
+    }
+    .kpi-num { font-size: 14px; font-weight: 900; }
+    .kpi-lbl { font-size: 8.5px; color: #64748B; font-weight: 700; margin-top: 1px; }
+
+    .mini-row {
+      background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 8px 10px;
+      display: flex; align-items: center; justify-content: space-between; font-size: 11px;
+    }
+
+    /* Quick action bar (Mock B) */
+    .quick-bar {
+      display: flex; gap: 6px; padding: 8px 12px; background: #FFFFFF; border-bottom: 1px solid #E2E8F0;
+    }
+    .qchip {
+      flex: 1; padding: 6px 6px; border-radius: 9px; font-size: 10px; font-weight: 800; text-align: center;
+      background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; white-space: nowrap;
+    }
+    .qchip.remote { background: linear-gradient(135deg,#DC2626,#B91C1C); color: #FFFFFF; border-color: #B91C1C; }
+    .qchip.remote.off { background: #F1F5F9; color: #94A3B8; border-color: #CBD5E1; }
+
+    .sheet-overlay {
+      margin-top: auto;
+      background: #FFFFFF;
+      border-top: 3px solid #DC2626;
+      border-radius: 18px 18px 0 0;
+      padding: 12px 14px 14px;
+      box-shadow: 0 -10px 26px rgba(15,23,42,0.14);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .dist-bar {
+      height: 8px; background: #E2E8F0; border-radius: 999px; overflow: hidden;
+    }
+    .dist-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }
+
+    /* Mock C radar card */
+    .radar-card {
+      background: #FFFFFF; border: 1.5px solid #A7F3D0; border-radius: 14px; padding: 11px;
+      display: flex; flex-direction: column; gap: 9px; box-shadow: 0 4px 14px -6px rgba(5,150,105,0.2);
+    }
+    .radar-card.outside { border-color: #FECACA; box-shadow: none; }
+    .radar-card.in { border-color: #BFDBFE; box-shadow: 0 4px 14px -6px rgba(37,99,235,0.2); }
+    .radar-mini {
+      width: 46px; height: 46px; border-radius: 50%; background: #ECFDF5; border: 2px dashed #059669;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 16px;
+    }
+    .radar-card.outside .radar-mini { background: #FEF2F2; border-color: #DC2626; }
+    .radar-card.in .radar-mini { background: #EFF6FF; border-color: #2563EB; }
+
+    @media (max-width: 1040px) {
+      .phones-grid { grid-template-columns: 1fr; justify-items: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header-bar">
+    <div>
+      <h1>Employee Mobile / PWA Screen — 3 HTML Mocks: &ldquo;Remote login&rdquo;</h1>
+      <p>The <strong>Remote login</strong> button only appears if the employee is enabled in the Geofenced Setup tab. Test states below:</p>
+    </div>
+    <div class="state-tabs">
+      <button class="state-btn active" onclick="setGeoState('inside', this)">● Inside Radius (48m)</button>
+      <button class="state-btn" onclick="setGeoState('outside', this)">● Outside Radius (420m)</button>
+      <button class="state-btn" onclick="setGeoState('punched', this)">● Punched In (Remote logout)</button>
+    </div>
+  </div>
+
+  <div class="phones-grid">
+
+    <!-- ===================== MOCK A ===================== -->
+    <div class="mock-col">
+      <span class="mock-label rec">Mock A · Hero Action Button (Recommended)</span>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="hero" id="a-hero">
+          <div class="status-bar"><span>9:32</span><span>5G ▮</span></div>
+          <div class="hero-top">
+            <div class="avatar">PK</div>
+            <div>
+              <div class="hero-name">Priya Kulkarni</div>
+              <div class="hero-sub">Employee #1082 · Redwing</div>
+            </div>
+          </div>
+          <div class="hero-status" id="a-status">Ready to Punch In</div>
+          <div class="hero-shift">Shift: 09:30 – 18:30</div>
+          <div class="punch-pair">
+            <div class="punch-box"><div class="punch-lbl">In Time</div><div class="punch-val" id="a-in">--:--</div></div>
+            <div class="punch-box"><div class="punch-lbl">Out Time</div><div class="punch-val">--:--</div></div>
+          </div>
+          <div style="margin-top:11px;display:flex;flex-direction:column;gap:7px;">
+            <div style="display:flex;justify-content:center;">
+              <span class="gps-pill" id="a-gps">● Inside Redwing zone · 48m / 120m</span>
+            </div>
+            <button class="remote-btn white" id="a-btn" onclick="alert('Remote punch recorded with GPS coordinates!')">
+              <span>📍</span><span id="a-btn-txt">Remote login</span>
+            </button>
+          </div>
+        </div>
+        <div class="body-area">
+          <div class="kpi-strip">
+            <div class="kpi"><div class="kpi-num" style="color:#059669;">16</div><div class="kpi-lbl">Present</div></div>
+            <div class="kpi"><div class="kpi-num" style="color:#DC2626;">1</div><div class="kpi-lbl">Absent</div></div>
+            <div class="kpi"><div class="kpi-num" style="color:#D97706;">1</div><div class="kpi-lbl">Half Day</div></div>
+            <div class="kpi"><div class="kpi-num" style="color:#2563EB;">2</div><div class="kpi-lbl">Late</div></div>
+          </div>
+          <div class="mini-row"><span><strong>Dec 20</strong> · Sun</span><span style="color:#059669;font-weight:800;">09:28 – 18:35 · P</span></div>
+          <div class="mini-row"><span><strong>Dec 19</strong> · Sat</span><span style="color:#059669;font-weight:800;">09:31 – 18:30 · P</span></div>
+          <div class="mini-row"><span><strong>Dec 18</strong> · Fri</span><span style="color:#1D4ED8;font-weight:800;">09:30 – 14:15 · HD</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== MOCK B ===================== -->
+    <div class="mock-col">
+      <span class="mock-label">Mock B · Quick Chip + Verification Sheet</span>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="hero" id="b-hero" style="padding-bottom:12px;">
+          <div class="status-bar"><span>9:32</span><span>5G ▮</span></div>
+          <div class="hero-top" style="margin-bottom:8px;">
+            <div class="avatar">PK</div>
+            <div>
+              <div class="hero-name">Priya Kulkarni</div>
+              <div class="hero-sub">Employee #1082 · Redwing</div>
+            </div>
+          </div>
+          <div class="hero-status" style="font-size:18px;" id="b-status">Ready to Punch In</div>
+          <div class="hero-shift">Shift: 09:30 – 18:30</div>
+        </div>
+        <div class="quick-bar">
+          <span class="qchip">Directory</span>
+          <span class="qchip">Regularize</span>
+          <span class="qchip remote" id="b-chip">📍 Remote login</span>
+        </div>
+        <div class="body-area" style="padding-bottom:0;background:rgba(15,23,42,0.06);">
+          <div class="kpi-strip">
+            <div class="kpi"><div class="kpi-num" style="color:#059669;">16</div><div class="kpi-lbl">Present</div></div>
+            <div class="kpi"><div class="kpi-num" style="color:#DC2626;">1</div><div class="kpi-lbl">Absent</div></div>
+            <div class="kpi"><div class="kpi-num" style="color:#D97706;">1</div><div class="kpi-lbl">Half Day</div></div>
+            <div class="kpi"><div class="kpi-num" style="color:#2563EB;">2</div><div class="kpi-lbl">Late</div></div>
+          </div>
+          <div class="sheet-overlay">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:13px;" id="b-sheet-title">Verify Geofence Location</strong>
+              <span class="gps-pill light-ok" id="b-pill">48m / 120m</span>
+            </div>
+            <p style="font-size:11px;color:#475569;line-height:1.35;" id="b-desc">You are inside <strong>Redwing Workshop</strong> allowed radius. Tap below to record your punch.</p>
+            <div class="dist-bar">
+              <div class="dist-fill" id="b-fill" style="width:40%;background:#059669;"></div>
+            </div>
+            <button class="remote-btn red" id="b-btn" onclick="alert('Confirmed with live GPS!')">
+              <span id="b-btn-txt">Confirm Remote login</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== MOCK C ===================== -->
+    <div class="mock-col">
+      <span class="mock-label">Mock C · Dedicated Geofence Radar Card</span>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="hero" id="c-hero" style="padding-bottom:12px;">
+          <div class="status-bar"><span>9:32</span><span>5G ▮</span></div>
+          <div class="hero-top" style="margin-bottom:8px;">
+            <div class="avatar">PK</div>
+            <div>
+              <div class="hero-name">Priya Kulkarni</div>
+              <div class="hero-sub">Employee #1082 · Redwing</div>
+            </div>
+          </div>
+          <div class="hero-status" style="font-size:18px;" id="c-status">Ready to Punch In</div>
+          <div class="hero-shift">Shift: 09:30 – 18:30</div>
+        </div>
+        <div class="body-area">
+          <div class="radar-card" id="c-card">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="radar-mini" id="c-icon">📍</div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:12px;font-weight:800;" id="c-zone">Redwing Workshop</div>
+                <div style="font-size:10.5px;color:#475569;margin-top:2px;" id="c-dist">GPS verified · <strong>48m</strong> away (max 120m)</div>
+              </div>
+            </div>
+            <button class="remote-btn red" id="c-btn" onclick="alert('Remote punch saved!')">
+              <span id="c-btn-txt">Remote login</span>
+            </button>
+          </div>
+
+          <div class="kpi-strip">
+            <div class="kpi"><div class="kpi-num" style="color:#059669;">16</div><div class="kpi-lbl">Present</div></div>
+            <div class="kpi"><div class="kpi-num" style="color:#DC2626;">1</div><div class="kpi-lbl">Absent</div></div>
+            <div class="kpi"><div class="kpi-num" style="color:#D97706;">1</div><div class="kpi-lbl">Half Day</div></div>
+            <div class="kpi"><div class="kpi-num" style="color:#2563EB;">2</div><div class="kpi-lbl">Late</div></div>
+          </div>
+          <div class="mini-row"><span><strong>Dec 20</strong> · Sun</span><span style="color:#059669;font-weight:800;">09:28 – 18:35 · P</span></div>
+          <div class="mini-row"><span><strong>Dec 19</strong> · Sat</span><span style="color:#059669;font-weight:800;">09:31 – 18:30 · P</span></div>
+          <div class="mini-row"><span><strong>Dec 18</strong> · Fri</span><span style="color:#1D4ED8;font-weight:800;">09:30 – 14:15 · HD</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    function setGeoState(state, btn) {
+      document.querySelectorAll('.state-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const isIn = state === 'inside';
+      const isOut = state === 'outside';
+      const isPunched = state === 'punched';
+
+      // Mock A
+      const aHero = document.getElementById('a-hero');
+      const aBtn = document.getElementById('a-btn');
+      aHero.className = 'hero' + (isOut ? ' outside' : isPunched ? ' in' : '');
+      document.getElementById('a-status').textContent = isPunched ? 'Punched In · Remote' : isOut ? 'Outside Zone' : 'Ready to Punch In';
+      document.getElementById('a-in').textContent = isPunched ? '09:32' : '--:--';
+      document.getElementById('a-gps').textContent = isOut
+        ? '✕ Outside Redwing zone · 420m / 120m'
+        : '● Inside Redwing zone · 48m / 120m';
+      aBtn.className = 'remote-btn ' + (isOut ? 'disabled' : 'white');
+      aBtn.style.color = isPunched ? '#0369A1' : '';
+      document.getElementById('a-btn-txt').textContent = isPunched ? 'Remote logout' : isOut ? 'Move closer to login' : 'Remote login';
+
+      // Mock B
+      const bHero = document.getElementById('b-hero');
+      const bBtn = document.getElementById('b-btn');
+      const bChip = document.getElementById('b-chip');
+      const bPill = document.getElementById('b-pill');
+      const bFill = document.getElementById('b-fill');
+      bHero.className = 'hero' + (isOut ? ' outside' : isPunched ? ' in' : '');
+      document.getElementById('b-status').textContent = isPunched ? 'Punched In · Remote' : isOut ? 'Outside Zone' : 'Ready to Punch In';
+      bChip.className = 'qchip remote' + (isOut ? ' off' : '');
+      bChip.textContent = isPunched ? '📍 Remote logout' : '📍 Remote login';
+      bPill.className = 'gps-pill ' + (isOut ? 'light-no' : isPunched ? 'light-in' : 'light-ok');
+      bPill.textContent = isOut ? '420m / 120m' : '48m / 120m';
+      bFill.style.width = isOut ? '100%' : '40%';
+      bFill.style.background = isOut ? '#DC2626' : isPunched ? '#0284C7' : '#059669';
+      document.getElementById('b-desc').innerHTML = isOut
+        ? 'You are <strong>300m outside</strong> the allowed radius for Redwing Workshop.'
+        : isPunched
+          ? 'You are inside <strong>Redwing Workshop</strong>. Tap below to record your logout.'
+          : 'You are inside <strong>Redwing Workshop</strong> allowed radius. Tap below to record your punch.';
+      bBtn.className = 'remote-btn ' + (isOut ? 'disabled-light' : isPunched ? 'out' : 'red');
+      document.getElementById('b-btn-txt').textContent = isPunched ? 'Confirm Remote logout' : isOut ? 'Remote login disabled' : 'Confirm Remote login';
+
+      // Mock C
+      const cHero = document.getElementById('c-hero');
+      const cCard = document.getElementById('c-card');
+      const cBtn = document.getElementById('c-btn');
+      cHero.className = 'hero' + (isOut ? ' outside' : isPunched ? ' in' : '');
+      cCard.className = 'radar-card' + (isOut ? ' outside' : isPunched ? ' in' : '');
+      document.getElementById('c-status').textContent = isPunched ? 'Punched In · Remote' : isOut ? 'Outside Zone' : 'Ready to Punch In';
+      document.getElementById('c-icon').textContent = isOut ? '⚠' : isPunched ? '✓' : '📍';
+      document.getElementById('c-dist').innerHTML = isOut
+        ? 'Too far · <strong>420m</strong> away (max 120m)'
+        : 'GPS verified · <strong>48m</strong> away (max 120m)';
+      cBtn.className = 'remote-btn ' + (isOut ? 'disabled-light' : isPunched ? 'out' : 'red');
+      document.getElementById('c-btn-txt').textContent = isPunched ? 'Remote logout' : isOut ? 'Move within 120m to login' : 'Remote login';
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geofenced Login &amp; Logout — 3 Setup Page Mocks</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --red: #DC2626;
+      --red-dark: #B91C1C;
+      --red-soft: #FEF2F2;
+      --red-border: #FECACA;
+      --green: #059669;
+      --green-soft: #ECFDF5;
+      --green-border: #A7F3D0;
+      --blue: #2563EB;
+      --blue-soft: #EFF6FF;
+      --blue-border: #BFDBFE;
+      --amber: #D97706;
+      --amber-soft: #FFFBEB;
+      --slate: #0F172A;
+      --muted: #475569;
+      --subtle: #64748B;
+      --border: #E2E8F0;
+      --bg: #F8FAFC;
+    }
+    body {
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #F1F5F9;
+      color: var(--slate);
+      padding: 18px;
+      font-size: 13px;
+    }
+    .switcher {
+      max-width: 1280px;
+      margin: 0 auto 16px;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 4px 14px -6px rgba(15,23,42,0.08);
+    }
+    .switcher-title h1 { font-size: 16px; font-weight: 900; letter-spacing: -0.02em; }
+    .switcher-title p { font-size: 11.5px; color: var(--subtle); margin-top: 2px; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: #F8FAFC;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn.active {
+      background: var(--red);
+      border-color: var(--red);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px -4px rgba(220,38,38,0.4);
+    }
+    .mock-frame {
+      max-width: 1280px;
+      margin: 0 auto;
+      background: #FCFDFE;
+      border: 1.5px solid #CBD5E1;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 18px 40px -14px rgba(15,23,42,0.12);
+      display: none;
+    }
+    .mock-frame.active { display: block; }
+    .admin-topbar {
+      background: #FFFFFF;
+      border-bottom: 2px solid var(--red);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .admin-nav-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .nav-pill {
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+    }
+    .nav-pill.current {
+      background: var(--red-soft);
+      color: var(--red-dark);
+      border-color: var(--red-border);
+      font-weight: 800;
+    }
+    .mock-body { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+    .section-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .section-hdr h2 { font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .section-hdr p { font-size: 11.5px; color: var(--subtle); }
+    .btn {
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: #FFFFFF;
+      color: var(--slate);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-red {
+      background: linear-gradient(135deg, #EA1828, #DC2626);
+      color: #FFFFFF;
+      border-color: #B91C1C;
+    }
+    .btn-soft { background: var(--red-soft); color: var(--red-dark); border-color: var(--red-border); }
+    .btn-sm { padding: 4px 8px; font-size: 10.5px; border-radius: 7px; }
+
+    /* Mock A: Location Cards */
+    .loc-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .loc-card {
+      background: #FFFFFF;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .loc-card.off { opacity: 0.6; }
+    .loc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .loc-name { font-size: 12.5px; font-weight: 800; }
+    .radius-badge {
+      background: var(--blue-soft);
+      color: var(--blue);
+      border: 1px solid var(--blue-border);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+    }
+    .coords { font-size: 10px; color: var(--subtle); font-family: ui-monospace, SFMono-Regular, monospace; }
+    .loc-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; padding-top: 6px; border-top: 1px dashed var(--border); font-size: 10.5px; color: var(--muted); }
+
+    /* Toggle */
+    .toggle {
+      width: 32px; height: 18px; border-radius: 999px; background: #CBD5E1; position: relative; display: inline-block; cursor: pointer; flex-shrink: 0;
+    }
+    .toggle.on { background: var(--green); }
+    .toggle::after {
+      content: ''; position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #FFFFFF; top: 2px; left: 2px; transition: 0.15s;
+    }
+    .toggle.on::after { left: 16px; }
+
+    /* Single-row table */
+    .card {
+      background: #FFFFFF;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .toolbar {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: #F8FAFC;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .search-input {
+      padding: 6px 10px;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      font-size: 11.5px;
+      width: 240px;
+      background: #FFFFFF;
+    }
+    .chip-row { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+    .loc-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2.5px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+      background: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; white-space: nowrap;
+    }
+    .loc-pill.bw { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+    .loc-pill.rw { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
+    .loc-pill.ph { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
+    .loc-pill.hp { background: #FFFBEB; color: #B45309; border-color: #FDE68A; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--subtle); background: #F8FAFC; padding: 8px 12px; border-bottom: 1.5px solid var(--border); white-space: nowrap;
+    }
+    td {
+      padding: 7px 12px; border-bottom: 1px solid #F1F5F9; font-size: 12px; white-space: nowrap; vertical-align: middle;
+    }
+    tr:hover td { background: #FFFBFB; }
+    .role-badge {
+      padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 800;
+    }
+    .role-emp { background: #F1F5F9; color: #334155; }
+    .role-mgr { background: #EFF6FF; color: #1D4ED8; }
+    .role-adm { background: #FEF2F2; color: #B91C1C; }
+    .status-on { color: #047857; font-weight: 800; font-size: 11px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; }
+
+    /* Mock B: Map-First Split */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 12px;
+    }
+    .map-box {
+      background: radial-gradient(circle at 50% 50%, #EFF6FF 0%, #F1F5F9 60%, #E2E8F0 100%);
+      border: 1.5px solid #CBD5E1;
+      border-radius: 14px;
+      position: relative;
+      height: 250px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .map-grid-lines {
+      position: absolute; inset: 0;
+      background-image: linear-gradient(rgba(148,163,184,0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.22) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .radar-ring {
+      position: relative;
+      border-radius: 50%;
+      background: rgba(220,38,38,0.12);
+      border: 2.5px dashed #DC2626;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.25s ease;
+    }
+    .map-pin {
+      width: 18px; height: 18px; border-radius: 50%; background: #DC2626; border: 3px solid #FFFFFF;
+      box-shadow: 0 3px 10px rgba(220,38,38,0.5);
+    }
+    .map-label {
+      position: absolute; bottom: 10px; left: 12px; right: 12px;
+      background: rgba(255,255,255,0.92); border: 1px solid #CBD5E1; border-radius: 9px;
+      padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 11px;
+    }
+    .loc-row-compact {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 11px; border: 1.5px solid var(--border); border-radius: 10px; background: #FFFFFF; cursor: pointer;
+    }
+    .loc-row-compact.selected { border-color: var(--red); background: var(--red-soft); }
+
+    /* Mock C: Matrix Ribbon */
+    .ribbon {
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+      background: #FFFFFF; border: 1.5px solid var(--border); border-radius: 12px; padding: 9px 12px;
+    }
+    .ribbon-chip {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 10px; border-radius: 9px; background: #F8FAFC; border: 1px solid #CBD5E1; font-size: 11.5px; font-weight: 700;
+    }
+    .matrix-cb {
+      width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid #CBD5E1;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 11px; font-weight: 900;
+    }
+    .matrix-cb.checked { background: var(--green); border-color: var(--green); color: #FFFFFF; }
+    .mock-tag {
+      background: #0F172A; color: #FFFFFF; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.04em;
+    }
+    @media (max-width: 900px) {
+      .loc-grid { grid-template-columns: repeat(2, 1fr); }
+      .split-grid { grid-template-columns: 1fr; }
+      table { display: block; overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="switcher">
+    <div class="switcher-title">
+      <h1>Admin Setup Tab — 3 HTML Mocks: &ldquo;Geofenced login &amp; logout&rdquo;</h1>
+      <p>Click each option to compare layouts. All 3 enforce single-row staff views and per-location radius rules.</p>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showMock('a', this)">Mock A: Classic Stacked (Recommended)</button>
+      <button class="tab-btn" onclick="showMock('b', this)">Mock B: Map-First Split View</button>
+      <button class="tab-btn" onclick="showMock('c', this)">Mock C: Ultra-Compact Matrix</button>
+    </div>
+  </div>
+
+  <!-- ===================== MOCK A ===================== -->
+  <div class="mock-frame active" id="mock-a">
+    <div class="admin-topbar">
+      <div class="admin-nav-pills">
+        <span class="nav-pill">Shifts &amp; Rules</span>
+        <span class="nav-pill">Employee Master</span>
+        <span class="nav-pill">Branches</span>
+        <span class="nav-pill current">📍 Geofenced login &amp; logout</span>
+        <span class="nav-pill">WhatsApp</span>
+      </div>
+      <span class="mock-tag">MOCK A • RECOMMENDED</span>
+    </div>
+
+    <div class="mock-body">
+      <div class="section-hdr">
+        <div>
+          <h2>Geofence Locations &amp; Radius Criteria</h2>
+          <p>Define target GPS points and the allowed punch-in/out radius (in meters).</p>
+        </div>
+        <button class="btn btn-red">+ Add Location</button>
+      </div>
+
+      <div class="loc-grid">
+        <div class="loc-card">
+          <div class="loc-top">
+            <span class="loc-name">Location 1 · Bigwing</span>
+            <span class="radius-badge">150 m</span>
+          </div>
+          <div class="coords">18.5204° N, 73.8567° E</div>
+          <div class="loc-foot">
+            <span>6 staff allowed</span>
+            <span class="toggle on" onclick="this.classList.toggle('on')"></span>
+          </div>
+        </div>
+        <div class="loc-card">
+          <div class="loc-top">
+            <span class="loc-name">Location 2 · Redwing</span>
+            <span class="radius-badge">120 m</span>
+          </div>
+          <div class="coords">18.5089° N, 73.9259° E</div>
+          <div class="loc-foot">
+            <span>4 staff allowed</span>
+            <span class="toggle on" onclick="this.classList.toggle('on')"></span>
+          </div>
+        </div>
+        <div class="loc-card">
+          <div class="loc-top">
+            <span class="loc-name">Location 3 · Phursungi</span>
+            <span class="radius-badge">200 m</span>
+          </div>
+          <div class="coords">18.4810° N, 73.9804° E</div>
+          <div class="loc-foot">
+            <span>3 staff allowed</span>
+            <span class="toggle on" onclick="this.classList.toggle('on')"></span>
+          </div>
+        </div>
+        <div class="loc-card off">
+          <div class="loc-top">
+            <span class="loc-name">Location 4 · Hairport</span>
+            <span class="radius-badge">100 m</span>
+          </div>
+          <div class="coords">18.5167° N, 73.8415° E</div>
+          <div class="loc-foot">
+            <span>Paused</span>
+            <span class="toggle" onclick="this.classList.toggle('on'); this.closest('.loc-card').classList.toggle('off')"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <strong style="font-size:12.5px;">Allowed Users (Single-Row View)</strong>
+            <input class="search-input" type="text" placeholder="Search name, punch ID, role, location..." />
+          </div>
+          <button class="btn btn-red">+ Add Employee / Manager / Admin</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Name</th><th>Punch</th><th>Role</th><th>Branch</th><th>Allowed Geofence Locations</th><th>Last Remote Punch</th><th>Status</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono">1</td><td><strong>Rahul Deshmukh</strong></td><td class="mono">1014</td>
+              <td><span class="role-badge role-mgr">Manager</span></td><td>Bigwing</td>
+              <td><span class="loc-pill bw">Bigwing · 150m</span> <span class="loc-pill rw">Redwing · 120m</span></td>
+              <td class="mono">Today 09:28 (IN)</td><td class="status-on">● Active</td>
+              <td><button class="btn btn-sm">Edit</button> <button class="btn btn-sm btn-soft">Remove</button></td>
+            </tr>
+            <tr>
+              <td class="mono">2</td><td><strong>Priya Kulkarni</strong></td><td class="mono">1082</td>
+              <td><span class="role-badge role-emp">Employee</span></td><td>Redwing</td>
+              <td><span class="loc-pill rw">Redwing · 120m</span></td>
+              <td class="mono">Today 09:34 (IN)</td><td class="status-on">● Active</td>
+              <td><button class="btn btn-sm">Edit</button> <button class="btn btn-sm btn-soft">Remove</button></td>
+            </tr>
+            <tr>
+              <td class="mono">3</td><td><strong>Sameer Shaikh</strong></td><td class="mono">1109</td>
+              <td><span class="role-badge role-adm">Admin</span></td><td>Phursungi</td>
+              <td><span class="loc-pill bw">Bigwing</span> <span class="loc-pill rw">Redwing</span> <span class="loc-pill ph">Phursungi</span></td>
+              <td class="mono">Yesterday 18:41 (OUT)</td><td class="status-on">● Active</td>
+              <td><button class="btn btn-sm">Edit</button> <button class="btn btn-sm btn-soft">Remove</button></td>
+            </tr>
+            <tr>
+              <td class="mono">4</td><td><strong>Sneha Patil</strong></td><td class="mono">1145</td>
+              <td><span class="role-badge role-emp">Employee</span></td><td>Phursungi</td>
+              <td><span class="loc-pill ph">Phursungi · 200m</span></td>
+              <td class="mono">—</td><td style="color:var(--subtle);font-weight:700;font-size:11px;">● Active</td>
+              <td><button class="btn btn-sm">Edit</button> <button class="btn btn-sm btn-soft">Remove</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MOCK B ===================== -->
+  <div class="mock-frame" id="mock-b">
+    <div class="admin-topbar">
+      <div class="admin-nav-pills">
+        <span class="nav-pill">Shifts &amp; Rules</span>
+        <span class="nav-pill">Employee Master</span>
+        <span class="nav-pill current">📍 Geofenced login &amp; logout</span>
+      </div>
+      <span class="mock-tag">MOCK B • MAP-FIRST SPLIT</span>
+    </div>
+
+    <div class="mock-body">
+      <div class="split-grid">
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="section-hdr">
+            <h2>Geofence Zones</h2>
+            <button class="btn btn-red btn-sm">+ New Zone</button>
+          </div>
+          <div class="loc-row-compact selected" onclick="selectZone(this,'Bigwing Showroom','18.5204° N, 73.8567° E',150,120)">
+            <div><strong>Location 1 · Bigwing Showroom</strong><div class="coords">18.5204° N, 73.8567° E</div></div>
+            <div style="display:flex;align-items:center;gap:8px;"><span class="radius-badge">150 m</span><span class="toggle on"></span></div>
+          </div>
+          <div class="loc-row-compact" onclick="selectZone(this,'Redwing Workshop','18.5089° N, 73.9259° E',120,96)">
+            <div><strong>Location 2 · Redwing Workshop</strong><div class="coords">18.5089° N, 73.9259° E</div></div>
+            <div style="display:flex;align-items:center;gap:8px;"><span class="radius-badge">120 m</span><span class="toggle on"></span></div>
+          </div>
+          <div class="loc-row-compact" onclick="selectZone(this,'Phursungi Hub','18.4810° N, 73.9804° E',200,152)">
+            <div><strong>Location 3 · Phursungi Hub</strong><div class="coords">18.4810° N, 73.9804° E</div></div>
+            <div style="display:flex;align-items:center;gap:8px;"><span class="radius-badge">200 m</span><span class="toggle on"></span></div>
+          </div>
+          <div class="loc-row-compact" onclick="selectZone(this,'Hairport Salon','18.5167° N, 73.8415° E',100,78)">
+            <div><strong>Location 4 · Hairport Salon</strong><div class="coords">18.5167° N, 73.8415° E</div></div>
+            <div style="display:flex;align-items:center;gap:8px;"><span class="radius-badge">100 m</span><span class="toggle on"></span></div>
+          </div>
+        </div>
+
+        <div class="map-box">
+          <div class="map-grid-lines"></div>
+          <div id="radarRing" class="radar-ring" style="width:120px;height:120px;">
+            <div class="map-pin"></div>
+          </div>
+          <div class="map-label">
+            <div><strong id="mapName">Bigwing Showroom</strong> <span id="mapCoords" class="coords">18.5204° N, 73.8567° E</span></div>
+            <span id="mapRadius" class="radius-badge">Radius: 150 m</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <strong style="font-size:12.5px;">Authorized Staff (Single-Row View)</strong>
+          <div style="display:flex;gap:8px;">
+            <input class="search-input" placeholder="Filter staff..." />
+            <button class="btn btn-red">+ Assign Staff</button>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Role</th><th>Home Branch</th><th>Permitted Zones</th><th>Mode</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Rahul Deshmukh</strong> <span class="coords">#1014</span></td>
+              <td><span class="role-badge role-mgr">Manager</span></td><td>Bigwing</td>
+              <td><span class="loc-pill bw">Bigwing</span> <span class="loc-pill rw">Redwing</span></td>
+              <td>Login &amp; Logout</td><td class="status-on">Enabled</td>
+              <td><button class="btn btn-sm">Edit</button></td>
+            </tr>
+            <tr>
+              <td><strong>Priya Kulkarni</strong> <span class="coords">#1082</span></td>
+              <td><span class="role-badge role-emp">Employee</span></td><td>Redwing</td>
+              <td><span class="loc-pill rw">Redwing</span></td>
+              <td>Login &amp; Logout</td><td class="status-on">Enabled</td>
+              <td><button class="btn btn-sm">Edit</button></td>
+            </tr>
+            <tr>
+              <td><strong>Sameer Shaikh</strong> <span class="coords">#1109</span></td>
+              <td><span class="role-badge role-adm">Admin</span></td><td>Phursungi</td>
+              <td><span class="loc-pill bw">All 4 Locations</span></td>
+              <td>Login &amp; Logout</td><td class="status-on">Enabled</td>
+              <td><button class="btn btn-sm">Edit</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MOCK C ===================== -->
+  <div class="mock-frame" id="mock-c">
+    <div class="admin-topbar">
+      <div class="admin-nav-pills">
+        <span class="nav-pill">Shifts &amp; Rules</span>
+        <span class="nav-pill current">📍 Geofenced login &amp; logout</span>
+      </div>
+      <span class="mock-tag">MOCK C • COMPACT MATRIX</span>
+    </div>
+
+    <div class="mock-body">
+      <div class="ribbon">
+        <strong style="font-size:11.5px;color:var(--subtle);text-transform:uppercase;margin-right:4px;">Zones:</strong>
+        <span class="ribbon-chip">L1 Bigwing <span class="radius-badge">150m</span></span>
+        <span class="ribbon-chip">L2 Redwing <span class="radius-badge">120m</span></span>
+        <span class="ribbon-chip">L3 Phursungi <span class="radius-badge">200m</span></span>
+        <span class="ribbon-chip">L4 Hairport <span class="radius-badge">100m</span></span>
+        <button class="btn btn-sm btn-soft" style="margin-left:auto;">✎ Edit Zones &amp; Radii</button>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div style="display:flex;gap:8px;align-items:center;">
+            <strong style="font-size:12.5px;">One-Click Location Permission Matrix</strong>
+            <span style="font-size:11px;color:var(--subtle);">Click any box to grant or revoke geofence access</span>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <input class="search-input" placeholder="Search person..." />
+            <button class="btn btn-red">+ Add Person</button>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Employee / User</th><th>Role</th>
+              <th style="text-align:center;">L1 Bigwing<br/><span class="coords">150m</span></th>
+              <th style="text-align:center;">L2 Redwing<br/><span class="coords">120m</span></th>
+              <th style="text-align:center;">L3 Phursungi<br/><span class="coords">200m</span></th>
+              <th style="text-align:center;">L4 Hairport<br/><span class="coords">100m</span></th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono">1</td><td><strong>Rahul Deshmukh</strong> <span class="coords">#1014</span></td><td><span class="role-badge role-mgr">Manager</span></td>
+              <td style="text-align:center;"><span class="matrix-cb checked" onclick="toggleCb(this)">✓</span></td>
+              <td style="text-align:center;"><span class="matrix-cb checked" onclick="toggleCb(this)">✓</span></td>
+              <td style="text-align:center;"><span class="matrix-cb" onclick="toggleCb(this)"></span></td>
+              <td style="text-align:center;"><span class="matrix-cb" onclick="toggleCb(this)"></span></td>
+              <td class="status-on">● Active</td>
+            </tr>
+            <tr>
+              <td class="mono">2</td><td><strong>Priya Kulkarni</strong> <span class="coords">#1082</span></td><td><span class="role-badge role-emp">Employee</span></td>
+              <td style="text-align:center;"><span class="matrix-cb" onclick="toggleCb(this)"></span></td>
+              <td style="text-align:center;"><span class="matrix-cb checked" onclick="toggleCb(this)">✓</span></td>
+              <td style="text-align:center;"><span class="matrix-cb" onclick="toggleCb(this)"></span></td>
+              <td style="text-align:center;"><span class="matrix-cb" onclick="toggleCb(this)"></span></td>
+              <td class="status-on">● Active</td>
+            </tr>
+            <tr>
+              <td class="mono">3</td><td><strong>Sameer Shaikh</strong> <span class="coords">#1109</span></td><td><span class="role-badge role-adm">Admin</span></td>
+              <td style="text-align:center;"><span class="matrix-cb checked" onclick="toggleCb(this)">✓</span></td>
+              <td style="text-align:center;"><span class="matrix-cb checked" onclick="toggleCb(this)">✓</span></td>
+              <td style="text-align:center;"><span class="matrix-cb checked" onclick="toggleCb(this)">✓</span></td>
+              <td style="text-align:center;"><span class="matrix-cb checked" onclick="toggleCb(this)">✓</span></td>
+              <td class="status-on">● Active</td>
+            </tr>
+            <tr>
+              <td class="mono">4</td><td><strong>Sneha Patil</strong> <span class="coords">#1145</span></td><td><span class="role-badge role-emp">Employee</span></td>
+              <td style="text-align:center;"><span class="matrix-cb" onclick="toggleCb(this)"></span></td>
+              <td style="text-align:center;"><span class="matrix-cb" onclick="toggleCb(this)"></span></td>
+              <td style="text-align:center;"><span class="matrix-cb checked" onclick="toggleCb(this)">✓</span></td>
+              <td style="text-align:center;"><span class="matrix-cb" onclick="toggleCb(this)"></span></td>
+              <td class="status-on">● Active</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function showMock(id, btn) {
+      document.querySelectorAll('.mock-frame').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById('mock-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+    function selectZone(el, name, coords, radius, px) {
+      document.querySelectorAll('.loc-row-compact').forEach(r => r.classList.remove('selected'));
+      el.classList.add('selected');
+      document.getElementById('mapName').textContent = name;
+      document.getElementById('mapCoords').textContent = coords;
+      document.getElementById('mapRadius').textContent = 'Radius: ' + radius + ' m';
+      const ring = document.getElementById('radarRing');
+      ring.style.width = px + 'px';
+      ring.style.height = px + 'px';
+    }
+    function toggleCb(el) {
+      el.classList.toggle('checked');
+      el.textContent = el.classList.contains('checked') ? '✓' : '';
+    }
+  </script>
+</body>
+</html>
