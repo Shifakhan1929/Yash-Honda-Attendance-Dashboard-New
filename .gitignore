@@ -68,6 +68,8 @@ android-twa/*.apk
 android-twa/*.aab
 android-twa/*.idsig
 android-twa/release-signing.properties
+key.properties
+android-twa/key.properties
 
 # Bubblewrap-generated project is rebuilt from twa-manifest.json; only the manifest is source
 android-twa/android-project.zip
