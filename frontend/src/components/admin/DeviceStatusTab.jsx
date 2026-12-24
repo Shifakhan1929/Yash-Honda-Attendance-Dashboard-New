@@ -19,6 +19,7 @@ import {
 import DeviceNotesSection from './DeviceNotesSection';
 import HalfScreenNotepadDrawer from './HalfScreenNotepadDrawer';
 import { getIstCurrentDate } from '../../utils/dateHelpers';
+import { evaluateSyncSearch, formatPastedSyncQuery } from '../../utils/machineSyncSearch';
 import ModalPortal from '../common/ModalPortal';
 
 export default function DeviceStatusTab() {
@@ -36,6 +37,7 @@ export default function DeviceStatusTab() {
   const [stagingUsers, setStagingUsers] = useState([]);
   const [selectedPins, setSelectedPins] = useState([]);
   const [stagingSearch, setStagingSearch] = useState('');
+  const [stagingFilterTab, setStagingFilterTab] = useState('all'); // 'all' | 'new' | 'existing' | 'selected'
   const [isConfirmingSync, setIsConfirmingSync] = useState(false);
   const devicesCacheKey = `yashhonda_devices_cache_${currentOrgKey || 'yashhonda'}`;
   const [devices, setDevices] = useState(() => {
@@ -141,6 +143,7 @@ export default function DeviceStatusTab() {
     setStagingUsers([]);
     setSelectedPins([]);
     setStagingSearch('');
+    setStagingFilterTab('all');
     setSyncModalOpen(true);
     setIsFetchingStaging(true);
     setSyncBanner({
@@ -194,6 +197,8 @@ export default function DeviceStatusTab() {
     setIsFetchingStaging(false);
     setStagingUsers([]);
     setSelectedPins([]);
+    setStagingSearch('');
+    setStagingFilterTab('all');
     setSyncTargetDevice(null);
     setSyncBanner(null);
     await cancelAdmsStaging(currentOrgKey || 'yashhonda').catch(() => {});
@@ -1197,17 +1202,51 @@ export default function DeviceStatusTab() {
           )}
           {/* Machine Employee Selection Popup Card (Selective Sync) */}
           {syncModalOpen && (() => {
-            const q = stagingSearch.trim().toLowerCase();
-            const filteredStaged = stagingUsers.filter((u) => {
-              if (!q) return true;
-              return (
-                String(u.name || '').toLowerCase().includes(q) ||
-                String(u.pin || '').toLowerCase().includes(q)
-              );
+            const selectedPinSet = new Set(selectedPins.map((p) => String(p)));
+            const searchEval = evaluateSyncSearch(stagingUsers, stagingSearch);
+            const totalCount = stagingUsers.length;
+            const existingCount = stagingUsers.filter((u) => Boolean(u.alreadyExists)).length;
+            const newCount = totalCount - existingCount;
+            const selectedInMachineCount = stagingUsers.filter((u) =>
+              selectedPinSet.has(String(u.pin))
+            ).length;
+
+            const filteredStaged = searchEval.matchedUsers.filter((u) => {
+              if (stagingFilterTab === 'new') return !u.alreadyExists;
+              if (stagingFilterTab === 'existing') return Boolean(u.alreadyExists);
+              if (stagingFilterTab === 'selected') return selectedPinSet.has(String(u.pin));
+              return true;
             });
+
+            const filteredPins = filteredStaged.map((u) => String(u.pin));
+            const matchedInViewCount = filteredPins.filter((pin) => selectedPinSet.has(pin)).length;
             const allFilteredSelected =
-              filteredStaged.length > 0 &&
-              filteredStaged.every((u) => selectedPins.includes(String(u.pin)));
+              filteredPins.length > 0 && matchedInViewCount === filteredPins.length;
+
+            const missingPreview = searchEval.missingPins.slice(0, 12).join(', ');
+            const missingOverflowCount = Math.max(0, searchEval.missingPins.length - 12);
+
+            const handleStagingSearchPaste = (e) => {
+              const pasted = e.clipboardData?.getData('text/plain');
+              const normalized = formatPastedSyncQuery(pasted);
+              if (!normalized) return;
+              e.preventDefault();
+              const input = e.currentTarget;
+              const start = input.selectionStart ?? stagingSearch.length;
+              const end = input.selectionEnd ?? stagingSearch.length;
+              const before = stagingSearch.slice(0, start).trimEnd();
+              const after = stagingSearch.slice(end).trimStart();
+              const leftSep = before && !before.endsWith(',') ? ', ' : (before ? ' ' : '');
+              const rightSep = after && !after.startsWith(',') ? ', ' : (after ? ' ' : '');
+              setStagingSearch(`${before}${leftSep}${normalized}${rightSep}${after}`);
+            };
+
+            const filterTabs = [
+              { id: 'all', label: `All (${totalCount})` },
+              { id: 'new', label: `Not on Dashboard (${newCount})` },
+              { id: 'existing', label: `On Dashboard (${existingCount})` },
+              { id: 'selected', label: `Selected (${selectedInMachineCount})` }
+            ];
 
             return (
               <ModalPortal>
@@ -1278,36 +1317,64 @@ export default function DeviceStatusTab() {
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2" style={{ flexShrink: 0 }}>
                           <div
                             className="flex items-center gap-2 flex-1 border border-slate-200 rounded-lg bg-white focus-within:border-red-400"
-                            style={{ padding: '0 10px' }}
+                            style={{ padding: '0 10px', minWidth: 0 }}
                           >
                             <i className="fa-solid fa-magnifying-glass text-xs text-slate-400 shrink-0" aria-hidden="true"></i>
                             <input
                               type="text"
                               value={stagingSearch}
                               onChange={(e) => setStagingSearch(e.target.value)}
-                              placeholder="Search machine users by name or Punch ID..."
+                              onPaste={handleStagingSearchPaste}
+                              placeholder="Search name, range (1-51), or paste IDs (3447, 673002, 736)..."
                               className="w-full text-xs bg-transparent focus:outline-none"
                               style={{ border: 'none', boxShadow: 'none', padding: '7px 0', outline: 'none' }}
                             />
+                            {stagingSearch && (
+                              <button
+                                type="button"
+                                onClick={() => setStagingSearch('')}
+                                className="text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
+                                title="Clear search"
+                                aria-label="Clear search"
+                                style={{ padding: '2px 4px', background: 'transparent', border: 'none' }}
+                              >
+                                <i className="fa-solid fa-circle-xmark text-xs"></i>
+                              </button>
+                            )}
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-2 shrink-0" style={{ flexWrap: 'wrap' }}>
                             <span className="px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-700">
-                              {selectedPins.length} / {stagingUsers.length} selected
+                              {selectedInMachineCount} / {totalCount} selected
                             </span>
                             <button
                               type="button"
+                              disabled={filteredPins.length === 0}
                               onClick={() => {
                                 if (allFilteredSelected) {
-                                  const dropSet = new Set(filteredStaged.map((u) => String(u.pin)));
-                                  setSelectedPins((prev) => prev.filter((p) => !dropSet.has(p)));
+                                  const dropSet = new Set(filteredPins);
+                                  setSelectedPins((prev) => prev.filter((p) => !dropSet.has(String(p))));
                                 } else {
-                                  const addSet = new Set([...selectedPins, ...filteredStaged.map((u) => String(u.pin))]);
-                                  setSelectedPins(Array.from(addSet));
+                                  setSelectedPins((prev) => Array.from(new Set([...prev.map(String), ...filteredPins])));
                                 }
                               }}
-                              className="px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer disabled:cursor-not-allowed"
+                              style={{
+                                backgroundColor: allFilteredSelected ? '#FFFFFF' : '#DC2626',
+                                color: allFilteredSelected ? '#334155' : '#FFFFFF',
+                                borderColor: allFilteredSelected ? '#CBD5E1' : '#DC2626',
+                                opacity: filteredPins.length === 0 ? 0.5 : 1
+                              }}
+                              title={
+                                allFilteredSelected
+                                  ? 'Untick currently visible employees'
+                                  : 'Add all currently visible employees to your selection'
+                              }
                             >
-                              {allFilteredSelected ? 'Clear Shown' : 'Select All'}
+                              {allFilteredSelected
+                                ? `Untick Shown (${filteredPins.length})`
+                                : (searchEval.hasQuery || stagingFilterTab !== 'all')
+                                  ? `Tick Matched (${filteredPins.length})`
+                                  : `Select All (${filteredPins.length})`}
                             </button>
                             <button
                               type="button"
@@ -1320,49 +1387,200 @@ export default function DeviceStatusTab() {
                           </div>
                         </div>
 
+                        {/* Smart Search Tip / Missing ID Audit Banner */}
+                        {!searchEval.hasQuery ? (
+                          <div
+                            style={{
+                              flexShrink: 0,
+                              fontSize: '11px',
+                              color: '#64748B',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: '8px',
+                              flexWrap: 'wrap'
+                            }}
+                          >
+                            <span>
+                              Tip: Paste random IDs from Excel (e.g. <strong>3447, 673002, 736</strong>) or a range (<strong>1-51</strong>), then click <strong>Tick Matched</strong>.
+                            </span>
+                            {selectedInMachineCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedPins([])}
+                                style={{
+                                  background: 'transparent',
+                                  border: 'none',
+                                  color: '#DC2626',
+                                  fontWeight: 700,
+                                  fontSize: '11px',
+                                  cursor: 'pointer',
+                                  padding: 0
+                                }}
+                              >
+                                Clear All Selected
+                              </button>
+                            )}
+                          </div>
+                        ) : searchEval.requestedPinCount > 0 && (
+                          searchEval.missingPins.length > 0 ? (
+                            <div
+                              style={{
+                                flexShrink: 0,
+                                padding: '6px 10px',
+                                borderRadius: '8px',
+                                backgroundColor: '#FEF2F2',
+                                border: '1px solid #FECACA',
+                                color: '#991B1B',
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                lineHeight: 1.4
+                              }}
+                            >
+                              <i className="fa-solid fa-triangle-exclamation" style={{ marginRight: '6px', color: '#DC2626' }}></i>
+                              <span>
+                                <strong>{searchEval.matchedPinCount}</strong> matched &bull;{' '}
+                                <strong>{searchEval.missingPins.length}</strong> not found on machine:{' '}
+                                <span style={{ fontFamily: 'monospace' }}>
+                                  {missingPreview}
+                                  {missingOverflowCount > 0 ? ` (+${missingOverflowCount} more)` : ''}
+                                </span>
+                              </span>
+                            </div>
+                          ) : searchEval.isBulkMode && (
+                            <div
+                              style={{
+                                flexShrink: 0,
+                                padding: '6px 10px',
+                                borderRadius: '8px',
+                                backgroundColor: '#ECFDF5',
+                                border: '1px solid #A7F3D0',
+                                color: '#065F46',
+                                fontSize: '11px',
+                                fontWeight: 600
+                              }}
+                            >
+                              <i className="fa-solid fa-circle-check" style={{ marginRight: '6px', color: '#059669' }}></i>
+                              All <strong>{searchEval.matchedPinCount}</strong> requested Punch ID(s) found on machine.
+                            </div>
+                          )
+                        )}
+
+                        {/* Filter Tabs */}
+                        <div
+                          style={{
+                            flexShrink: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '8px',
+                            flexWrap: 'wrap'
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            {filterTabs.map((tab) => {
+                              const active = stagingFilterTab === tab.id;
+                              return (
+                                <button
+                                  key={tab.id}
+                                  type="button"
+                                  onClick={() => setStagingFilterTab(tab.id)}
+                                  style={{
+                                    padding: '4px 10px',
+                                    borderRadius: '9999px',
+                                    fontSize: '11px',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    border: active ? '1px solid #DC2626' : '1px solid #E2E8F0',
+                                    backgroundColor: active ? '#FEF2F2' : '#F8FAFC',
+                                    color: active ? '#B91C1C' : '#475569'
+                                  }}
+                                >
+                                  {tab.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {searchEval.hasQuery && selectedInMachineCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedPins([])}
+                              style={{
+                                background: 'transparent',
+                                border: 'none',
+                                color: '#DC2626',
+                                fontWeight: 700,
+                                fontSize: '11px',
+                                cursor: 'pointer',
+                                padding: 0
+                              }}
+                            >
+                              Clear All Selected
+                            </button>
+                          )}
+                        </div>
+
                         {/* Checklist Table */}
                         <div
                           className="border border-slate-200 rounded-xl divide-y divide-slate-100 custom-scrollbar"
-                          style={{ flex: '1 1 auto', minHeight: '160px', maxHeight: '48vh', overflowY: 'auto' }}
+                          style={{ flex: '1 1 auto', minHeight: '160px', maxHeight: '46vh', overflowY: 'auto' }}
                         >
-                          {filteredStaged.map((u) => {
-                            const pinStr = String(u.pin);
-                            const checked = selectedPins.includes(pinStr);
-                            return (
-                              <label
-                                key={pinStr}
-                                className={`flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer transition ${
-                                  checked ? 'bg-red-50/50' : 'hover:bg-slate-50'
-                                }`}
+                          {filteredStaged.length === 0 ? (
+                            <div className="py-10 px-4 text-center flex flex-col items-center justify-center gap-2">
+                              <div className="text-xs font-bold text-slate-700">
+                                No machine employees match this filter or search.
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setStagingSearch('');
+                                  setStagingFilterTab('all');
+                                }}
+                                className="px-3 py-1 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
                               >
-                                <div className="flex items-center gap-3 min-w-0">
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={() => {
-                                      setSelectedPins((prev) =>
-                                        prev.includes(pinStr)
-                                          ? prev.filter((p) => p !== pinStr)
-                                          : [...prev, pinStr]
-                                      );
-                                    }}
-                                    className="w-4 h-4 rounded accent-red-600 cursor-pointer shrink-0"
-                                  />
-                                  <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-xs font-bold text-slate-700 shrink-0">
-                                    #{pinStr}
-                                  </span>
-                                  <span className="text-xs font-bold text-slate-900 truncate">
-                                    {u.name}
-                                  </span>
-                                </div>
-                                {u.alreadyExists && (
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-                                    On Dashboard
-                                  </span>
-                                )}
-                              </label>
-                            );
-                          })}
+                                Reset Search &amp; Tab
+                              </button>
+                            </div>
+                          ) : (
+                            filteredStaged.map((u) => {
+                              const pinStr = String(u.pin);
+                              const checked = selectedPinSet.has(pinStr);
+                              return (
+                                <label
+                                  key={pinStr}
+                                  className={`flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer transition ${
+                                    checked ? 'bg-red-50/50' : 'hover:bg-slate-50'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={() => {
+                                        setSelectedPins((prev) =>
+                                          prev.some((p) => String(p) === pinStr)
+                                            ? prev.filter((p) => String(p) !== pinStr)
+                                            : [...prev.map(String), pinStr]
+                                        );
+                                      }}
+                                      className="w-4 h-4 rounded accent-red-600 cursor-pointer shrink-0"
+                                    />
+                                    <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-xs font-bold text-slate-700 shrink-0">
+                                      #{pinStr}
+                                    </span>
+                                    <span className="text-xs font-bold text-slate-900 truncate">
+                                      {u.name}
+                                    </span>
+                                  </div>
+                                  {u.alreadyExists && (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                                      On Dashboard
+                                    </span>
+                                  )}
+                                </label>
+                              );
+                            })
+                          )}
                         </div>
                       </>
                     )}
