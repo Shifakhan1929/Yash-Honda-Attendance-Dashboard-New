@@ -905,6 +905,13 @@ export async function cancelAdmsStaging(orgKey = 'yashhonda') {
   });
 }
 
+export async function updateAdmsIgnoredPins({ orgKey = 'yashhonda', action = 'ignore_pins', pins = [] } = {}) {
+  return await apiFetch('/api/biometrics/adms-sync', {
+    method: 'POST',
+    body: JSON.stringify({ action, orgKey, pins })
+  });
+}
+
 /**
  * Download Smart Employee Master Excel Template (.xlsx) pre-filled with existing employees.
  * GET /api/employees/bulk-template

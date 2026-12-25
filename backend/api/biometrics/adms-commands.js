@@ -304,7 +304,7 @@ async function adminQueueHandler(req, res) {
         );
 
     if (action === 'staging') {
-      const [session, stagedRes, existingRes] = await Promise.all([
+      const [session, stagedRes, existingRes, lastPunchRes, orgRow] = await Promise.all([
         getSyncSession(orgKey),
         pgQuery(
           `SELECT device_sn, pin, name, fetched_at
@@ -316,21 +316,51 @@ async function adminQueueHandler(req, res) {
         pgQuery(
           `SELECT punc, emp_key, name FROM org_employees WHERE org_key = $1`,
           [orgKey]
-        )
+        ),
+        pgQuery(
+          `SELECT enroll_number, MAX(punch_time) AS last_punch_at
+           FROM raw_biometric_punches
+           WHERE org_key = $1
+           GROUP BY enroll_number`,
+          [orgKey]
+        ).catch(() => ({ rows: [] })),
+        pgQueryOne(
+          `SELECT company_profile FROM organizations WHERE org_key = $1 LIMIT 1`,
+          [orgKey]
+        ).catch(() => null)
       ]);
       const existingPins = new Set(
         (existingRes.rows || []).map(r => String(r.punc || '').trim()).filter(Boolean)
       );
-      const users = (stagedRes.rows || []).map(u => ({
-        pin: u.pin,
-        name: u.name,
-        deviceSn: u.device_sn,
-        fetchedAt: u.fetched_at,
-        alreadyExists: existingPins.has(String(u.pin || '').trim())
-      }));
+      const lastPunchMap = new Map(
+        (lastPunchRes.rows || []).map(r => [String(r.enroll_number || '').trim(), r.last_punch_at])
+      );
+      const ignoredList = Array.isArray(orgRow?.company_profile?.adms_ignored_pins)
+        ? orgRow.company_profile.adms_ignored_pins.map(p => String(p || '').trim()).filter(Boolean)
+        : [];
+      const ignoredPins = new Set(ignoredList);
+      const nowMs = Date.now();
+      const users = (stagedRes.rows || []).map(u => {
+        const pinStr = String(u.pin || '').trim();
+        const lastPunchAt = lastPunchMap.get(pinStr) || null;
+        const daysSinceLastPunch = lastPunchAt
+          ? Math.max(0, Math.floor((nowMs - new Date(lastPunchAt).getTime()) / (24 * 60 * 60 * 1000)))
+          : null;
+        return {
+          pin: pinStr,
+          name: u.name,
+          deviceSn: u.device_sn,
+          fetchedAt: u.fetched_at,
+          alreadyExists: existingPins.has(pinStr),
+          isIgnored: ignoredPins.has(pinStr),
+          lastPunchAt,
+          daysSinceLastPunch
+        };
+      });
       return sendJson(res, 200, {
         ok: true,
         sessionStatus: session?.status || 'IDLE',
+        ignoredPins: Array.from(ignoredPins),
         users,
         commands: rowsRes.rows || []
       });
@@ -351,6 +381,43 @@ async function adminQueueHandler(req, res) {
     const endTime = String(body.endTime || getTodayEndTimeIst()).trim();
     const targetSn = String(body.serialNumber || body.sn || '').trim();
     const actor = String(authUser.name || authUser.userKey || 'Admin');
+
+    if (action === 'ignore_pins' || action === 'unignore_pins') {
+      const targetPins = Array.isArray(body.pins || body.selectedPins)
+        ? Array.from(new Set((body.pins || body.selectedPins).map(p => String(p || '').trim()).filter(Boolean)))
+        : [];
+      if (targetPins.length === 0) {
+        return sendJson(res, 400, { ok: false, error: 'Please select at least one Punch ID.' });
+      }
+      const orgRow = await pgQueryOne(
+        `SELECT company_profile FROM organizations WHERE org_key = $1 LIMIT 1`,
+        [orgKey]
+      );
+      const currentSet = new Set(
+        Array.isArray(orgRow?.company_profile?.adms_ignored_pins)
+          ? orgRow.company_profile.adms_ignored_pins.map(p => String(p || '').trim()).filter(Boolean)
+          : []
+      );
+      for (const p of targetPins) {
+        if (action === 'ignore_pins') currentSet.add(p);
+        else currentSet.delete(p);
+      }
+      const nextList = Array.from(currentSet).sort();
+      await pgQuery(
+        `UPDATE organizations
+         SET company_profile = jsonb_set(COALESCE(company_profile, '{}'::jsonb), '{adms_ignored_pins}', $2::jsonb, true),
+             updated_at = NOW()
+         WHERE org_key = $1`,
+        [orgKey, JSON.stringify(nextList)]
+      );
+      return sendJson(res, 200, {
+        ok: true,
+        ignoredPins: nextList,
+        message: action === 'ignore_pins'
+          ? `Added ${targetPins.length} Punch ID(s) to the Ignore List.`
+          : `Restored ${targetPins.length} Punch ID(s) from the Ignore List.`
+      });
+    }
 
     if (action === 'cancel_staging') {
       await pgQuery(`DELETE FROM adms_staging_users WHERE org_key = $1`, [orgKey]);

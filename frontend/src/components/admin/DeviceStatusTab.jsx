@@ -14,7 +14,8 @@ import {
   fetchAdmsCommandHistory,
   fetchAdmsStagingUsers,
   confirmAdmsSelectedSync,
-  cancelAdmsStaging
+  cancelAdmsStaging,
+  updateAdmsIgnoredPins
 } from '../../api/apiClient';
 import DeviceNotesSection from './DeviceNotesSection';
 import HalfScreenNotepadDrawer from './HalfScreenNotepadDrawer';
@@ -37,7 +38,9 @@ export default function DeviceStatusTab() {
   const [stagingUsers, setStagingUsers] = useState([]);
   const [selectedPins, setSelectedPins] = useState([]);
   const [stagingSearch, setStagingSearch] = useState('');
-  const [stagingFilterTab, setStagingFilterTab] = useState('all'); // 'all' | 'new' | 'existing' | 'selected'
+  const [stagingFilterTab, setStagingFilterTab] = useState('all'); // 'all' | 'new' | 'existing' | 'selected' | 'ignored'
+  const [activeWindowDays, setActiveWindowDays] = useState(30); // 7 | 15 | 30 | 60 | 0 (All)
+  const [isUpdatingIgnore, setIsUpdatingIgnore] = useState(false);
   const [isConfirmingSync, setIsConfirmingSync] = useState(false);
   const devicesCacheKey = `yashhonda_devices_cache_${currentOrgKey || 'yashhonda'}`;
   const [devices, setDevices] = useState(() => {
@@ -144,6 +147,7 @@ export default function DeviceStatusTab() {
     setSelectedPins([]);
     setStagingSearch('');
     setStagingFilterTab('all');
+    setActiveWindowDays(30);
     setSyncModalOpen(true);
     setIsFetchingStaging(true);
     setSyncBanner({
@@ -1202,21 +1206,62 @@ export default function DeviceStatusTab() {
           )}
           {/* Machine Employee Selection Popup Card (Selective Sync) */}
           {syncModalOpen && (() => {
+            const isRecentlyActive = (u) => {
+              if (activeWindowDays === 0) return true;
+              if (u.daysSinceLastPunch === null || u.daysSinceLastPunch === undefined) return false;
+              return Number(u.daysSinceLastPunch) <= activeWindowDays;
+            };
+            const formatLastPunch = (u) => {
+              if (!u.lastPunchAt) return 'No punches';
+              const d = Number(u.daysSinceLastPunch);
+              if (d === 0) return 'Today';
+              if (d === 1) return '1d ago';
+              return `${d}d ago`;
+            };
+
             const selectedPinSet = new Set(selectedPins.map((p) => String(p)));
             const searchEval = evaluateSyncSearch(stagingUsers, stagingSearch);
             const totalCount = stagingUsers.length;
-            const existingCount = stagingUsers.filter((u) => Boolean(u.alreadyExists)).length;
-            const newCount = totalCount - existingCount;
+            const ignoredCount = stagingUsers.filter((u) => Boolean(u.isIgnored)).length;
+            const existingCount = stagingUsers.filter((u) => Boolean(u.alreadyExists) && !u.isIgnored).length;
+            const newCount = stagingUsers.filter((u) => !u.alreadyExists && !u.isIgnored && isRecentlyActive(u)).length;
             const selectedInMachineCount = stagingUsers.filter((u) =>
               selectedPinSet.has(String(u.pin))
             ).length;
 
             const filteredStaged = searchEval.matchedUsers.filter((u) => {
-              if (stagingFilterTab === 'new') return !u.alreadyExists;
-              if (stagingFilterTab === 'existing') return Boolean(u.alreadyExists);
+              if (stagingFilterTab === 'ignored') return Boolean(u.isIgnored);
+              if (stagingFilterTab === 'new') return !u.alreadyExists && !u.isIgnored && isRecentlyActive(u);
+              if (stagingFilterTab === 'existing') return Boolean(u.alreadyExists) && !u.isIgnored;
               if (stagingFilterTab === 'selected') return selectedPinSet.has(String(u.pin));
-              return true;
+              return !u.isIgnored && isRecentlyActive(u);
             });
+
+            const handleIgnoreAction = async (mode) => {
+              if (selectedPins.length === 0 || isUpdatingIgnore) return;
+              setIsUpdatingIgnore(true);
+              try {
+                const res = await updateAdmsIgnoredPins({
+                  orgKey: currentOrgKey || 'yashhonda',
+                  action: mode,
+                  pins: selectedPins
+                });
+                if (!res || !res.ok) {
+                  toast(res?.error || 'Failed to update Ignore List.', 'error');
+                  return;
+                }
+                const ignoredSet = new Set((res.ignoredPins || []).map((p) => String(p).trim()));
+                setStagingUsers((prev) =>
+                  prev.map((u) => ({ ...u, isIgnored: ignoredSet.has(String(u.pin).trim()) }))
+                );
+                setSelectedPins([]);
+                toast(res.message || 'Ignore List updated.', 'success');
+              } catch (err) {
+                toast(err?.message || 'Failed to update Ignore List.', 'error');
+              } finally {
+                setIsUpdatingIgnore(false);
+              }
+            };
 
             const filteredPins = filteredStaged.map((u) => String(u.pin));
             const matchedInViewCount = filteredPins.filter((pin) => selectedPinSet.has(pin)).length;
@@ -1242,10 +1287,11 @@ export default function DeviceStatusTab() {
             };
 
             const filterTabs = [
-              { id: 'all', label: `All (${totalCount})` },
-              { id: 'new', label: `Not on Dashboard (${newCount})` },
-              { id: 'existing', label: `On Dashboard (${existingCount})` },
-              { id: 'selected', label: `Selected (${selectedInMachineCount})` }
+              { id: 'existing', label: `In Dashboard (${existingCount})` },
+              { id: 'new', label: `New & Active (${newCount})` },
+              { id: 'all', label: `All Active (${existingCount + newCount})` },
+              { id: 'selected', label: `Selected (${selectedInMachineCount})` },
+              { id: 'ignored', label: `Ignored (${ignoredCount})` }
             ];
 
             return (
@@ -1501,6 +1547,37 @@ export default function DeviceStatusTab() {
                               );
                             })}
                           </div>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#64748B', marginRight: '2px' }}>Active:</span>
+                            {[
+                              { v: 7, l: '7d' },
+                              { v: 15, l: '15d' },
+                              { v: 30, l: '30d' },
+                              { v: 60, l: '60d' },
+                              { v: 0, l: 'All' }
+                            ].map((w) => {
+                              const active = activeWindowDays === w.v;
+                              return (
+                                <button
+                                  key={w.v}
+                                  type="button"
+                                  onClick={() => setActiveWindowDays(w.v)}
+                                  style={{
+                                    padding: '2px 7px',
+                                    borderRadius: '6px',
+                                    fontSize: '10.5px',
+                                    fontWeight: 800,
+                                    cursor: 'pointer',
+                                    border: active ? '1px solid #0F172A' : '1px solid #CBD5E1',
+                                    backgroundColor: active ? '#0F172A' : '#FFFFFF',
+                                    color: active ? '#FFFFFF' : '#475569'
+                                  }}
+                                >
+                                  {w.l}
+                                </button>
+                              );
+                            })}
+                          </div>
                           {searchEval.hasQuery && selectedInMachineCount > 0 && (
                             <button
                               type="button"
@@ -1572,11 +1649,41 @@ export default function DeviceStatusTab() {
                                       {u.name}
                                     </span>
                                   </div>
-                                  {u.alreadyExists && (
-                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-                                      On Dashboard
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <span
+                                      style={{
+                                        padding: '2px 7px',
+                                        borderRadius: '9999px',
+                                        fontSize: '10px',
+                                        fontFamily: 'monospace',
+                                        fontWeight: 700,
+                                        backgroundColor: isRecentlyActive(u) && u.lastPunchAt ? '#ECFDF5' : '#F8FAFC',
+                                        color: isRecentlyActive(u) && u.lastPunchAt ? '#047857' : '#64748B',
+                                        border: isRecentlyActive(u) && u.lastPunchAt ? '1px solid #A7F3D0' : '1px solid #E2E8F0'
+                                      }}
+                                    >
+                                      {formatLastPunch(u)}
                                     </span>
-                                  )}
+                                    {u.isIgnored ? (
+                                      <span
+                                        style={{ backgroundColor: '#F1F5F9', color: '#475569', border: '1px solid #CBD5E1' }}
+                                        className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                                      >
+                                        Ignored
+                                      </span>
+                                    ) : u.alreadyExists ? (
+                                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                                        On Dashboard
+                                      </span>
+                                    ) : (
+                                      <span
+                                        style={{ backgroundColor: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE' }}
+                                        className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                                      >
+                                        New
+                                      </span>
+                                    )}
+                                  </div>
                                 </label>
                               );
                             })
@@ -1587,32 +1694,67 @@ export default function DeviceStatusTab() {
                   </div>
 
                   {/* Footer */}
-                  <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2.5" style={{ flexShrink: 0 }}>
-                    <button
-                      type="button"
-                      onClick={handleCancelSyncModal}
-                      style={{ backgroundColor: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
-                      className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer hover:bg-slate-100"
-                    >
-                      Exit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleConfirmSelectedSync}
-                      disabled={selectedPins.length === 0 || isConfirmingSync}
-                      style={{
-                        background: selectedPins.length === 0 ? '#94A3B8' : 'linear-gradient(135deg, #DC2626, #B91C1C)',
-                        color: '#FFFFFF'
-                      }}
-                      className="px-5 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:cursor-not-allowed flex items-center gap-2"
-                    >
-                      <i className={`fa-solid ${isConfirmingSync ? 'fa-spinner fa-spin' : 'fa-check'}`}></i>
-                      <span>
-                        {isConfirmingSync
-                          ? 'Saving & Syncing...'
-                          : `Save & Sync Data (${selectedPins.length})`}
-                      </span>
-                    </button>
+                  <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2.5" style={{ flexShrink: 0 }}>
+                    <div>
+                      {stagingFilterTab === 'ignored' ? (
+                        <button
+                          type="button"
+                          disabled={selectedPins.length === 0 || isUpdatingIgnore}
+                          onClick={() => handleIgnoreAction('unignore_pins')}
+                          style={{
+                            backgroundColor: selectedPins.length === 0 ? '#E2E8F0' : '#ECFDF5',
+                            color: selectedPins.length === 0 ? '#94A3B8' : '#047857',
+                            border: '1px solid #A7F3D0'
+                          }}
+                          className="px-3 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5"
+                        >
+                          <i className="fa-solid fa-rotate-left text-[11px]"></i>
+                          <span>Restore from Ignore ({selectedPins.length})</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={selectedPins.length === 0 || isUpdatingIgnore}
+                          onClick={() => handleIgnoreAction('ignore_pins')}
+                          style={{
+                            backgroundColor: selectedPins.length === 0 ? '#E2E8F0' : '#FFFFFF',
+                            color: selectedPins.length === 0 ? '#94A3B8' : '#475569',
+                            border: '1px solid #CBD5E1'
+                          }}
+                          className="px-3 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:cursor-not-allowed flex items-center gap-1.5"
+                        >
+                          <i className="fa-solid fa-eye-slash text-[11px]"></i>
+                          <span>Add to Ignore List ({selectedPins.length})</span>
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleCancelSyncModal}
+                        style={{ backgroundColor: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1' }}
+                        className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer hover:bg-slate-100"
+                      >
+                        Exit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleConfirmSelectedSync}
+                        disabled={selectedPins.length === 0 || isConfirmingSync}
+                        style={{
+                          background: selectedPins.length === 0 ? '#94A3B8' : 'linear-gradient(135deg, #DC2626, #B91C1C)',
+                          color: '#FFFFFF'
+                        }}
+                        className="px-5 py-2 rounded-xl text-xs font-extrabold cursor-pointer disabled:cursor-not-allowed flex items-center gap-2"
+                      >
+                        <i className={`fa-solid ${isConfirmingSync ? 'fa-spinner fa-spin' : 'fa-check'}`}></i>
+                        <span>
+                          {isConfirmingSync
+                            ? 'Saving & Syncing...'
+                            : `Save & Sync Data (${selectedPins.length})`}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
