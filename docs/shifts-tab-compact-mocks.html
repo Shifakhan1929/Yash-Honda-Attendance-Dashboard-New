@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4 Compact Single-Line Shift Planning Mocks — Yash Honda</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --red: #DC2626;
+      --red-dark: #B91C1C;
+      --red-soft: #FEF2F2;
+      --red-border: #FECACA;
+      --green: #16A34A;
+      --green-soft: #ECFDF5;
+      --green-border: #A7F3D0;
+      --blue: #1D4ED8;
+      --blue-soft: #EFF6FF;
+      --blue-border: #BFDBFE;
+      --amber: #B45309;
+      --amber-soft: #FFFBEB;
+      --amber-border: #FDE68A;
+      --slate: #0F172A;
+      --muted: #475569;
+      --subtle: #64748B;
+      --border: #E2E8F0;
+    }
+    body {
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #EEF2F6;
+      color: var(--slate);
+      padding: 16px;
+      font-size: 12px;
+    }
+    .switcher {
+      max-width: 1220px; margin: 0 auto 14px; background: #FFFFFF; border: 1px solid #CBD5E1;
+      border-radius: 14px; padding: 10px 14px; display: flex; align-items: center;
+      justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .switcher h1 { font-size: 15px; font-weight: 900; }
+    .switcher p { font-size: 11px; color: var(--subtle); }
+    .tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 6px 11px; border-radius: 8px; border: 1.5px solid #CBD5E1; background: #F8FAFC;
+      color: #334155; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--red); border-color: var(--red); color: #FFFFFF; }
+
+    .mock {
+      max-width: 1220px; margin: 0 auto; background: #FFFFFF; border: 1.5px solid #CBD5E1;
+      border-top: 3px solid var(--red); border-radius: 14px; overflow: hidden;
+      box-shadow: 0 14px 34px -14px rgba(15,23,42,0.14); display: none;
+    }
+    .mock.active { display: block; }
+    .hdr {
+      padding: 8px 14px; background: #FFFBFB; border-bottom: 1px solid var(--red-border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .hdr-tabs { display: flex; gap: 5px; }
+    .htab {
+      padding: 4px 11px; border-radius: 7px; font-size: 11px; font-weight: 700;
+      border: 1px solid var(--border); background: #FFFFFF; color: var(--muted);
+    }
+    .htab.on { background: var(--red); border-color: var(--red-dark); color: #FFFFFF; }
+    .tag {
+      background: #0F172A; color: #FFFFFF; font-size: 9.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+    }
+    .body { padding: 12px 14px; background: #F8FAFC; display: flex; flex-direction: column; gap: 9px; }
+
+    /* Strict Single-Line Row */
+    .line {
+      display: flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1px solid #CBD5E1;
+      border-radius: 9px; padding: 6px 10px; white-space: nowrap; overflow-x: auto;
+    }
+    .line.blue { border-color: var(--blue-border); background: #F8FBFF; }
+    .line.green { border-color: var(--green-border); background: #FAFFFC; }
+    .lbl {
+      font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--subtle); padding-right: 8px; border-right: 1px solid var(--border); shrink: 0; white-space: nowrap;
+    }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3.5px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; border: 1px solid #CBD5E1; background: #F8FAFC; color: #334155; cursor: pointer;
+    }
+    .chip.on { background: var(--green-soft); border-color: var(--green); color: #15803D; }
+    .chip.blue { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
+    .chip.red { background: var(--red-soft); border-color: var(--red); color: var(--red-dark); }
+    .chip.amber { background: var(--amber-soft); border-color: #F59E0B; color: var(--amber); }
+
+    .dp {
+      min-width: 30px; height: 24px; padding: 0 5px; border-radius: 6px; border: 1px solid #CBD5E1;
+      background: #FFFFFF; color: #64748B; font-size: 10px; font-weight: 800; cursor: pointer;
+    }
+    .dp.on { background: var(--blue); border-color: #1E40AF; color: #FFFFFF; }
+    select.dd {
+      padding: 4px 8px; border-radius: 7px; border: 1px solid #CBD5E1; background: #FFFFFF;
+      font-size: 11px; font-weight: 700; color: var(--slate);
+    }
+    .btn {
+      padding: 4px 10px; border-radius: 7px; border: 1px solid #CBD5E1; background: #FFFFFF;
+      font-size: 11px; font-weight: 800; color: #334155; cursor: pointer; white-space: nowrap;
+    }
+    .btn-red { background: var(--red); border-color: var(--red-dark); color: #FFFFFF; }
+    .btn-blue { background: var(--blue-soft); border-color: var(--blue-border); color: var(--blue); }
+    .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 10.5px; }
+
+    /* Compact 1-Line Table */
+    table { width: 100%; border-collapse: collapse; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 10px; overflow: hidden; }
+    th {
+      text-align: left; font-size: 9.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--subtle); background: #F1F5F9; padding: 6px 8px; border-bottom: 1px solid #CBD5E1; white-space: nowrap;
+    }
+    td { padding: 5px 8px; border-bottom: 1px solid #F1F5F9; font-size: 11px; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    .c-pool { color: #15803D; font-weight: 800; background: #FAFFFC; text-align: center; }
+    .c-ovr { color: #1D4ED8; font-weight: 800; background: #EFF6FF; text-align: center; }
+    .c-wo { color: #64748B; font-weight: 800; background: #F1F5F9; text-align: center; }
+
+    .foot {
+      padding: 8px 14px; background: #FFFFFF; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--subtle);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="switcher">
+    <div>
+      <h1>4 Compact Single-Line &ldquo;Shifts&rdquo; Tab Mocks (Yash Honda Standard)</h1>
+      <p>Every item stays on <strong>one horizontal line</strong> — supports <strong>3-shift auto-match pool</strong> + <strong>specific-day overrides</strong>.</p>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showMock('1', this)">Mock 1: Inline Toolbar Strips</button>
+      <button class="tab-btn" onclick="showMock('2', this)">Mock 2: One-Line Spreadsheet</button>
+      <button class="tab-btn" onclick="showMock('3', this)">Mock 3: Pill Matrix + Chips</button>
+      <button class="tab-btn" onclick="showMock('4', this)">Mock 4: Bulk Staff Single-Row</button>
+    </div>
+  </div>
+
+  <!-- ================= MOCK 1: INLINE TOOLBAR STRIPS ================= -->
+  <div class="mock active" id="mock-1">
+    <div class="hdr">
+      <div class="hdr-tabs">
+        <span class="htab">Profile Details</span>
+        <span class="htab on">Shifts</span>
+        <span style="margin-left:8px;font-weight:800;align-self:center;">Priya Kulkarni <span class="mono" style="color:var(--subtle);">#1082 · Redwing</span></span>
+      </div>
+      <span class="tag">MOCK 1 • INLINE STRIPS (RECOMMENDED)</span>
+    </div>
+    <div class="body">
+      <div class="line green">
+        <span class="lbl">1. Default Pool (Max 3)</span>
+        <span class="chip on">✓ Morning (08:00–17:00)</span>
+        <span class="chip on">✓ General (09:30–18:30)</span>
+        <span class="chip on">✓ Evening (12:00–21:00)</span>
+        <span class="chip">Showroom (10:00–19:00)</span>
+        <span class="chip">Sat Short (09:30–17:30)</span>
+      </div>
+      <div class="line blue">
+        <span class="lbl">2. Day Override</span>
+        <button class="dp">Sun</button><button class="dp">Mon</button><button class="dp">Tue</button><button class="dp">Wed</button><button class="dp">Thu</button><button class="dp">Fri</button><button class="dp on">Sat</button>
+        <span style="color:var(--subtle);font-weight:800;">→</span>
+        <select class="dd"><option>Sat Short (09:30–17:30 · 7h)</option><option>Weekly Off (WO)</option></select>
+        <button class="btn btn-blue" style="margin-left:auto;">+ Add Override</button>
+      </div>
+      <div class="line">
+        <span class="lbl">3. Weekly Result</span>
+        <span class="chip on">Sun: Pool(3)</span>
+        <span class="chip on">Mon: Pool(3)</span>
+        <span class="chip on">Tue: Pool(3)</span>
+        <span class="chip on">Wed: Pool(3)</span>
+        <span class="chip on">Thu: Pool(3)</span>
+        <span class="chip on">Fri: Pool(3)</span>
+        <span class="chip blue">Sat: Sat Short 7h</span>
+      </div>
+    </div>
+    <div class="foot">
+      <span>Only <strong>3 compact lines tall</strong> total — zero scrolling!</span>
+      <button class="btn btn-red">Save Shifts</button>
+    </div>
+  </div>
+
+  <!-- ================= MOCK 2: ONE-LINE SPREADSHEET ================= -->
+  <div class="mock" id="mock-2">
+    <div class="hdr">
+      <div class="hdr-tabs">
+        <span class="htab">Profile Details</span>
+        <span class="htab on">Shifts</span>
+      </div>
+      <span class="tag">MOCK 2 • ONE-LINE SPREADSHEET</span>
+    </div>
+    <div class="body">
+      <table>
+        <thead>
+          <tr>
+            <th>Employee</th><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Rule</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Priya Kulkarni</strong> <span class="mono">#1082</span></td>
+            <td class="c-pool">Pool (3)</td><td class="c-pool">Pool (3)</td><td class="c-pool">Pool (3)</td>
+            <td class="c-pool">Pool (3)</td><td class="c-pool">Pool (3)</td><td class="c-pool">Pool (3)</td>
+            <td class="c-ovr"><select class="dd" style="font-size:10.5px;padding:2px 4px;"><option>Sat 7h</option><option>Pool (3)</option><option>WO</option></select></td>
+            <td><span class="chip amber" style="padding:2px 7px;font-size:10px;">Flexible</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="line">
+        <span class="lbl">Pool (3) =</span>
+        <span class="chip on">Morning 8h</span>
+        <span class="chip on">General 8h</span>
+        <span class="chip on">Evening 8h</span>
+        <span style="margin-left:auto;font-size:10.5px;color:var(--subtle);">Click any day cell to override</span>
+      </div>
+    </div>
+    <div class="foot">
+      <span>Cleanest grid view — matches your Muster matrix feel.</span>
+      <button class="btn btn-red">Save Shifts</button>
+    </div>
+  </div>
+
+  <!-- ================= MOCK 3: ULTRA-COMPACT PILL MATRIX ================= -->
+  <div class="mock" id="mock-3">
+    <div class="hdr">
+      <div class="hdr-tabs">
+        <span class="htab">Profile Details</span>
+        <span class="htab on">Shifts</span>
+      </div>
+      <span class="tag">MOCK 3 • PILL MATRIX (3 LINES)</span>
+    </div>
+    <div class="body">
+      <table>
+        <thead>
+          <tr>
+            <th>Shift</th><th>Timing</th><th>Mode</th>
+            <th style="text-align:center;">Sun</th><th style="text-align:center;">Mon</th><th style="text-align:center;">Tue</th>
+            <th style="text-align:center;">Wed</th><th style="text-align:center;">Thu</th><th style="text-align:center;">Fri</th><th style="text-align:center;">Sat</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Morning Shift</strong></td><td class="mono">08:00–17:00</td><td><span class="chip on" style="padding:1px 6px;font-size:9.5px;">Pool</span></td>
+            <td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;color:#CBD5E1;">–</td>
+          </tr>
+          <tr>
+            <td><strong>General Shift</strong></td><td class="mono">09:30–18:30</td><td><span class="chip on" style="padding:1px 6px;font-size:9.5px;">Pool ★</span></td>
+            <td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;color:#CBD5E1;">–</td>
+          </tr>
+          <tr>
+            <td><strong>Evening Shift</strong></td><td class="mono">12:00–21:00</td><td><span class="chip on" style="padding:1px 6px;font-size:9.5px;">Pool</span></td>
+            <td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;">✓</td><td style="text-align:center;color:#CBD5E1;">–</td>
+          </tr>
+          <tr style="background:var(--blue-soft);">
+            <td><strong>Saturday Short (7h)</strong></td><td class="mono">09:30–17:30</td><td><span class="chip blue" style="padding:1px 6px;font-size:9.5px;">Override</span></td>
+            <td style="text-align:center;color:#CBD5E1;">–</td><td style="text-align:center;color:#CBD5E1;">–</td><td style="text-align:center;color:#CBD5E1;">–</td><td style="text-align:center;color:#CBD5E1;">–</td><td style="text-align:center;color:#CBD5E1;">–</td><td style="text-align:center;color:#CBD5E1;">–</td><td style="text-align:center;color:#1D4ED8;font-weight:900;">✓</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="foot">
+      <span>Single-line rows, instant visual comparison of every shift &amp; weekday.</span>
+      <button class="btn btn-red">Save Matrix</button>
+    </div>
+  </div>
+
+  <!-- ================= MOCK 4: BULK STAFF SINGLE-ROW ================= -->
+  <div class="mock" id="mock-4">
+    <div class="hdr">
+      <div class="hdr-tabs">
+        <span class="htab">Active (137)</span>
+        <span class="htab">Inactive</span>
+        <span class="htab on">Shifts (Bulk)</span>
+      </div>
+      <span class="tag">MOCK 4 • BULK SINGLE-ROW TABLE</span>
+    </div>
+    <div class="body">
+      <div class="line">
+        <input type="text" placeholder="Search employee, punch, branch..." style="border:none;outline:none;font-size:11.5px;flex:1;" />
+        <button class="btn btn-blue">Filter: Has Override</button>
+        <button class="btn btn-red">Apply to Selected</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th><input type="checkbox" /></th><th>Name</th><th>ID</th><th>Branch</th><th>Default Pool (Up to 3)</th><th>Day Override</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><input type="checkbox" /></td><td><strong>Priya Kulkarni</strong></td><td class="mono">1082</td><td>Redwing</td>
+            <td><span class="chip on" style="padding:1px 6px;font-size:10px;">Morn / Gen / Eve</span></td>
+            <td><span class="chip blue" style="padding:1px 6px;font-size:10px;">Sat → Short 7h</span></td>
+            <td><button class="btn" style="padding:2px 8px;font-size:10px;">Edit</button></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" /></td><td><strong>Rahul Deshmukh</strong></td><td class="mono">1014</td><td>Bigwing</td>
+            <td><span class="chip on" style="padding:1px 6px;font-size:10px;">Morn / Gen / Eve</span></td>
+            <td><span style="color:var(--subtle);">None</span></td>
+            <td><button class="btn" style="padding:2px 8px;font-size:10px;">Edit</button></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" /></td><td><strong>Sameer Shaikh</strong></td><td class="mono">1109</td><td>Phursungi</td>
+            <td><span class="chip on" style="padding:1px 6px;font-size:10px;">Gen / Showroom</span></td>
+            <td><span class="chip" style="padding:1px 6px;font-size:10px;">Sun → WO</span></td>
+            <td><button class="btn" style="padding:2px 8px;font-size:10px;">Edit</button></td>
+          </tr>
+          <tr>
+            <td><input type="checkbox" /></td><td><strong>Sneha Patil</strong></td><td class="mono">1145</td><td>Hairport</td>
+            <td><span class="chip on" style="padding:1px 6px;font-size:10px;">Showroom 9h</span></td>
+            <td><span class="chip blue" style="padding:1px 6px;font-size:10px;">Tue → Short 7h</span></td>
+            <td><button class="btn" style="padding:2px 8px;font-size:10px;">Edit</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="foot">
+      <span>Best for managing 100+ employees in 1 compact line per person.</span>
+      <span>Showing 4 sample staff</span>
+    </div>
+  </div>
+
+  <script>
+    function showMock(id, btn) {
+      document.querySelectorAll('.mock').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById('mock-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+  </script>
+</body>
+</html>

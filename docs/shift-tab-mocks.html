@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Employee Master — 5 HTML Mocks for the "Shifts" Tab</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --red: #DC2626;
+      --red-dark: #B91C1C;
+      --red-soft: #FEF2F2;
+      --red-border: #FECACA;
+      --green: #16A34A;
+      --green-soft: #ECFDF5;
+      --green-border: #A7F3D0;
+      --blue: #1D4ED8;
+      --blue-soft: #EFF6FF;
+      --blue-border: #BFDBFE;
+      --amber: #B45309;
+      --amber-soft: #FFFBEB;
+      --amber-border: #FDE68A;
+      --slate: #0F172A;
+      --muted: #475569;
+      --subtle: #64748B;
+      --border: #E2E8F0;
+    }
+    body {
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #EEF2F6;
+      color: var(--slate);
+      padding: 18px;
+      font-size: 13px;
+    }
+    .switcher {
+      max-width: 1180px;
+      margin: 0 auto 16px;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 16px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 4px 14px -6px rgba(15,23,42,0.08);
+    }
+    .switcher h1 { font-size: 16px; font-weight: 900; letter-spacing: -0.02em; }
+    .switcher p { font-size: 11.5px; color: var(--subtle); margin-top: 2px; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 7px 12px; border-radius: 9px; border: 1.5px solid #CBD5E1;
+      background: #F8FAFC; color: #334155; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--red); border-color: var(--red); color: #FFFFFF; }
+
+    .mock {
+      max-width: 1180px;
+      margin: 0 auto;
+      background: #FFFFFF;
+      border: 1.5px solid #CBD5E1;
+      border-top: 4px solid var(--red);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 18px 40px -16px rgba(15,23,42,0.14);
+      display: none;
+    }
+    .mock.active { display: block; }
+
+    .mock-hdr {
+      padding: 12px 18px;
+      background: linear-gradient(90deg, #FEF2F2 0%, #FFFFFF 100%);
+      border-bottom: 1px solid var(--red-border);
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    }
+    .sub-tabs { display: flex; gap: 6px; }
+    .sub-tab {
+      padding: 6px 13px; border-radius: 8px; font-size: 11.5px; font-weight: 700;
+      border: 1px solid var(--border); background: #FFFFFF; color: var(--muted);
+    }
+    .sub-tab.on { background: var(--red); border-color: var(--red-dark); color: #FFFFFF; }
+    .tag {
+      background: #0F172A; color: #FFFFFF; font-size: 10px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+    }
+    .body { padding: 16px 18px; background: #F8FAFC; display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: #FFFFFF; border: 1.5px solid var(--border); border-radius: 12px; padding: 14px;
+    }
+    .mode-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px;
+    }
+    .mode-card {
+      border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 9px 10px; background: #F8FAFC; cursor: pointer;
+      display: flex; flex-direction: column; gap: 2px; text-align: left;
+    }
+    .mode-card.active { border-color: var(--red); background: var(--red-soft); }
+    .mode-card strong { font-size: 12px; color: var(--slate); }
+    .mode-card.active strong { color: var(--red-dark); }
+    .mode-card span { font-size: 10px; color: var(--subtle); }
+
+    .dw-row {
+      display: grid; grid-template-columns: 95px 1fr 1fr 80px 64px 70px; gap: 8px; align-items: center;
+      padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: #FFFFFF; font-size: 12px;
+    }
+    .dw-row.sat { border-color: var(--blue-border); background: var(--blue-soft); }
+    .dw-row input, .dw-row select {
+      padding: 4px 6px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 11.5px; font-family: ui-monospace, monospace; background: #FFFFFF;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, monospace; }
+
+    /* Yes/No Pill */
+    .yn { display: inline-flex; gap: 2px; background: #F1F5F9; border: 1px solid var(--border); border-radius: 7px; padding: 2px; }
+    .yn span { padding: 3px 9px; border-radius: 5px; font-size: 10.5px; font-weight: 800; cursor: pointer; color: #475569; }
+    .yn span.yes { background: var(--green); color: #FFFFFF; }
+    .yn span.no { background: var(--red); color: #FFFFFF; }
+
+    /* 7-Day Visual Planner (Mock B) */
+    .week-7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+    .wcard {
+      border: 1.5px solid var(--border); border-radius: 12px; padding: 10px 8px; background: #FFFFFF;
+      display: flex; flex-direction: column; gap: 6px; text-align: center;
+    }
+    .wcard.sat { border-color: var(--blue-border); background: var(--blue-soft); }
+    .wcard.wo { border-color: #CBD5E1; background: #F1F5F9; opacity: 0.85; }
+    .wcard strong { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .wcard select {
+      width: 100%; font-size: 10.5px; font-weight: 700; padding: 4px; border-radius: 6px; border: 1px solid #CBD5E1; background: #FFFFFF;
+    }
+    .wcard .hrs { font-size: 10.5px; font-weight: 800; font-family: ui-monospace, monospace; color: var(--muted); }
+
+    /* Multi-slot pills (Mock C) */
+    .slot-row {
+      display: grid; grid-template-columns: 24px 1.2fr auto auto; gap: 10px; align-items: center;
+      padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 10px; background: #FCFDFE;
+    }
+    .slot-num {
+      width: 24px; height: 24px; border-radius: 50%; background: var(--red); color: #FFFFFF;
+      font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+    }
+    .dpills { display: flex; gap: 4px; flex-wrap: nowrap; }
+    .dp {
+      width: 34px; height: 27px; border-radius: 7px; border: 1.5px solid #CBD5E1; background: #FFFFFF;
+      color: #64748B; font-size: 10px; font-weight: 800; cursor: pointer;
+    }
+    .dp.on { background: var(--green); border-color: #15803D; color: #FFFFFF; }
+    .dp.on-b { background: var(--blue); border-color: #1E40AF; color: #FFFFFF; }
+
+    /* Split view (Mock D) */
+    .split { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; }
+    .rule-item {
+      border: 1.5px solid var(--border); border-radius: 10px; padding: 9px 11px; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; margin-top: 6px;
+    }
+    .rule-item.active { border-color: var(--red); background: var(--red-soft); }
+
+    /* Matrix (Mock E) */
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left; font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--subtle);
+      padding: 8px 10px; background: #F8FAFC; border-bottom: 1.5px solid var(--border); white-space: nowrap;
+    }
+    td { padding: 7px 10px; border-bottom: 1px solid #F1F5F9; font-size: 11.5px; white-space: nowrap; }
+    .badge-sm {
+      padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; display: inline-block;
+    }
+    .b-green { background: var(--green-soft); color: #047857; border: 1px solid var(--green-border); }
+    .b-blue { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+    .b-amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+    .b-red { background: var(--red-soft); color: var(--red-dark); border: 1px solid var(--red-border); }
+    .foot {
+      padding: 11px 18px; background: #FFFFFF; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .btn {
+      padding: 7px 14px; border-radius: 9px; font-size: 12px; font-weight: 800;
+      border: 1px solid #CBD5E1; background: #FFFFFF; color: #334155; cursor: pointer;
+    }
+    .btn-red { background: var(--red); border-color: var(--red-dark); color: #FFFFFF; }
+    @media (max-width: 900px) {
+      .mode-grid, .week-7 { grid-template-columns: repeat(2, 1fr); }
+      .split { grid-template-columns: 1fr; }
+      .slot-row, .dw-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="switcher">
+    <div>
+      <h1>Employee Master → &ldquo;Shifts&rdquo; Tab (5 HTML Mocks)</h1>
+      <p>Click through all 5 designs to pick your favorite before we build anything.</p>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showMock('a', this)">Mock A: PagarGuru 4-Mode</button>
+      <button class="tab-btn" onclick="showMock('b', this)">Mock B: Visual 7-Day Strip</button>
+      <button class="tab-btn" onclick="showMock('c', this)">Mock C: Multi-Slot Pills</button>
+      <button class="tab-btn" onclick="showMock('d', this)">Mock D: Shifts + Rule Profile</button>
+      <button class="tab-btn" onclick="showMock('e', this)">Mock E: Bulk Matrix Tab</button>
+    </div>
+  </div>
+
+  <!-- ================= MOCK A ================= -->
+  <div class="mock active" id="mock-a">
+    <div class="mock-hdr">
+      <div class="sub-tabs">
+        <span class="sub-tab">Profile Details</span>
+        <span class="sub-tab on">🕒 Shifts</span>
+      </div>
+      <span class="tag">MOCK A • PAGARGURU 4-MODE</span>
+    </div>
+    <div class="body">
+      <div class="card">
+        <strong style="font-size:12px;">1. Select Shift Type for Priya Kulkarni (#1082)</strong>
+        <div class="mode-grid">
+          <button type="button" class="mode-card" onclick="pickMode(this)"><strong>Single Shift</strong><span>Same timing every day</span></button>
+          <button type="button" class="mode-card" onclick="pickMode(this)"><strong>Rotation / Roster</strong><span>Up to 3 rotating shifts</span></button>
+          <button type="button" class="mode-card" onclick="pickMode(this)"><strong>Open Shift</strong><span>Hours only, no fixed IN</span></button>
+          <button type="button" class="mode-card active" onclick="pickMode(this)"><strong>Daywise Shift</strong><span>Custom timing per weekday</span></button>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <strong style="font-size:12px;">2. Daywise Schedule (Saturday set to 7h!)</strong>
+          <span class="badge-sm b-blue">Total Weekly: 55 hrs</span>
+        </div>
+        <div class="dw-row"><strong>Sunday</strong><input type="time" value="09:30" /><input type="time" value="18:30" /><input type="number" value="30" /><span class="mono">09:00</span><span class="badge-sm b-green">Work</span></div>
+        <div class="dw-row"><strong>Monday</strong><input type="time" value="09:30" /><input type="time" value="18:30" /><input type="number" value="30" /><span class="mono">09:00</span><span class="badge-sm b-green">Work</span></div>
+        <div class="dw-row"><strong>Tuesday</strong><input type="time" value="09:30" /><input type="time" value="18:30" /><input type="number" value="30" /><span class="mono">09:00</span><span class="badge-sm b-green">Work</span></div>
+        <div class="dw-row"><strong>Wednesday</strong><input type="time" value="09:30" /><input type="time" value="18:30" /><input type="number" value="30" /><span class="mono">09:00</span><span class="badge-sm b-green">Work</span></div>
+        <div class="dw-row"><strong>Thursday</strong><input type="time" value="09:30" /><input type="time" value="18:30" /><input type="number" value="30" /><span class="mono">09:00</span><span class="badge-sm b-green">Work</span></div>
+        <div class="dw-row"><strong>Friday</strong><input type="time" value="09:30" /><input type="time" value="18:30" /><input type="number" value="30" /><span class="mono">09:00</span><span class="badge-sm b-green">Work</span></div>
+        <div class="dw-row sat"><strong>Saturday ★</strong><input type="time" value="09:30" /><input type="time" value="17:30" /><input type="number" value="30" /><span class="mono" style="color:#1D4ED8;font-weight:800;">08:00</span><span class="badge-sm b-blue">Short</span></div>
+      </div>
+
+      <div class="card" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <div style="display:flex;align-items:center;gap:10px;"><strong style="font-size:11.5px;">HalfDay = Full Day Salary</strong><div class="yn"><span class="yes">Yes</span><span>No</span></div></div>
+        <div style="display:flex;align-items:center;gap:10px;"><strong style="font-size:11.5px;">Sandwich Rule (WO)</strong><div class="yn"><span>Yes</span><span class="no">No</span></div></div>
+        <div style="display:flex;align-items:center;gap:10px;"><strong style="font-size:11.5px;">2nd &amp; 4th Sat Off</strong><div class="yn"><span>Yes</span><span class="no">No</span></div></div>
+      </div>
+    </div>
+    <div class="foot">
+      <span style="font-size:11px;color:var(--subtle);">Most complete PagarGuru-style form — ideal if every shift needs full control.</span>
+      <button class="btn btn-red">Save Shifts</button>
+    </div>
+  </div>
+
+  <!-- ================= MOCK B ================= -->
+  <div class="mock" id="mock-b">
+    <div class="mock-hdr">
+      <div class="sub-tabs">
+        <span class="sub-tab">Profile Details</span>
+        <span class="sub-tab on">🕒 Shifts</span>
+      </div>
+      <span class="tag">MOCK B • VISUAL 7-DAY STRIP</span>
+    </div>
+    <div class="body">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+          <div><strong style="font-size:13px;">Weekly Shift Calendar — Priya Kulkarni (#1082)</strong><div style="font-size:11px;color:var(--subtle);">Pick a shift dropdown directly on each day of the week.</div></div>
+          <div style="display:flex;gap:6px;"><span class="badge-sm b-green">6 Full Days</span><span class="badge-sm b-blue">1 Short Day (Sat)</span></div>
+        </div>
+        <div class="week-7">
+          <div class="wcard"><strong>Sun</strong><select><option>General 8h</option><option>Sat Short 7h</option><option>Weekly Off</option></select><span class="hrs">09:30–18:30</span></div>
+          <div class="wcard"><strong>Mon</strong><select><option>General 8h</option><option>Sat Short 7h</option><option>Weekly Off</option></select><span class="hrs">09:30–18:30</span></div>
+          <div class="wcard"><strong>Tue</strong><select><option>General 8h</option><option>Sat Short 7h</option><option>Weekly Off</option></select><span class="hrs">09:30–18:30</span></div>
+          <div class="wcard"><strong>Wed</strong><select><option>General 8h</option><option>Sat Short 7h</option><option>Weekly Off</option></select><span class="hrs">09:30–18:30</span></div>
+          <div class="wcard"><strong>Thu</strong><select><option>General 8h</option><option>Sat Short 7h</option><option>Weekly Off</option></select><span class="hrs">09:30–18:30</span></div>
+          <div class="wcard"><strong>Fri</strong><select><option>General 8h</option><option>Sat Short 7h</option><option>Weekly Off</option></select><span class="hrs">09:30–18:30</span></div>
+          <div class="wcard sat"><strong style="color:#1D4ED8;">Sat ★</strong><select><option selected>Sat Short 7h</option><option>General 8h</option><option>Weekly Off</option></select><span class="hrs" style="color:#1D4ED8;">09:30–17:30</span></div>
+        </div>
+      </div>
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <span style="font-size:11.5px;font-weight:700;">Quick Templates:</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn">All Days General (8h)</button>
+          <button class="btn" style="border-color:#BFDBFE;background:#EFF6FF;color:#1D4ED8;">Sun–Fri 8h + Sat 7h</button>
+          <button class="btn">Mon–Sat + Sun WO</button>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <span style="font-size:11px;color:var(--subtle);">Simplest to read at a glance — even non-technical managers understand it instantly.</span>
+      <button class="btn btn-red">Save Weekly Pattern</button>
+    </div>
+  </div>
+
+  <!-- ================= MOCK C ================= -->
+  <div class="mock" id="mock-c">
+    <div class="mock-hdr">
+      <div class="sub-tabs">
+        <span class="sub-tab">Profile Details</span>
+        <span class="sub-tab on">🕒 Shifts</span>
+      </div>
+      <span class="tag">MOCK C • MULTI-SLOT DAY PILLS</span>
+    </div>
+    <div class="body">
+      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:12.5px;">Assigned Shifts (Up to 3 Slots)</strong>
+          <button class="btn" style="padding:4px 10px;font-size:11px;">+ Add Shift Slot</button>
+        </div>
+        <div class="slot-row">
+          <div class="slot-num">1</div>
+          <div><strong>General Shift (8h)</strong><div class="mono" style="font-size:10.5px;color:var(--subtle);">09:30 – 18:30 · Primary</div></div>
+          <div class="dpills">
+            <button class="dp on">S</button><button class="dp on">M</button><button class="dp on">T</button><button class="dp on">W</button><button class="dp on">T</button><button class="dp on">F</button><button class="dp">S</button>
+          </div>
+          <span class="badge-sm b-green">Sun–Fri</span>
+        </div>
+        <div class="slot-row" style="border-color:var(--blue-border);background:var(--blue-soft);">
+          <div class="slot-num" style="background:var(--blue);">2</div>
+          <div><strong>Saturday Short (7h)</strong><div class="mono" style="font-size:10.5px;color:#1D4ED8;">09:30 – 17:30 · Short Day</div></div>
+          <div class="dpills">
+            <button class="dp">S</button><button class="dp">M</button><button class="dp">T</button><button class="dp">W</button><button class="dp">T</button><button class="dp">F</button><button class="dp on-b">S</button>
+          </div>
+          <span class="badge-sm b-blue">Sat Only</span>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <span style="font-size:11px;color:var(--subtle);">Fastest to build — maps 1:1 to your existing <code>employee_shifts.applicable_days</code> DB column!</span>
+      <button class="btn btn-red">Save Shifts</button>
+    </div>
+  </div>
+
+  <!-- ================= MOCK D ================= -->
+  <div class="mock" id="mock-d">
+    <div class="mock-hdr">
+      <div class="sub-tabs">
+        <span class="sub-tab">Profile Details</span>
+        <span class="sub-tab on">🕒 Shifts &amp; Rules</span>
+      </div>
+      <span class="tag">MOCK D • SHIFTS + RULE PROFILE</span>
+    </div>
+    <div class="body">
+      <div class="split">
+        <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+          <strong style="font-size:12.5px;">Left: Shift Allocation</strong>
+          <div class="slot-row" style="grid-template-columns:1fr auto;">
+            <div><strong>General Shift (09:30–18:30)</strong><div style="font-size:10.5px;color:var(--subtle);">Sun, Mon, Tue, Wed, Thu, Fri</div></div>
+            <span class="badge-sm b-green">8h</span>
+          </div>
+          <div class="slot-row" style="grid-template-columns:1fr auto;border-color:var(--blue-border);background:var(--blue-soft);">
+            <div><strong>Saturday Short (09:30–17:30)</strong><div style="font-size:10.5px;color:#1D4ED8;">Saturday Only</div></div>
+            <span class="badge-sm b-blue">7h</span>
+          </div>
+        </div>
+        <div class="card">
+          <strong style="font-size:12.5px;">Right: Assigned Attendance Rule Profile</strong>
+          <div class="rule-item"><div><strong>Rule 1 · Standard Staff</strong><div style="font-size:10px;color:var(--subtle);">10m grace · 3 lates = 0.5d cut</div></div><span class="badge-sm b-green">Default</span></div>
+          <div class="rule-item active"><div><strong style="color:#B91C1C;">Rule 2 · Early Sat / Flexible</strong><div style="font-size:10px;color:var(--subtle);">15m grace · No EG on Sat · Sat 7h = Full P</div></div><span class="badge-sm b-red">Selected</span></div>
+          <div class="rule-item"><div><strong>Rule 3 · Senior Management</strong><div style="font-size:10px;color:var(--subtle);">Open shift · No late deductions</div></div><span class="badge-sm b-amber">Special</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <span style="font-size:11px;color:var(--subtle);">Best long-term architecture (matches PagarGuru's <code>Rule 1 / Rule 2</code> design).</span>
+      <button class="btn btn-red">Save Shift &amp; Rule</button>
+    </div>
+  </div>
+
+  <!-- ================= MOCK E ================= -->
+  <div class="mock" id="mock-e">
+    <div class="mock-hdr">
+      <div class="sub-tabs">
+        <span class="sub-tab">Active (137)</span>
+        <span class="sub-tab">Inactive</span>
+        <span class="sub-tab on">🕒 Shifts Matrix (Bulk)</span>
+      </div>
+      <span class="tag">MOCK E • BULK EMPLOYEE MASTER TAB</span>
+    </div>
+    <div class="body">
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div style="padding:10px 14px;background:#F8FAFC;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <strong style="font-size:12.5px;">All Employees — Single-Row Shift Allocation</strong>
+          <div style="display:flex;gap:8px;">
+            <input type="text" placeholder="Search name / branch..." style="padding:5px 10px;border:1px solid #CBD5E1;border-radius:8px;font-size:11.5px;" />
+            <button class="btn btn-red" style="padding:5px 12px;font-size:11px;">Bulk Assign Selected</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Employee</th><th>Punch</th><th>Branch</th><th>Shift Pattern</th><th>Saturday</th><th>Rule Profile</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Priya Kulkarni</strong></td><td class="mono">1082</td><td>Redwing</td><td><span class="badge-sm b-green">Sun–Fri · General (8h)</span></td><td><span class="badge-sm b-blue">Sat Short (7h)</span></td><td>Rule 2 · Flexible</td><td><button class="btn" style="padding:3px 9px;font-size:10.5px;">Edit</button></td></tr>
+              <tr><td><strong>Rahul Deshmukh</strong></td><td class="mono">1014</td><td>Bigwing</td><td><span class="badge-sm b-green">All 7 Days · General (8h)</span></td><td><span class="badge-sm b-green">Same (8h)</span></td><td>Rule 1 · Standard</td><td><button class="btn" style="padding:3px 9px;font-size:10.5px;">Edit</button></td></tr>
+              <tr><td><strong>Sameer Shaikh</strong></td><td class="mono">1109</td><td>Phursungi</td><td><span class="badge-sm b-amber">Open Shift (9h flexible)</span></td><td><span class="badge-sm b-amber">Open (9h)</span></td><td>Rule 3 · Mgmt</td><td><button class="btn" style="padding:3px 9px;font-size:10.5px;">Edit</button></td></tr>
+              <tr><td><strong>Sneha Patil</strong></td><td class="mono">1145</td><td>Hairport</td><td><span class="badge-sm b-green">Mon–Sat · Showroom (9h)</span></td><td><span class="badge-sm b-green">Same (9h)</span></td><td>Rule 1 · Standard</td><td><button class="btn" style="padding:3px 9px;font-size:10.5px;">Edit</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="foot">
+      <span style="font-size:11px;color:var(--subtle);">Best for HR managing shifts &amp; exceptions across 100+ employees in one single-row table!</span>
+      <button class="btn btn-red">Apply Bulk Changes</button>
+    </div>
+  </div>
+
+  <script>
+    function showMock(id, btn) {
+      document.querySelectorAll('.mock').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById('mock-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+    function pickMode(el) {
+      el.parentElement.querySelectorAll('.mode-card').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+    }
+  </script>
+</body>
+</html>

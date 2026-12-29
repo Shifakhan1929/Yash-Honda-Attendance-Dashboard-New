@@ -220,13 +220,38 @@ function computeShiftSpanHours(startStr, endStr) {
   return Math.round((spanMin / 60) * 100) / 100;
 }
 
-function withDynamicRequiredHours(shiftObj, multiShiftWindow = null) {
+function withDynamicRequiredHours(shiftObj, multiShiftWindow = null, dayOfWeek = null) {
   if (!shiftObj) return null;
-  const startStr = shiftObj.start_time || shiftObj.startTime;
-  const endStr = shiftObj.end_time || shiftObj.endTime;
-  const dynamicHours = computeShiftSpanHours(startStr, endStr);
+  const cfg = shiftObj.config && typeof shiftObj.config === 'object' ? shiftObj.config : {};
+  const shiftType = String(cfg.shiftType || 'single').toLowerCase();
+
+  let startStr = shiftObj.start_time || shiftObj.startTime;
+  let endStr = shiftObj.end_time || shiftObj.endTime;
+  let breakMins = shiftObj.break_minutes;
+
+  if (shiftType === 'daywise' && typeof dayOfWeek === 'number' && dayOfWeek >= 0 && dayOfWeek <= 6) {
+    const dayCfg = cfg.daywiseSchedule && typeof cfg.daywiseSchedule === 'object'
+      ? cfg.daywiseSchedule[String(dayOfWeek)]
+      : null;
+    if (dayCfg && dayCfg.enabled !== false && dayCfg.start && dayCfg.end) {
+      startStr = dayCfg.start;
+      endStr = dayCfg.end;
+      if (dayCfg.breakMinutes !== undefined && dayCfg.breakMinutes !== '') {
+        breakMins = Number(dayCfg.breakMinutes);
+      }
+    }
+  }
+
+  let dynamicHours = computeShiftSpanHours(startStr, endStr);
+  if (shiftType === 'open' && Number(cfg.openWorkHours) > 0) {
+    dynamicHours = Number(cfg.openWorkHours);
+  }
+
   return {
     ...shiftObj,
+    start_time: startStr,
+    end_time: endStr,
+    ...(breakMins !== undefined ? { break_minutes: breakMins } : {}),
     required_hours: dynamicHours > 0 ? dynamicHours : Number(shiftObj.required_hours || shiftObj.requiredHours || 0),
     ...(multiShiftWindow ? { _multiShiftWindow: multiShiftWindow } : {})
   };
@@ -253,7 +278,7 @@ function resolveEmployeeShiftForDate({
     }
 
     if (candidates.length === 1) {
-      return withDynamicRequiredHours(shiftsMap.get(candidates[0].shift_id));
+      return withDynamicRequiredHours(shiftsMap.get(candidates[0].shift_id), null, dayOfWeek);
     }
 
     if (candidates.length > 1) {
@@ -288,20 +313,20 @@ function resolveEmployeeShiftForDate({
           }
         }
         if (bestShift) {
-          return withDynamicRequiredHours(bestShift, multiShiftWindow);
+          return withDynamicRequiredHours(bestShift, multiShiftWindow, dayOfWeek);
         }
       }
 
       const primary = candidates.find(es => es.is_primary) || candidates[0];
       if (primary) {
-        return withDynamicRequiredHours(shiftsMap.get(primary.shift_id), multiShiftWindow);
+        return withDynamicRequiredHours(shiftsMap.get(primary.shift_id), multiShiftWindow, dayOfWeek);
       }
     }
   }
 
   // 2. Legacy single assigned_shift_id (only if explicitly defined in shiftsMap)
   if (empMeta && empMeta.assigned_shift_id && shiftsMap.has(empMeta.assigned_shift_id)) {
-    return withDynamicRequiredHours(shiftsMap.get(empMeta.assigned_shift_id));
+    return withDynamicRequiredHours(shiftsMap.get(empMeta.assigned_shift_id), null, dayOfWeek);
   }
 
   // 3. No shift explicitly assigned -> do not apply any default or fallback shift

@@ -21,6 +21,35 @@ function formatTime12h(hhmm) {
   return `${String(h).padStart(2, '0')}:${mStr} ${suffix}`;
 }
 
+function buildDefaultDaywiseSchedule(start = '09:30', end = '18:30', breakMinutes = 30) {
+  const out = {};
+  for (let d = 0; d <= 6; d++) {
+    out[String(d)] = { enabled: true, start, end, breakMinutes };
+  }
+  return out;
+}
+
+const WEEKDAY_LABELS = [
+  { idx: 1, short: 'Mon', label: 'Monday' },
+  { idx: 2, short: 'Tue', label: 'Tuesday' },
+  { idx: 3, short: 'Wed', label: 'Wednesday' },
+  { idx: 4, short: 'Thu', label: 'Thursday' },
+  { idx: 5, short: 'Fri', label: 'Friday' },
+  { idx: 6, short: 'Sat', label: 'Saturday' },
+  { idx: 0, short: 'Sun', label: 'Sunday' }
+];
+
+function computeDurationLabel(start, end) {
+  const [sh, sm] = String(start || '').split(':').map(Number);
+  const [eh, em] = String(end || '').split(':').map(Number);
+  if (isNaN(sh) || isNaN(sm) || isNaN(eh) || isNaN(em)) return '—';
+  let mins = (eh * 60 + em) - (sh * 60 + sm);
+  if (mins <= 0) mins += 1440;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 export default function ShiftManagementTab() {
   const {
     shifts,
@@ -73,11 +102,17 @@ export default function ShiftManagementTab() {
     requiredHours: 9.0,
     graceMinutes: 5,
     earlyGraceMinutes: 5,
-    breakMinutes: 60,
+    breakMinutes: 30,
     breakPolicy: 'inclusive',
     isActive: true,
     isDefault: false,
-    description: ''
+    description: '',
+    shiftType: 'single', // 'single' | 'rotation' | 'open' | 'daywise'
+    openWorkHours: 9.0,
+    openMaxWorkHours: 10.0,
+    daywiseSchedule: buildDefaultDaywiseSchedule('09:30', '18:30', 30),
+    workingHalfDayFullSalary: false,
+    sandwichRule: false
   };
   const [shiftForm, setShiftForm] = useState(initialForm);
 
@@ -152,6 +187,9 @@ export default function ShiftManagementTab() {
   };
 
   const handleOpenEdit = (shift) => {
+    const cfg = shift.config && typeof shift.config === 'object' ? shift.config : {};
+    const defaultDays = buildDefaultDaywiseSchedule(shift.start_time || '09:30', shift.end_time || '18:30', parseInt(shift.break_minutes ?? 30, 10));
+    const mergedDays = { ...defaultDays, ...(cfg.daywiseSchedule && typeof cfg.daywiseSchedule === 'object' ? cfg.daywiseSchedule : {}) };
     setEditingShift(shift);
     setShiftForm({
       name: shift.name,
@@ -160,11 +198,17 @@ export default function ShiftManagementTab() {
       requiredHours: Number(shift.required_hours || 9.0),
       graceMinutes: parseInt(shift.grace_minutes ?? 5, 10),
       earlyGraceMinutes: parseInt(shift.early_grace_minutes ?? shift.grace_minutes ?? 5, 10),
-      breakMinutes: parseInt(shift.break_minutes ?? 60, 10),
+      breakMinutes: parseInt(shift.break_minutes ?? 30, 10),
       breakPolicy: shift.break_policy || 'inclusive',
       isActive: Boolean(shift.is_active),
       isDefault: Boolean(shift.is_default),
-      description: shift.config?.description || ''
+      description: cfg.description || '',
+      shiftType: cfg.shiftType || 'single',
+      openWorkHours: Number(cfg.openWorkHours || shift.required_hours || 9.0),
+      openMaxWorkHours: Number(cfg.openMaxWorkHours || 10.0),
+      daywiseSchedule: mergedDays,
+      workingHalfDayFullSalary: Boolean(cfg.workingHalfDayFullSalary),
+      sandwichRule: Boolean(cfg.sandwichRule)
     });
     setShiftModalMode('edit');
   };
@@ -191,9 +235,32 @@ export default function ShiftManagementTab() {
     }
     setSubmitting(true);
     try {
+      const existingCfg = (editingShift?.config && typeof editingShift.config === 'object') ? editingShift.config : {};
+      const payload = {
+        name: shiftForm.name,
+        startTime: shiftForm.startTime,
+        endTime: shiftForm.endTime,
+        requiredHours: shiftForm.shiftType === 'open' ? Number(shiftForm.openWorkHours || 9) : Number(shiftForm.requiredHours || 9),
+        graceMinutes: Number(shiftForm.graceMinutes ?? 5),
+        earlyGraceMinutes: Number(shiftForm.earlyGraceMinutes ?? 5),
+        breakMinutes: Number(shiftForm.breakMinutes ?? 30),
+        breakPolicy: shiftForm.breakPolicy || 'inclusive',
+        isActive: Boolean(shiftForm.isActive),
+        isDefault: Boolean(shiftForm.isDefault),
+        config: {
+          ...existingCfg,
+          description: shiftForm.description || '',
+          shiftType: shiftForm.shiftType || 'single',
+          openWorkHours: Number(shiftForm.openWorkHours || 9),
+          openMaxWorkHours: Number(shiftForm.openMaxWorkHours || 10),
+          daywiseSchedule: shiftForm.daywiseSchedule || buildDefaultDaywiseSchedule(shiftForm.startTime, shiftForm.endTime, shiftForm.breakMinutes),
+          workingHalfDayFullSalary: Boolean(shiftForm.workingHalfDayFullSalary),
+          sandwichRule: Boolean(shiftForm.sandwichRule)
+        }
+      };
       const res = shiftModalMode === 'create'
-        ? await createNewShift(shiftForm)
-        : await editShift({ shiftId: editingShift.shift_id, ...shiftForm });
+        ? await createNewShift(payload)
+        : await editShift({ shiftId: editingShift.shift_id, ...payload });
 
       if (res && res.ok) {
         toast(
@@ -422,6 +489,18 @@ export default function ShiftManagementTab() {
                               Default
                             </span>
                           )}
+                          {shift.config?.shiftType && shift.config.shiftType !== 'single' && (
+                            <span
+                              style={{
+                                backgroundColor: shift.config.shiftType === 'daywise' ? '#EFF6FF' : shift.config.shiftType === 'open' ? '#ECFDF5' : '#F5F3FF',
+                                color: shift.config.shiftType === 'daywise' ? '#1D4ED8' : shift.config.shiftType === 'open' ? '#047857' : '#6D28D9',
+                                border: '1px solid ' + (shift.config.shiftType === 'daywise' ? '#BFDBFE' : shift.config.shiftType === 'open' ? '#A7F3D0' : '#DDD6FE')
+                              }}
+                              className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase"
+                            >
+                              {shift.config.shiftType}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="py-2.5 px-4 font-mono font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
@@ -509,10 +588,19 @@ export default function ShiftManagementTab() {
       {/* UNIFIED CREATE / EDIT SHIFT MODAL */}
       {shiftModalMode && (
         <ModalPortal>
-        <div style={{ zIndex: 9999 }} className="fixed inset-0 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
+        <div style={{ zIndex: 99999, backgroundColor: 'rgba(15, 23, 42, 0.58)' }} className="fixed inset-0 flex items-center justify-center p-4 backdrop-blur-xs animate-fadeIn">
           <div
-            style={{ maxHeight: '90dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
-            className="relative w-full max-w-lg flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-white/10 border-t-4 border-t-red-600 shadow-2xl overflow-hidden"
+            style={{
+              maxHeight: '90dvh',
+              width: '96vw',
+              maxWidth: shiftForm.shiftType === 'daywise' ? '780px' : '560px',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              backgroundColor: '#FFFFFF',
+              borderTop: '4px solid #DC2626'
+            }}
+            className="relative flex flex-col rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
           >
             <div className="p-4 border-b border-red-100 dark:border-white/10 flex items-center justify-between bg-red-50/40 dark:bg-slate-900 shrink-0">
               <h3 className="font-display font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
@@ -547,6 +635,171 @@ export default function ShiftManagementTab() {
                   onChange={(e) => setShiftForm({ ...shiftForm, name: e.target.value })}
                   className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-red-200/80 dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/20 text-slate-900 dark:text-white"
                 />
+              </div>
+
+              {/* Shift Type Selector (Single / Rotation / Open / Daywise) */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Shift Type
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px' }}>
+                  {[
+                    { id: 'single', label: 'Single Shift' },
+                    { id: 'rotation', label: 'Rotation / Roster' },
+                    { id: 'open', label: 'Open Shift' },
+                    { id: 'daywise', label: 'Daywise Shift' }
+                  ].map((t) => {
+                    const active = (shiftForm.shiftType || 'single') === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setShiftForm({ ...shiftForm, shiftType: t.id })}
+                        style={
+                          active
+                            ? { backgroundColor: '#DC2626', color: '#FFFFFF', border: '1px solid #B91C1C' }
+                            : { backgroundColor: '#F8FAFC', color: '#334155', border: '1px solid #CBD5E1' }
+                        }
+                        className="px-2 py-2 rounded-xl text-[11px] font-bold cursor-pointer transition text-center"
+                      >
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {shiftForm.shiftType === 'open' && (
+                <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-emerald-50/60 border border-emerald-200">
+                  <div>
+                    <label className="block text-[11px] font-bold text-emerald-900 mb-1">Required Work Hours</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="1"
+                      max="16"
+                      value={shiftForm.openWorkHours}
+                      onChange={(e) => setShiftForm({ ...shiftForm, openWorkHours: Number(e.target.value) })}
+                      className="w-full px-3 py-1.5 text-xs font-mono bg-white border border-emerald-200 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-emerald-900 mb-1">Max Work Hours (OT cap)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="1"
+                      max="24"
+                      value={shiftForm.openMaxWorkHours}
+                      onChange={(e) => setShiftForm({ ...shiftForm, openMaxWorkHours: Number(e.target.value) })}
+                      className="w-full px-3 py-1.5 text-xs font-mono bg-white border border-emerald-200 rounded-lg"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {shiftForm.shiftType === 'daywise' && (
+                <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-blue-900">
+                      Daywise Timings (e.g., set Saturday to 09:30–17:30 for 7h)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const base = shiftForm.daywiseSchedule?.['1'] || { start: shiftForm.startTime, end: shiftForm.endTime, breakMinutes: shiftForm.breakMinutes };
+                        const next = {};
+                        for (let d = 0; d <= 6; d++) {
+                          next[String(d)] = { enabled: true, start: base.start, end: base.end, breakMinutes: base.breakMinutes ?? 30 };
+                        }
+                        setShiftForm({ ...shiftForm, daywiseSchedule: next });
+                      }}
+                      style={{ backgroundColor: '#FFFFFF', color: '#1D4ED8', border: '1px solid #BFDBFE' }}
+                      className="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer"
+                    >
+                      Copy Mon to All
+                    </button>
+                  </div>
+                  <div className="space-y-1.5">
+                    {WEEKDAY_LABELS.map((wd) => {
+                      const k = String(wd.idx);
+                      const row = shiftForm.daywiseSchedule?.[k] || { enabled: true, start: shiftForm.startTime, end: shiftForm.endTime, breakMinutes: 30 };
+                      const updateRow = (patch) => {
+                        setShiftForm((prev) => ({
+                          ...prev,
+                          daywiseSchedule: {
+                            ...(prev.daywiseSchedule || {}),
+                            [k]: { ...row, ...patch }
+                          }
+                        }));
+                      };
+                      return (
+                        <div
+                          key={k}
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '86px 1fr 1fr 78px 60px',
+                            gap: '8px',
+                            alignItems: 'center'
+                          }}
+                          className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
+                        >
+                          <span className="font-bold text-slate-800">{wd.label}</span>
+                          <input
+                            type="time"
+                            value={row.start || '09:30'}
+                            onChange={(e) => updateRow({ start: e.target.value })}
+                            className="px-2 py-1 text-xs font-mono border border-slate-200 rounded-md"
+                          />
+                          <input
+                            type="time"
+                            value={row.end || '18:30'}
+                            onChange={(e) => updateRow({ end: e.target.value })}
+                            className="px-2 py-1 text-xs font-mono border border-slate-200 rounded-md"
+                          />
+                          <input
+                            type="number"
+                            min="0"
+                            max="180"
+                            value={row.breakMinutes ?? 30}
+                            onChange={(e) => updateRow({ breakMinutes: Number(e.target.value || 0) })}
+                            title="Break minutes"
+                            className="px-2 py-1 text-xs font-mono border border-slate-200 rounded-md"
+                          />
+                          <span className="font-mono text-[11px] font-bold text-blue-700 text-right">
+                            {computeDurationLabel(row.start, row.end)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[10px] text-slate-500">Columns: Day · Start · End · Break (min) · Total Hours</p>
+                </div>
+              )}
+
+              {shiftForm.shiftType === 'rotation' && (
+                <div className="p-2.5 rounded-xl bg-violet-50/60 border border-violet-200 text-[11px] text-violet-900 font-medium">
+                  Rotation shifts let you assign up to <strong>3 shifts</strong> to an employee — the system automatically matches whichever shift start is closest to their punch-in!
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 gap-2">
+                  <span className="text-[11px] font-bold text-slate-800">HalfDay = Full Salary</span>
+                  <YesNoPill
+                    value={Boolean(shiftForm.workingHalfDayFullSalary)}
+                    onChange={(val) => setShiftForm({ ...shiftForm, workingHalfDayFullSalary: val })}
+                    title="Allow staff on this shift to get full day pay on half-day hours"
+                  />
+                </div>
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 gap-2">
+                  <span className="text-[11px] font-bold text-slate-800">Sandwich Rule</span>
+                  <YesNoPill
+                    value={Boolean(shiftForm.sandwichRule)}
+                    onChange={(val) => setShiftForm({ ...shiftForm, sandwichRule: val })}
+                    title="Treat weekly off between absences as absent"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

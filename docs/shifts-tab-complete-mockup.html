@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Employee Master — 2-Layer Shift Planning Mockup</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --red: #DC2626;
+      --red-dark: #B91C1C;
+      --red-soft: #FEF2F2;
+      --red-border: #FECACA;
+      --green: #16A34A;
+      --green-soft: #ECFDF5;
+      --green-border: #A7F3D0;
+      --blue: #1D4ED8;
+      --blue-soft: #EFF6FF;
+      --blue-border: #BFDBFE;
+      --amber: #B45309;
+      --amber-soft: #FFFBEB;
+      --amber-border: #FDE68A;
+      --slate: #0F172A;
+      --muted: #475569;
+      --subtle: #64748B;
+      --border: #E2E8F0;
+    }
+    body {
+      font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #EEF2F6;
+      color: var(--slate);
+      padding: 20px 14px;
+      font-size: 13px;
+    }
+    .modal {
+      max-width: 1080px;
+      margin: 0 auto;
+      background: #FFFFFF;
+      border: 1.5px solid #CBD5E1;
+      border-top: 4px solid var(--red);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 22px 48px -18px rgba(15,23,42,0.2);
+    }
+    .hdr {
+      padding: 13px 18px;
+      background: linear-gradient(90deg, #FEF2F2 0%, #FFFFFF 100%);
+      border-bottom: 1.5px solid var(--red-border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .hdr h1 { font-size: 16px; font-weight: 900; color: var(--red-dark); }
+    .hdr p { font-size: 11px; color: var(--subtle); margin-top: 2px; }
+    .tag {
+      background: #0F172A; color: #FFFFFF; font-size: 10px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+    }
+    .tab-bar {
+      display: flex; gap: 6px; padding: 8px 18px; background: #FFFFFF; border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      padding: 7px 14px; border-radius: 9px; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--border); background: #F8FAFC; color: var(--muted);
+    }
+    .tab.active { background: var(--red); border-color: var(--red-dark); color: #FFFFFF; }
+
+    .body { padding: 14px 18px 16px; background: #F8FAFC; display: flex; flex-direction: column; gap: 12px; }
+
+    .panel {
+      background: #FFFFFF; border: 1.5px solid var(--border); border-radius: 13px; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .panel.override { border-color: var(--blue-border); background: #FAFCFF; }
+    .panel-hdr { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .step-badge {
+      display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
+      background: var(--red); color: #FFFFFF; font-size: 11px; font-weight: 900; margin-right: 6px;
+    }
+    .step-badge.blue { background: var(--blue); }
+    .step-badge.green { background: var(--green); }
+    .panel-title { font-size: 13px; font-weight: 900; color: var(--slate); display: flex; align-items: center; }
+    .panel-sub { font-size: 11px; color: var(--subtle); margin-top: 2px; }
+
+    /* Layer 1: Default Auto-Match Pool */
+    .pool-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+    }
+    .pool-card {
+      border: 1.5px solid #CBD5E1; border-radius: 10px; padding: 10px 11px; background: #F8FAFC;
+      cursor: pointer; display: flex; align-items: flex-start; gap: 9px; transition: 0.12s;
+    }
+    .pool-card.checked {
+      border-color: var(--green); background: var(--green-soft);
+    }
+    .pool-cb {
+      width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid #94A3B8; background: #FFFFFF;
+      display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900;
+      color: #FFFFFF; flex-shrink: 0; margin-top: 1px;
+    }
+    .pool-card.checked .pool-cb { background: var(--green); border-color: var(--green); }
+    .pool-info strong { font-size: 12px; display: block; color: var(--slate); }
+    .pool-info small { font-size: 10.5px; font-family: ui-monospace, monospace; color: var(--muted); }
+    .primary-chip {
+      display: inline-block; margin-top: 4px; font-size: 9px; font-weight: 800; padding: 1.5px 6px;
+      border-radius: 999px; background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border);
+    }
+
+    /* Layer 2: Weekday Overrides */
+    .ovr-row {
+      display: grid; grid-template-columns: auto 1.2fr auto auto; gap: 10px; align-items: center;
+      padding: 9px 11px; border: 1.5px solid var(--blue-border); border-radius: 10px; background: #FFFFFF;
+    }
+    .day-pills { display: flex; gap: 4px; flex-wrap: nowrap; }
+    .dp {
+      min-width: 38px; height: 28px; border-radius: 7px; border: 1.5px solid #CBD5E1; background: #FFFFFF;
+      color: #64748B; font-size: 10.5px; font-weight: 800; cursor: pointer;
+    }
+    .dp.on { background: var(--blue); border-color: #1E40AF; color: #FFFFFF; }
+    select.dd {
+      padding: 6px 10px; border-radius: 8px; border: 1.5px solid #CBD5E1; background: #FFFFFF;
+      font-size: 12px; font-weight: 700; color: var(--slate);
+    }
+    .rm-btn {
+      padding: 5px 9px; border-radius: 8px; border: 1px solid var(--red-border); background: var(--red-soft);
+      color: var(--red-dark); font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .add-btn {
+      padding: 6px 12px; border-radius: 9px; border: 1.5px dashed var(--blue); background: var(--blue-soft);
+      color: var(--blue); font-size: 11.5px; font-weight: 800; cursor: pointer; align-self: flex-start;
+    }
+
+    /* Live 7-Day Preview */
+    .week-7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; }
+    .wday {
+      border: 1.5px solid var(--border); border-radius: 10px; padding: 9px 7px; text-align: center;
+      display: flex; flex-direction: column; gap: 3px; background: #FFFFFF;
+    }
+    .wday.pool { border-color: var(--green-border); background: var(--green-soft); }
+    .wday.ovr { border-color: var(--blue-border); background: var(--blue-soft); }
+    .wday.wo { border-color: #CBD5E1; background: #F1F5F9; }
+    .wday.empty { border-color: var(--red-border); background: var(--red-soft); }
+    .wday .dn { font-size: 10.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; }
+    .wday .rule { font-size: 10px; font-weight: 800; line-height: 1.25; }
+    .wday .tm { font-size: 9.2px; font-family: ui-monospace, monospace; color: var(--muted); }
+    .wday .badge {
+      margin-top: 3px; font-size: 8.5px; font-weight: 800; padding: 1.5px 6px; border-radius: 999px; align-self: center;
+    }
+    .wday.pool .badge { background: #DCFCE7; color: #15803D; }
+    .wday.ovr .badge { background: #DBEAFE; color: #1D4ED8; }
+    .wday.wo .badge { background: #E2E8F0; color: #334155; }
+    .wday.empty .badge { background: #FEE2E2; color: #B91C1C; }
+
+    .foot {
+      padding: 11px 18px; background: #FFFFFF; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .btn {
+      padding: 7px 14px; border-radius: 9px; font-size: 12px; font-weight: 800;
+      border: 1px solid #CBD5E1; background: #FFFFFF; color: #334155; cursor: pointer;
+    }
+    .btn-red { background: var(--red); border-color: var(--red-dark); color: #FFFFFF; }
+    @media (max-width: 860px) {
+      .pool-grid { grid-template-columns: 1fr; }
+      .ovr-row { grid-template-columns: 1fr; }
+      .week-7 { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="modal">
+    <div class="hdr">
+      <div>
+        <h1>Master Employee Card — 2-Layer Shift Planning</h1>
+        <p><strong>Default 3-Shift Auto-Match Pool</strong> + <strong>Day-Specific Overrides</strong> (overrides always win on selected days!)</p>
+      </div>
+      <span class="tag">INTERACTIVE MOCKUP • NO APP CODE CHANGED</span>
+    </div>
+
+    <div class="tab-bar">
+      <span class="tab">Profile Details</span>
+      <span class="tab active">🕒 Shifts</span>
+    </div>
+
+    <div class="body">
+      <!-- LAYER 1: Default Multi-Shift Pool -->
+      <div class="panel">
+        <div class="panel-hdr">
+          <div>
+            <div class="panel-title"><span class="step-badge green">1</span> Default Auto-Match Shift Pool (Pick 1 to 3 Shifts)</div>
+            <div class="panel-sub">On every normal day, the employee can punch into <strong>any</strong> checked shift below — the system picks whichever shift start is closest to their IN punch.</div>
+          </div>
+          <span id="pool-badge" style="font-size:11px;font-weight:800;background:var(--green-soft);color:#15803D;border:1px solid var(--green-border);padding:3px 10px;border-radius:999px;">3 / 3 Selected</span>
+        </div>
+        <div class="pool-grid" id="pool-grid"></div>
+      </div>
+
+      <!-- LAYER 2: Day-Specific Overrides -->
+      <div class="panel override">
+        <div class="panel-hdr">
+          <div>
+            <div class="panel-title"><span class="step-badge blue">2</span> Specific-Day Overrides (Optional — Wins Over Layer 1!)</div>
+            <div class="panel-sub">Use this when an employee follows a <strong>different shift</strong> (or Weekly Off) on certain weekdays — e.g., <strong>Saturday → Saturday Short (7h)</strong>.</div>
+          </div>
+          <span id="ovr-count" style="font-size:11px;font-weight:800;background:var(--blue-soft);color:var(--blue);border:1px solid var(--blue-border);padding:3px 10px;border-radius:999px;">1 Override Rule</span>
+        </div>
+
+        <div id="ovr-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+
+        <button type="button" class="add-btn" onclick="addOverride()">+ Add Specific-Day Override</button>
+      </div>
+
+      <!-- LAYER 3: Live 7-Day Preview -->
+      <div class="panel">
+        <div class="panel-hdr">
+          <div>
+            <div class="panel-title"><span class="step-badge">3</span> Live Result — Which Rule Applies Each Day?</div>
+            <div class="panel-sub">Click shifts in Layer 1 or days in Layer 2 to watch this preview update immediately!</div>
+          </div>
+          <span id="summary-line" style="font-size:11px;font-weight:700;color:var(--muted);"></span>
+        </div>
+        <div class="week-7" id="week-preview"></div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span style="font-size:11px;color:var(--subtle);"><strong>How it saves to your DB:</strong> Layer 1 &amp; Layer 2 compile cleanly into <code>employee_shifts.applicable_days</code> — zero extra tables needed!</span>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn" onclick="resetDemo()">Reset Example</button>
+        <button type="button" class="btn btn-red" onclick="showResult()">Preview Saved Rule</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const SHIFTS = [
+      { id: 'morning', name: 'Morning Shift', short: 'Morning', time: '08:00–17:00', hrs: '8h' },
+      { id: 'general', name: 'General Shift', short: 'General', time: '09:30–18:30', hrs: '8h' },
+      { id: 'evening', name: 'Evening Shift', short: 'Evening', time: '12:00–21:00', hrs: '8h' },
+      { id: 'sat_short', name: 'Saturday Short (7h)', short: 'Sat Short', time: '09:30–17:30', hrs: '7h' },
+      { id: 'showroom', name: 'Showroom Shift', short: 'Showroom', time: '10:00–19:00', hrs: '9h' },
+      { id: 'weekly_off', name: 'Weekly Off (WO)', short: 'Weekly Off', time: 'No punch expected', hrs: 'WO' }
+    ];
+
+    let pool = [];
+    let overrides = [];
+
+    function resetDemo() {
+      pool = ['morning', 'general', 'evening'];
+      overrides = [
+        { days: [6], targetShiftId: 'sat_short' }
+      ];
+      render();
+    }
+
+    function getShift(id) {
+      return SHIFTS.find(s => s.id === id) || SHIFTS[0];
+    }
+
+    function togglePool(id) {
+      const i = pool.indexOf(id);
+      if (i >= 0) {
+        if (pool.length <= 1) return;
+        pool.splice(i, 1);
+      } else {
+        if (pool.length >= 3) {
+          alert('Default Auto-Match Pool supports up to 3 shifts.');
+          return;
+        }
+        pool.push(id);
+      }
+      render();
+    }
+
+    function addOverride() {
+      overrides.push({ days: [], targetShiftId: 'sat_short' });
+      render();
+    }
+
+    function removeOverride(idx) {
+      overrides.splice(idx, 1);
+      render();
+    }
+
+    function toggleOvrDay(idx, d) {
+      const arr = overrides[idx].days;
+      const pos = arr.indexOf(d);
+      if (pos >= 0) arr.splice(pos, 1);
+      else { arr.push(d); arr.sort((a, b) => a - b); }
+      render();
+    }
+
+    function setOvrShift(idx, shiftId) {
+      overrides[idx].targetShiftId = shiftId;
+      render();
+    }
+
+    function showResult() {
+      const lines = DAYS.map((d, di) => {
+        const ovr = overrides.find(o => o.days.includes(di));
+        if (ovr) {
+          const sh = getShift(ovr.targetShiftId);
+          return `${d}: OVERRIDE -> ${sh.name} (${sh.time})`;
+        }
+        return `${d}: AUTO-MATCH Pool [${pool.map(id => getShift(id).short).join(', ')}]`;
+      });
+      alert('Final Weekly Shift Logic:\n\n' + lines.join('\n'));
+    }
+
+    function render() {
+      // Layer 1 Pool
+      const poolEl = document.getElementById('pool-grid');
+      const poolOptions = SHIFTS.filter(s => s.id !== 'weekly_off');
+      poolEl.innerHTML = poolOptions.map(s => {
+        const checked = pool.includes(s.id);
+        const isPrimary = checked && pool[0] === s.id;
+        return `
+          <div class="pool-card ${checked ? 'checked' : ''}" onclick="togglePool('${s.id}')">
+            <div class="pool-cb">${checked ? '✓' : ''}</div>
+            <div class="pool-info">
+              <strong>${s.name}</strong>
+              <small>${s.time} (${s.hrs})</small>
+              ${isPrimary ? '<span class="primary-chip">★ Primary</span>' : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('pool-badge').textContent = `${pool.length} / 3 Selected`;
+
+      // Layer 2 Overrides
+      const ovrEl = document.getElementById('ovr-list');
+      if (overrides.length === 0) {
+        ovrEl.innerHTML = '<div style="font-size:11.5px;color:var(--subtle);padding:8px 0;">No day-specific overrides yet — the Default Pool applies to all 7 days.</div>';
+      } else {
+        ovrEl.innerHTML = overrides.map((o, idx) => {
+          const pills = DAYS.map((d, di) =>
+            `<button type="button" class="dp ${o.days.includes(di) ? 'on' : ''}" onclick="toggleOvrDay(${idx},${di})">${d}</button>`
+          ).join('');
+          const opts = SHIFTS.map(s =>
+            `<option value="${s.id}" ${s.id === o.targetShiftId ? 'selected' : ''}>${s.name} (${s.time})</option>`
+          ).join('');
+          return `
+            <div class="ovr-row">
+              <div class="day-pills">${pills}</div>
+              <select class="dd" onchange="setOvrShift(${idx}, this.value)">${opts}</select>
+              <span style="font-size:10px;font-weight:800;color:var(--blue);white-space:nowrap;">Overrides Pool</span>
+              <button type="button" class="rm-btn" onclick="removeOverride(${idx})">Remove</button>
+            </div>
+          `;
+        }).join('');
+      }
+      document.getElementById('ovr-count').textContent = `${overrides.length} Override Rule${overrides.length === 1 ? '' : 's'}`;
+
+      // Layer 3 Live Preview
+      let ovrDaysCount = 0;
+      const previewEl = document.getElementById('week-preview');
+      previewEl.innerHTML = DAYS.map((d, di) => {
+        const ovr = overrides.find(o => o.days.includes(di));
+        if (ovr) {
+          ovrDaysCount++;
+          const sh = getShift(ovr.targetShiftId);
+          const isWo = sh.id === 'weekly_off';
+          return `<div class="wday ${isWo ? 'wo' : 'ovr'}">
+            <span class="dn">${d}</span>
+            <span class="rule">${sh.short}</span>
+            <span class="tm">${sh.time}</span>
+            <span class="badge">${isWo ? 'Weekly Off' : 'Override · ' + sh.hrs}</span>
+          </div>`;
+        }
+        if (pool.length === 0) {
+          return `<div class="wday empty"><span class="dn">${d}</span><span class="rule">No Shift</span><span class="tm">—</span><span class="badge">Empty</span></div>`;
+        }
+        const names = pool.map(id => getShift(id).short).join(' / ');
+        return `<div class="wday pool">
+          <span class="dn">${d}</span>
+          <span class="rule">${names}</span>
+          <span class="tm">Closest IN wins</span>
+          <span class="badge">Auto-Match (${pool.length})</span>
+        </div>`;
+      }).join('');
+      document.getElementById('summary-line').textContent =
+        `${7 - ovrDaysCount} day(s) use Default Pool · ${ovrDaysCount} day(s) overridden`;
+    }
+
+    resetDemo();
+  </script>
+</body>
+</html>

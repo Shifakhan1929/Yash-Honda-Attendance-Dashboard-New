@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Muster Mockup — LT + EG + MP &amp; Cell Comments</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 13px;
+    }
+    .page { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+    /* Compact single-line header bar */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      background: #fff; border: 1px solid #fecaca; border-radius: 12px; padding: 10px 14px;
+      box-shadow: 0 2px 10px -4px rgba(185,28,28,.12);
+    }
+    .title { display: flex; align-items: center; gap: 10px; }
+    .badge {
+      background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca;
+      font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; letter-spacing: .04em;
+    }
+    .title h1 { margin: 0; font-size: 14px; font-weight: 800; }
+    .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .ctl-label { font-size: 11px; font-weight: 700; color: #64748b; margin-right: 2px; }
+    .pill {
+      border: 1px solid #cbd5e1; background: #fff; color: #334155;
+      font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px; transition: .15s;
+    }
+    .pill:hover { border-color: #dc2626; color: #b91c1c; }
+    .pill.active { background: #dc2626; border-color: #dc2626; color: #fff; }
+
+    /* Hint strip */
+    .hint {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      background: #fff5f5; border: 1px solid #fecaca; border-radius: 10px; padding: 7px 12px;
+      font-size: 11.5px; color: #7f1d1d;
+    }
+    .hint b { font-weight: 800; }
+
+    /* Muster table card */
+    .muster-card {
+      background: #fff; border: 1px solid #fecaca; border-radius: 14px; overflow: hidden;
+      box-shadow: 0 4px 16px -6px rgba(185,28,28,.12);
+    }
+    .muster-banner {
+      background: linear-gradient(90deg, #991b1b 0%, #dc2626 48%, #b91c1c 100%);
+      color: #fff; padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .muster-banner h2 { margin: 0; font-size: 11.5px; font-weight: 900; letter-spacing: .06em; }
+    .muster-banner .meta {
+      background: #fff; color: #b91c1c; font-size: 10px; font-weight: 800;
+      padding: 2px 9px; border-radius: 999px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11px; }
+    thead th {
+      background: #fff; color: #475569; border-bottom: 2px solid #b91c1c;
+      border-right: 1px solid #f1f5f9; padding: 5px 2px; font-weight: 800; text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px;
+    }
+    thead th.sun { background: #fff5f5; color: #b91c1c; }
+    thead th.today { background: #dc2626; color: #fff; border-bottom-color: #991b1b; }
+    thead th.sum { background: #fff5f5; color: #991b1b; font-size: 9.5px; line-height: 1.15; }
+    thead th.sum-first { border-left: 2px solid #dc2626; background: #fee2e2; color: #991b1b; }
+    thead th.sum-net { background: #fee2e2; color: #991b1b; font-weight: 900; }
+
+    tbody tr { height: 28px; border-bottom: 1px solid #e2e8f0; }
+    tbody tr:hover { background: #f8fafc; }
+    tbody td {
+      border-right: 1px solid #e2e8f0; text-align: center; padding: 0; position: relative;
+      vertical-align: middle; font-size: 10px; font-weight: 700;
+    }
+    td.col-id { font-family: ui-monospace, monospace; color: #475569; font-size: 10.5px; }
+    td.col-name { text-align: left; padding: 0 8px; color: #0f172a; font-weight: 800; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    td.col-desig { text-align: left; padding: 0 7px; color: #64748b; font-weight: 500; font-size: 10.5px; border-right: 2px solid #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Attendance status colors matching MyAtt */
+    td.day-cell { cursor: pointer; user-select: none; }
+    td.day-cell:hover { box-shadow: inset 0 0 0 2px rgba(220,38,38,.7); z-index: 2; }
+    td.st-p { color: #059669; background: #fff; }
+    td.st-lt { background: #fffbeb; color: #b45309; }
+    td.st-eg { background: #fff7ed; color: #c2410c; }
+    td.st-mp { background: #f0f9ff; color: #075985; }
+    td.st-a { background: #fff1f2; color: #9f1239; font-weight: 900; }
+    td.st-hd { background: #fef9c3; color: #854d0e; }
+    td.st-blank { background: #fff; }
+    td.st-sun { background: #fafafa; }
+
+    /* Summary columns */
+    td.sum-lt { background: #fffbeb; color: #b45309; border-left: 2px solid #dc2626; font-family: ui-monospace, monospace; font-weight: 900; cursor: help; }
+    td.sum-ded { background: #fff1f2; color: #be123c; font-family: ui-monospace, monospace; font-weight: 800; }
+    td.sum-hd { color: #475569; font-family: ui-monospace, monospace; }
+    td.sum-ab { color: #be123c; font-family: ui-monospace, monospace; font-weight: 800; }
+    td.sum-net { background: #ecfdf5; color: #047857; font-family: ui-monospace, monospace; font-weight: 900; }
+
+    /* 3 COMMENT INDICATOR OPTIONS */
+    /* Option A: Excel-style folded corner triangle (recommended) */
+    .ind-triangle::after {
+      content: "";
+      position: absolute; top: 0; right: 0;
+      width: 0; height: 0;
+      border-top: 8px solid #dc2626;
+      border-left: 8px solid transparent;
+      pointer-events: none;
+    }
+    /* Option B: Tiny crisp dot */
+    .ind-dot::after {
+      content: "";
+      position: absolute; top: 2px; right: 2px;
+      width: 6px; height: 6px; border-radius: 999px;
+      background: #4f46e5;
+      box-shadow: 0 0 0 1px #fff;
+      pointer-events: none;
+    }
+    /* Option C: Micro comment icon */
+    .ind-bubble .note-ico {
+      position: absolute; top: 1px; right: 2px;
+      font-size: 7.5px; color: #dc2626; pointer-events: none; line-height: 1;
+    }
+
+    /* Comparison strip of the 3 options */
+    .compare {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    }
+    .cmp-card {
+      background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 9px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;
+      transition: .15s;
+    }
+    .cmp-card:hover { border-color: #fca5a5; }
+    .cmp-card.active { border-color: #dc2626; background: #fff5f5; box-shadow: 0 0 0 1px #dc2626; }
+    .cmp-text b { display: block; font-size: 11.5px; color: #0f172a; }
+    .cmp-text span { font-size: 10.5px; color: #64748b; }
+    .sample-cell {
+      width: 44px; height: 28px; border: 1px solid #cbd5e1; border-radius: 5px;
+      background: #fffbeb; color: #b45309; font-weight: 800; font-size: 10px;
+      display: flex; align-items: center; justify-content: center; position: relative; shrink: 0;
+    }
+
+    /* Floating rich hover tooltip */
+    #tooltip {
+      position: fixed; z-index: 99999; pointer-events: none; display: none;
+      background: #0f172a; color: #f8fafc; border-radius: 10px; padding: 9px 11px;
+      font-size: 11px; line-height: 1.4; max-width: 270px;
+      box-shadow: 0 12px 28px -8px rgba(15,23,42,.45); border: 1px solid rgba(255,255,255,.12);
+    }
+    #tooltip .tt-top { font-weight: 800; color: #fff; margin-bottom: 2px; }
+    #tooltip .tt-sub { color: #cbd5e1; font-size: 10px; font-family: ui-monospace, monospace; }
+    #tooltip .tt-note {
+      margin-top: 6px; padding: 5px 7px; border-radius: 6px;
+      background: rgba(254,226,226,.14); border-left: 3px solid #f87171; color: #fecaca;
+      font-size: 10.5px; font-weight: 600;
+    }
+
+    /* Modal (matches real Muster day popup!) */
+    #backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,.45); backdrop-filter: blur(2px);
+      display: none; align-items: center; justify-content: center; z-index: 9999; padding: 14px;
+    }
+    .modal {
+      width: min(440px, 95vw); background: #fff; border-radius: 16px;
+      border: 1px solid #fecaca; box-shadow: 0 24px 60px -12px rgba(15,23,42,.35);
+      padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .m-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #fee2e2; padding-bottom: 8px; }
+    .m-title { font-weight: 800; font-size: 13px; color: #0f172a; }
+    .m-sub { font-size: 10.5px; color: #64748b; }
+    .m-close { border: 0; background: #f8fafc; color: #64748b; width: 26px; height: 26px; border-radius: 8px; cursor: pointer; }
+    .m-close:hover { background: #fee2e2; color: #b91c1c; }
+    .punch-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #fff5f5; border: 1px solid #fecaca; border-radius: 10px; padding: 7px; text-align: center; }
+    .punch-box { background: #fff; border-radius: 7px; padding: 5px; border: 1px solid #fee2e2; }
+    .punch-box .lbl { font-size: 8.5px; text-transform: uppercase; font-weight: 800; color: #94a3b8; }
+    .punch-box .val { font-size: 11px; font-weight: 900; font-family: ui-monospace, monospace; color: #0f172a; }
+    .sec-lbl { font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; color: #64748b; margin-bottom: 4px; }
+    .btn-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .st-btn {
+      padding: 6px 4px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff;
+      font-size: 10.5px; font-weight: 800; color: #1e293b; cursor: pointer;
+    }
+    .st-btn:hover { border-color: #dc2626; background: #fff5f5; color: #b91c1c; }
+    .st-btn.active { background: #dc2626; border-color: #dc2626; color: #fff; }
+
+    /* NEW NOTE BOX (single-line compact!) */
+    .note-box {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .note-row { display: flex; align-items: center; gap: 6px; }
+    .note-input {
+      flex: 1; min-width: 0; border: 1px solid #cbd5e1; border-radius: 8px;
+      padding: 6px 9px; font-size: 11.5px; color: #0f172a; outline: none; background: #fff;
+    }
+    .note-input:focus { border-color: #dc2626; box-shadow: 0 0 0 2px rgba(220,38,38,.12); }
+    .note-save {
+      background: #dc2626; color: #fff; border: 0; border-radius: 8px; padding: 6px 12px;
+      font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    }
+    .note-save:hover { background: #b91c1c; }
+    .note-clear {
+      background: #fff; color: #64748b; border: 1px solid #cbd5e1; border-radius: 8px;
+      padding: 6px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .note-clear:hover { color: #b91c1c; border-color: #fca5a5; }
+    .note-meta { font-size: 10px; color: #64748b; display: flex; align-items: center; justify-content: space-between; }
+    .ro-note { background: #fff5f5; border: 1px solid #fecaca; border-radius: 8px; padding: 6px 9px; font-size: 11px; color: #7f1d1d; }
+
+    .foot-note { font-size: 11px; color: #64748b; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <!-- Top compact bar -->
+    <div class="topbar">
+      <div class="title">
+        <span class="badge">HTML MOCK</span>
+        <h1>Muster Changes: <code>LT/EG/MP</code> Column &amp; Cell Comment Indicator</h1>
+      </div>
+      <div class="controls">
+        <span class="ctl-label">Preview Mode:</span>
+        <button class="pill active" id="modeAdmin" onclick="setMode('admin')"><i class="fa-solid fa-pen"></i> Admin (Can Edit)</button>
+        <button class="pill" id="modeRead" onclick="setMode('readonly')"><i class="fa-regular fa-eye"></i> Read-Only User</button>
+      </div>
+    </div>
+
+    <!-- 3 visual indicator choices -->
+    <div class="compare">
+      <div class="cmp-card active" id="opt-triangle" onclick="setStyle('triangle')">
+        <div class="cmp-text">
+          <b>Option A: Red Corner Triangle ★</b>
+          <span>Classic Excel-style comment mark. Zero clutter.</span>
+        </div>
+        <div class="sample-cell ind-triangle">LT-15</div>
+      </div>
+      <div class="cmp-card" id="opt-dot" onclick="setStyle('dot')">
+        <div class="cmp-text">
+          <b>Option B: Indigo Corner Dot</b>
+          <span>Minimal modern dot in top-right corner.</span>
+        </div>
+        <div class="sample-cell ind-dot">LT-15</div>
+      </div>
+      <div class="cmp-card" id="opt-bubble" onclick="setStyle('bubble')">
+        <div class="cmp-text">
+          <b>Option C: Tiny Comment Icon</b>
+          <span>Unmistakable speech bubble micro-icon.</span>
+        </div>
+        <div class="sample-cell ind-bubble">LT-15<i class="fa-solid fa-comment note-ico"></i></div>
+      </div>
+    </div>
+
+    <div class="hint">
+      <span><i class="fa-solid fa-hand-pointer"></i> <b>Try it live:</b> Hover any marked cell (or the <b>LT/EG/MP</b> total) to see the tooltip. <b>Click any day cell</b> to add, edit, or remove a comment!</span>
+      <span><b id="commentCountLabel">4</b> cells currently have comments</span>
+    </div>
+
+    <!-- Compact Muster table -->
+    <div class="muster-card">
+      <div class="muster-banner">
+        <h2>MASTER ATTENDANCE MUSTER · PREVIEW</h2>
+        <span class="meta">4 STAFF • DEC 2026</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <colgroup>
+            <col style="width:52px" />
+            <col style="width:140px" />
+            <col style="width:104px" />
+            <col style="width:44px" /><col style="width:44px" /><col style="width:44px" /><col style="width:44px" /><col style="width:44px" />
+            <col style="width:44px" /><col style="width:44px" /><col style="width:44px" /><col style="width:44px" /><col style="width:44px" />
+            <col style="width:82px" />
+            <col style="width:62px" />
+            <col style="width:58px" />
+            <col style="width:54px" />
+            <col style="width:62px" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th style="text-align:left;padding-left:8px;">EMPLOYEE NAME</th>
+              <th style="text-align:left;padding-left:7px;">DESIGNATION</th>
+              <th>20<br/>S</th>
+              <th>21<br/>M</th>
+              <th>22<br/>T</th>
+              <th>23<br/>W</th>
+              <th>24<br/>T</th>
+              <th>25<br/>F</th>
+              <th>26<br/>S</th>
+              <th class="sun">27<br/>S</th>
+              <th>28<br/>M</th>
+              <th class="today">29<br/>T</th>
+              <th class="sum sum-first" title="Combined count of Late + Early Goer + Missing Punch">LT/EG/MP</th>
+              <th class="sum">LATE<br/>DED.</th>
+              <th class="sum">HALF<br/>DAYS</th>
+              <th class="sum">ABSENT</th>
+              <th class="sum sum-net">NET<br/>DAYS</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="foot-note">
+      Mock only — no app code has been changed yet. Tell me which indicator (<b>A</b>, <b>B</b>, or <b>C</b>) you prefer and whether you're ready to build!
+    </div>
+  </div>
+
+  <!-- Rich hover tooltip -->
+  <div id="tooltip"></div>
+
+  <!-- Click-to-edit popup -->
+  <div id="backdrop" onclick="closeModal()">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="m-head">
+        <div>
+          <div class="m-title" id="mEmp">Employee Name</div>
+          <div class="m-sub" id="mSub">Day 22 (Dec 2026) • Yash Honda Muster</div>
+        </div>
+        <button class="m-close" onclick="closeModal()"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="punch-bar">
+        <div class="punch-box"><div class="lbl">Punch In</div><div class="val" id="mIn">10:15am</div></div>
+        <div class="punch-box"><div class="lbl">Punch Out</div><div class="val" id="mOut">6:45pm</div></div>
+        <div class="punch-box"><div class="lbl">Duration</div><div class="val" style="color:#b91c1c" id="mDur">08:30</div></div>
+      </div>
+
+      <div id="adminControls">
+        <div class="sec-lbl">Attendance Status</div>
+        <div class="btn-row">
+          <button class="st-btn" onclick="setStatus('P')">Present (P)</button>
+          <button class="st-btn" onclick="setStatus('LT-15')">Late (LT-15)</button>
+          <button class="st-btn" onclick="setStatus('EG-20')">Early (EG-20)</button>
+          <button class="st-btn" onclick="setStatus('MP')">Missing (MP)</button>
+          <button class="st-btn" onclick="setStatus('HD')">Half Day (HD)</button>
+          <button class="st-btn" onclick="setStatus('A')">Absent (A)</button>
+        </div>
+      </div>
+
+      <div class="note-box">
+        <div class="sec-lbl" style="margin:0;display:flex;align-items:center;gap:5px;">
+          <i class="fa-solid fa-comment-dots" style="color:#dc2626"></i>
+          <span>Comment / Note (visible on hover)</span>
+        </div>
+        <div id="noteEditArea">
+          <div class="note-row">
+            <input id="noteInput" class="note-input" type="text" maxlength="200" placeholder="Add note (e.g., Traffic jam, approved early leave)..." onkeydown="if(event.key==='Enter') saveNote()" />
+            <button class="note-clear" title="Remove comment" onclick="clearNote()"><i class="fa-regular fa-trash-can"></i></button>
+            <button class="note-save" onclick="saveNote()">Save Note</button>
+          </div>
+          <div class="note-meta">
+            <span>Works even without changing the attendance status.</span>
+            <span id="noteUpdated"></span>
+          </div>
+        </div>
+        <div id="noteReadOnlyArea" class="ro-note" style="display:none"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DAYS = [20, 21, 22, 23, 24, 25, 26, 27, 28, 29];
+    let indicatorStyle = 'triangle';
+    let mode = 'admin';
+    let activeCell = null;
+
+    const EMPLOYEES = [
+      {
+        id: '10048', name: 'Vikas Phasge', desig: 'Executive', ab: 0, hd: 0, net: 26.5,
+        days: { 20:'P', 21:'LT-31', 22:'P', 23:'EG-20', 24:'P', 25:'MP', 26:'P', 27:'', 28:'LT-14', 29:'P' },
+        times: {
+          21:{in:'10:31am',out:'7:00pm',dur:'08:29'},
+          23:{in:'9:58am',out:'6:40pm',dur:'08:42'},
+          25:{in:'10:02am',out:'--',dur:'--'},
+          28:{in:'10:14am',out:'7:02pm',dur:'08:48'}
+        },
+        notes: {
+          21: { text: 'Heavy traffic near Hadapsar flyover — informed manager.', by: 'Admin' },
+          25: { text: 'Forgot to punch out. Confirmed left at 7:05pm.', by: 'Shifa' }
+        }
+      },
+      {
+        id: '10047', name: 'Swati Kalaskar', desig: 'Accounts Mgr', ab: 0, hd: 1, net: 25.5,
+        days: { 20:'P', 21:'P', 22:'LT-18', 23:'P', 24:'HD', 25:'P', 26:'EG-15', 27:'', 28:'P', 29:'P' },
+        times: {
+          22:{in:'10:18am',out:'6:55pm',dur:'08:37'},
+          24:{in:'10:00am',out:'2:15pm',dur:'04:15'},
+          26:{in:'9:55am',out:'5:45pm',dur:'07:50'}
+        },
+        notes: {
+          26: { text: 'Approved 15m early exit for parent-teacher meeting.', by: 'Owner' }
+        }
+      },
+      {
+        id: '10052', name: 'Rahul Jadhav', desig: 'Sales Exec', ab: 1, hd: 0, net: 24.5,
+        days: { 20:'P', 21:'P', 22:'A', 23:'MP', 24:'P', 25:'P', 26:'LT-22', 27:'', 28:'MP', 29:'P' },
+        times: {
+          22:{in:'--',out:'--',dur:'--'},
+          23:{in:'10:05am',out:'--',dur:'--'},
+          26:{in:'10:22am',out:'7:10pm',dur:'08:48'},
+          28:{in:'--',out:'7:04pm',dur:'--'}
+        },
+        notes: {
+          22: { text: 'Sick leave — fever, doctor note awaited.', by: 'HR' }
+        }
+      },
+      {
+        id: '10061', name: 'Priya Deshmukh', desig: 'Receptionist', ab: 0, hd: 0, net: 27,
+        days: { 20:'P', 21:'P', 22:'P', 23:'P', 24:'P', 25:'P', 26:'P', 27:'', 28:'P', 29:'P' },
+        times: {},
+        notes: {}
+      }
+    ];
+
+    function clsFor(code) {
+      if (!code) return 'st-sun';
+      if (code === 'P') return 'st-p';
+      if (code.startsWith('LT')) return 'st-lt';
+      if (code.startsWith('EG')) return 'st-eg';
+      if (code === 'MP') return 'st-mp';
+      if (code === 'A') return 'st-a';
+      if (code === 'HD') return 'st-hd';
+      return 'st-blank';
+    }
+
+    function calcStats(emp) {
+      let lt = 0, eg = 0, mp = 0;
+      for (const d of DAYS) {
+        const c = (emp.days[d] || '').toUpperCase();
+        if (c.startsWith('LT')) lt++;
+        if (c.startsWith('EG')) eg++;
+        if (c === 'MP') mp++;
+      }
+      const total = lt + eg + mp;
+      const ded = total >= 6 ? 1.0 : (total >= 3 ? 0.5 : 0);
+      return { lt, eg, mp, total, ded };
+    }
+
+    function render() {
+      const tb = document.getElementById('tbody');
+      let noteTotal = 0;
+      tb.innerHTML = EMPLOYEES.map((emp, eIdx) => {
+        const st = calcStats(emp);
+        const cells = DAYS.map(d => {
+          const code = emp.days[d] || '';
+          const hasNote = Boolean(emp.notes[d]?.text);
+          if (hasNote) noteTotal++;
+          const indCls = hasNote
+            ? (indicatorStyle === 'triangle' ? 'ind-triangle' : indicatorStyle === 'dot' ? 'ind-dot' : 'ind-bubble')
+            : '';
+          const bubbleHtml = (hasNote && indicatorStyle === 'bubble') ? '<i class="fa-solid fa-comment note-ico"></i>' : '';
+          return `<td class="day-cell ${clsFor(code)} ${indCls}"
+            onmouseenter="showCellTip(event, ${eIdx}, ${d})"
+            onmousemove="moveTip(event)"
+            onmouseleave="hideTip()"
+            onclick="openCell(${eIdx}, ${d})">${code}${bubbleHtml}</td>`;
+        }).join('');
+
+        return `<tr>
+          <td class="col-id">${emp.id}</td>
+          <td class="col-name">${emp.name}</td>
+          <td class="col-desig">${emp.desig}</td>
+          ${cells}
+          <td class="sum-lt"
+            onmouseenter="showTotalTip(event, ${eIdx})"
+            onmousemove="moveTip(event)"
+            onmouseleave="hideTip()">${st.total}</td>
+          <td class="sum-ded">${st.ded}</td>
+          <td class="sum-hd">${emp.hd}</td>
+          <td class="sum-ab">${emp.ab}</td>
+          <td class="sum-net">${emp.net}</td>
+        </tr>`;
+      }).join('');
+      document.getElementById('commentCountLabel').textContent = noteTotal;
+    }
+
+    function setStyle(s) {
+      indicatorStyle = s;
+      ['triangle','dot','bubble'].forEach(k => document.getElementById('opt-' + k).classList.toggle('active', k === s));
+      render();
+    }
+
+    function setMode(m) {
+      mode = m;
+      document.getElementById('modeAdmin').classList.toggle('active', m === 'admin');
+      document.getElementById('modeRead').classList.toggle('active', m === 'readonly');
+    }
+
+    const tt = document.getElementById('tooltip');
+    function showCellTip(e, eIdx, d) {
+      const emp = EMPLOYEES[eIdx];
+      const code = emp.days[d] || 'WO';
+      const t = emp.times[d] || { in:'10:00am', out:'7:00pm', dur:'09:00' };
+      const note = emp.notes[d];
+      tt.innerHTML = `<div class="tt-top">${emp.name} • Dec ${d}</div>
+        <div class="tt-sub">Status: ${code} | In: ${t.in} | Out: ${t.out} | Dur: ${t.dur}</div>
+        ${note?.text ? `<div class="tt-note"><i class="fa-solid fa-comment-dots"></i> ${note.text}<br><span style="opacity:.7;font-size:9px;">— ${note.by}</span></div>` : ''}`;
+      tt.style.display = 'block';
+      moveTip(e);
+    }
+
+    function showTotalTip(e, eIdx) {
+      const emp = EMPLOYEES[eIdx];
+      const st = calcStats(emp);
+      tt.innerHTML = `<div class="tt-top">${emp.name} • LT/EG/MP</div>
+        <div class="tt-sub">Late (LT): ${st.lt} • Early (EG): ${st.eg} • Missing (MP): ${st.mp}</div>
+        <div class="tt-note" style="border-left-color:#fbbf24;color:#fef3c7;">Total Count: ${st.total} → Late Ded.: ${st.ded} day(s)</div>`;
+      tt.style.display = 'block';
+      moveTip(e);
+    }
+
+    function moveTip(e) {
+      tt.style.left = Math.min(window.innerWidth - 285, e.clientX + 14) + 'px';
+      tt.style.top = (e.clientY + 14) + 'px';
+    }
+    function hideTip() { tt.style.display = 'none'; }
+
+    function openCell(eIdx, d) {
+      activeCell = { eIdx, d };
+      const emp = EMPLOYEES[eIdx];
+      const t = emp.times[d] || { in:'10:00am', out:'7:00pm', dur:'09:00' };
+      const note = emp.notes[d];
+      document.getElementById('mEmp').textContent = emp.name;
+      document.getElementById('mSub').textContent = `Day ${d} (Dec 2026) • Current Status: ${emp.days[d] || 'WO'}`;
+      document.getElementById('mIn').textContent = t.in;
+      document.getElementById('mOut').textContent = t.out;
+      document.getElementById('mDur').textContent = t.dur;
+
+      const isAdmin = mode === 'admin';
+      document.getElementById('adminControls').style.display = isAdmin ? 'block' : 'none';
+      document.getElementById('noteEditArea').style.display = isAdmin ? 'block' : 'none';
+      const ro = document.getElementById('noteReadOnlyArea');
+      ro.style.display = isAdmin ? 'none' : 'block';
+      ro.textContent = note?.text ? `${note.text} (— ${note.by})` : 'No comment added for this day.';
+
+      document.getElementById('noteInput').value = note?.text || '';
+      document.getElementById('noteUpdated').textContent = note?.by ? `Saved by ${note.by}` : '';
+      document.querySelectorAll('.st-btn').forEach(b => {
+        b.classList.toggle('active', b.textContent.includes(`(${emp.days[d]})`));
+      });
+      document.getElementById('backdrop').style.display = 'flex';
+    }
+
+    function setStatus(code) {
+      if (!activeCell) return;
+      EMPLOYEES[activeCell.eIdx].days[activeCell.d] = code;
+      render();
+      openCell(activeCell.eIdx, activeCell.d);
+    }
+
+    function saveNote() {
+      if (!activeCell) return;
+      const val = document.getElementById('noteInput').value.trim();
+      const emp = EMPLOYEES[activeCell.eIdx];
+      if (val) emp.notes[activeCell.d] = { text: val, by: 'Admin' };
+      else delete emp.notes[activeCell.d];
+      render();
+      closeModal();
+    }
+
+    function clearNote() {
+      if (!activeCell) return;
+      delete EMPLOYEES[activeCell.eIdx].notes[activeCell.d];
+      render();
+      closeModal();
+    }
+
+    function closeModal() {
+      document.getElementById('backdrop').style.display = 'none';
+      activeCell = null;
+    }
+
+    render();
+  </script>
+</body>
+</html>
