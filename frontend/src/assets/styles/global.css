@@ -1864,6 +1864,18 @@ html.dark .yh-status-hdl {
   border: 1px solid rgba(167, 139, 250, 0.45) !important;
 }
 
+.yh-status-wo {
+  background-color: #EEF2FF !important;
+  color: #4338CA !important;
+  border: 1px solid #C7D2FE !important;
+  font-weight: 700 !important;
+}
+html.dark .yh-status-wo {
+  background-color: rgba(49, 46, 129, 0.45) !important;
+  color: #A5B4FC !important;
+  border: 1px solid rgba(129, 140, 248, 0.45) !important;
+}
+
 /* Light Theme: prevent washed-out buttons with refined Red & White hover */
 html.light button[class*="bg-white"],
 html.light button[class*="bg-slate-50"],

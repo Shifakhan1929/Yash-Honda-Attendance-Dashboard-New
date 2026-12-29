@@ -37,7 +37,7 @@ function getStatusBg(code) {
   if (c.startsWith('EG')) return 'yh-status-eg';
   if (c === 'HD' || c === 'SE') return 'yh-status-hd';
   if (c === 'H') return 'yh-status-h';
-  if (c === 'WO' || c === 'SWO') return 'bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/40 font-bold';
+  if (c === 'WO' || c === 'SWO') return 'yh-status-wo';
   if (c === 'A' || c === 'LOP') return 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/40 font-black';
   if (c === 'MP') return 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/40 font-bold';
   if (c === 'PL' || c === 'CL' || c === 'SL' || c === 'EL' || c === 'L' || c === 'LEAVE') {
@@ -382,9 +382,12 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
         } else if (isFuture) {
           displayStatus = '';
           isCellBlank = true;
-        } else if (!rawPunch || /^WO\b|^SWO\b/i.test(rawPunch)) {
+        } else if (!rawPunch) {
           displayStatus = '';
           isCellBlank = true;
+        } else if (/^WO\b|^SWO\b/i.test(rawPunch)) {
+          displayStatus = rawPunch.toUpperCase();
+          isCellBlank = false;
         } else {
           const isExactP = rawPunch.toUpperCase() === 'P';
           if (hidePStatus && isExactP) {
