@@ -549,9 +549,9 @@ function recomputeMonthlyStats(days = {}, dayDetails = {}, rules = {}, daysInMon
       /MP|MISS/i.test(code) ||
       (detail && !isProtectedDay && !isAbsentDay && (detail.singlePunch || (detail.inTime && !detail.outTime)))
     );
-    if (lateM > 0 || earlyM > 0 || isSinglePunchDay) {
-      combinedPenaltyDays++;
-    }
+    if (lateM > 0) combinedPenaltyDays++;
+    if (earlyM > 0) combinedPenaltyDays++;
+    if (isSinglePunchDay) combinedPenaltyDays++;
   }
 
   // Monthly discipline penalty salary cut calculation (Late + Early Goer + Single Punch)

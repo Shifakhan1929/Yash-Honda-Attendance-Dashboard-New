@@ -422,7 +422,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
       })}
 
       <td
-        title={`Late (LT): ${emp.late || 0} • Early (EG): ${emp.early || 0} • Missing (MP): ${emp.missing || 0} (Combined Days: ${emp.penaltyCount ?? emp.late ?? 0} → Late Ded.: ${emp.latCut || 0})`}
+        title={`Late (LT): ${emp.late || 0} • Early (EG): ${emp.early || 0} • Missing (MP): ${emp.missing || 0} (Total: ${emp.penaltyCount ?? emp.late ?? 0} → Late Ded.: ${emp.latCut || 0})`}
         className="px-1.5 py-0.5 text-center font-mono font-bold text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/20 border-l-2 border-slate-200/90 dark:border-white/10 cursor-help"
       >
         {emp.penaltyCount ?? emp.late ?? 0}
@@ -1265,7 +1265,7 @@ export default function MusterMatrixPage() {
               })}
 
               {/* Summary Stats Headers */}
-              <th title="Combined days with Late (LT), Early Goer (EG), or Missing Punch (MP)" style={{ width: `${layout.summary.lates}px`, backgroundColor: '#FFF5F5', color: '#991B1B', borderLeft: '2px solid #DC2626', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center font-extrabold text-[10px] box-border whitespace-nowrap">
+              <th title="Total count: each Late (LT), Early Goer (EG), and Missing Punch (MP) counts as 1" style={{ width: `${layout.summary.lates}px`, backgroundColor: '#FFF5F5', color: '#991B1B', borderLeft: '2px solid #DC2626', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center font-extrabold text-[10px] box-border whitespace-nowrap">
                 LT/EG/MP
               </th>
               <th style={{ width: `${layout.summary.latCut}px`, backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center border-r border-red-100 dark:border-white/10 font-extrabold text-[10px] box-border">

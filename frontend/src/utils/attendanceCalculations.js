@@ -1011,9 +1011,9 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
       /MP|MISS/i.test(curCode) ||
       (detail && (detail.singlePunch || (inMin !== null && outMin === null)) && !isProtectedCode && !detail.is_manual && !detail.approved_cr && !isRawAbsent)
     );
-    if (lateM > 0 || earlyM > 0 || isSinglePunchViolation) {
-      combinedPenaltyDays++;
-    }
+    if (lateM > 0) combinedPenaltyDays++;
+    if (earlyM > 0) combinedPenaltyDays++;
+    if (isSinglePunchViolation) combinedPenaltyDays++;
   }
 
   let latCut = 0;

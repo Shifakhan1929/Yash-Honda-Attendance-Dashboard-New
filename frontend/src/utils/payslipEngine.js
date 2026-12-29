@@ -88,9 +88,9 @@ export function calculateEmployeePayslip(emp, targetMonthIdx = 9, rules = {}) {
       /MP|MISS/i.test(uSt) ||
       (rawDetail && !isProtectedDay && !isAbsentDay && (rawDetail.singlePunch || (rawDetail.inTime && !rawDetail.outTime)))
     );
-    if (bio.lateMin > 0 || bio.earlyMin > 0 || isSinglePunchDay) {
-      combinedPenaltyDays++;
-    }
+    if (bio.lateMin > 0) combinedPenaltyDays++;
+    if (bio.earlyMin > 0) combinedPenaltyDays++;
+    if (isSinglePunchDay) combinedPenaltyDays++;
   }
 
   let latCut = 0;
