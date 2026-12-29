@@ -493,7 +493,28 @@ function reconcileDayPunches({
  * @param {number} [daysInMonth=31]
  * @returns {Object}
  */
-function recomputeMonthlyStats(days = {}, dayDetails = {}, rules = {}, daysInMonth = 31) {
+function countSundaysInMonth(year, monthIdx) {
+  const y = Number(year);
+  const m = Number(monthIdx);
+  if (!Number.isFinite(y) || !Number.isFinite(m)) return 4;
+  const days = new Date(y, m + 1, 0).getDate();
+  let count = 0;
+  for (let d = 1; d <= days; d++) {
+    if (new Date(y, m, d).getDay() === 0) count++;
+  }
+  return count;
+}
+
+function resolveMonthlyWoCap(rules = {}, year = null, monthIdx = null) {
+  if (rules.woCapMode === 'matchSundays' && year !== null && monthIdx !== null) {
+    return countSundaysInMonth(year, monthIdx);
+  }
+  return typeof rules.absentToWoCount === 'number'
+    ? Math.max(0, rules.absentToWoCount)
+    : Math.max(0, parseInt(rules.absentToWoCount, 10) || 4);
+}
+
+function recomputeMonthlyStats(days = {}, dayDetails = {}, rules = {}, daysInMonth = 31, year = null, monthIdx = null) {
   let presentCount = 0;
   let seCount = 0;
   let abCount = 0;
@@ -578,7 +599,7 @@ function recomputeMonthlyStats(days = {}, dayDetails = {}, rules = {}, daysInMon
   }
 
   // Net paid days (MP + WO + SE + LA included; Holidays excluded for this tenant)
-  const woCap = typeof rules.absentToWoCount === 'number' ? Math.max(0, rules.absentToWoCount) : 4;
+  const woCap = resolveMonthlyWoCap(rules, year, monthIdx);
   const sundayExtra = rules.enableAbsentToWo
     ? Math.max(0, Math.round((woCap - woCount) * 10) / 10)
     : 0;

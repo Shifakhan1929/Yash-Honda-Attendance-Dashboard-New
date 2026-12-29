@@ -628,7 +628,9 @@ async function executeReconciliation(options = {}) {
         mergeResult.days,
         mergeResult.dayDetails,
         rules,
-        daysInMonth
+        daysInMonth,
+        bYear,
+        bMonthIdx
       );
 
       // Upsert into attendance_monthly
@@ -854,7 +856,7 @@ async function syncEmployeeExitAttendance({ orgKey, empKey, actor = 'EmployeeSta
         empMeta
       });
       if (!upd.changed) continue;
-      const stats = recomputeMonthlyStats(upd.days, upd.dayDetails, rules, daysInMonth);
+      const stats = recomputeMonthlyStats(upd.days, upd.dayDetails, rules, daysInMonth, row.year, row.month_idx);
       await tx.query(
         `UPDATE attendance_monthly
             SET days = $1::jsonb, day_details = $2::jsonb, stats = $3::jsonb, updated_at = NOW()
