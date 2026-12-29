@@ -864,21 +864,36 @@ export default function MusterMatrixPage() {
     updateCellPunch(editingCell.empKey, editingCell.day, code);
 
     // If an employee was on WO and Admin marks them Present / HD / LT / EG / MP, push WO to the next Absent date
+    // while strictly enforcing the monthly WO cap from Attendance Rules (absentToWoCount) when Auto-WO is enabled.
     if (isPrevWo && isNextWorked) {
       const empDays = editingCell.emp?.days || {};
-      let nextAbsentDay = null;
-      for (let d = editingCell.day + 1; d <= totalDays; d++) {
+      const maxWoLimit = (rules?.enableAbsentToWo && Number(rules?.absentToWoCount) > 0)
+        ? Number(rules.absentToWoCount)
+        : null;
+      let otherWoCount = 0;
+      for (let d = 1; d <= totalDays; d++) {
+        if (d === editingCell.day) continue;
         const val = String(empDays[String(d)] || '').trim().toUpperCase();
-        if (val === 'A' || val === 'LOP' || val === 'ABSENT') {
-          nextAbsentDay = d;
-          break;
-        }
+        if (/^(WO|SWO|SUN|OFF)\b/.test(val)) otherWoCount++;
       }
-      if (nextAbsentDay !== null) {
-        updateCellPunch(editingCell.empKey, nextAbsentDay, 'WO');
-        toast(`Day ${editingCell.day} → "${code}" • WO pushed to Day ${nextAbsentDay} for ${editingCell.empName}`, 'success');
+
+      if (maxWoLimit !== null && otherWoCount >= maxWoLimit) {
+        toast(`Updated Day ${editingCell.day} to "${code}" (WO cap of ${maxWoLimit} already reached — no extra WO added)`, 'info');
       } else {
-        toast(`Updated Day ${editingCell.day} to "${code}" (no upcoming Absent day to push WO)`, 'info');
+        let nextAbsentDay = null;
+        for (let d = editingCell.day + 1; d <= totalDays; d++) {
+          const val = String(empDays[String(d)] || '').trim().toUpperCase();
+          if (val === 'A' || val === 'LOP' || val === 'ABSENT') {
+            nextAbsentDay = d;
+            break;
+          }
+        }
+        if (nextAbsentDay !== null) {
+          updateCellPunch(editingCell.empKey, nextAbsentDay, 'WO');
+          toast(`Day ${editingCell.day} → "${code}" • WO pushed to Day ${nextAbsentDay} for ${editingCell.empName}`, 'success');
+        } else {
+          toast(`Updated Day ${editingCell.day} to "${code}" (no upcoming Absent day to push WO)`, 'info');
+        }
       }
     } else {
       toast(`Updated Day ${editingCell.day} to "${code}" for ${editingCell.empName}`, 'success');

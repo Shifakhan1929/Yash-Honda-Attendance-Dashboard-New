@@ -760,6 +760,13 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
   let convertedAbsentCount = 0;
   emp.autoWoDays = {};
 
+  // Count existing explicit WO/SWO days in the month so Auto-WO never pushes total WOs above maxAtoWo
+  let existingWoCount = 0;
+  for (let dd = 1; dd <= daysInMonth; dd++) {
+    const rawCheck = String((emp._rawDays && emp._rawDays[String(dd)]) ?? (emp.days && emp.days[String(dd)]) ?? '').trim().toUpperCase();
+    if (/^(WO|SWO|SUN|OFF)\b/.test(rawCheck)) existingWoCount++;
+  }
+
   const yr = emp._year || CURRENT_YEAR;
   const istToday = getIstCurrentDate();
   const istTodayIso = `${istToday.year}-${String(istToday.monthIdx + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
@@ -979,7 +986,7 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
     }
 
     const isRawAbsent = /(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP|ABSENT)/i.test(curCode);
-    if (enableAtoWo && isRawAbsent && convertedAbsentCount < maxAtoWo) {
+    if (enableAtoWo && isRawAbsent && (existingWoCount + convertedAbsentCount) < maxAtoWo) {
       convertedAbsentCount++;
       curCode = 'WO';
       emp.autoWoDays[dStr] = true;
