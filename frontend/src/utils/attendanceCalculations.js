@@ -823,12 +823,13 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
   emp.autoWoDays = {};
   emp.laDays = {};
 
-  // Count existing explicit WO/SWO and LA days in the month so Auto-WO never pushes total WOs above maxAtoWo
+  // Count existing explicit WO/SWO/HWO and LA days in the month so Auto-WO never pushes total WOs above maxAtoWo
   let existingWoCount = 0;
   let existingLaCount = 0;
   for (let dd = 1; dd <= daysInMonth; dd++) {
     const rawCheck = String((emp._rawDays && emp._rawDays[String(dd)]) ?? (emp.days && emp.days[String(dd)]) ?? '').trim().toUpperCase();
-    if (/^(WO|SWO|SUN|OFF)\b/.test(rawCheck)) existingWoCount++;
+    if (/^HWO\b/.test(rawCheck)) existingWoCount += 0.5;
+    else if (/^(WO|SWO|SUN|OFF)\b/.test(rawCheck)) existingWoCount += 1;
     if (/^LA\b/.test(rawCheck)) existingLaCount++;
   }
 
@@ -1083,12 +1084,15 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
     const isHalfDayLeave = /(?:^|[\/\s])(HDL\b)/i.test(curCode);
     const isMp = /MP|MISS/i.test(curCode);
     const isLa = /^LA\b/i.test(curCode);
+    const isHalfWo = /^HWO\b/i.test(curCode);
 
     // MP counts as Present in NET DAYS (employee came to work and forgot one punch) while still counting in LT/EG/MP penalty
     if (/(?:^|[\/\s])(P\b|LT\b|EG\b|NJ\b|FILD|FLEX)/i.test(curCode) || isLeave || isMp) presentCount++;
-    if (/(?:^|[\/\s])(SE\b|SHORT|HD\b)/i.test(curCode) || isHalfDayLeave) seCount++;
-    if (/(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP)/i.test(curCode) && !isLeave && !isHalfDayLeave && !isLa) abCount++;
-    if (/(?:^|[\/\s])(WO\b|SWO\b|SUN\b|OFF\b)/i.test(curCode)) woCount++;
+    // HWO = 0.5 Weekly Off + 0.5 worked day (adds 0.5 to WO count and 0.5 to paid work via seCount * 0.5)
+    if (/(?:^|[\/\s])(SE\b|SHORT|HD\b)/i.test(curCode) || isHalfDayLeave || isHalfWo) seCount++;
+    if (/(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP)/i.test(curCode) && !isLeave && !isHalfDayLeave && !isLa && !isHalfWo) abCount++;
+    if (isHalfWo) woCount += 0.5;
+    else if (/(?:^|[\/\s])(WO\b|SWO\b|SUN\b|OFF\b)/i.test(curCode)) woCount += 1;
     if (isMp) missingCount++;
 
     const isSinglePunchViolation = Boolean(
@@ -1125,11 +1129,18 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
   emp.tpd = presentCount;
   emp.se = seCount;
   emp.ab = abCount;
+  // SE (Sunday Extra) = unused monthly WOs earned as bonus extra days for working on Sundays
+  const sundayExtra = rules?.enableAbsentToWo
+    ? Math.max(0, Math.round((maxAtoWo - woCount) * 10) / 10)
+    : 0;
+
   emp.wo = woCount;
   emp.la = existingLaCount + laCount;
+  emp.sundayExtra = sundayExtra;
+  emp.woCap = maxAtoWo;
   emp.convertedWo = convertedAbsentCount;
   emp.missing = missingCount;
-  emp.tot = Math.max(0, presentCount + woCount + emp.la + 0.5 * seCount - latCut);
+  emp.tot = Math.max(0, Math.round((presentCount + woCount + sundayExtra + emp.la + 0.5 * seCount - latCut) * 10) / 10);
   emp.newJoiner = isEmployeeNewJoiner(emp, selectedMonthIdx, rules);
 
   return emp;

@@ -1876,6 +1876,18 @@ html.dark .yh-status-wo {
   border: 1px solid rgba(129, 140, 248, 0.45) !important;
 }
 
+.yh-status-hwo {
+  background-color: #F5F3FF !important;
+  color: #5B21B6 !important;
+  border: 1px dashed #A78BFA !important;
+  font-weight: 700 !important;
+}
+html.dark .yh-status-hwo {
+  background-color: rgba(76, 29, 149, 0.4) !important;
+  color: #DDD6FE !important;
+  border: 1px dashed rgba(167, 139, 250, 0.6) !important;
+}
+
 .yh-status-la {
   background-color: #ECFDF5 !important;
   color: #047857 !important;

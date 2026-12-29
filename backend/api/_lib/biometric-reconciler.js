@@ -541,10 +541,12 @@ function recomputeMonthlyStats(days = {}, dayDetails = {}, rules = {}, daysInMon
 
     const isMpDay = /MP|MISS/i.test(code);
     const isLaDay = /^LA\b/i.test(code);
+    const isHalfWo = /^HWO\b/i.test(code);
     if (/(?:^|[\/\s])(P\b|LT\b|EG\b|NJ\b|FILD|FLEX)/i.test(code) || isLeave || isMpDay) presentCount++;
-    if (/(?:^|[\/\s])(HD\b|SE\b|SHORT)/i.test(code) || isHalfDayLeave) seCount++;
-    if (isAbsentDay && !isLaDay) abCount++;
-    if (/(?:^|[\/\s])(WO\b|SWO\b|SUN\b|OFF\b)/i.test(code)) woCount++;
+    if (/(?:^|[\/\s])(HD\b|SE\b|SHORT)/i.test(code) || isHalfDayLeave || isHalfWo) seCount++;
+    if (isAbsentDay && !isLaDay && !isHalfWo) abCount++;
+    if (isHalfWo) woCount += 0.5;
+    else if (/(?:^|[\/\s])(WO\b|SWO\b|SUN\b|OFF\b)/i.test(code)) woCount += 1;
     if (isLaDay) laCount++;
     if (isMpDay) missingCount++;
 
@@ -575,14 +577,20 @@ function recomputeMonthlyStats(days = {}, dayDetails = {}, rules = {}, daysInMon
     }
   }
 
-  // Net paid days (MP + WO + LA included; Holidays excluded for this tenant)
-  const tot = Math.max(0, presentCount + woCount + laCount + 0.5 * seCount - latCut);
+  // Net paid days (MP + WO + SE + LA included; Holidays excluded for this tenant)
+  const woCap = typeof rules.absentToWoCount === 'number' ? Math.max(0, rules.absentToWoCount) : 4;
+  const sundayExtra = rules.enableAbsentToWo
+    ? Math.max(0, Math.round((woCap - woCount) * 10) / 10)
+    : 0;
+  const tot = Math.max(0, Math.round((presentCount + woCount + sundayExtra + laCount + 0.5 * seCount - latCut) * 10) / 10);
 
   return {
     P: presentCount,
     A: abCount,
     HD: seCount,
     WO: woCount,
+    LA: laCount,
+    SE: sundayExtra,
     H: 0,
     L: 0,
     late: effectiveLateCount,

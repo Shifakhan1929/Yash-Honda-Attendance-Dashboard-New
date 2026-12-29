@@ -76,7 +76,8 @@ export function calculateEmployeePayslip(emp, targetMonthIdx = 9, rules = {}) {
     const uSt = String(bio.status || (emp.days && emp.days[String(d)]) || (isSun ? 'WO' : 'P')).toUpperCase();
     if (/\bLEFT\b/i.test(uSt)) continue;
     if (/\b(P|PRESENT|LT|EG|MP|MISS|LA|NJ|FLEX)\b/i.test(uSt)) pCount++;
-    if (/\b(WO|SWO|SUN)\b/i.test(uSt)) woCount++;
+    if (/^HWO\b/i.test(uSt)) { woCount += 0.5; pCount += 0.5; }
+    else if (/\b(WO|SWO|SUN)\b/i.test(uSt)) woCount += 1;
     const isAbsentDay = /\b(A|ABSENT|LOP)\b/i.test(uSt);
     if (isAbsentDay) aCount++;
     if (bio.lateMin > 0) lateCount++;
@@ -108,7 +109,13 @@ export function calculateEmployeePayslip(emp, targetMonthIdx = 9, rules = {}) {
       latCut = t1d;
     }
   }
-  const netPaidDays = Math.max(0, pCount + woCount - latCut);
+  const woCap = rules.woCapMode === 'matchSundays'
+    ? sundays.length
+    : Math.max(0, Number(rules.absentToWoCount ?? 4));
+  const sundayExtra = rules.enableAbsentToWo
+    ? Math.max(0, Math.round((woCap - woCount) * 10) / 10)
+    : 0;
+  const netPaidDays = Math.max(0, Math.round((pCount + woCount + sundayExtra - latCut) * 10) / 10);
 
   // For full-month active staff keep exact benchmark gross; for mid-month exits pro-rate cleanly.
   const effectiveGrossBase = (inactiveEmp && activeWindowDays < totalDays)

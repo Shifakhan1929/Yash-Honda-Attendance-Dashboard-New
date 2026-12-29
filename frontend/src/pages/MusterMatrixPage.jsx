@@ -39,6 +39,7 @@ function getStatusBg(code) {
   if (c === 'HD' || c === 'SE') return 'yh-status-hd';
   if (c === 'H') return 'yh-status-h';
   if (c === 'WO' || c === 'SWO') return 'yh-status-wo';
+  if (c === 'HWO') return 'yh-status-hwo';
   if (c === 'LA') return 'yh-status-la';
   if (c === 'A' || c === 'LOP') return 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/40 font-black';
   if (c === 'MP') return 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/40 font-bold';
@@ -147,38 +148,38 @@ function extractEmpShiftTimings(emp, dayDetail, orgShifts = []) {
 const MUSTER_DIMS_DESKTOP = {
   small: {
     sl: 30, id: 50, name: 134, desig: 96, day: 36, rowHeight: 22, cellMinHeight: 20, headerHeight: 40,
-    summary: { lates: 64, latCut: 54, halfDays: 54, absent: 48, otHrs: 48, netDays: 62 }
+    summary: { lates: 64, latCut: 54, la: 38, se: 38, halfDays: 54, absent: 48, otHrs: 48, netDays: 62 }
   },
   standard: {
     sl: 32, id: 56, name: 146, desig: 104, day: 42, rowHeight: 24, cellMinHeight: 22, headerHeight: 44,
-    summary: { lates: 72, latCut: 60, halfDays: 60, absent: 54, otHrs: 54, netDays: 70 }
+    summary: { lates: 72, latCut: 60, la: 42, se: 42, halfDays: 60, absent: 54, otHrs: 54, netDays: 70 }
   },
   comfort: {
     sl: 38, id: 64, name: 172, desig: 122, day: 52, rowHeight: 29, cellMinHeight: 27, headerHeight: 50,
-    summary: { lates: 82, latCut: 72, halfDays: 72, absent: 64, otHrs: 64, netDays: 82 }
+    summary: { lates: 82, latCut: 72, la: 50, se: 50, halfDays: 72, absent: 64, otHrs: 64, netDays: 82 }
   },
   large: {
     sl: 44, id: 74, name: 198, desig: 140, day: 62, rowHeight: 34, cellMinHeight: 32, headerHeight: 56,
-    summary: { lates: 94, latCut: 80, halfDays: 80, absent: 74, otHrs: 72, netDays: 92 }
+    summary: { lates: 94, latCut: 80, la: 56, se: 56, halfDays: 80, absent: 74, otHrs: 72, netDays: 92 }
   }
 };
 
 const MUSTER_DIMS_MOBILE = {
   small: {
     id: 44, name: 112, day: 32, rowHeight: 22, cellMinHeight: 20, headerHeight: 40,
-    summary: { lates: 58, latCut: 48, halfDays: 48, absent: 44, otHrs: 44, netDays: 56 }
+    summary: { lates: 58, latCut: 48, la: 34, se: 34, halfDays: 48, absent: 44, otHrs: 44, netDays: 56 }
   },
   standard: {
     id: 48, name: 122, day: 36, rowHeight: 24, cellMinHeight: 22, headerHeight: 44,
-    summary: { lates: 64, latCut: 54, halfDays: 54, absent: 48, otHrs: 48, netDays: 62 }
+    summary: { lates: 64, latCut: 54, la: 38, se: 38, halfDays: 54, absent: 48, otHrs: 48, netDays: 62 }
   },
   comfort: {
     id: 56, name: 144, day: 46, rowHeight: 29, cellMinHeight: 27, headerHeight: 50,
-    summary: { lates: 74, latCut: 64, halfDays: 64, absent: 58, otHrs: 56, netDays: 72 }
+    summary: { lates: 74, latCut: 64, la: 46, se: 46, halfDays: 64, absent: 58, otHrs: 56, netDays: 72 }
   },
   large: {
     id: 66, name: 164, day: 54, rowHeight: 34, cellMinHeight: 32, headerHeight: 56,
-    summary: { lates: 84, latCut: 72, halfDays: 72, absent: 66, otHrs: 64, netDays: 82 }
+    summary: { lates: 84, latCut: 72, la: 52, se: 52, halfDays: 72, absent: 66, otHrs: 64, netDays: 82 }
   }
 };
 
@@ -195,6 +196,8 @@ function buildMusterLayout(dims, isMobile) {
     stickyLeftWidth +
     summary.lates +
     summary.latCut +
+    summary.la +
+    summary.se +
     summary.halfDays +
     summary.absent +
     summary.otHrs +
@@ -387,7 +390,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
         } else if (!rawPunch) {
           displayStatus = '';
           isCellBlank = true;
-        } else if (/^WO\b|^SWO\b/i.test(rawPunch)) {
+        } else if (/^(WO|SWO|HWO|LA)\b/i.test(rawPunch)) {
           displayStatus = rawPunch.toUpperCase();
           isCellBlank = false;
         } else {
@@ -435,6 +438,18 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
       <td className="px-1.5 py-0.5 text-center font-mono font-bold text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50/40 dark:bg-rose-950/20 border-r border-slate-200/90 dark:border-white/10">
         {emp.latCut || 0}
       </td>
+      <td
+        title="Leave Adjustment (LA): +1 unlocked after 3 months + roundup once all monthly WOs are exhausted"
+        className="px-1 py-0.5 text-center font-mono font-bold text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50/25 dark:bg-emerald-950/15 border-r border-slate-200/60 dark:border-white/5 cursor-help"
+      >
+        {emp.la || 0}
+      </td>
+      <td
+        title={`Sunday Extra (SE): ${emp.woCap ?? 4} allowed WO − ${emp.wo || 0} used WO = ${emp.sundayExtra || 0}`}
+        className="px-1 py-0.5 text-center font-mono font-bold text-[11px] text-indigo-700 dark:text-indigo-300 bg-indigo-50/35 dark:bg-indigo-950/20 border-r border-slate-200/60 dark:border-white/5 cursor-help"
+      >
+        {emp.sundayExtra || 0}
+      </td>
       <td className="px-1.5 py-0.5 text-center font-mono text-[11px] text-slate-600 dark:text-slate-400">
         {emp.se || 0}
       </td>
@@ -445,7 +460,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
         {emp.ot || 0}
       </td>
       <td
-        title={`Present + MP + Leave: ${emp.tpd || 0} • WO: ${emp.wo || 0} • LA: ${emp.la || 0} • HD: ${emp.se || 0} (×0.5) • Late Ded.: -${emp.latCut || 0}`}
+        title={`Present+MP+Leave: ${emp.tpd || 0} • WO: ${emp.wo || 0} • SE: ${emp.sundayExtra || 0} • LA: ${emp.la || 0} • HD: ${emp.se || 0} (×0.5) • Late Ded.: -${emp.latCut || 0}`}
         className="px-2 py-0.5 text-center font-mono font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20 text-[11.5px] cursor-help"
       >
         {emp.tot || emp.tpd || 0}
@@ -1222,6 +1237,8 @@ export default function MusterMatrixPage() {
             ))}
             <col style={{ width: `${layout.summary.lates}px` }} />
             <col style={{ width: `${layout.summary.latCut}px` }} />
+            <col style={{ width: `${layout.summary.la}px` }} />
+            <col style={{ width: `${layout.summary.se}px` }} />
             <col style={{ width: `${layout.summary.halfDays}px` }} />
             <col style={{ width: `${layout.summary.absent}px` }} />
             <col style={{ width: `${layout.summary.otHrs}px` }} />
@@ -1319,6 +1336,12 @@ export default function MusterMatrixPage() {
               <th style={{ width: `${layout.summary.latCut}px`, backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center border-r border-red-100 dark:border-white/10 font-extrabold text-[10px] box-border">
                 LATE DED.
               </th>
+              <th title="Leave Adjustment (+1 after 3 months + roundup once all monthly WOs are exhausted)" style={{ width: `${layout.summary.la}px`, backgroundColor: '#ECFDF5', color: '#047857', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center border-r border-red-100 dark:border-white/10 font-extrabold text-[10px] box-border cursor-help">
+                LA
+              </th>
+              <th title="Sunday Extra: unused monthly Weekly Offs earned as bonus extra days" style={{ width: `${layout.summary.se}px`, backgroundColor: '#EEF2FF', color: '#4338CA', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center border-r border-red-100 dark:border-white/10 font-extrabold text-[10px] box-border cursor-help">
+                SE
+              </th>
               <th style={{ width: `${layout.summary.halfDays}px`, backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center font-extrabold text-[10px] box-border">
                 HALF DAYS
               </th>
@@ -1374,7 +1397,7 @@ export default function MusterMatrixPage() {
                       className="bg-red-50/85 hover:bg-red-100/75 dark:bg-slate-800/90 dark:hover:bg-slate-700/90 cursor-pointer border-y border-red-200/80 dark:border-white/10 transition group"
                     >
                       <td
-                        colSpan={totalDays + (isMobileView ? 8 : 10)}
+                        colSpan={totalDays + (isMobileView ? 10 : 12)}
                         className="px-4 py-2.5 font-bold text-red-950 dark:text-slate-100 text-xs select-none"
                       >
                         <div className="sticky left-4 inline-flex items-center gap-3">
@@ -1747,17 +1770,31 @@ export default function MusterMatrixPage() {
                   Late {Number.isFinite(Number(rules?.lateGraceMinutes)) ? Number(rules.lateGraceMinutes) : 0}m &bull; Early {Number.isFinite(Number(rules?.earlyGraceMinutes)) ? Number(rules.earlyGraceMinutes) : 0}m
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => applyStatusCode('MP')}
-                className={`py-1 px-2 rounded-md border text-[10px] font-bold flex items-center gap-1 whitespace-nowrap transition active:scale-95 shrink-0 cursor-pointer ${editingCell.rawVal === 'MP'
-                  ? 'yh-active-pill border-red-600'
-                  : 'bg-white dark:bg-slate-800 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800/50 hover:bg-red-50'
-                  }`}
-              >
-                <i className="fa-solid fa-fingerprint text-[10px]"></i>
-                <span>Miss Punch (MP)</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => applyStatusCode('HWO')}
+                  title="Half Weekly Off (0.5 WO + 0.5 worked)"
+                  className={`py-1 px-2 rounded-md border text-[10px] font-bold flex items-center gap-1 whitespace-nowrap transition active:scale-95 shrink-0 cursor-pointer ${editingCell.rawVal === 'HWO'
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/50 hover:bg-indigo-50'
+                    }`}
+                >
+                  <i className="fa-solid fa-circle-half-stroke text-[10px]"></i>
+                  <span>Half WO (HWO)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyStatusCode('MP')}
+                  className={`py-1 px-2 rounded-md border text-[10px] font-bold flex items-center gap-1 whitespace-nowrap transition active:scale-95 shrink-0 cursor-pointer ${editingCell.rawVal === 'MP'
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800/50 hover:bg-red-50'
+                    }`}
+                >
+                  <i className="fa-solid fa-fingerprint text-[10px]"></i>
+                  <span>Miss Punch (MP)</span>
+                </button>
+              </div>
             </div>
 
             {/* SECTION 6: COMMENT / NOTE (visible on hover with red corner indicator) */}
