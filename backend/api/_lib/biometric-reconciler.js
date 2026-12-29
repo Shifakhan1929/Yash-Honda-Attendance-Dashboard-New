@@ -557,10 +557,17 @@ function recomputeMonthlyStats(days = {}, dayDetails = {}, rules = {}, daysInMon
   // Monthly discipline penalty salary cut calculation (Late + Early Goer + Single Punch)
   let latCut = 0;
   if (rules.enableLateDeduction !== false) {
-    if (combinedPenaltyDays >= (rules.tier2LateCount || 6)) {
-      latCut = rules.tier2DeductionDays || 1.0;
-    } else if (combinedPenaltyDays >= (rules.tier1LateCount || 3)) {
-      latCut = rules.tier1DeductionDays || 0.5;
+    const t1 = Number(rules.tier1LateCount) || 3;
+    const t1d = Number(rules.tier1DeductionDays) || 0.5;
+    const t2 = Number(rules.tier2LateCount) || 6;
+    const t2d = Number(rules.tier2DeductionDays) || 1.0;
+    const multStep = Math.max(0, parseInt(rules.lateMultiplierStep, 10) || 0);
+    const multDays = Number(rules.lateMultiplierDeductionDays ?? 0.5);
+    if (combinedPenaltyDays >= t2) {
+      const extraSteps = multStep > 0 ? Math.floor((combinedPenaltyDays - t2) / multStep) : 0;
+      latCut = t2d + extraSteps * multDays;
+    } else if (combinedPenaltyDays >= t1) {
+      latCut = t1d;
     }
   }
 

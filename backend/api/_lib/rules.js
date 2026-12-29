@@ -31,6 +31,8 @@ const DEFAULT_ATTENDANCE_RULES = {
   tier1DeductionDays: 0.5,
   tier2LateCount: 6,
   tier2DeductionDays: 1.0,
+  lateMultiplierStep: 3,
+  lateMultiplierDeductionDays: 0.5,
   enableAbsentToWo: false,
   absentToWoCount: 4,
   newJoinerDays: 60,

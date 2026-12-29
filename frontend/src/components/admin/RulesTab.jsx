@@ -1677,8 +1677,77 @@ export default function RulesTab() {
                     </div>
 
                     <p className="text-[11px] text-slate-500">
-                      Rule: Any {form.tier2LateCount || 6} or more combined occurrences (LT, EG, or Single Punch) = {Number(form.tier2DeductionDays || 1).toFixed(1)} day cut
+                      Rule: At {form.tier2LateCount || 6} combined occurrences (LT, EG, or Single Punch) = {Number(form.tier2DeductionDays || 1).toFixed(1)} day cut
                     </p>
+                  </div>
+
+                  {/* Multiplier Rule: Continues every X occurrences after Tier 2 */}
+                  <div
+                    style={{
+                      backgroundColor: '#FFFFFF',
+                      border: '1px solid #E2E8F0'
+                    }}
+                    className={`p-4 rounded-xl space-y-3 transition ${!form.enableLateDeduction ? 'opacity-55' : ''}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-slate-900">
+                        Progressive Multiplier (After Tier 2)
+                      </span>
+                      <span
+                        style={{ backgroundColor: '#FEF3C7', color: '#92400E' }}
+                        className="px-2 py-0.5 rounded-md text-[10.5px] font-mono font-bold"
+                      >
+                        +{Number(form.lateMultiplierDeductionDays ?? 0.5).toFixed(1)}d / {form.lateMultiplierStep || 3} counts
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Multiplier X (Every X extra LT + EG + MP)
+                        </label>
+                        <input
+                          type="number"
+                          id="rule-late-mult-step"
+                          min="0"
+                          max="30"
+                          placeholder="3"
+                          value={form.lateMultiplierStep === '' || form.lateMultiplierStep == null ? '' : form.lateMultiplierStep}
+                          onChange={(e) => setForm(prev => ({ ...prev, lateMultiplierStep: e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value, 10) || 0) }))}
+                          className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                          Additional Deduction per X (Days)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.5"
+                          id="rule-late-mult-days"
+                          min="0"
+                          max="10"
+                          placeholder="0.5"
+                          value={form.lateMultiplierDeductionDays === '' || form.lateMultiplierDeductionDays == null ? '' : form.lateMultiplierDeductionDays}
+                          onChange={(e) => setForm(prev => ({ ...prev, lateMultiplierDeductionDays: e.target.value === '' ? '' : (parseFloat(e.target.value) || 0) }))}
+                          className="w-full bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+                        />
+                      </div>
+                    </div>
+
+                    {(() => {
+                      const t2 = Number(form.tier2LateCount) || 6;
+                      const t2d = Number(form.tier2DeductionDays) || 1;
+                      const x = Math.max(0, parseInt(form.lateMultiplierStep, 10) || 0);
+                      const d = Number(form.lateMultiplierDeductionDays ?? 0.5);
+                      return (
+                        <p className="text-[11px] text-slate-500 font-mono">
+                          {x > 0
+                            ? `Example: ${t2} → ${t2d.toFixed(1)}d, ${t2 + x} → ${(t2d + d).toFixed(1)}d, ${t2 + x * 2} → ${(t2d + d * 2).toFixed(1)}d, ${t2 + x * 3} → ${(t2d + d * 3).toFixed(1)}d…`
+                            : 'Set X to 0 to disable progressive deductions beyond Tier 2.'}
+                        </p>
+                      );
+                    })()}
                   </div>
 
                   {/* Paid Days Formula Info */}
