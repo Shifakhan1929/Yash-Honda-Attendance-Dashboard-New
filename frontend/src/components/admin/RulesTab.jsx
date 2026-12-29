@@ -17,6 +17,7 @@ import { DEFAULT_ATTENDANCE_RULES } from '../../utils/constants';
 import { resolveDurationThresholdsMin, applyThresholdGrace } from '../../utils/attendanceCalculations';
 import DurationHmInput, { formatDurationHm } from '../common/DurationHmInput';
 import ModalPortal from '../common/ModalPortal';
+import YesNoPill from '../common/YesNoPill';
 
 export default function RulesTab() {
   const { rules, saveRules, rulesSaving } = useRules();
@@ -1730,11 +1731,21 @@ export default function RulesTab() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <YesNoPill
+                      value={Boolean(form.enableAbsentToWo)}
+                      onChange={(checked) => setForm(prev => ({ ...prev, enableAbsentToWo: checked }))}
+                      yesLabel="ON"
+                      noLabel="OFF"
+                      disabled={!canEditRules}
+                      title="Enable or disable Absent to Weekly Off Conversion"
+                    />
+                  </div>
                   <span
                     id="rule-acc-sum-5"
                     className="text-[11px] font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 rounded-lg border border-amber-200/80 dark:border-amber-800/40 hidden sm:inline-flex items-center gap-1.5"
                   >
-                    <i className="fa-solid fa-circle-check text-[9px]"></i>
+                    <i className={`fa-solid ${form.enableAbsentToWo ? 'fa-circle-check text-emerald-600' : 'fa-circle-xmark text-red-600'} text-[9px]`}></i>
                     <span id="rule-acc-sum-5-txt">
                       {form.enableAbsentToWo ? 'Auto-Convert Active' : 'Disabled'}
                     </span>

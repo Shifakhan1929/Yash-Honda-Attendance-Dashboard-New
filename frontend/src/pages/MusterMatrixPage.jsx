@@ -853,8 +853,33 @@ export default function MusterMatrixPage() {
 
   const applyStatusCode = (code) => {
     if (!editingCell) return;
+    const prevUpper = String(editingCell.rawVal || '').trim().toUpperCase();
+    const nextUpper = String(code || '').trim().toUpperCase();
+    const isPrevWo = prevUpper === 'WO' || prevUpper === 'SWO' || (!prevUpper && sundays.includes(editingCell.day));
+    const isNextWorked = /^(P|HD|SE|LT|EG|MP|NJ|FLEX)\b/i.test(nextUpper);
+
     updateCellPunch(editingCell.empKey, editingCell.day, code);
-    toast(`Updated Day ${editingCell.day} to "${code}" for ${editingCell.empName}`, 'success');
+
+    // If an employee was on WO and Admin marks them Present / HD / LT / EG / MP, push WO to the next Absent date
+    if (isPrevWo && isNextWorked) {
+      const empDays = editingCell.emp?.days || {};
+      let nextAbsentDay = null;
+      for (let d = editingCell.day + 1; d <= totalDays; d++) {
+        const val = String(empDays[String(d)] || '').trim().toUpperCase();
+        if (val === 'A' || val === 'LOP' || val === 'ABSENT') {
+          nextAbsentDay = d;
+          break;
+        }
+      }
+      if (nextAbsentDay !== null) {
+        updateCellPunch(editingCell.empKey, nextAbsentDay, 'WO');
+        toast(`Day ${editingCell.day} → "${code}" • WO pushed to Day ${nextAbsentDay} for ${editingCell.empName}`, 'success');
+      } else {
+        toast(`Updated Day ${editingCell.day} to "${code}" (no upcoming Absent day to push WO)`, 'info');
+      }
+    } else {
+      toast(`Updated Day ${editingCell.day} to "${code}" for ${editingCell.empName}`, 'success');
+    }
     setEditingCell(null);
   };
 
@@ -1574,7 +1599,7 @@ export default function MusterMatrixPage() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-1.5 mt-1.5">
+              <div className="grid grid-cols-3 gap-1.5 mt-1.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -1604,7 +1629,20 @@ export default function MusterMatrixPage() {
                     }`}
                 >
                   <i className="fa-solid fa-person-walking-arrow-right text-[10px]"></i>
-                  <span>Early Goer (EG)</span>
+                  <span>Early (EG)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => applyStatusCode('WO')}
+                  title="Mark day as Weekly Off (WO)"
+                  className={`py-1.5 px-1 rounded-lg border text-[10.5px] font-bold flex items-center justify-center gap-1 whitespace-nowrap transition active:scale-98 shadow-2xs cursor-pointer ${/^(WO|SWO)$/i.test(editingCell.rawVal || '')
+                    ? 'yh-active-pill border-red-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                    }`}
+                >
+                  <i className="fa-regular fa-calendar-xmark text-[10px]"></i>
+                  <span>Week Off (WO)</span>
                 </button>
               </div>
             </div>
