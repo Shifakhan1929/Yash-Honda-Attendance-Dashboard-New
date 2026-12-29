@@ -1418,8 +1418,8 @@ export default function MusterMatrixPage() {
           onClick={() => setEditingCell(null)}
         >
           <div
-            style={{ width: 'min(460px, 94vw)', maxHeight: '90dvh' }}
-            className="bg-white dark:bg-slate-900 rounded-2xl border border-red-200/80 dark:border-red-900/50 shadow-2xl p-3.5 space-y-2 animate-popover overflow-y-auto custom-scrollbar"
+            style={{ width: 'min(620px, 96vw)', maxHeight: '96dvh' }}
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-red-200/80 dark:border-red-900/50 shadow-2xl p-4 space-y-2 animate-popover overflow-y-auto custom-scrollbar"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
