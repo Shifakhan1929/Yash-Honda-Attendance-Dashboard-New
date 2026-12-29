@@ -145,38 +145,38 @@ function extractEmpShiftTimings(emp, dayDetail, orgShifts = []) {
 const MUSTER_DIMS_DESKTOP = {
   small: {
     sl: 30, id: 50, name: 134, desig: 96, day: 36, rowHeight: 22, cellMinHeight: 20, headerHeight: 40,
-    summary: { lates: 46, latCut: 54, halfDays: 54, absent: 48, otHrs: 48, netDays: 62 }
+    summary: { lates: 64, latCut: 54, halfDays: 54, absent: 48, otHrs: 48, netDays: 62 }
   },
   standard: {
     sl: 32, id: 56, name: 146, desig: 104, day: 42, rowHeight: 24, cellMinHeight: 22, headerHeight: 44,
-    summary: { lates: 52, latCut: 60, halfDays: 60, absent: 54, otHrs: 54, netDays: 70 }
+    summary: { lates: 72, latCut: 60, halfDays: 60, absent: 54, otHrs: 54, netDays: 70 }
   },
   comfort: {
     sl: 38, id: 64, name: 172, desig: 122, day: 52, rowHeight: 29, cellMinHeight: 27, headerHeight: 50,
-    summary: { lates: 62, latCut: 72, halfDays: 72, absent: 64, otHrs: 64, netDays: 82 }
+    summary: { lates: 82, latCut: 72, halfDays: 72, absent: 64, otHrs: 64, netDays: 82 }
   },
   large: {
     sl: 44, id: 74, name: 198, desig: 140, day: 62, rowHeight: 34, cellMinHeight: 32, headerHeight: 56,
-    summary: { lates: 72, latCut: 80, halfDays: 80, absent: 74, otHrs: 72, netDays: 92 }
+    summary: { lates: 94, latCut: 80, halfDays: 80, absent: 74, otHrs: 72, netDays: 92 }
   }
 };
 
 const MUSTER_DIMS_MOBILE = {
   small: {
     id: 44, name: 112, day: 32, rowHeight: 22, cellMinHeight: 20, headerHeight: 40,
-    summary: { lates: 42, latCut: 48, halfDays: 48, absent: 44, otHrs: 44, netDays: 56 }
+    summary: { lates: 58, latCut: 48, halfDays: 48, absent: 44, otHrs: 44, netDays: 56 }
   },
   standard: {
     id: 48, name: 122, day: 36, rowHeight: 24, cellMinHeight: 22, headerHeight: 44,
-    summary: { lates: 46, latCut: 54, halfDays: 54, absent: 48, otHrs: 48, netDays: 62 }
+    summary: { lates: 64, latCut: 54, halfDays: 54, absent: 48, otHrs: 48, netDays: 62 }
   },
   comfort: {
     id: 56, name: 144, day: 46, rowHeight: 29, cellMinHeight: 27, headerHeight: 50,
-    summary: { lates: 56, latCut: 64, halfDays: 64, absent: 58, otHrs: 56, netDays: 72 }
+    summary: { lates: 74, latCut: 64, halfDays: 64, absent: 58, otHrs: 56, netDays: 72 }
   },
   large: {
     id: 66, name: 164, day: 54, rowHeight: 34, cellMinHeight: 32, headerHeight: 56,
-    summary: { lates: 64, latCut: 72, halfDays: 72, absent: 66, otHrs: 64, netDays: 82 }
+    summary: { lates: 84, latCut: 72, halfDays: 72, absent: 66, otHrs: 64, netDays: 82 }
   }
 };
 
@@ -248,6 +248,7 @@ const MusterDayCell = React.memo(function MusterDayCell({
   isPostExit,
   isLocked,
   canInlineEdit,
+  hasNote,
   cellTitle,
   layout,
   onSelect
@@ -261,7 +262,7 @@ const MusterDayCell = React.memo(function MusterDayCell({
       onClick={handleClick}
       title={cellTitle}
       style={layout.dayStyle}
-      className={`muster-cell p-0 text-center border-r border-slate-200/80 dark:border-white/5 transition-colors relative box-border align-middle ${isFuture || isPreDoj || isPostExit
+      className={`muster-cell p-0 text-center border-r border-slate-200/80 dark:border-white/5 transition-colors relative box-border align-middle ${hasNote ? 'yh-note-corner' : ''} ${isFuture || isPreDoj || isPostExit
         ? 'bg-slate-50/30 dark:bg-white/[0.01] cursor-not-allowed select-none'
         : isLocked || !canInlineEdit
           ? 'opacity-90'
@@ -295,6 +296,7 @@ const MusterDayCell = React.memo(function MusterDayCell({
   prev.isPostExit === next.isPostExit &&
   prev.isLocked === next.isLocked &&
   prev.canInlineEdit === next.canInlineEdit &&
+  prev.hasNote === next.hasNote &&
   prev.cellTitle === next.cellTitle &&
   prev.layout === next.layout &&
   prev.onSelect === next.onSelect
@@ -394,6 +396,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
           }
         }
 
+        const hasNote = Boolean(dayDetail && dayDetail.note && String(dayDetail.note).trim());
         const cellTitle = formatCellHoverTitle({ emp, day, isPreDoj, isPostExit, isFuture, isCellBlank, rawPunch, displayStatus, dayDetail, isLocked });
 
         return (
@@ -410,6 +413,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
             isPostExit={isPostExit}
             isLocked={isLocked}
             canInlineEdit={canInlineEdit}
+            hasNote={hasNote}
             cellTitle={cellTitle}
             layout={layout}
             onSelect={onSelectCell}
@@ -417,8 +421,11 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
         );
       })}
 
-      <td className="px-1.5 py-0.5 text-center font-mono font-bold text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/20 border-l-2 border-slate-200/90 dark:border-white/10">
-        {emp.late || 0}
+      <td
+        title={`Late (LT): ${emp.late || 0} • Early (EG): ${emp.early || 0} • Missing (MP): ${emp.missing || 0} (Combined Days: ${emp.penaltyCount ?? emp.late ?? 0} → Late Ded.: ${emp.latCut || 0})`}
+        className="px-1.5 py-0.5 text-center font-mono font-bold text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/20 border-l-2 border-slate-200/90 dark:border-white/10 cursor-help"
+      >
+        {emp.penaltyCount ?? emp.late ?? 0}
       </td>
       <td className="px-1.5 py-0.5 text-center font-mono font-bold text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50/40 dark:bg-rose-950/20 border-r border-slate-200/90 dark:border-white/10">
         {emp.latCut || 0}
@@ -464,6 +471,7 @@ export default function MusterMatrixPage() {
     shifts,
     regularizations,
     updateCellPunch,
+    updateCellNote,
     toggleDepartment,
     switchMonth,
     openEmployeeFromPortal
@@ -514,6 +522,7 @@ export default function MusterMatrixPage() {
   const [editingCell, setEditingCell] = useState(null); // { empKey, day, empName, dayDetail, currentVal }
   const [customLateMins, setCustomLateMins] = useState('');
   const [customEarlyMins, setCustomEarlyMins] = useState('');
+  const [cellNoteDraft, setCellNoteDraft] = useState('');
   const [minuteMode, setMinuteMode] = useState('LT'); // 'LT' | 'EG'
   const [isLateMode, setIsLateMode] = useState(false);
   const [highlightedEmpId, setHighlightedEmpId] = useState(null);
@@ -821,7 +830,26 @@ export default function MusterMatrixPage() {
     setIsLateMode(initialMode === 'LT' && /^LT\b/i.test(currentVal));
     setCustomLateMins(existingLate || '');
     setCustomEarlyMins(existingEarly || '');
+    setCellNoteDraft(dayDetail?.note ? String(dayDetail.note) : '');
   }, [yearToUse, selectedMonthIdx, canInlineEdit, isCellLockedForEdit, curMonth.year, toast, shifts, currentOrgConfig]);
+
+  const handleSaveNote = () => {
+    if (!editingCell) return;
+    const clean = String(cellNoteDraft || '').trim();
+    const author = currentUser?.name || currentUser?.role || 'Admin';
+    updateCellNote(editingCell.empKey, editingCell.day, clean, author);
+    toast(clean ? `Saved note for ${editingCell.empName} (Day ${editingCell.day})` : `Removed note for Day ${editingCell.day}`, clean ? 'success' : 'info');
+    setEditingCell(null);
+  };
+
+  const handleClearNote = () => {
+    if (!editingCell) return;
+    const author = currentUser?.name || currentUser?.role || 'Admin';
+    updateCellNote(editingCell.empKey, editingCell.day, '', author);
+    setCellNoteDraft('');
+    toast(`Removed note for ${editingCell.empName} (Day ${editingCell.day})`, 'info');
+    setEditingCell(null);
+  };
 
   const applyStatusCode = (code) => {
     if (!editingCell) return;
@@ -893,6 +921,9 @@ export default function MusterMatrixPage() {
       title += ` | In: ${inVal} | Out: ${outVal}`;
       if (durVal) title += ` | Duration: ${durVal}`;
       if (dayDetail.shiftInfo?.name) title += ` | Shift: ${dayDetail.shiftInfo.name}`;
+    }
+    if (dayDetail?.note && String(dayDetail.note).trim()) {
+      title += `\nNote: ${String(dayDetail.note).trim()}${dayDetail.noteBy ? ` (— ${dayDetail.noteBy})` : ''}`;
     }
     if (!canInlineEdit) title += ' (Read-only)';
     else title += isCellBlank ? ' (Click to mark)' : ' (Click to edit)';
@@ -1234,8 +1265,8 @@ export default function MusterMatrixPage() {
               })}
 
               {/* Summary Stats Headers */}
-              <th style={{ width: `${layout.summary.lates}px`, backgroundColor: '#FFF5F5', color: '#991B1B', borderLeft: '2px solid #DC2626', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center font-extrabold text-[10px] box-border">
-                LATES
+              <th title="Combined days with Late (LT), Early Goer (EG), or Missing Punch (MP)" style={{ width: `${layout.summary.lates}px`, backgroundColor: '#FFF5F5', color: '#991B1B', borderLeft: '2px solid #DC2626', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center font-extrabold text-[10px] box-border whitespace-nowrap">
+                LT/EG/MP
               </th>
               <th style={{ width: `${layout.summary.latCut}px`, backgroundColor: '#FFF5F5', color: '#991B1B', borderBottom: '2px solid #B91C1C' }} className="px-1 py-1.5 text-center border-r border-red-100 dark:border-white/10 font-extrabold text-[10px] box-border">
                 LATE DED.
@@ -1666,6 +1697,51 @@ export default function MusterMatrixPage() {
                 <i className="fa-solid fa-fingerprint text-[10px]"></i>
                 <span>Miss Punch (MP)</span>
               </button>
+            </div>
+
+            {/* SECTION 6: COMMENT / NOTE (visible on hover with red corner indicator) */}
+            <div className="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
+              <div className="flex items-center justify-between gap-2 text-[9px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+                <span className="inline-flex items-center gap-1">
+                  <i className="fa-solid fa-comment-dots text-red-600 text-[10px]"></i>
+                  <span>Comment / Note (shown on hover)</span>
+                </span>
+                {editingCell.dayDetail?.noteBy && editingCell.dayDetail?.note && (
+                  <span className="font-semibold normal-case text-slate-400">by {editingCell.dayDetail.noteBy}</span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  id="muster-cell-note-input"
+                  type="text"
+                  maxLength={250}
+                  value={cellNoteDraft}
+                  onChange={(e) => setCellNoteDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSaveNote();
+                  }}
+                  placeholder="Add note (e.g., Traffic jam, approved early exit)..."
+                  className="flex-1 min-w-0 py-1 px-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-md text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-red-500"
+                />
+                {Boolean(editingCell.dayDetail?.note) && (
+                  <button
+                    type="button"
+                    onClick={handleClearNote}
+                    title="Delete note"
+                    className="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-500 hover:text-red-600 hover:border-red-300 text-xs transition cursor-pointer shrink-0"
+                  >
+                    <i className="fa-regular fa-trash-can text-[10px]"></i>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSaveNote}
+                  style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+                  className="px-2.5 py-1 rounded-md font-extrabold text-[11px] hover:opacity-90 active:scale-95 transition cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  Save Note
+                </button>
+              </div>
             </div>
 
             {/* FOOTER: CLEAR STATUS & AUTO-RECALCULATED */}

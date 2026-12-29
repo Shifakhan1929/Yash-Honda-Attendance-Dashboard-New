@@ -1078,6 +1078,64 @@ export function OrgStoreProvider({ children }) {
     });
   }, [currentOrgKey, selectedMonthIdx, scheduleCloudSync]);
 
+  // Update a single employee day comment/note without changing attendance status
+  const updateCellNote = useCallback((empKey, dayNum, noteText, authorName = '') => {
+    const cleanNote = String(noteText || '').trim();
+    const cleanAuthor = String(authorName || '').trim();
+    const nowIso = new Date().toISOString();
+
+    setOrgStore(prev => {
+      const copy = JSON.parse(JSON.stringify(prev));
+      const org = copy[currentOrgKey];
+      if (!org || !org.departments) return prev;
+      const mStr = String(selectedMonthIdx);
+      const targetKey = String(empKey || '').trim();
+
+      let found = false;
+      org.departments.forEach(dept => {
+        (dept.employees || []).forEach(emp => {
+          const k = getEmployeeKey(emp);
+          if (
+            k === targetKey ||
+            String(emp.punc || '') === targetKey ||
+            String(emp.emp_key || '') === targetKey ||
+            String(emp.empKey || '') === targetKey ||
+            String(emp.id || '') === targetKey
+          ) {
+            const dStr = String(dayNum);
+            if (!emp.dayDetails) emp.dayDetails = {};
+            const existing = (emp.dayDetails[dStr] && typeof emp.dayDetails[dStr] === 'object')
+              ? { ...emp.dayDetails[dStr] }
+              : {};
+            if (cleanNote) {
+              existing.note = cleanNote;
+              existing.noteBy = cleanAuthor || existing.noteBy || 'Admin';
+              existing.noteAt = nowIso;
+            } else {
+              delete existing.note;
+              delete existing.noteBy;
+              delete existing.noteAt;
+            }
+            emp.dayDetails[dStr] = existing;
+            if (!emp.monthlyDayDetails) emp.monthlyDayDetails = {};
+            if (!emp.monthlyDayDetails[mStr]) emp.monthlyDayDetails[mStr] = {};
+            emp.monthlyDayDetails[mStr][dStr] = { ...existing };
+            if (emp.monthlyDayDetails[selectedMonthIdx] && typeof emp.monthlyDayDetails[selectedMonthIdx] === 'object') {
+              emp.monthlyDayDetails[selectedMonthIdx][dStr] = { ...existing };
+            }
+            found = true;
+          }
+        });
+      });
+
+      if (found) {
+        scheduleCloudSync(copy);
+        return copy;
+      }
+      return prev;
+    });
+  }, [currentOrgKey, selectedMonthIdx, scheduleCloudSync]);
+
   // Update employee master metadata directly to PostgreSQL
   const updateEmployeeMaster = useCallback(async (empKey, updatedFields) => {
     const orgKey = currentOrgKey || 'yashhonda';
@@ -1598,6 +1656,7 @@ export function OrgStoreProvider({ children }) {
         openEmployeeFromPortal,
         returnToEmployeePortal,
         updateCellPunch,
+        updateCellNote,
         updateEmployeeMaster,
         addEmployee,
         deleteEmployeeMaster,

@@ -3651,5 +3651,23 @@ body {
   }
 }
 
+/* Option A: Excel-style red top-right corner triangle for Muster cells with a comment/note */
+.yh-note-corner {
+  position: relative;
+}
+.yh-note-corner::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0;
+  height: 0;
+  border-top: 8px solid #DC2626;
+  border-left: 8px solid transparent;
+  pointer-events: none;
+  z-index: 3;
+}
+
+
 
 
