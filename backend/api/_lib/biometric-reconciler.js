@@ -498,6 +498,7 @@ function recomputeMonthlyStats(days = {}, dayDetails = {}, rules = {}, daysInMon
   let seCount = 0;
   let abCount = 0;
   let woCount = 0;
+  let laCount = 0;
   let missingCount = 0;
   let effectiveLateCount = 0;
   let effectiveLateMin = 0;
@@ -538,11 +539,14 @@ function recomputeMonthlyStats(days = {}, dayDetails = {}, rules = {}, daysInMon
     const isHalfDayLeave = /(?:^|[\/\s])(HDL\b)/i.test(code);
     const isAbsentDay = /(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP|ABSENT)/i.test(code) && !isLeave && !isHalfDayLeave;
 
-    if (/(?:^|[\/\s])(P\b|LT\b|EG\b|NJ\b|FILD|FLEX)/i.test(code) || isLeave) presentCount++;
+    const isMpDay = /MP|MISS/i.test(code);
+    const isLaDay = /^LA\b/i.test(code);
+    if (/(?:^|[\/\s])(P\b|LT\b|EG\b|NJ\b|FILD|FLEX)/i.test(code) || isLeave || isMpDay) presentCount++;
     if (/(?:^|[\/\s])(HD\b|SE\b|SHORT)/i.test(code) || isHalfDayLeave) seCount++;
-    if (isAbsentDay) abCount++;
+    if (isAbsentDay && !isLaDay) abCount++;
     if (/(?:^|[\/\s])(WO\b|SWO\b|SUN\b|OFF\b)/i.test(code)) woCount++;
-    if (/MP|MISS/i.test(code)) missingCount++;
+    if (isLaDay) laCount++;
+    if (isMpDay) missingCount++;
 
     const isProtectedDay = Boolean(detail && (detail.is_manual || detail.approved_cr)) || PROTECTED_CODES.has(code);
     const isSinglePunchDay = Boolean(
@@ -571,8 +575,8 @@ function recomputeMonthlyStats(days = {}, dayDetails = {}, rules = {}, daysInMon
     }
   }
 
-  // Net paid days
-  const tot = Math.max(0, presentCount + 0.5 * seCount - latCut);
+  // Net paid days (MP + WO + LA included; Holidays excluded for this tenant)
+  const tot = Math.max(0, presentCount + woCount + laCount + 0.5 * seCount - latCut);
 
   return {
     P: presentCount,

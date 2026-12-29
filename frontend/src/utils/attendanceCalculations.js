@@ -738,14 +738,75 @@ function resolveEmployeeShiftForDay({ emp, yr, monthIdx, dayNum, orgShifts = [],
   return null;
 }
 
+export function countSundaysInMonth(year, monthIdx) {
+  const y = Number(year);
+  const m = Number(monthIdx);
+  if (!Number.isFinite(y) || !Number.isFinite(m)) return 4;
+  const days = new Date(y, m + 1, 0).getDate();
+  let count = 0;
+  for (let d = 1; d <= days; d++) {
+    if (new Date(y, m, d).getDay() === 0) count++;
+  }
+  return count;
+}
+
+export function resolveMonthlyWoCap(rules, year, monthIdx) {
+  if (!rules) return 4;
+  if (rules.woCapMode === 'matchSundays') {
+    return countSundaysInMonth(year, monthIdx);
+  }
+  return typeof rules.absentToWoCount === 'number'
+    ? Math.max(0, rules.absentToWoCount)
+    : Math.max(0, parseInt(rules.absentToWoCount, 10) || 4);
+}
+
+/**
+ * Checks whether an employee has completed `tenureMonths` + month-end roundup.
+ * Example: Joined 15 Oct -> +3mo = 15 Jan -> rounded up to end of Jan -> eligible from Feb.
+ */
+export function isEligibleForLeaveAdjustment(doj, attYear, attMonthIdx, tenureMonths = 3) {
+  if (!doj) return false;
+  const raw = String(doj).trim();
+  if (!raw) return false;
+  let y = null;
+  let mIdx = null;
+  let d = null;
+  const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  const dmy = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if (iso) {
+    y = parseInt(iso[1], 10);
+    mIdx = parseInt(iso[2], 10) - 1;
+    d = parseInt(iso[3], 10);
+  } else if (dmy) {
+    d = parseInt(dmy[1], 10);
+    mIdx = parseInt(dmy[2], 10) - 1;
+    y = parseInt(dmy[3], 10);
+  } else {
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) return false;
+    y = parsed.getFullYear();
+    mIdx = parsed.getMonth();
+    d = parsed.getDate();
+  }
+  if (!Number.isFinite(y) || !Number.isFinite(mIdx) || !Number.isFinite(d)) return false;
+  const extraMonth = d > 1 ? 1 : 0; // Round up partial month to end of that month
+  const eligibleAbsMonth = y * 12 + mIdx + Number(tenureMonths || 3) + extraMonth;
+  const currentAbsMonth = Number(attYear) * 12 + Number(attMonthIdx);
+  return currentAbsMonth >= eligibleAbsMonth;
+}
+
 export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, daysInMonth = 31, orgShifts = [], shiftSchedules = []) {
   if (!emp) return emp;
   if (!emp._rawDays) {
     emp._rawDays = JSON.parse(JSON.stringify(emp.days || {}));
   }
 
+  const yr = emp._year || CURRENT_YEAR;
   const enableAtoWo = (rules && rules.enableAbsentToWo === true);
-  const maxAtoWo = (rules && typeof rules.absentToWoCount === 'number') ? Math.max(0, rules.absentToWoCount) : 0;
+  const maxAtoWo = resolveMonthlyWoCap(rules, yr, selectedMonthIdx);
+  const enableLa = (rules && rules.enableLeaveAdjustment !== false);
+  const laTenureMonths = Number(rules?.leaveAdjustmentTenureMonths ?? 3);
+  const eligibleForLa = enableLa && isEligibleForLeaveAdjustment(emp.doj || emp.dateOfJoining, yr, selectedMonthIdx, laTenureMonths);
 
   let effectiveLateCount = 0;
   let effectiveLateMin = 0;
@@ -755,19 +816,22 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
   let seCount = 0;
   let abCount = 0;
   let woCount = 0;
+  let laCount = 0;
   let missingCount = 0;
   let combinedPenaltyDays = 0;
   let convertedAbsentCount = 0;
   emp.autoWoDays = {};
+  emp.laDays = {};
 
-  // Count existing explicit WO/SWO days in the month so Auto-WO never pushes total WOs above maxAtoWo
+  // Count existing explicit WO/SWO and LA days in the month so Auto-WO never pushes total WOs above maxAtoWo
   let existingWoCount = 0;
+  let existingLaCount = 0;
   for (let dd = 1; dd <= daysInMonth; dd++) {
     const rawCheck = String((emp._rawDays && emp._rawDays[String(dd)]) ?? (emp.days && emp.days[String(dd)]) ?? '').trim().toUpperCase();
     if (/^(WO|SWO|SUN|OFF)\b/.test(rawCheck)) existingWoCount++;
+    if (/^LA\b/.test(rawCheck)) existingLaCount++;
   }
 
-  const yr = emp._year || CURRENT_YEAR;
   const istToday = getIstCurrentDate();
   const istTodayIso = `${istToday.year}-${String(istToday.monthIdx + 1).padStart(2, '0')}-${String(istToday.day).padStart(2, '0')}`;
   const inactiveEmp = isEmployeeInactive(emp);
@@ -990,6 +1054,16 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
       convertedAbsentCount++;
       curCode = 'WO';
       emp.autoWoDays[dStr] = true;
+    } else if (
+      eligibleForLa &&
+      isRawAbsent &&
+      (existingLaCount + laCount) < 1 &&
+      (existingWoCount + convertedAbsentCount) >= maxAtoWo
+    ) {
+      // LA (1 day max) unlocks only after 3 months + roundup AND once all monthly WOs are exhausted
+      laCount++;
+      curCode = 'LA';
+      emp.laDays[dStr] = true;
     }
 
     if (lateM > 0) {
@@ -1007,12 +1081,15 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
 
     const isLeave = /(?:^|[\/\s])(PL\b|CL\b|SL\b|EL\b|L\b|LEAVE\b)/i.test(curCode);
     const isHalfDayLeave = /(?:^|[\/\s])(HDL\b)/i.test(curCode);
+    const isMp = /MP|MISS/i.test(curCode);
+    const isLa = /^LA\b/i.test(curCode);
 
-    if (/(?:^|[\/\s])(P\b|LT\b|EG\b|NJ\b|FILD|FLEX)/i.test(curCode) || isLeave) presentCount++;
+    // MP counts as Present in NET DAYS (employee came to work and forgot one punch) while still counting in LT/EG/MP penalty
+    if (/(?:^|[\/\s])(P\b|LT\b|EG\b|NJ\b|FILD|FLEX)/i.test(curCode) || isLeave || isMp) presentCount++;
     if (/(?:^|[\/\s])(SE\b|SHORT|HD\b)/i.test(curCode) || isHalfDayLeave) seCount++;
-    if (/(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP)/i.test(curCode) && !isLeave && !isHalfDayLeave) abCount++;
+    if (/(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP)/i.test(curCode) && !isLeave && !isHalfDayLeave && !isLa) abCount++;
     if (/(?:^|[\/\s])(WO\b|SWO\b|SUN\b|OFF\b)/i.test(curCode)) woCount++;
-    if (/MP|MISS/i.test(curCode)) missingCount++;
+    if (isMp) missingCount++;
 
     const isSinglePunchViolation = Boolean(
       /MP|MISS/i.test(curCode) ||
@@ -1049,9 +1126,10 @@ export function recalculateEmployeeWithRules(emp, rules, selectedMonthIdx = 9, d
   emp.se = seCount;
   emp.ab = abCount;
   emp.wo = woCount;
+  emp.la = existingLaCount + laCount;
   emp.convertedWo = convertedAbsentCount;
   emp.missing = missingCount;
-  emp.tot = Math.max(0, presentCount + 0.5 * seCount - latCut);
+  emp.tot = Math.max(0, presentCount + woCount + emp.la + 0.5 * seCount - latCut);
   emp.newJoiner = isEmployeeNewJoiner(emp, selectedMonthIdx, rules);
 
   return emp;

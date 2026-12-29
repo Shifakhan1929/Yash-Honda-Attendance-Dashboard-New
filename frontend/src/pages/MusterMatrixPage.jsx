@@ -24,6 +24,7 @@ import {
 } from '../utils/dateHelpers';
 import { exportDepartmentMatrixToExcel, canExportData } from '../utils/excelService';
 import { isSpecialShiftObj, parseShiftStringHours } from '../utils/shiftHelpers';
+import { resolveMonthlyWoCap } from '../utils/attendanceCalculations';
 import SpecialShiftTag from '../components/common/SpecialShiftTag';
 import ModalPortal from '../components/common/ModalPortal';
 
@@ -38,6 +39,7 @@ function getStatusBg(code) {
   if (c === 'HD' || c === 'SE') return 'yh-status-hd';
   if (c === 'H') return 'yh-status-h';
   if (c === 'WO' || c === 'SWO') return 'yh-status-wo';
+  if (c === 'LA') return 'yh-status-la';
   if (c === 'A' || c === 'LOP') return 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/40 font-black';
   if (c === 'MP') return 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/40 font-bold';
   if (c === 'PL' || c === 'CL' || c === 'SL' || c === 'EL' || c === 'L' || c === 'LEAVE') {
@@ -442,7 +444,10 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
       <td className="px-1.5 py-0.5 text-center font-mono text-[11px] text-sky-700 dark:text-sky-300">
         {emp.ot || 0}
       </td>
-      <td className="px-2 py-0.5 text-center font-mono font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20 text-[11.5px]">
+      <td
+        title={`Present + MP + Leave: ${emp.tpd || 0} • WO: ${emp.wo || 0} • LA: ${emp.la || 0} • HD: ${emp.se || 0} (×0.5) • Late Ded.: -${emp.latCut || 0}`}
+        className="px-2 py-0.5 text-center font-mono font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20 text-[11.5px] cursor-help"
+      >
         {emp.tot || emp.tpd || 0}
       </td>
     </tr>
@@ -867,8 +872,8 @@ export default function MusterMatrixPage() {
     // while strictly enforcing the monthly WO cap from Attendance Rules (absentToWoCount) when Auto-WO is enabled.
     if (isPrevWo && isNextWorked) {
       const empDays = editingCell.emp?.days || {};
-      const maxWoLimit = (rules?.enableAbsentToWo && Number(rules?.absentToWoCount) > 0)
-        ? Number(rules.absentToWoCount)
+      const maxWoLimit = rules?.enableAbsentToWo
+        ? resolveMonthlyWoCap(rules, yearToUse, selectedMonthIdx)
         : null;
       let otherWoCount = 0;
       for (let d = 1; d <= totalDays; d++) {

@@ -1830,6 +1830,68 @@ export default function RulesTab() {
 
               {openAccordions[5] && (
                 <div id="rule-acc-body-5" className="p-5 pt-3 border-t border-slate-100 dark:border-white/[0.06] space-y-4">
+                  {/* WO Cap Mode: Fixed Cap vs Match Sundays in Month (4/5 auto) */}
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                        Monthly WO Cap Mode
+                      </div>
+                      <div className="text-[10.5px] text-slate-500">
+                        {form.woCapMode === 'matchSundays'
+                          ? 'Auto-sets cap to the number of Sundays in each month (4 Sundays = 4 WO, 5 Sundays = 5 WO)'
+                          : 'Uses the fixed maximum number of WOs entered below every month'}
+                      </div>
+                    </div>
+                    <div className="inline-flex items-center gap-1 rounded-lg p-0.5 bg-slate-200/70 dark:bg-white/10 shrink-0">
+                      <button
+                        type="button"
+                        disabled={!canEditRules}
+                        onClick={() => setForm(prev => ({ ...prev, woCapMode: 'fixed' }))}
+                        style={
+                          (form.woCapMode || 'fixed') === 'fixed'
+                            ? { backgroundColor: '#DC2626', color: '#FFFFFF' }
+                            : { backgroundColor: 'transparent', color: '#475569' }
+                        }
+                        className="px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer whitespace-nowrap"
+                      >
+                        Fixed Cap
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!canEditRules}
+                        onClick={() => setForm(prev => ({ ...prev, woCapMode: 'matchSundays' }))}
+                        style={
+                          form.woCapMode === 'matchSundays'
+                            ? { backgroundColor: '#16A34A', color: '#FFFFFF' }
+                            : { backgroundColor: 'transparent', color: '#475569' }
+                        }
+                        className="px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer whitespace-nowrap"
+                      >
+                        Match Sundays (4/5)
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* LA (Leave Adjustment) compact single-line strip */}
+                  <div className="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/40 flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                        LA — Leave Adjustment (Max 1 Day / Month)
+                      </div>
+                      <div className="text-[10.5px] text-emerald-700/90 dark:text-emerald-300/80">
+                        Applies <strong>+1 LA</strong> on an extra Absent only after <strong>3 months + month-end roundup</strong> and once all monthly <strong>WO</strong>s are exhausted.
+                      </div>
+                    </div>
+                    <YesNoPill
+                      value={form.enableLeaveAdjustment !== false}
+                      onChange={(checked) => setForm(prev => ({ ...prev, enableLeaveAdjustment: checked }))}
+                      yesLabel="ON"
+                      noLabel="OFF"
+                      disabled={!canEditRules}
+                      title="Enable or disable automatic +1 LA (Leave Adjustment)"
+                    />
+                  </div>
+
                   {/* Preset Buttons & Stepper */}
                   <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 space-y-3">
                     <div className="flex items-center justify-between">

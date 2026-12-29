@@ -75,6 +75,9 @@ export const DEFAULT_ATTENDANCE_RULES = {
   lateMultiplierDeductionDays: 0.5,
   enableAbsentToWo: false,
   absentToWoCount: 4,
+  woCapMode: 'fixed', // 'fixed' | 'matchSundays'
+  enableLeaveAdjustment: true,
+  leaveAdjustmentTenureMonths: 3,
   newJoinerDays: 60,
   singlePunchPolicy: 'MP',
   singlePunchPastDayPolicy: 'MP',

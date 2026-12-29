@@ -75,7 +75,7 @@ export function calculateEmployeePayslip(emp, targetMonthIdx = 9, rules = {}) {
     const rawDetail = (emp.dayDetails && emp.dayDetails[String(d)]) || null;
     const uSt = String(bio.status || (emp.days && emp.days[String(d)]) || (isSun ? 'WO' : 'P')).toUpperCase();
     if (/\bLEFT\b/i.test(uSt)) continue;
-    if (/\b(P|PRESENT|LT|EG|NJ|FLEX)\b/i.test(uSt)) pCount++;
+    if (/\b(P|PRESENT|LT|EG|MP|MISS|LA|NJ|FLEX)\b/i.test(uSt)) pCount++;
     if (/\b(WO|SWO|SUN)\b/i.test(uSt)) woCount++;
     const isAbsentDay = /\b(A|ABSENT|LOP)\b/i.test(uSt);
     if (isAbsentDay) aCount++;
