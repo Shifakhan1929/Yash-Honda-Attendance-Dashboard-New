@@ -324,7 +324,8 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
   isMobileView,
   layout,
   onSelectCell,
-  onEditEmployee
+  onEditEmployee,
+  onOpenSummaryDrilldown
 }) {
   return (
     <tr
@@ -430,38 +431,58 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
       })}
 
       <td
-        title={`Late (LT): ${emp.late || 0} • Early (EG): ${emp.early || 0} • Missing (MP): ${emp.missing || 0} (Total: ${emp.penaltyCount ?? emp.late ?? 0} → Late Ded.: ${emp.latCut || 0})`}
-        className="px-1.5 py-0.5 text-center font-mono font-bold text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/20 border-l-2 border-slate-200/90 dark:border-white/10 cursor-help"
+        onClick={() => onOpenSummaryDrilldown && onOpenSummaryDrilldown(emp, 'penalty')}
+        title={`Click to view days • Late (LT): ${emp.late || 0} • Early (EG): ${emp.early || 0} • Missing (MP): ${emp.missing || 0} (Total: ${emp.penaltyCount ?? emp.late ?? 0} → Late Ded.: ${emp.latCut || 0})`}
+        className="px-1.5 py-0.5 text-center font-mono font-bold text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50/40 dark:bg-amber-950/20 border-l-2 border-slate-200/90 dark:border-white/10 cursor-pointer hover:bg-amber-100/70 hover:underline transition"
       >
         {emp.penaltyCount ?? emp.late ?? 0}
       </td>
-      <td className="px-1.5 py-0.5 text-center font-mono font-bold text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50/40 dark:bg-rose-950/20 border-r border-slate-200/90 dark:border-white/10">
+      <td
+        onClick={() => onOpenSummaryDrilldown && onOpenSummaryDrilldown(emp, 'latCut')}
+        title="Click to view Late Deduction breakdown"
+        className="px-1.5 py-0.5 text-center font-mono font-bold text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50/40 dark:bg-rose-950/20 border-r border-slate-200/90 dark:border-white/10 cursor-pointer hover:bg-rose-100/70 hover:underline transition"
+      >
         {emp.latCut || 0}
       </td>
       <td
-        title="Leave Adjustment (LA): +1 unlocked after 3 months + roundup once all monthly WOs are exhausted"
-        className="px-1 py-0.5 text-center font-mono font-bold text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50/25 dark:bg-emerald-950/15 border-r border-slate-200/60 dark:border-white/5 cursor-help"
+        onClick={() => onOpenSummaryDrilldown && onOpenSummaryDrilldown(emp, 'la')}
+        title="Click to view Leave Adjustment (LA) details"
+        className="px-1 py-0.5 text-center font-mono font-bold text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50/25 dark:bg-emerald-950/15 border-r border-slate-200/60 dark:border-white/5 cursor-pointer hover:bg-emerald-100/70 hover:underline transition"
       >
         {emp.la || 0}
       </td>
       <td
-        title={`Sunday Extra (SE): ${emp.woCap ?? 4} allowed WO − ${emp.wo || 0} used WO = ${emp.sundayExtra || 0}`}
-        className="px-1 py-0.5 text-center font-mono font-bold text-[11px] text-indigo-700 dark:text-indigo-300 bg-indigo-50/35 dark:bg-indigo-950/20 border-r border-slate-200/60 dark:border-white/5 cursor-help"
+        onClick={() => onOpenSummaryDrilldown && onOpenSummaryDrilldown(emp, 'seBonus')}
+        title={`Click to view WO & SE days • ${emp.woCap ?? 4} allowed WO − ${emp.wo || 0} used WO = ${emp.sundayExtra || 0}`}
+        className="px-1 py-0.5 text-center font-mono font-bold text-[11px] text-indigo-700 dark:text-indigo-300 bg-indigo-50/35 dark:bg-indigo-950/20 border-r border-slate-200/60 dark:border-white/5 cursor-pointer hover:bg-indigo-100/70 hover:underline transition"
       >
         {emp.sundayExtra || 0}
       </td>
-      <td className="px-1.5 py-0.5 text-center font-mono text-[11px] text-slate-600 dark:text-slate-400">
+      <td
+        onClick={() => onOpenSummaryDrilldown && onOpenSummaryDrilldown(emp, 'halfDays')}
+        title="Click to view Half Days (HD / HDL / HWO)"
+        className="px-1.5 py-0.5 text-center font-mono text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer hover:bg-slate-200/60 hover:underline transition"
+      >
         {emp.se || 0}
       </td>
-      <td className="px-1.5 py-0.5 text-center font-mono font-bold text-[11px] text-rose-700 dark:text-rose-300">
+      <td
+        onClick={() => onOpenSummaryDrilldown && onOpenSummaryDrilldown(emp, 'absent')}
+        title="Click to view Absent (A / LOP) dates"
+        className="px-1.5 py-0.5 text-center font-mono font-bold text-[11px] text-rose-700 dark:text-rose-300 cursor-pointer hover:bg-rose-100/60 hover:underline transition"
+      >
         {emp.ab || 0}
       </td>
-      <td className="px-1.5 py-0.5 text-center font-mono text-[11px] text-sky-700 dark:text-sky-300">
+      <td
+        onClick={() => onOpenSummaryDrilldown && onOpenSummaryDrilldown(emp, 'ot')}
+        title="Click to view Overtime dates"
+        className="px-1.5 py-0.5 text-center font-mono text-[11px] text-sky-700 dark:text-sky-300 cursor-pointer hover:bg-sky-100/60 hover:underline transition"
+      >
         {emp.ot || 0}
       </td>
       <td
-        title={`Present+MP+Leave: ${emp.tpd || 0} • WO: ${emp.wo || 0} • SE: ${emp.sundayExtra || 0} • LA: ${emp.la || 0} • HD: ${emp.se || 0} (×0.5) • Late Ded.: -${emp.latCut || 0}`}
-        className="px-2 py-0.5 text-center font-mono font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20 text-[11.5px] cursor-help"
+        onClick={() => onOpenSummaryDrilldown && onOpenSummaryDrilldown(emp, 'netDays')}
+        title={`Click to view full breakdown • Present+MP+Leave: ${emp.tpd || 0} • WO: ${emp.wo || 0} • SE: ${emp.sundayExtra || 0} • LA: ${emp.la || 0} • HD: ${emp.se || 0} (×0.5) • Late Ded.: -${emp.latCut || 0}`}
+        className="px-2 py-0.5 text-center font-mono font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20 text-[11.5px] cursor-pointer hover:bg-emerald-100/80 hover:underline transition"
       >
         {emp.tot || emp.tpd || 0}
       </td>
@@ -478,6 +499,7 @@ const MusterEmployeeRow = React.memo(function MusterEmployeeRow({
   prev.isMobileView === next.isMobileView &&
   prev.layout === next.layout &&
   prev.onSelectCell === next.onSelectCell &&
+  prev.onOpenSummaryDrilldown === next.onOpenSummaryDrilldown &&
   prev.formatCellHoverTitle === next.formatCellHoverTitle
 ));
 
@@ -546,6 +568,7 @@ export default function MusterMatrixPage() {
   const [customLateMins, setCustomLateMins] = useState('');
   const [customEarlyMins, setCustomEarlyMins] = useState('');
   const [cellNoteDraft, setCellNoteDraft] = useState('');
+  const [summaryDrilldown, setSummaryDrilldown] = useState(null); // { emp, metric }
   const [minuteMode, setMinuteMode] = useState('LT'); // 'LT' | 'EG'
   const [isLateMode, setIsLateMode] = useState(false);
   const [highlightedEmpId, setHighlightedEmpId] = useState(null);
@@ -808,6 +831,172 @@ export default function MusterMatrixPage() {
       };
     })
   ), [totalDays, istToday.day, istToday.monthIdx, istToday.year, selectedMonthIdx, yearToUse]);
+
+  const handleOpenSummaryDrilldown = useCallback((emp, metric) => {
+    setSummaryDrilldown({ emp, metric });
+  }, []);
+
+  const summaryDrilldownData = useMemo(() => {
+    if (!summaryDrilldown?.emp) return null;
+    const { emp, metric } = summaryDrilldown;
+    const rows = [];
+    const daysMap = emp.days || {};
+    const detailsMap = emp.dayDetails || {};
+
+    for (let d = 1; d <= totalDays; d++) {
+      if (isPreJoiningDate(emp.doj, yearToUse, selectedMonthIdx, d)) continue;
+      if (isPostExitDate(emp, yearToUse, selectedMonthIdx, d)) continue;
+      if (isFutureDate(yearToUse, selectedMonthIdx, d)) continue;
+
+      const dStr = String(d);
+      const rawCode = String(daysMap[dStr] || '').trim();
+      const upper = rawCode.toUpperCase();
+      const det = detailsMap[dStr] || detailsMap[d] || {};
+      const dow = daysOfWeek[(d - 1) % 7] || '';
+      const inOut = `${det.inTime || '--'} / ${det.outTime || '--'}`;
+      const lateMin = Number(det.lateMin || 0) || ((upper.match(/LT[^\d]*(\d+)/) || [])[1] ? parseInt((upper.match(/LT[^\d]*(\d+)/) || [])[1], 10) : 0);
+      const earlyMin = Number(det.earlyMin || 0) || ((upper.match(/EG[^\d]*(\d+)/) || [])[1] ? parseInt((upper.match(/EG[^\d]*(\d+)/) || [])[1], 10) : 0);
+      const otMin = Number(det.otMin || 0);
+      const isMp = /MP|MISS/i.test(upper);
+      const isWo = /^(WO|SWO|SUN|OFF)\b/.test(upper);
+      const isHwo = /^HWO\b/.test(upper);
+      const isLa = /^LA\b/.test(upper);
+      const isHd = /(?:^|[\/\s])(SE\b|SHORT|HD\b|HDL\b)/i.test(upper) || isHwo;
+      const isAb = /(?:^|[\/\s])(A\b|^\d{1,2}A\b|^DA\b|LOP)/i.test(upper) && !isLa && !isHwo;
+
+      let include = false;
+      let detailText = det.note ? `Note: ${det.note}` : (det.duration || '');
+      let contribution = '';
+
+      if (metric === 'penalty' || metric === 'latCut') {
+        const parts = [];
+        if (lateMin > 0) parts.push(`LT ${lateMin}m (+1)`);
+        if (earlyMin > 0) parts.push(`EG ${earlyMin}m (+1)`);
+        if (isMp) parts.push('MP (+1)');
+        if (parts.length > 0) {
+          include = true;
+          detailText = parts.join(' • ');
+          contribution = `+${parts.length}`;
+        }
+      } else if (metric === 'la') {
+        if (isLa) {
+          include = true;
+          detailText = 'Auto-adjusted extra Absent (+1 paid)';
+          contribution = '+1';
+        }
+      } else if (metric === 'seBonus') {
+        if (isWo || isHwo) {
+          include = true;
+          detailText = isHwo ? 'Half Weekly Off (0.5 WO)' : 'Weekly Off (1 WO)';
+          contribution = isHwo ? '0.5 WO' : '1 WO';
+        }
+      } else if (metric === 'halfDays') {
+        if (isHd) {
+          include = true;
+          detailText = isHwo ? 'Half WO + 0.5 worked' : 'Half Day (0.5 paid)';
+          contribution = '+0.5';
+        }
+      } else if (metric === 'absent') {
+        if (isAb) {
+          include = true;
+          detailText = det.note ? `Note: ${det.note}` : 'Unpaid Absent';
+          contribution = '0';
+        }
+      } else if (metric === 'ot') {
+        if (otMin > 0) {
+          include = true;
+          const hrs = Math.round((otMin / 60) * 10) / 10;
+          detailText = `${otMin} mins (${hrs} hrs)`;
+          contribution = `${hrs}h`;
+        }
+      } else if (metric === 'netDays') {
+        if (upper) {
+          include = true;
+          if (isLa) contribution = '+1 (LA)';
+          else if (isHwo) contribution = '+0.5 WO / +0.5';
+          else if (isWo) contribution = '+1 (WO)';
+          else if (isHd) contribution = '+0.5';
+          else if (isAb) contribution = '0';
+          else if (/^H\b/.test(upper)) contribution = '0 (Holiday)';
+          else if (isMp) contribution = '+1 (MP)';
+          else contribution = '+1';
+        }
+      }
+
+      if (include) {
+        rows.push({
+          day: d,
+          dow: dow.slice(0, 3),
+          code: rawCode || '-',
+          inOut,
+          detailText,
+          contribution,
+          hasNote: Boolean(det.note && String(det.note).trim())
+        });
+      }
+    }
+
+    const metaMap = {
+      penalty: {
+        title: 'LT/EG/MP Breakdown',
+        value: emp.penaltyCount ?? emp.late ?? 0,
+        accent: '#B45309',
+        bg: '#FFFBEB',
+        summary: `Late (LT): ${emp.late || 0} • Early (EG): ${emp.early || 0} • Missing (MP): ${emp.missing || 0} → Total: ${emp.penaltyCount ?? emp.late ?? 0}`
+      },
+      latCut: {
+        title: 'Late Deduction Breakdown',
+        value: emp.latCut || 0,
+        accent: '#BE123C',
+        bg: '#FFF1F2',
+        summary: `Total penalties: ${emp.penaltyCount ?? emp.late ?? 0} → Deduction applied: −${emp.latCut || 0} day(s)`
+      },
+      la: {
+        title: 'Leave Adjustment (LA)',
+        value: emp.la || 0,
+        accent: '#047857',
+        bg: '#ECFDF5',
+        summary: `DOJ: ${emp.doj || 'N/A'} • Used WO: ${emp.wo || 0} / ${emp.woCap ?? 4} • LA unlocked: ${emp.la || 0} (max 1 after 3mo + roundup)`
+      },
+      seBonus: {
+        title: 'Sunday Extra (SE) & Used WOs',
+        value: emp.sundayExtra || 0,
+        accent: '#4338CA',
+        bg: '#EEF2FF',
+        summary: `Allowed WO: ${emp.woCap ?? 4} − Used WO: ${emp.wo || 0} = ${emp.sundayExtra || 0} SE bonus day(s)`
+      },
+      halfDays: {
+        title: 'Half Days (HD / HDL / HWO)',
+        value: emp.se || 0,
+        accent: '#475569',
+        bg: '#F8FAFC',
+        summary: `Total half days: ${emp.se || 0} (contributes +${(emp.se || 0) * 0.5} to NET DAYS)`
+      },
+      absent: {
+        title: 'Absent Days (A / LOP)',
+        value: emp.ab || 0,
+        accent: '#BE123C',
+        bg: '#FFF1F2',
+        summary: `Remaining unpaid Absent days: ${emp.ab || 0}`
+      },
+      ot: {
+        title: 'Overtime Hours (OT)',
+        value: emp.ot || 0,
+        accent: '#0369A1',
+        bg: '#F0F9FF',
+        summary: `Total overtime: ${emp.ot || 0} hr(s)`
+      },
+      netDays: {
+        title: 'Net Days Full Breakdown',
+        value: emp.tot || emp.tpd || 0,
+        accent: '#047857',
+        bg: '#ECFDF5',
+        summary: `Present+MP+Leave (${emp.tpd || 0}) + WO (${emp.wo || 0}) + SE (${emp.sundayExtra || 0}) + LA (${emp.la || 0}) + HD×0.5 (${(emp.se || 0) * 0.5}) − Late Ded. (${emp.latCut || 0}) = ${emp.tot || emp.tpd || 0}`
+      }
+    };
+
+    return { emp, metric, meta: metaMap[metric] || metaMap.netDays, rows };
+  }, [summaryDrilldown, totalDays, yearToUse, selectedMonthIdx, daysOfWeek]);
 
   const handleCellClick = useCallback((emp, dayNum) => {
     if (isPostExitDate(emp, yearToUse, selectedMonthIdx, dayNum)) {
@@ -1382,6 +1571,7 @@ export default function MusterMatrixPage() {
                     isMobileView={isMobileView}
                     layout={layout}
                     onSelectCell={handleCellClick}
+                    onOpenSummaryDrilldown={handleOpenSummaryDrilldown}
                     onEditEmployee={(targetEmp) => openModal('staffOverrideEditModal', { employee: targetEmp })}
                   />
                 );
@@ -1434,6 +1624,7 @@ export default function MusterMatrixPage() {
                           isMobileView={isMobileView}
                           layout={layout}
                           onSelectCell={handleCellClick}
+                          onOpenSummaryDrilldown={handleOpenSummaryDrilldown}
                           onEditEmployee={(targetEmp) => openModal('staffOverrideEditModal', { employee: targetEmp })}
                         />
                       );
@@ -1454,6 +1645,122 @@ export default function MusterMatrixPage() {
           </div>
         )}
       </div>
+
+      {/* ================= SUMMARY COLUMN DRILLDOWN POPUP ================= */}
+      {summaryDrilldownData && (
+        <ModalPortal>
+          <div
+            style={{ zIndex: 9998 }}
+            className="fixed inset-0 flex items-center justify-center p-3 sm:p-5 bg-slate-950/45 backdrop-blur-xs"
+            onClick={() => setSummaryDrilldown(null)}
+          >
+            <div
+              style={{ width: 'min(640px, 96vw)', maxHeight: '88dvh' }}
+              className="bg-white dark:bg-slate-900 rounded-2xl border border-red-200 dark:border-red-900/50 shadow-2xl overflow-hidden flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div
+                style={{ backgroundColor: '#FEF2F2', borderBottom: '1px solid #FECACA' }}
+                className="px-4 py-3 flex items-center justify-between gap-2 shrink-0"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-black text-slate-900 truncate">
+                      {summaryDrilldownData.emp.name}
+                    </h3>
+                    <span
+                      style={{ backgroundColor: summaryDrilldownData.meta.bg, color: summaryDrilldownData.meta.accent, border: `1px solid ${summaryDrilldownData.meta.accent}33` }}
+                      className="px-2 py-0.5 rounded-full text-[11px] font-mono font-extrabold shrink-0"
+                    >
+                      {summaryDrilldownData.meta.title}: {summaryDrilldownData.meta.value}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 font-medium truncate">
+                    #{summaryDrilldownData.emp.punc || '—'} &bull; {summaryDrilldownData.emp.desig || 'Staff'} &bull; {curMonth.short} {yearToUse}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSummaryDrilldown(null)}
+                  className="w-7 h-7 rounded-lg bg-white border border-red-200 text-slate-500 hover:text-red-600 flex items-center justify-center cursor-pointer shrink-0"
+                  title="Close"
+                >
+                  <i className="fa-solid fa-xmark text-xs"></i>
+                </button>
+              </div>
+
+              {/* Compact Summary Formula Strip */}
+              <div
+                style={{ backgroundColor: summaryDrilldownData.meta.bg, color: summaryDrilldownData.meta.accent, borderBottom: '1px solid #E2E8F0' }}
+                className="px-4 py-2 text-[11.5px] font-mono font-bold shrink-0"
+              >
+                {summaryDrilldownData.meta.summary}
+              </div>
+
+              {/* Compact single-line day rows */}
+              <div className="overflow-y-auto flex-1 custom-scrollbar">
+                {summaryDrilldownData.rows.length === 0 ? (
+                  <div className="px-4 py-10 text-center text-xs text-slate-500 font-medium">
+                    No days matched for <strong>{summaryDrilldownData.meta.title}</strong> in {curMonth.short} {yearToUse}.
+                  </div>
+                ) : (
+                  <table className="w-full border-collapse text-xs">
+                    <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[10px] font-mono font-extrabold text-slate-600">
+                      <tr>
+                        <th className="px-3 py-1.5 text-left w-20">DATE</th>
+                        <th className="px-2 py-1.5 text-center w-16">STATUS</th>
+                        <th className="px-2 py-1.5 text-center w-28">IN / OUT</th>
+                        <th className="px-2 py-1.5 text-left">DETAIL</th>
+                        <th className="px-3 py-1.5 text-right w-20">COUNT</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {summaryDrilldownData.rows.map((row) => (
+                        <tr
+                          key={row.day}
+                          onClick={() => {
+                            if (canInlineEdit) {
+                              const targetEmp = summaryDrilldownData.emp;
+                              setSummaryDrilldown(null);
+                              handleCellClick(targetEmp, row.day);
+                            }
+                          }}
+                          className={`${canInlineEdit ? 'cursor-pointer hover:bg-red-50/70' : ''} transition`}
+                          title={canInlineEdit ? 'Click to edit this day' : undefined}
+                        >
+                          <td className="px-3 py-1.5 font-mono font-bold text-slate-800 whitespace-nowrap">
+                            {row.day} {curMonth.short} <span className="text-slate-400 font-medium">{row.dow}</span>
+                          </td>
+                          <td className="px-2 py-1.5 text-center">
+                            <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${getStatusBg(row.code)} ${row.hasNote ? 'yh-note-corner' : ''}`}>
+                              {row.code}
+                            </span>
+                          </td>
+                          <td className="px-2 py-1.5 text-center font-mono text-[10.5px] text-slate-600 whitespace-nowrap">
+                            {row.inOut}
+                          </td>
+                          <td className="px-2 py-1.5 text-[11px] text-slate-700 truncate max-w-[200px]">
+                            {row.detailText || '—'}
+                          </td>
+                          <td className="px-3 py-1.5 text-right font-mono font-extrabold text-slate-900 whitespace-nowrap">
+                            {row.contribution}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              <div className="px-4 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[10.5px] text-slate-500 shrink-0">
+                <span>Showing {summaryDrilldownData.rows.length} matching day(s)</span>
+                {canInlineEdit && <span>Click any row to edit that day</span>}
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
 
       {/* ================= ATTENDANCE STATUS CARD (RED & WHITE SQUARE REFERENCE UI) ================= */}
       {editingCell && (
