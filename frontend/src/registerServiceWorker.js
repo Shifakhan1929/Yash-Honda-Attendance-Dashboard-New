@@ -45,7 +45,7 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
 
 const UPDATE_GUARD_STORAGE_KEY = 'yash_pwa_applied_build';
 
-async function clearPwaCachesAndUpdateSw() {
+export async function clearPwaCachesAndUpdateSw() {
   try {
     if (typeof window !== 'undefined' && 'caches' in window) {
       const cacheNames = await window.caches.keys();
@@ -115,6 +115,32 @@ export async function checkAndApplyAppUpdate() {
     return { updated: true, remoteBuildId };
   } catch {
     return { updated: false, reason: 'network_error' };
+  }
+}
+
+export async function checkForNewBuildAvailable() {
+  const runningBuildId = typeof __APP_BUILD_ID__ !== 'undefined' ? String(__APP_BUILD_ID__) : 'dev';
+  if (typeof window === 'undefined' || runningBuildId === 'dev') {
+    return { updateAvailable: false, reason: 'dev_mode' };
+  }
+  try {
+    const res = await fetch(`/version.json?t=${Date.now()}`, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache' }
+    });
+    const contentType = String(res.headers.get('content-type') || '').toLowerCase();
+    if (!res.ok || !contentType.includes('application/json')) {
+      return { updateAvailable: false, reason: 'version_unavailable' };
+    }
+    const data = await res.json().catch(() => null);
+    const remoteBuildId = String(data?.buildId || '').trim();
+    if (!remoteBuildId || remoteBuildId === runningBuildId) {
+      return { updateAvailable: false, reason: 'up_to_date' };
+    }
+    return { updateAvailable: true, remoteBuildId, runningBuildId };
+  } catch {
+    return { updateAvailable: false, reason: 'network_error' };
   }
 }
 

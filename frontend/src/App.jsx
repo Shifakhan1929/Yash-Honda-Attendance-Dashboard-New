@@ -9,6 +9,7 @@ import { PreferencesProvider } from './context/PreferencesContext';
 import { ModalProvider } from './context/ModalContext';
 import { OrgStoreProvider } from './context/OrgStoreContext';
 import MainLayout from './layouts/MainLayout';
+import AppUpdateGate from './components/common/AppUpdateGate';
 
 export default function App() {
   return (
@@ -19,6 +20,7 @@ export default function App() {
             <ModalProvider>
               <OrgStoreProvider>
                 <MainLayout />
+                <AppUpdateGate />
               </OrgStoreProvider>
             </ModalProvider>
           </RulesProvider>
