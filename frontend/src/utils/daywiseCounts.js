@@ -271,7 +271,12 @@ export function classifyDayMetrics(emp, d, { year, monthIdx, totalDays = 31, rul
     return res;
   }
 
-  if (/^WO\b/.test(code) || code === 'SWO' || code === 'SUN' || code === 'OFF') return res;
+  // Day Wise treats all WO / SWO / SUN / OFF days as Absent (not on the floor today),
+  // while Muster continues to display and calculate them as WO for payroll.
+  if (/^WO\b/.test(code) || code === 'SWO' || code === 'SUN' || code === 'OFF') {
+    res.add('ABSENT');
+    return res;
+  }
 
   // Half-day / medical half-leaves count as both HALF_DAY and PRESENT
   if (/^(HDL|HMS|HL)\b/.test(code)) {
