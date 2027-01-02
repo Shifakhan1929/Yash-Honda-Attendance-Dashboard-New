@@ -150,17 +150,26 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
     const monthlyDayDetails = {};
     const monthlyStats = {};
     const lockedMonths = {};
+    const monthlyDaysByYear = {};
+    const monthlyDayDetailsByYear = {};
+    const monthlyStatsByYear = {};
+    const lockedMonthsByYear = {};
     const empAttList = attMap.get(`${orgKey}::${emp.emp_key}`) || [];
     for (const a of empAttList) {
+      const ymKey = `${a.year}-${a.month_idx}`;
       monthlyDays[a.month_idx] = a.days || {};
+      monthlyDaysByYear[ymKey] = a.days || {};
       if (a.day_details && Object.keys(a.day_details).length > 0) {
         monthlyDayDetails[a.month_idx] = a.day_details;
+        monthlyDayDetailsByYear[ymKey] = a.day_details;
       }
       if (a.stats && Object.keys(a.stats).length > 0) {
         monthlyStats[a.month_idx] = a.stats;
+        monthlyStatsByYear[ymKey] = a.stats;
       }
       if (a.is_locked) {
         lockedMonths[a.month_idx] = true;
+        lockedMonthsByYear[ymKey] = true;
       }
     }
 
@@ -222,6 +231,10 @@ function buildOrgStoreFromDbRows({ orgRows = [], empRows = [], attRows = [], loc
       monthlyDayDetails,
       monthlyStats,
       lockedMonths,
+      monthlyDaysByYear,
+      monthlyDayDetailsByYear,
+      monthlyStatsByYear,
+      lockedMonthsByYear,
       stats: { P: 0, A: 0, HD: 0, WO: 0, H: 0, L: 0 }
     };
 

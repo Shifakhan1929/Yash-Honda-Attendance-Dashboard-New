@@ -897,6 +897,7 @@ export function OrgStoreProvider({ children }) {
       ? (isLeap ? 29 : 28)
       : ((MONTHS[selectedMonthIdx] && MONTHS[selectedMonthIdx].days) || 31);
     const mStr = String(selectedMonthIdx);
+    const ymKey = `${yr}-${mStr}`;
     const isTargetYear = (yr === Number(CURRENT_YEAR));
     const effectiveShifts = (shifts && shifts.length > 0 ? shifts : (org.shifts || []));
     const orgHolidaysList = Array.isArray(org.holidays) ? org.holidays : [];
@@ -904,13 +905,30 @@ export function OrgStoreProvider({ children }) {
     const istToday = getIstCurrentDate();
     const istTime = getIstCurrentTime();
 
-    // Deep clone and sync month-scoped days
+    // Deep clone and sync year+month-scoped days (supports 2026 & 2027+ seamlessly)
     return rawDepts.map(dept => {
       const clonedDept = { ...dept, employees: [] };
       clonedDept.employees = (dept.employees || []).map((rawEmp, empIdx) => {
         const normalizedLoc = normalizeLocation(rawEmp.loc, empIdx);
         const emp = { ...rawEmp, loc: normalizedLoc, _monthIdx: selectedMonthIdx, _year: yr };
-        if (isTargetYear && emp.monthlyDays && (emp.monthlyDays[mStr] !== undefined || emp.monthlyDays[selectedMonthIdx] !== undefined)) {
+        const hasYearScoped = Boolean(emp.monthlyDaysByYear && Object.prototype.hasOwnProperty.call(emp.monthlyDaysByYear, ymKey));
+        const hasLegacyMonth = Boolean(emp.monthlyDays && (emp.monthlyDays[mStr] !== undefined || emp.monthlyDays[selectedMonthIdx] !== undefined));
+
+        if (hasYearScoped) {
+          emp.days = { ...(emp.monthlyDaysByYear[ymKey] || {}) };
+          emp.dayDetails = { ...((emp.monthlyDayDetailsByYear && emp.monthlyDayDetailsByYear[ymKey]) || {}) };
+          emp._rawDays = JSON.parse(JSON.stringify(emp.days));
+          const s = emp.monthlyStatsByYear && emp.monthlyStatsByYear[ymKey];
+          if (s) {
+            emp.late = s.late || 0;
+            emp.early = s.early || 0;
+            emp.ab = s.ab || 0;
+            emp.missing = s.missing || 0;
+            emp.ot = s.ot || 0;
+            emp.lateMin = s.lateMin || 0;
+            emp.tot = s.tot || 0;
+          }
+        } else if (hasLegacyMonth && (isTargetYear || !emp.monthlyDaysByYear)) {
           emp.days = { ...(emp.monthlyDays[mStr] || emp.monthlyDays[selectedMonthIdx] || {}) };
           emp.dayDetails = { ...(emp.monthlyDayDetails && (emp.monthlyDayDetails[mStr] || emp.monthlyDayDetails[selectedMonthIdx]) || {}) };
           emp._rawDays = JSON.parse(JSON.stringify(emp.days));
@@ -1023,6 +1041,10 @@ export function OrgStoreProvider({ children }) {
             if (emp.monthlyDays[selectedMonthIdx] && typeof emp.monthlyDays[selectedMonthIdx] === 'object') {
               emp.monthlyDays[selectedMonthIdx][dStr] = newCode;
             }
+            const ymKey = `${Number(selectedYear || CURRENT_YEAR)}-${mStr}`;
+            if (!emp.monthlyDaysByYear) emp.monthlyDaysByYear = {};
+            if (!emp.monthlyDaysByYear[ymKey]) emp.monthlyDaysByYear[ymKey] = {};
+            emp.monthlyDaysByYear[ymKey][dStr] = newCode;
 
             const upperCode = String(newCode || '').trim().toUpperCase();
             const isCleared = !upperCode;
@@ -1065,6 +1087,9 @@ export function OrgStoreProvider({ children }) {
             if (emp.monthlyDayDetails[selectedMonthIdx] && typeof emp.monthlyDayDetails[selectedMonthIdx] === 'object') {
               emp.monthlyDayDetails[selectedMonthIdx][dStr] = { ...updatedDetail };
             }
+            if (!emp.monthlyDayDetailsByYear) emp.monthlyDayDetailsByYear = {};
+            if (!emp.monthlyDayDetailsByYear[ymKey]) emp.monthlyDayDetailsByYear[ymKey] = {};
+            emp.monthlyDayDetailsByYear[ymKey][dStr] = { ...updatedDetail };
             found = true;
           }
         });
@@ -1076,7 +1101,7 @@ export function OrgStoreProvider({ children }) {
       }
       return prev;
     });
-  }, [currentOrgKey, selectedMonthIdx, scheduleCloudSync]);
+  }, [currentOrgKey, selectedMonthIdx, selectedYear, scheduleCloudSync]);
 
   // Update a single employee day comment/note without changing attendance status
   const updateCellNote = useCallback((empKey, dayNum, noteText, authorName = '') => {
@@ -1123,6 +1148,10 @@ export function OrgStoreProvider({ children }) {
             if (emp.monthlyDayDetails[selectedMonthIdx] && typeof emp.monthlyDayDetails[selectedMonthIdx] === 'object') {
               emp.monthlyDayDetails[selectedMonthIdx][dStr] = { ...existing };
             }
+            const ymKey = `${Number(selectedYear || CURRENT_YEAR)}-${mStr}`;
+            if (!emp.monthlyDayDetailsByYear) emp.monthlyDayDetailsByYear = {};
+            if (!emp.monthlyDayDetailsByYear[ymKey]) emp.monthlyDayDetailsByYear[ymKey] = {};
+            emp.monthlyDayDetailsByYear[ymKey][dStr] = { ...existing };
             found = true;
           }
         });
